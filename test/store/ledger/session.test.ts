@@ -78,3 +78,25 @@ describe('LedgerSession', () => {
     await expect(session.command('origins', 'createOrigin', { name: 'x' })).rejects.toBeInstanceOf(InvalidRequestError)
   })
 })
+
+describe('LedgerSession batches (FR-IMP-5)', () => {
+  test('a batch of creates is all or nothing: one bad item and nothing is written', async () => {
+    const { session, changes } = await newSession()
+    const ids = [genAcctCtgId(), genAcctCtgId(), genAcctCtgId()]
+    const inputs = ids.map((id) => category(id))
+    const bad = { ...category(), name: '' }
+    await expect(session.commandBatch('accountCategories', 'createAccountCategory', [...inputs, bad])).rejects.toThrow(
+      /^Item 4: /,
+    )
+    expect(changes).toEqual([])
+    await session.commandBatch('accountCategories', 'createAccountCategory', inputs)
+    expect(changes.map((c) => c.id)).toEqual(ids)
+  })
+
+  test('only creates can be batched', async () => {
+    const { session } = await newSession()
+    await expect(session.commandBatch('accountCategories', 'deleteAccountCategory', [])).rejects.toThrow(
+      InvalidRequestError,
+    )
+  })
+})

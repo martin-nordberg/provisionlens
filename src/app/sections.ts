@@ -43,6 +43,7 @@ export const sections: SectionDef[] = [
         to: '/past/balance-checks',
         description: 'Statement balances, and whether each register agrees.',
       },
+      { label: 'Import', to: '/past/import', description: 'Bank and card files into an account.' },
     ],
   },
   {

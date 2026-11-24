@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { CsvMapping } from '@/ledger/import/csv/mapping.ts'
 
 // Per-user display settings [FR-UI-16], kept in localStorage (never in the household file).
 export type Settings = {
@@ -10,6 +11,13 @@ export type Settings = {
   deviceName: string
   /** Registers in plain words (spent, received; the default) or as debits and credits [FR-HLP-6, D: OQ-HLP-6]. */
   ledgerView: 'plain' | 'accounting'
+  /**
+   * Saved CSV column mappings, one per institution [FR-IMP-1]. Kept on this device for now; they move into the file
+   * with the planning document (P6).
+   */
+  csvMappings: CsvMapping[]
+  /** The mapping last used for each account. */
+  csvMappingByAccount: Record<string, string>
 }
 
 const KEY = 'ssmodel.settings'
@@ -20,6 +28,8 @@ const defaults: Settings = {
   numberFormat: 'full',
   deviceName: 'This device',
   ledgerView: 'plain',
+  csvMappings: [],
+  csvMappingByAccount: {},
 }
 
 function load(): Settings {

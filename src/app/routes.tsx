@@ -6,6 +6,7 @@ import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
+import { ImportPage } from './pages/past/import/ImportPage.tsx'
 import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
 import { RegistersPage } from './pages/past/RegistersPage.tsx'
@@ -116,6 +117,7 @@ const accountsRoute = createRoute({
     ...(typeof search.select === 'string' ? { select: search.select } : {}),
   }),
 })
+const importRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past/import', component: ImportPage })
 const roleMapRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/roles', component: RoleMapPage })
 const paychecksRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -139,6 +141,7 @@ const routeTree = rootRoute.addChildren([
   incomeLogRoute,
   expenseLogRoute,
   balanceChecksRoute,
+  importRoute,
   balanceSheetRoute,
   incomeStatementRoute,
   registerRoute,

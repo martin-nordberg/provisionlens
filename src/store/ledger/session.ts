@@ -131,27 +131,60 @@ export class LedgerSession {
     return result
   }
 
+  /** Validates a command's input and checks it against the ledger rules, returning the event to run. */
+  private async validate(entity: string, method: string, input: unknown): Promise<Record<string, unknown>> {
+    if (this.origId === null) throw new ReadOnlyError('This file is open for editing in another tab or window.')
+    const schema = (commandSchemas as Record<string, z.ZodType>)[`${entity}.${method}`]
+    if (!schema) throw new InvalidRequestError(`Unknown command: ${entity}.${method}`)
+    const prepared = await this.withRoleDefaults(`${entity}.${method}`, input as Record<string, unknown>)
+    const parsed = schema.safeParse({ ...prepared, origId: this.origId })
+    if (!parsed.success) {
+      throw new InvalidRequestError(`${entity}.${method}: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
+    }
+    try {
+      await checkLedgerRules(this.store, `${entity}.${method}`, parsed.data as Record<string, unknown>)
+    } catch (err) {
+      if (err instanceof LedgerRuleError) throw new InvalidRequestError(err.message)
+      throw err
+    }
+    return parsed.data as Record<string, unknown>
+  }
+
+  private async execute(entity: string, method: string, event: Record<string, unknown>): Promise<unknown> {
+    const result = await this.method(entity, method)(event)
+    const op = method.startsWith('create') ? 'create' : method.startsWith('patch') ? 'patch' : 'delete'
+    this.onChange({ entity: entity as Entity, op, id: event.id as string })
+    return result
+  }
+
   /** Validates, stamps and runs one command after any in-flight one finishes, then reports the change. */
   command(entity: string, method: string, input: unknown): Promise<unknown> {
+    const run = async () => this.execute(entity, method, await this.validate(entity, method, input))
+    const result = this.writes.then(run, run)
+    this.writes = result.catch(() => undefined)
+    return result
+  }
+
+  /**
+   * Runs several creates of one kind as a unit (an import, FR-IMP-5): every input is validated and checked first,
+   * and nothing is written unless all pass. A refusal names the input by its position (`Item 3: …`). Only creates,
+   * whose rules don't depend on each other, can be batched.
+   */
+  commandBatch(entity: string, method: string, inputs: unknown[]): Promise<unknown[]> {
     const run = async () => {
-      if (this.origId === null) throw new ReadOnlyError('This file is open for editing in another tab or window.')
-      const schema = (commandSchemas as Record<string, z.ZodType>)[`${entity}.${method}`]
-      if (!schema) throw new InvalidRequestError(`Unknown command: ${entity}.${method}`)
-      const prepared = await this.withRoleDefaults(`${entity}.${method}`, input as Record<string, unknown>)
-      const parsed = schema.safeParse({ ...prepared, origId: this.origId })
-      if (!parsed.success) {
-        throw new InvalidRequestError(`${entity}.${method}: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
+      if (!method.startsWith('create')) throw new InvalidRequestError('Only creates can be batched.')
+      const events: Record<string, unknown>[] = []
+      for (const [i, input] of inputs.entries()) {
+        try {
+          events.push(await this.validate(entity, method, input))
+        } catch (err) {
+          if (err instanceof InvalidRequestError) throw new InvalidRequestError(`Item ${i + 1}: ${err.message}`)
+          throw err
+        }
       }
-      try {
-        await checkLedgerRules(this.store, `${entity}.${method}`, parsed.data as Record<string, unknown>)
-      } catch (err) {
-        if (err instanceof LedgerRuleError) throw new InvalidRequestError(err.message)
-        throw err
-      }
-      const result = await this.method(entity, method)(parsed.data)
-      const op = method.startsWith('create') ? 'create' : method.startsWith('patch') ? 'patch' : 'delete'
-      this.onChange({ entity: entity as Entity, op, id: (parsed.data as { id: string }).id })
-      return result
+      const results: unknown[] = []
+      for (const event of events) results.push(await this.execute(entity, method, event))
+      return results
     }
     const result = this.writes.then(run, run)
     this.writes = result.catch(() => undefined)

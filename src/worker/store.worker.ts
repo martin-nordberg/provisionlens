@@ -299,6 +299,10 @@ const handlers: Handlers = {
   command({ entity, method, input }) {
     return requireOpen().session.command(entity, method, input)
   },
+
+  commandBatch({ entity, method, inputs }) {
+    return requireOpen().session.commandBatch(entity, method, inputs)
+  },
 }
 
 function errorOf(err: unknown): { code: StoreErrorCode; message: string } {

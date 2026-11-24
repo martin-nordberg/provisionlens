@@ -1,0 +1,88 @@
+import { expect, type Page, test } from '@playwright/test'
+import { installFsaMock } from './fsaMock.ts'
+import { ids, seed, seedTransactions } from './ledgerSeed.ts'
+import { openPage } from './nav.ts'
+import { createFile, store } from './plensHelpers.ts'
+import { untippedLabels } from './tipsCheck.ts'
+
+// FR-IMP-1, FR-IMP-2, FR-IMP-4, FR-IMP-5, FR-LED-10: a synthetic bank CSV into Checking, through a saved mapping.
+
+const csv = (lines: string[]) => Buffer.from(['Date,Description,Amount', ...lines].join('\r\n'))
+const good = csv([
+  '01/05/2026,CORNER GROCER #12,-50.00', // already in Checking: a possible duplicate
+  '01/10/2026,COFFEE SHOP,-4.50',
+  '01/15/2026,ACME PAYROLL,2587.50', // the paycheck template's net pay
+  '01/20/2026,REFUND,12.00',
+])
+
+async function chooseFile(page: Page, name: string, buffer: Buffer) {
+  await page.getByLabel('CSV file').setInputFiles({ name, mimeType: 'text/csv', buffer })
+}
+
+test('import a bank CSV: errors by line, duplicates skipped, a paycheck recognized, the mapping saved', async ({
+  page,
+}) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await seed(page)
+  await seedTransactions(page)
+  const patch = (id: string, input: object) => store(page, 'command', 'accounts', 'patchAccount', { id, ...input })
+  await patch(ids.checking, { role: 'checking', roleAttrs: {} })
+  const paycheck = {
+    gross: 300_000,
+    deposit: ids.checking,
+    deductions: [{ acctId: ids.federal, amount: 41_250 }],
+    employer: [],
+  }
+  await patch(ids.salary, { role: 'wages', roleAttrs: { owner: 'person1', employer: 'Acme', paycheck } })
+
+  await openPage(page, 'Past', 'Import')
+  await page.getByLabel('Account').selectOption({ label: 'Checking (Checking)' })
+
+  // A bad file: every bad line is named, and nothing can be imported.
+  await chooseFile(
+    page,
+    'bad.csv',
+    csv(['01/05/2026,Fine,-1.00', '13/45/2026,Bad date,-2.00', '01/07/2026,No amount,']),
+  )
+  const errors = page.getByRole('region', { name: 'Import errors' })
+  await expect(errors.getByRole('listitem')).toHaveText([
+    'Line 3: “13/45/2026” isn’t a date in the chosen format',
+    'Line 4: “” isn’t an amount',
+  ])
+  await expect(page.getByRole('button', { name: /^Import \d/ })).toHaveCount(0)
+
+  // The real file, with the mapping saved for next time.
+  await chooseFile(page, 'january.csv', good)
+  await page.getByLabel('Save as').fill('First Bank')
+  await page.getByRole('button', { name: 'Save mapping' }).click()
+  await page.getByLabel('Money out to').selectOption({ label: 'Groceries' })
+  await page.getByLabel('Money in from').selectOption({ label: 'Salary (Wages and salary)' })
+  expect(await untippedLabels(page)).toEqual([])
+  await expect(page.getByTestId('import-summary')).toHaveText('4 in the file, 1 possible duplicate')
+  const table = page.getByRole('table', { name: 'Transactions to import' })
+  await expect(table.locator('tr[data-line="2"]')).toHaveAttribute('data-plan', 'skip')
+  await expect(table.locator('tr[data-line="4"]')).toHaveAttribute('data-plan', 'paycheck')
+  await expect(table.locator('tr[data-line="4"]')).toContainText('Paycheck from Acme')
+  await page.getByRole('button', { name: 'Import 3 transactions' }).click()
+  await expect(page.getByText('Imported 3 transactions into Checking')).toBeVisible()
+
+  // In the register: the paycheck as a split, the rest flagged for review, cleared on the bank's date.
+  await page.evaluate((acct) => {
+    location.hash = `#/past/register/${acct}`
+  }, ids.checking)
+  await expect(page.getByRole('row').filter({ hasText: 'ACME PAYROLL' })).toContainText('Split')
+  await expect(page.getByRole('row').filter({ hasText: 'COFFEE SHOP' })).toContainText('4.50')
+  await expect(page.getByRole('row').filter({ hasText: 'CORNER GROCER #12' })).toHaveCount(0)
+
+  // Undo takes back the whole import at once.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'COFFEE SHOP' })).toHaveCount(0)
+  await expect(page.getByRole('row').filter({ hasText: 'ACME PAYROLL' })).toHaveCount(0)
+
+  // Next month, the saved mapping comes back for the account.
+  await openPage(page, 'Past', 'Import')
+  await page.getByLabel('Account').selectOption({ label: 'Checking (Checking)' })
+  await expect(page.getByLabel('Column mapping')).toHaveValue('First Bank')
+})
