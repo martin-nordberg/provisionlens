@@ -147,7 +147,7 @@ export class AccountMaterializedStoreSvc implements IAccountSvc {
                         SELECT 1 FROM vendors WHERE default_acct_id = ? AND is_deleted = 0
                     )
                     OR EXISTS (
-                        SELECT 1 FROM accounts a, json_each(a.role_attrs) j
+                        SELECT 1 FROM accounts a, json_tree(a.role_attrs) j
                         WHERE a.is_deleted = 0 AND a.id <> ? AND j.type = 'text' AND j.value = ?
                     )
                 ) AS in_use`,

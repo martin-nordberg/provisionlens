@@ -125,3 +125,29 @@ describe('roles on accounts', () => {
     })
   })
 })
+
+describe('paycheck templates on wages accounts', () => {
+  test('are stored with the account, checked by the rules, and keep their accounts from being deleted', async () => {
+    const { session, account, bank, get } = await setup()
+    const work = genAcctCtgId()
+    await session.command('accountCategories', 'createAccountCategory', {
+      id: work,
+      parentCtgId: 'actgincome000000000000000000',
+      acctType: 'INCOME',
+      name: 'Work',
+    })
+    const checking = await account(bank, 'ASSET', 'Checking', { role: 'checking' })
+    const salary = await account(work, 'INCOME', 'Salary', { role: 'wages', roleAttrs: { owner: 'person1' } })
+    const paycheck = { gross: 300_000, deposit: checking, deductions: [], employer: [] }
+    await session.command('accounts', 'patchAccount', { id: salary, roleAttrs: { owner: 'person1', paycheck } })
+    expect((await get(salary)).roleAttrs).toEqual({ owner: 'person1', paycheck })
+    await expect(
+      session.command('accounts', 'patchAccount', {
+        id: salary,
+        roleAttrs: { owner: 'person1', paycheck: { ...paycheck, deposit: salary } },
+      }),
+    ).rejects.toThrow('Net pay can only go to an asset account')
+    // Checking is used by the template.
+    await expect(session.command('accounts', 'deleteAccount', { id: checking })).rejects.toThrow('linked from another')
+  })
+})

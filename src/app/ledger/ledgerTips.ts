@@ -13,6 +13,9 @@ export const LEDGER_TIPS = {
     'What the account is, such as checking, a Roth IRA or a mortgage. Budgets, taxes and plans use the role, never the name.',
   'category.defaultRole':
     'The role new accounts in this category get. You can still change each account’s role afterward.',
+  'revalue.date': 'The date of the statement or estimate. The change is entered on this date.',
+  'revalue.value':
+    'What the account is worth on that date. The difference from the register’s balance is entered against Net Worth.',
   'category.name': 'The category’s name, unique within its parent. Categories group accounts in trees and reports.',
   'category.description': 'An optional note about what belongs in this category.',
   'category.parent': 'The category this one is filed under. A category can’t be moved inside itself.',

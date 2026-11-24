@@ -1,5 +1,6 @@
 import { acctCtgRootId, isRootAcctCtgId } from '@/ledger/accountCategories/AcctCtgRoot.ts'
 import { acctIdNetWorth } from '@/ledger/accounts/NetWorthAccount.ts'
+import { type Paycheck, paycheckProblems } from '@/ledger/paychecks/paycheck.ts'
 import { attrProblems } from '@/ledger/roles/attributes.ts'
 import { isRoleId, type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 import type { LedgerStore } from '@/store/ledger/LedgerStore.ts'
@@ -69,6 +70,10 @@ function checkRole(s: Snapshot, id: string, acctType: string, role: unknown, att
   if (problems.length > 0) throw new LedgerRuleError(problems.map((p) => p.message).join(' '))
   for (const spec of def.attrs) {
     const target = attrs[spec.key]
+    if (spec.kind === 'paycheck' && target !== undefined) {
+      const problems = paycheckProblems(target as Paycheck, s.accounts)
+      if (problems.length > 0) throw new LedgerRuleError(problems.join(' '))
+    }
     if (spec.kind !== 'link' || target === undefined) continue
     if (target === id) throw new LedgerRuleError(`An account can’t be its own ${spec.label.toLowerCase()}.`)
     if (!s.accounts.some((a) => a.id === target))

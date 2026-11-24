@@ -15,6 +15,7 @@ import { SectionPlaceholder } from './pages/placeholder/SectionPlaceholder.tsx'
 import { RetiringLayout, RetiringView } from './pages/retiring/RetiringLayout.tsx'
 import { AccountsPage, type EditableType, editableTypes } from './pages/setup/accounts/AccountsPage.tsx'
 import { FileSettingsPage } from './pages/setup/FileSettingsPage.tsx'
+import { PaychecksPage } from './pages/setup/paychecks/PaychecksPage.tsx'
 import { RoleMapPage } from './pages/setup/roleMap/RoleMapPage.tsx'
 import { SetupPage } from './pages/setup/SetupPage.tsx'
 import { VendorsPage } from './pages/setup/vendors/VendorsPage.tsx'
@@ -116,6 +117,11 @@ const accountsRoute = createRoute({
   }),
 })
 const roleMapRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/roles', component: RoleMapPage })
+const paychecksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'setup/paychecks',
+  component: PaychecksPage,
+})
 const vendorsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/vendors', component: VendorsPage })
 
 const helpRoute = createRoute({ getParentRoute: () => rootRoute, path: 'help', component: HelpPage })
@@ -149,6 +155,7 @@ const routeTree = rootRoute.addChildren([
   ]),
   setupRoute,
   roleMapRoute,
+  paychecksRoute,
   fileSettingsRoute,
   accountsRoute,
   vendorsRoute,

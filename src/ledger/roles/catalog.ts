@@ -102,6 +102,8 @@ export type AttrSpec = {
   | { kind: 'boolean' }
   | { kind: 'choice'; options: readonly { value: string; label: string }[] }
   | { kind: 'indexing' }
+  /** A paycheck template (src/ledger/paychecks), edited on the Paychecks page. */
+  | { kind: 'paycheck' }
   /** The id of another account, whose role must be one of `roles`. */
   | { kind: 'link'; roles: readonly RoleId[] }
 )
@@ -716,7 +718,16 @@ const defs: RoleDef[] = [
     id: 'wages',
     label: 'Wages and salary',
     cardinality: 'many',
-    attrs: [owner(), { key: 'employer', label: 'Employer', kind: 'text' }],
+    attrs: [
+      owner(),
+      { key: 'employer', label: 'Employer', kind: 'text' },
+      {
+        key: 'paycheck',
+        label: 'Paycheck template',
+        kind: 'paycheck',
+        tip: 'Gross pay, what’s withheld and where net pay goes, so a paycheck is entered with one click.',
+      },
+    ],
     tax: 'wages',
     budget: grossIncome,
     hints: ['salary', 'wages', 'paycheck', 'pay'],

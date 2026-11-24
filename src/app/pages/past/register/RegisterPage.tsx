@@ -9,6 +9,7 @@ import type { Crumb } from '@/app/shell/Breadcrumbs.tsx'
 import { Button } from '@/components/ui/button'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
 import type { BalanceAssertion } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
+import { roleCatalog } from '@/ledger/roles/catalog.ts'
 import { buildRegisterLines, buildRegisterRows, type RegisterRow } from '@/ledger/transactions/register.ts'
 import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
@@ -20,6 +21,7 @@ import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
 import { BalanceCheckEditor } from './BalanceCheckEditor.tsx'
+import { RevaluationEditor } from './RevaluationEditor.tsx'
 import { amountCell, amountLabelsFor } from './registerFields.tsx'
 import { TransactionEditor } from './TransactionEditor.tsx'
 
@@ -103,6 +105,8 @@ function Register() {
         rows={rows}
         select={select}
         hasBalance={hasBalance}
+        // Investment and property accounts are tracked by value, with revaluations [FR-LED-9].
+        revaluable={account.acctType === 'ASSET' && roleCatalog[account.role].engine.grows}
         accounts={accounts}
         categories={categories}
         vendors={vendors}
@@ -117,6 +121,7 @@ type Editing =
   | { kind: 'new'; n: number }
   | { kind: 'edit'; txn: Transaction }
   | { kind: 'check'; date: string; balance: number; assertion?: BalanceAssertion }
+  | { kind: 'revalue'; date: string }
   | null
 
 function RegisterGrid({
@@ -125,6 +130,7 @@ function RegisterGrid({
   rows,
   select,
   hasBalance,
+  revaluable,
   accounts,
   categories,
   vendors,
@@ -136,6 +142,7 @@ function RegisterGrid({
   /** A transaction to select when it appears (from a search result). */
   select?: string
   hasBalance: boolean
+  revaluable: boolean
   accounts: Parameters<typeof TransactionEditor>[0]['accounts']
   categories: Parameters<typeof TransactionEditor>[0]['categories']
   vendors: Parameters<typeof TransactionEditor>[0]['vendors']
@@ -307,6 +314,16 @@ function RegisterGrid({
               Add balance check
             </Button>
           )}
+          {revaluable && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!editable}
+              onClick={() => setEditing({ kind: 'revalue', date: todayIso() })}
+            >
+              Revalue…
+            </Button>
+          )}
           <UndoButtons />
           <span className="text-muted-foreground text-xs">
             On the list: ↑ ↓ move · Enter edit · N or Insert new · Delete remove{hasBalance ? ' · B balance check' : ''}
@@ -350,6 +367,21 @@ function RegisterGrid({
                       acctId={acctId}
                       date={editing.date}
                       balance={editing.balance}
+                      onDone={() => {
+                        setEditing(null)
+                        focusGrid()
+                      }}
+                    />
+                  </td>
+                </tr>
+              )}
+              {editing?.kind === 'revalue' && (
+                <tr>
+                  <td colSpan={columns.length}>
+                    <RevaluationEditor
+                      acctId={acctId}
+                      date={editing.date}
+                      balanceAt={balanceAt}
                       onDone={() => {
                         setEditing(null)
                         focusGrid()

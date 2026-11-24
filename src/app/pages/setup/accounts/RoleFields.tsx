@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -193,6 +194,15 @@ function AttrField(props: {
       )
       break
     }
+    case 'paycheck':
+      return (
+        <p className="text-sm">
+          {spec.label}:{' '}
+          <Link to="/setup/paychecks" className="underline">
+            {value ? 'set up' : 'not set up yet'}, on the Paychecks page
+          </Link>
+        </p>
+      )
     case 'boolean':
       return (
         <div className="flex items-center gap-2">

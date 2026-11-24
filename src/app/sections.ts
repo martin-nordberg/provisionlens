@@ -92,6 +92,11 @@ export const sections: SectionDef[] = [
         description: 'Every account, filed in categories, by type.',
       },
       { label: 'Role map', to: '/setup/roles', description: 'What each account is, and what’s missing.' },
+      {
+        label: 'Paychecks',
+        to: '/setup/paychecks',
+        description: 'Paycheck templates, and entering a paycheck in one click.',
+      },
       { label: 'Vendors', to: '/setup/vendors', description: 'Who you pay and who pays you, with default accounts.' },
       { label: 'File settings', to: '/setup/file', description: 'Password, recovery key and backups.' },
     ],
