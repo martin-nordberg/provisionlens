@@ -44,6 +44,7 @@ export function createSchema(db: DbDriver): void {
             description     TEXT NOT NULL,
             default_acct_id TEXT REFERENCES accounts (id),
             is_active       INTEGER NOT NULL,
+            match_patterns  TEXT,
             is_deleted      INTEGER NOT NULL DEFAULT 0
         )
     `)

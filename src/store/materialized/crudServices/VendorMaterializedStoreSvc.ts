@@ -14,6 +14,7 @@ type VendorRow = {
   description: string
   default_acct_id: string | null
   is_active: number
+  match_patterns: string | null
 }
 
 function rowToVendor(row: VendorRow): Vendor {
@@ -24,6 +25,7 @@ function rowToVendor(row: VendorRow): Vendor {
     description: row.description as DescriptionStr,
     defaultAcctId: row.default_acct_id !== null ? (row.default_acct_id as AcctId) : undefined,
     isActive: row.is_active === 1,
+    ...(row.match_patterns ? { matchPatterns: JSON.parse(row.match_patterns) as string[] } : {}),
   } as Vendor
 }
 
@@ -38,9 +40,9 @@ export class VendorMaterializedStoreSvc implements IVendorSvc {
   async createVendor(vendorCreation: VendorCreationEvent): Promise<VendorCreationEvent | null> {
     // Creating a deleted id restores it (the undo of a delete); creating a live id is an error.
     const { changes } = this.db.run(
-      `INSERT INTO vendors (id, orig_id, name, description, default_acct_id, is_active)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, name = excluded.name, description = excluded.description, default_acct_id = excluded.default_acct_id, is_active = excluded.is_active, is_deleted = 0 WHERE vendors.is_deleted = 1`,
+      `INSERT INTO vendors (id, orig_id, name, description, default_acct_id, is_active, match_patterns)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, name = excluded.name, description = excluded.description, default_acct_id = excluded.default_acct_id, is_active = excluded.is_active, match_patterns = excluded.match_patterns, is_deleted = 0 WHERE vendors.is_deleted = 1`,
       [
         vendorCreation.id,
         vendorCreation.origId,
@@ -48,6 +50,7 @@ export class VendorMaterializedStoreSvc implements IVendorSvc {
         vendorCreation.description,
         vendorCreation.defaultAcctId ?? null,
         vendorCreation.isActive ? 1 : 0,
+        vendorCreation.matchPatterns?.length ? JSON.stringify(vendorCreation.matchPatterns) : null,
       ],
     )
     if (changes === 0) throw new Error(`createVendor: id ${vendorCreation.id} already exists`)
@@ -73,6 +76,10 @@ export class VendorMaterializedStoreSvc implements IVendorSvc {
     if (vendorPatch.isActive !== undefined) {
       sets.push('is_active = ?')
       params.push(vendorPatch.isActive ? 1 : 0)
+    }
+    if (vendorPatch.matchPatterns !== undefined) {
+      sets.push('match_patterns = ?')
+      params.push(vendorPatch.matchPatterns.length ? JSON.stringify(vendorPatch.matchPatterns) : null)
     }
     params.push(vendorPatch.id)
 

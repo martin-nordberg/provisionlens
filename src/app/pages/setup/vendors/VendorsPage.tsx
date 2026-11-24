@@ -205,8 +205,17 @@ function VendorDetail({
   const [defaultAcctId, setDefaultAcctId] = useState<string>(vendor.defaultAcctId ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [active, setActive] = useState(vendor.isActive)
+  const savedPatterns = (vendor.matchPatterns ?? []).join(', ')
+  const [patterns, setPatterns] = useState(savedPatterns)
+  const patternList = patterns
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
   const changed =
-    name.trim() !== vendor.name || description !== vendor.description || defaultAcctId !== (vendor.defaultAcctId ?? '')
+    name.trim() !== vendor.name ||
+    description !== vendor.description ||
+    defaultAcctId !== (vendor.defaultAcctId ?? '') ||
+    patternList.join(', ') !== savedPatterns
 
   const save = () =>
     runCommand('vendors', 'patchVendor', {
@@ -214,6 +223,7 @@ function VendorDetail({
       ...(name.trim() !== vendor.name ? { name: name.trim() } : {}),
       ...(description !== vendor.description ? { description } : {}),
       ...(defaultAcctId && defaultAcctId !== vendor.defaultAcctId ? { defaultAcctId } : {}),
+      ...(patternList.join(', ') !== savedPatterns ? { matchPatterns: patternList } : {}),
     })
   const remove = async () => {
     if (await runCommand('vendors', 'deleteVendor', { id: vendor.id })) onDeleted()
@@ -257,6 +267,18 @@ function VendorDetail({
           value={defaultAcctId}
           onChange={setDefaultAcctId}
           disabled={!editable}
+        />
+      </div>
+      <div className="grid gap-1">
+        <TipLabel htmlFor="vendor-patterns" tip={LEDGER_TIPS['vendor.matchPatterns']}>
+          Matches in bank files
+        </TipLabel>
+        <Input
+          id="vendor-patterns"
+          disabled={!editable}
+          placeholder="e.g. KROGER, KROGER FUEL"
+          value={patterns}
+          onChange={(e) => setPatterns(e.target.value)}
         />
       </div>
       <div className="flex items-center gap-2">

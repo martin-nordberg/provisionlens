@@ -83,7 +83,7 @@ export function findDuplicates(
 
 /** How one row is to be entered. */
 export type RowPlan =
-  | { kind: 'transfer'; counterAcctId: string; needsReview: boolean }
+  | { kind: 'transfer'; counterAcctId: string; needsReview: boolean; vndrId?: string | undefined }
   | { kind: 'paycheck'; wagesAcctId: string; paycheck: Paycheck }
   | { kind: 'skip' }
 
@@ -109,6 +109,7 @@ export function importTransaction(
   const into = row.amount > 0
   return {
     ...base,
+    ...(plan.vndrId ? { vndrId: plan.vndrId } : {}),
     needsReview: plan.needsReview,
     entries: [
       { acctId, debit: into ? cents : 0, credit: into ? 0 : cents },

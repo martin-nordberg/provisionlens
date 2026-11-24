@@ -5,7 +5,7 @@ import { openPage } from './nav.ts'
 import { createFile, store } from './plensHelpers.ts'
 import { untippedLabels } from './tipsCheck.ts'
 
-// FR-IMP-1, FR-IMP-2, FR-IMP-4, FR-IMP-5, FR-LED-10: a synthetic bank CSV into Checking, through a saved mapping.
+// FR-IMP-1, FR-IMP-2, FR-IMP-3, FR-IMP-4, FR-IMP-5, FR-LED-10: a synthetic bank CSV into Checking, through a saved mapping.
 
 const csv = (lines: string[]) => Buffer.from(['Date,Description,Amount', ...lines].join('\r\n'))
 const good = csv([
@@ -37,6 +37,14 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
   }
   await patch(ids.salary, { role: 'wages', roleAttrs: { owner: 'person1', employer: 'Acme', paycheck } })
 
+  // An import rule [FR-IMP-3]: "COFFEE SHOP" means the vendor Bean Counter, whose default account is Groceries.
+  await store(page, 'command', 'vendors', 'createVendor', {
+    id: 'vndrbeancounter0000000000000',
+    name: 'Bean Counter',
+    defaultAcctId: ids.groceries,
+    matchPatterns: ['COFFEE SHOP'],
+  })
+
   await openPage(page, 'Past', 'Import')
   await page.getByLabel('Account').selectOption({ label: 'Checking (Checking)' })
 
@@ -65,6 +73,10 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
   await expect(table.locator('tr[data-line="2"]')).toHaveAttribute('data-plan', 'skip')
   await expect(table.locator('tr[data-line="4"]')).toHaveAttribute('data-plan', 'paycheck')
   await expect(table.locator('tr[data-line="4"]')).toContainText('Paycheck from Acme')
+  await expect(table.locator('tr[data-line="3"]').getByTestId('categorized-by')).toHaveText('Bean Counter, by rule')
+  await expect(table.locator('tr[data-line="5"]').getByTestId('categorized-by')).toHaveText(
+    'Uncategorized · Needs review',
+  )
   await page.getByRole('button', { name: 'Import 3 transactions' }).click()
   await expect(page.getByText('Imported 3 transactions into Checking')).toBeVisible()
 
@@ -73,12 +85,12 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
     location.hash = `#/past/register/${acct}`
   }, ids.checking)
   await expect(page.getByRole('row').filter({ hasText: 'ACME PAYROLL' })).toContainText('Split')
-  await expect(page.getByRole('row').filter({ hasText: 'COFFEE SHOP' })).toContainText('4.50')
+  await expect(page.getByRole('row').filter({ hasText: 'Bean Counter' })).toContainText('4.50')
   await expect(page.getByRole('row').filter({ hasText: 'CORNER GROCER #12' })).toHaveCount(0)
 
   // Undo takes back the whole import at once.
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(page.getByRole('row').filter({ hasText: 'COFFEE SHOP' })).toHaveCount(0)
+  await expect(page.getByRole('row').filter({ hasText: 'Bean Counter' })).toHaveCount(0)
   await expect(page.getByRole('row').filter({ hasText: 'ACME PAYROLL' })).toHaveCount(0)
 
   // Next month, the saved mapping comes back for the account.

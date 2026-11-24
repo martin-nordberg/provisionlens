@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
-import { useAccounts, useEditable } from '@/app/ledger/ledgerData.ts'
+import { useAccounts, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import type { Account } from '@/ledger/accounts/Account.ts'
+import { type Categorized, categorize, vendorHistory } from '@/ledger/import/categorize.ts'
 import { applyMapping, type CsvMapping, csvMappingSchema, previewCsv } from '@/ledger/import/csv/mapping.ts'
 import {
   type ExistingLine,
@@ -30,7 +31,8 @@ import { PageHeader } from '../../PageHeader.tsx'
 // account, through a saved column mapping per institution. Every line is checked first; one bad line fails the
 // file, naming each bad line. Possible duplicates of transactions already in the account are shown and skipped
 // unless the user says otherwise. A deposit matching a paycheck template's net pay is offered as that paycheck.
-// The rest go to the chosen fallback accounts, flagged for review (categorization rules come in P3.7).
+// The rest are categorized by the vendors' import rules, their default accounts and past use [FR-IMP-3]; what's
+// guessed or unknown is flagged for review, and unknown ones go to the chosen fallback accounts.
 
 export function ImportPage() {
   const file = usePlensFile((s) => s.file)
@@ -100,14 +102,27 @@ function Importer() {
       }),
     [txns, acctId],
   )
+  const vendors = useVendors()
+  const allTxns = useStoreQuery(
+    getStoreClient(),
+    'transactions',
+    'findTransactionsForPeriod',
+    '2000-01-01' as never,
+    '2099-12-31' as never,
+  ).data as Transaction[] | undefined
+  const history = useMemo(() => vendorHistory(allTxns ?? [], acctId), [allTxns, acctId])
   const rows = result?.ok ? result.rows : []
+  const categories = useMemo(
+    () => new Map(rows.map((r) => [r.line, categorize(r.description, { vendors, history, importAcctId: acctId })])),
+    [rows, vendors, history, acctId],
+  )
   const duplicates = useMemo(() => findDuplicates(rows, existing), [rows, existing])
   const paychecks = accounts
     .filter((a) => a.role === 'wages' && a.roleAttrs.paycheck)
     .map((a) => ({ wages: a, paycheck: a.roleAttrs.paycheck as Paycheck }))
     .filter((p) => p.paycheck.deposit === acctId)
 
-  const planFor = (row: ImportRow): RowPlan & { duplicate?: ExistingLine; offer?: string } => {
+  const planFor = (row: ImportRow): RowPlan & { duplicate?: ExistingLine; offer?: string; why?: Categorized } => {
     const o = overrides[row.line] ?? {}
     const duplicate = duplicates.get(row.line)
     if (duplicate && !o.include) return { kind: 'skip', duplicate }
@@ -121,11 +136,14 @@ function Importer() {
         ...(duplicate ? { duplicate } : {}),
       }
     }
-    const counter = o.counter ?? (row.amount < 0 ? moneyOut : moneyIn)
+    const why = categories.get(row.line)
+    const counter = o.counter ?? why?.acctId ?? (row.amount < 0 ? moneyOut : moneyIn)
     return {
       kind: 'transfer',
       counterAcctId: counter,
-      needsReview: o.counter === undefined,
+      needsReview: o.counter === undefined && (why?.needsReview ?? true),
+      vndrId: why?.vndrId,
+      ...(why ? { why } : {}),
       ...(match ? { offer: (match.wages.roleAttrs.employer as string | undefined) ?? match.wages.name } : {}),
       ...(duplicate ? { duplicate } : {}),
     }
@@ -586,8 +604,11 @@ function Importer() {
                         Matches the net pay from {plan.offer}: enter as that paycheck
                       </div>
                     )}
-                    {plan.kind === 'transfer' && plan.needsReview && (
-                      <span className="text-muted-foreground">Needs review</span>
+                    {plan.kind === 'transfer' && overrides[row.line]?.counter === undefined && plan.why && (
+                      <span className="text-muted-foreground" data-testid="categorized-by">
+                        {categoryNote(plan.why, vendors)}
+                        {plan.needsReview ? ' · Needs review' : ''}
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -599,4 +620,18 @@ function Importer() {
       {result?.ok && !acctId && <p className="text-muted-foreground text-sm">Choose the account the file is from.</p>}
     </div>
   )
+}
+
+function categoryNote(why: Categorized, vendors: { id: string; name: string }[]): string {
+  const vendor = vendors.find((v) => v.id === why.vndrId)?.name
+  switch (why.source) {
+    case 'rule':
+      return `${vendor}, by rule`
+    case 'vendor':
+      return `${vendor}, its default account`
+    case 'history':
+      return `${vendor}, the account used before`
+    case 'none':
+      return 'Uncategorized'
+  }
 }

@@ -68,6 +68,7 @@ describe('createSchema', () => {
       'description',
       'default_acct_id',
       'is_active',
+      'match_patterns',
       'is_deleted',
     ])
   })

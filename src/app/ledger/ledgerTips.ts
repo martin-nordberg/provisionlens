@@ -25,6 +25,8 @@ export const LEDGER_TIPS = {
   'vendor.description': 'An optional note about the vendor, such as what you usually buy there.',
   'vendor.defaultAccount':
     'The account a new transaction with this vendor is filed to, such as Groceries for a grocery store. You can change it on each transaction.',
+  'vendor.matchPatterns':
+    'Import rules: text in a bank file’s description that means this vendor, separated by commas. Imports then use its default account.',
   'vendor.active': 'Inactive vendors are hidden from suggestions when you enter transactions, but their history stays.',
   'txn.postDate':
     'The date the transaction happened, as on the receipt or statement. Shortcuts: t today, + and − a day, PageUp and PageDown a month.',

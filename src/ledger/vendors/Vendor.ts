@@ -25,6 +25,12 @@ export const vendorAttributesSchema = z.strictObject({
 
   /** Whether the vendor is active. */
   isActive: z.boolean(),
+
+  /**
+   * Import rules [FR-IMP-3]: text that, found in a bank file's payee or description, means this vendor (and its
+   * default account). Matched ignoring case.
+   */
+  matchPatterns: z.array(z.string().trim().min(2).max(60)).max(20).optional(),
 })
 
 /** Schema for a vendor. */
@@ -66,6 +72,7 @@ export const vendorPatchEventSchema = vendorAttributesSchema
     description: true,
     defaultAcctId: true,
     isActive: true,
+    matchPatterns: true,
   })
   .readonly()
 
