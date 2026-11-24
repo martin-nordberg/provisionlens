@@ -769,7 +769,7 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 ---
 
-## Implementation status (2026-11-23)
+## Implementation status (2026-11-24)
 
 - **P0 done** (P0.1–P0.4). Gate: continue as planned; see `docs/benchmarks.md`. Confirmed on the real household file:
   it decrypts, replays and matches Checquery's balances, and opens in about 0.4 s.
@@ -815,3 +815,35 @@ Goal: the first release to family and friends [FR-PRD-8].
     view changes the register's labels; split lines stay signed allocations.
   - P2.9: the converter writes a new file with its own id, ProvisionLens's key scheme and a new recovery key. It
     copies every action with its original timestamp and leaves the original untouched.
+- **P3 done** (P3.1–P3.9), except the exit steps that need you: give every account in the household's file a role
+  (Setup › Role map suggests them from names and categories; the converted accounts start with their type's
+  generic role), fill in the facts it asks for, and import this month's statements (Past › Import). Help pages for
+  the new pages (Role map, Paychecks, Import) come with the help system in P10, like P2's; every input has a
+  tooltip. Where the build differs from the plan:
+  - P3.1: each account type's generic role is its default. For income that's a new "Other income" role, because the
+    catalog's "other taxable" and "other non-taxable" income roles carry a tax meaning. Attribute specs drive the
+    attribute schema, the account editor and the role map. Rates are stored as fractions, amounts as cents. Owners
+    are Person 1, Person 2 or joint; child-owned roles (529, custodial, child's Roth IRA) name the child in text
+    until dependents exist (P6). Validation assumes two adults and SC's income tax until the household document
+    (P6) says otherwise.
+  - P3.2: migration 0005 rewrites every account's creation with its type's generic role (Net Worth's fixed role),
+    and the store session writes roles explicitly from then on. Links to accounts that don't exist are refused;
+    links that a role change makes incompatible are kept and reported in the role map. An account that another
+    account links to, including from a paycheck template, can't be deleted.
+  - P3.3: a missing required role is fixed by giving it to an existing account of the right type; new accounts are
+    added in Accounts and categories.
+  - P3.4: the charts aren't offered in the app yet; onboarding (P10) will choose one for a new file.
+  - P3.5: a paycheck template is a role attribute of its wages account (FR-ROLE-5), not an entity of its own, so it
+    is saved, undone and exported with the account. Setup › Paychecks edits templates and enters paychecks.
+    Revaluations are "Revalue…" on the registers of asset roles that grow (investments and property).
+  - P3.6: saved CSV mappings are kept in this browser's settings until the planning document (P6) gives them a
+    place in the file. The store gained a batch command: a sequence of creates that is written whole or not at all
+    (the change log and the materialized store roll back together), and undone as one step. Rows that can't be
+    categorized go to fallback accounts the user picks, flagged for review.
+  - P3.7: import rules live on vendors ("Matches in bank files"): a rule maps text to a vendor and so to its
+    default account. Vendors' `matchPatterns` and transactions' `importId` (P3.8) are optional fields that older
+    builds ignore on replay, so they don't change the file's schema version.
+  - P3.8: OFX and QFX files are recognized by content and need no mapping; the FITID is kept as the transaction's
+    `importId`.
+  - P3.9: export and import are on Accounts and categories. Categories with the same name in the same place are
+    reused; accounts and vendors whose names are taken are errors.
