@@ -4,6 +4,7 @@ import { up as up0001 } from '@/store/actionLog/migrations/0001_meta.ts'
 import { up as up0002 } from '@/store/actionLog/migrations/0002_actions.ts'
 import { up as up0003 } from '@/store/actionLog/migrations/0003_drop_vendor_category_actions.ts'
 import { up as up0004 } from '@/store/actionLog/migrations/0004_cents.ts'
+import { up as up0005 } from '@/store/actionLog/migrations/0005_roles.ts'
 import type { DbDriver } from '@/store/driver/DbDriver.ts'
 
 // The change log's migrations [FR-STO-7]: Checquery's schema migrations (1–3) and ProvisionLens's own. A schema
@@ -23,6 +24,7 @@ const migrations: Migration[] = [
   { version: 2, kind: 'schema', up: up0002 },
   { version: 3, kind: 'schema', up: up0003 },
   { version: 4, kind: 'payload', up: up0004 },
+  { version: 5, kind: 'payload', up: up0005 },
 ]
 
 /** The highest schema_version this build can migrate to. A file with a higher version is from a newer build. */

@@ -9,6 +9,7 @@ import { descriptionSchema } from '@/ledger/core/Description.ts'
 import { hlcSchema } from '@/ledger/core/HybridLogicalClock.ts'
 import { nameSchema } from '@/ledger/core/Name.ts'
 import { origIdSchema } from '@/ledger/origins/OrigId.ts'
+import { roleIdSchema } from '@/ledger/roles/catalog.ts'
 
 /**
  * Checks that Net Worth is the one and only EQUITY account, pinned directly under the Equity root category
@@ -65,6 +66,15 @@ const accountAttributesSchema = z.strictObject({
    * prominent and more easily opened in the ser interface.
    */
   isPrimary: z.boolean(),
+
+  /**
+   * What the account is, from the role catalog [FR-ROLE-1]. Budgets, taxes and plans read this, never the name.
+   * Whether it fits the account's type is a ledger rule (ledgerRules.ts).
+   */
+  role: roleIdSchema,
+
+  /** The role's facts (owner, loan terms, links), checked against the role by ledger rules [FR-ROLE-5]. */
+  roleAttrs: z.record(z.string(), z.unknown()),
 })
 
 /** Schema for an account. */
@@ -80,6 +90,10 @@ export const accountCreationEventSchema = accountAttributesSchema
   .extend({
     description: accountAttributesSchema.shape.description.default(descriptionSchema.parse('')),
     isPrimary: accountAttributesSchema.shape.isPrimary.default(false),
+    // The store session always fills in the role: the category's default [FR-ROLE-6], or the type's generic role
+    // [FR-ROLE-1]. The materialized store falls back to the generic role too.
+    role: roleIdSchema.optional(),
+    roleAttrs: accountAttributesSchema.shape.roleAttrs.default({}),
     hlc: hlcSchema.optional(),
   })
   .refine(equityAccountIsNetWorth, equityAccountIsNetWorthMessage)
@@ -116,6 +130,8 @@ export const accountPatchEventSchema = accountAttributesSchema
     name: true,
     description: true,
     isPrimary: true,
+    role: true,
+    roleAttrs: true,
   })
   .readonly()
 

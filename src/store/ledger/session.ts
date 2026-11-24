@@ -15,6 +15,8 @@ import {
   balanceAssertionPatchEventSchema,
 } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
 import type { OrigId } from '@/ledger/origins/OrigId.ts'
+import { attrsForRole } from '@/ledger/roles/attributes.ts'
+import { genericRole, type RoleId } from '@/ledger/roles/catalog.ts'
 import type { SvcBundle } from '@/ledger/services/SvcBundle.ts'
 import {
   transactionCreationEventSchema,
@@ -135,7 +137,8 @@ export class LedgerSession {
       if (this.origId === null) throw new ReadOnlyError('This file is open for editing in another tab or window.')
       const schema = (commandSchemas as Record<string, z.ZodType>)[`${entity}.${method}`]
       if (!schema) throw new InvalidRequestError(`Unknown command: ${entity}.${method}`)
-      const parsed = schema.safeParse({ ...(input as object), origId: this.origId })
+      const prepared = await this.withRoleDefaults(`${entity}.${method}`, input as Record<string, unknown>)
+      const parsed = schema.safeParse({ ...prepared, origId: this.origId })
       if (!parsed.success) {
         throw new InvalidRequestError(`${entity}.${method}: ${parsed.error.issues.map((i) => i.message).join('; ')}`)
       }
@@ -153,5 +156,30 @@ export class LedgerSession {
     const result = this.writes.then(run, run)
     this.writes = result.catch(() => undefined)
     return result
+  }
+
+  /**
+   * Makes roles explicit in the change log: a new account takes its category's default role (the nearest one up
+   * the tree) or its type's generic role [FR-ROLE-1, FR-ROLE-6]; a role change without attributes keeps only the
+   * attributes the new role defines [FR-ROLE-9].
+   */
+  private async withRoleDefaults(command: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (typeof input !== 'object' || input === null) return input
+    if (command === 'accounts.createAccount' && input.role === undefined) {
+      const categories = await this.store.svcs.accountCategories.findAccountCategoriesAll()
+      let role: RoleId | undefined
+      for (let p = input.parentCtgId as string | undefined; p !== undefined && role === undefined; ) {
+        const category = categories.find((c) => c.id === p)
+        role = category?.defaultRole
+        p = category?.parentCtgId
+      }
+      const generic = genericRole[input.acctType as keyof typeof genericRole] as RoleId | undefined
+      return { ...input, role: role ?? generic }
+    }
+    if (command === 'accounts.patchAccount' && typeof input.role === 'string' && input.roleAttrs === undefined) {
+      const current = await this.store.svcs.accounts.findAccountById(input.id as never)
+      return { ...input, roleAttrs: attrsForRole(input.role as RoleId, current?.roleAttrs ?? {}) }
+    }
+    return input
   }
 }

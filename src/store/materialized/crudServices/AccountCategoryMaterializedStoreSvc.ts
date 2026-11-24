@@ -9,6 +9,7 @@ import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 import type { DescriptionStr } from '@/ledger/core/Description.ts'
 import type { NameStr } from '@/ledger/core/Name.ts'
 import type { OrigId } from '@/ledger/origins/OrigId.ts'
+import type { RoleId } from '@/ledger/roles/catalog.ts'
 import type { IAccountCategorySvc } from '@/ledger/services/accountCategories/IAccountCategorySvc.ts'
 import type { DbDriver, SqlValue } from '@/store/driver/DbDriver.ts'
 
@@ -19,6 +20,7 @@ type AccountCategoryRow = {
   acct_type: string
   name: string
   description: string
+  default_role: string | null
 }
 
 function rowToAccountCategory(row: AccountCategoryRow): AccountCategory {
@@ -29,6 +31,7 @@ function rowToAccountCategory(row: AccountCategoryRow): AccountCategory {
     acctType: row.acct_type as AcctTypeStr,
     name: row.name as NameStr,
     description: row.description as DescriptionStr,
+    ...(row.default_role !== null ? { defaultRole: row.default_role as RoleId } : {}),
   } as AccountCategory
 }
 
@@ -45,9 +48,9 @@ export class AccountCategoryMaterializedStoreSvc implements IAccountCategorySvc 
   async createAccountCategory(category: AccountCategoryCreationEvent): Promise<AccountCategoryCreationEvent | null> {
     // Creating a deleted id restores it (the undo of a delete); creating a live id is an error.
     const { changes } = this.db.run(
-      `INSERT INTO account_categories (id, orig_id, parent_ctg_id, acct_type, name, description)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, parent_ctg_id = excluded.parent_ctg_id, acct_type = excluded.acct_type, name = excluded.name, description = excluded.description, is_deleted = 0 WHERE account_categories.is_deleted = 1`,
+      `INSERT INTO account_categories (id, orig_id, parent_ctg_id, acct_type, name, description, default_role)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, parent_ctg_id = excluded.parent_ctg_id, acct_type = excluded.acct_type, name = excluded.name, description = excluded.description, default_role = excluded.default_role, is_deleted = 0 WHERE account_categories.is_deleted = 1`,
       [
         category.id,
         category.origId,
@@ -55,6 +58,7 @@ export class AccountCategoryMaterializedStoreSvc implements IAccountCategorySvc 
         category.acctType,
         category.name,
         category.description,
+        category.defaultRole ?? null,
       ],
     )
     if (changes === 0) throw new Error(`createAccountCategory: id ${category.id} already exists`)
@@ -76,6 +80,10 @@ export class AccountCategoryMaterializedStoreSvc implements IAccountCategorySvc 
     if (categoryPatch.description !== undefined) {
       sets.push('description = ?')
       params.push(categoryPatch.description)
+    }
+    if (categoryPatch.defaultRole !== undefined) {
+      sets.push('default_role = ?')
+      params.push(categoryPatch.defaultRole)
     }
     params.push(categoryPatch.id)
 

@@ -78,6 +78,7 @@ async function bootstrapNetWorthAccount(store: LedgerStore, origId: OrigId): Pro
       acctType: 'EQUITY',
       name: netWorthAccountName,
       isPrimary: false,
+      role: 'net-worth',
     }),
   )
 }

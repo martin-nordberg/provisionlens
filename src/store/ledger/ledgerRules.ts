@@ -1,5 +1,7 @@
 import { acctCtgRootId, isRootAcctCtgId } from '@/ledger/accountCategories/AcctCtgRoot.ts'
 import { acctIdNetWorth } from '@/ledger/accounts/NetWorthAccount.ts'
+import { attrProblems } from '@/ledger/roles/attributes.ts'
+import { isRoleId, type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 import type { LedgerStore } from '@/store/ledger/LedgerStore.ts'
 
 // The ledger's structural rules [FR-LED-1], checked by the store session before each command, so every client gets
@@ -11,6 +13,9 @@ import type { LedgerStore } from '@/store/ledger/LedgerStore.ts'
 //   transactions) can't be deleted;
 // - references (a vendor's default account, a transaction's accounts and vendor) point at live records;
 // - Net Worth can't be changed or deleted;
+// - an account's role fits its type, and its role attributes fit the role (Net Worth's role is its alone); links
+//   point at live accounts, and an account another account links to can't be deleted [FR-ROLE-1, FR-ROLE-5];
+// - a category's default role fits its type [FR-ROLE-6];
 // - balance checks are for asset and liability accounts, at most one per account and date.
 
 /** A command that breaks a ledger rule. The message is shown to the user. */
@@ -51,6 +56,36 @@ function checkSiblingName(s: Snapshot, parentCtgId: string, name: string, selfId
   if (taken) throw new LedgerRuleError(`There is already an account or category named “${name}” here.`)
 }
 
+/** Checks an account's role and role attributes (incompatible links are reported by validateRoles, not refused). */
+function checkRole(s: Snapshot, id: string, acctType: string, role: unknown, attrs: Record<string, unknown>): void {
+  if (!isRoleId(role)) throw new LedgerRuleError('That role doesn’t exist.')
+  const def = roleCatalog[role]
+  if (def.acctType !== acctType) {
+    throw new LedgerRuleError(`${def.label} is a role for ${def.acctType.toLowerCase()} accounts.`)
+  }
+  if (def.fixed && id !== acctIdNetWorth)
+    throw new LedgerRuleError(`Only the Net Worth account has the ${def.label} role.`)
+  const problems = attrProblems(role, attrs)
+  if (problems.length > 0) throw new LedgerRuleError(problems.map((p) => p.message).join(' '))
+  for (const spec of def.attrs) {
+    const target = attrs[spec.key]
+    if (spec.kind !== 'link' || target === undefined) continue
+    if (target === id) throw new LedgerRuleError(`An account can’t be its own ${spec.label.toLowerCase()}.`)
+    if (!s.accounts.some((a) => a.id === target))
+      throw new LedgerRuleError(`That ${spec.label.toLowerCase()} account no longer exists.`)
+  }
+}
+
+function checkDefaultRole(role: unknown, acctType: string): void {
+  if (role === undefined || role === null) return
+  if (!isRoleId(role) || roleCatalog[role as RoleId].fixed) throw new LedgerRuleError('That role can’t be a default.')
+  if (roleCatalog[role].acctType !== acctType) {
+    throw new LedgerRuleError(
+      `${roleCatalog[role].label} is a role for ${roleCatalog[role].acctType.toLowerCase()} accounts.`,
+    )
+  }
+}
+
 export async function checkLedgerRules(store: LedgerStore, command: string, event: Event): Promise<void> {
   const id = event.id as string
   switch (command) {
@@ -58,6 +93,7 @@ export async function checkLedgerRules(store: LedgerStore, command: string, even
       const s = await snapshot(store)
       checkParent(s, event.parentCtgId as string, event.acctType as string)
       checkSiblingName(s, event.parentCtgId as string, event.name as string, id)
+      checkDefaultRole(event.defaultRole, event.acctType as string)
       return
     }
     case 'accountCategories.patchAccountCategory': {
@@ -74,6 +110,7 @@ export async function checkLedgerRules(store: LedgerStore, command: string, even
         }
       }
       checkSiblingName(s, parentCtgId, (event.name as string | undefined) ?? current.name, id)
+      checkDefaultRole(event.defaultRole, current.acctType)
       return
     }
     case 'accountCategories.deleteAccountCategory':
@@ -85,6 +122,7 @@ export async function checkLedgerRules(store: LedgerStore, command: string, even
       const s = await snapshot(store)
       checkParent(s, event.parentCtgId as string, event.acctType as string)
       checkSiblingName(s, event.parentCtgId as string, event.name as string, id)
+      checkRole(s, id, event.acctType as string, event.role, (event.roleAttrs as Record<string, unknown>) ?? {})
       return
     }
     case 'accounts.patchAccount': {
@@ -95,13 +133,17 @@ export async function checkLedgerRules(store: LedgerStore, command: string, even
       const parentCtgId = (event.parentCtgId as string | undefined) ?? current.parentCtgId
       if (event.parentCtgId !== undefined) checkParent(s, parentCtgId, current.acctType)
       checkSiblingName(s, parentCtgId, (event.name as string | undefined) ?? current.name, id)
+      if (event.role !== undefined || event.roleAttrs !== undefined) {
+        const role = event.role ?? current.role
+        checkRole(s, id, current.acctType, role, (event.roleAttrs as Record<string, unknown>) ?? current.roleAttrs)
+      }
       return
     }
     case 'accounts.deleteAccount':
       if (id === acctIdNetWorth) throw new LedgerRuleError('Net Worth can’t be deleted.')
       if (await store.svcs.accounts.isAccountInUse(id as never)) {
         throw new LedgerRuleError(
-          'This account has transactions or is a vendor’s default account, so it can’t be deleted.',
+          'This account has transactions, is a vendor’s default account, or is linked from another account, so it can’t be deleted.',
         )
       }
       return

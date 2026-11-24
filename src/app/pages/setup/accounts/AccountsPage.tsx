@@ -21,12 +21,28 @@ import {
 import type { Account } from '@/ledger/accounts/Account.ts'
 import { genAcctId } from '@/ledger/accounts/AcctId.ts'
 import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
+import { attrsForRole } from '@/ledger/roles/attributes.ts'
+import { type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
+import { type RoleChangeImpact, roleChangeImpact } from '@/ledger/roles/impact.ts'
+import type { RoleAccount } from '@/ledger/roles/validate.ts'
 import { cn } from '@/lib/utils'
 import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
+import { AttrFields, impactNeedsConfirm, RoleImpactNotice, RolePicker } from './RoleFields.tsx'
 
 // Setup › Accounts and categories [FR-LED-1, FR-LED-3, D: OQ-UI-12]: a tree per account type, with inline add, and
-// a side panel to rename, describe, move, mark primary or delete the selected item (List or tree template).
+// a side panel to rename, describe, move, mark primary or delete the selected item (List or tree template). The
+// panel also sets an account's role and role attributes, and a category's default role [FR-ROLE-5, FR-ROLE-6].
+
+/** An account as role validation and impact see it. */
+export function roleAccount(a: Account): RoleAccount {
+  return { id: a.id, name: a.name, acctType: a.acctType, role: a.role, attrs: a.roleAttrs }
+}
+
+/** A role's label without its parenthetical, for tight spaces. */
+export function shortRoleLabel(role: RoleId): string {
+  return roleCatalog[role].label.replace(/ \(.*\)$/, '')
+}
 
 export const editableTypes = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE'] as const
 export type EditableType = (typeof editableTypes)[number]
@@ -170,6 +186,11 @@ function TreeRow(props: {
           >
             {a.name}
           </button>
+          {!roleCatalog[a.role].generic && (
+            <span className="truncate text-muted-foreground text-xs" data-testid="role-label">
+              {shortRoleLabel(a.role)}
+            </span>
+          )}
           {a.isPrimary && <Star className="size-3.5 fill-current text-warning" aria-label="Primary" />}
           <Link
             to="/past/register/$acctId"
@@ -324,6 +345,10 @@ function DetailPanel({
   const [confirmDelete, setConfirmDelete] = useState(false)
   // Shown at once, then confirmed by the store (or rolled back if refused).
   const [primary, setPrimary] = useState(account?.isPrimary ?? false)
+  const savedRole: RoleId | '' = account?.role ?? category?.defaultRole ?? ''
+  const [role, setRole] = useState<RoleId | ''>(savedRole)
+  const [attrs, setAttrs] = useState<Record<string, unknown>>({ ...(account?.roleAttrs ?? {}) })
+  const [impact, setImpact] = useState<RoleChangeImpact | null>(null)
   if (!item) return <p className="text-muted-foreground text-sm">That item no longer exists.</p>
 
   const kind = selection.kind
@@ -332,17 +357,37 @@ function DetailPanel({
     type,
     category ? categoryAndDescendants(categories, category.id) : new Set(),
   )
-  const changed = name.trim() !== item.name || description !== item.description || parent !== item.parentCtgId
+  const roleChanged = role !== savedRole
+  const attrsChanged = account !== undefined && JSON.stringify(attrs) !== JSON.stringify(account.roleAttrs)
+  const changed =
+    name.trim() !== item.name ||
+    description !== item.description ||
+    parent !== item.parentCtgId ||
+    roleChanged ||
+    attrsChanged
 
-  const save = async () => {
+  const save = async (confirmed = false) => {
+    if (account && roleChanged && role && !confirmed) {
+      const found = roleChangeImpact(roleAccount(account), role, accounts.map(roleAccount))
+      if (impactNeedsConfirm(found)) return setImpact(found)
+    }
+    setImpact(null)
     const patch = {
       id: item.id,
       ...(name.trim() !== item.name ? { name: name.trim() } : {}),
       ...(description !== item.description ? { description } : {}),
       ...(parent !== item.parentCtgId ? { parentCtgId: parent } : {}),
     }
-    if (kind === 'account') await runCommand('accounts', 'patchAccount', patch)
-    else await runCommand('accountCategories', 'patchAccountCategory', patch)
+    if (account) {
+      // Role and attributes always travel together, so undo restores both [FR-LED-11].
+      const rolePatch = roleChanged || attrsChanged ? { role: role || account.role, roleAttrs: attrs } : {}
+      await runCommand('accounts', 'patchAccount', { ...patch, ...rolePatch })
+    } else {
+      await runCommand('accountCategories', 'patchAccountCategory', {
+        ...patch,
+        ...(roleChanged ? { defaultRole: role || null } : {}),
+      })
+    }
   }
   const remove = async () => {
     const ok =
@@ -400,6 +445,46 @@ function DetailPanel({
             ))}
         </select>
       </div>
+      <div className="grid gap-1">
+        <TipLabel htmlFor="detail-role" tip={LEDGER_TIPS[kind === 'account' ? 'account.role' : 'category.defaultRole']}>
+          {kind === 'account' ? 'Role' : 'Default role'}
+        </TipLabel>
+        <RolePicker
+          id="detail-role"
+          acctType={type}
+          value={role}
+          disabled={!editable}
+          {...(kind === 'category' ? { noneLabel: 'None' } : {})}
+          onChange={(r) => {
+            setImpact(null)
+            setRole(r)
+            if (account && r) setAttrs(attrsForRole(r, { ...account.roleAttrs, ...attrs }))
+          }}
+        />
+      </div>
+      {account && role && (
+        <AttrFields
+          role={role}
+          attrs={attrs}
+          onChange={setAttrs}
+          accounts={accounts}
+          selfId={account.id}
+          disabled={!editable}
+        />
+      )}
+      {impact && role && (
+        <>
+          <RoleImpactNotice impact={impact} to={role} />
+          <div className="flex gap-2">
+            <Button type="button" size="sm" onClick={() => void save(true)}>
+              Change role
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setImpact(null)}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      )}
       {account && (
         <div className="flex items-center gap-2">
           <Checkbox

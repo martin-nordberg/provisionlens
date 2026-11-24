@@ -14,6 +14,7 @@ export function createSchema(db: DbDriver): void {
             acct_type     TEXT NOT NULL,
             name          TEXT NOT NULL,
             description   TEXT NOT NULL,
+            default_role  TEXT,
             is_deleted    INTEGER NOT NULL DEFAULT 0
         )
     `)
@@ -28,6 +29,8 @@ export function createSchema(db: DbDriver): void {
             name          TEXT NOT NULL,
             description   TEXT NOT NULL,
             is_primary    INTEGER NOT NULL,
+            role          TEXT NOT NULL,
+            role_attrs    TEXT NOT NULL,
             is_deleted    INTEGER NOT NULL DEFAULT 0
         )
     `)

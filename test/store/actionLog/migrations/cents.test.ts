@@ -90,7 +90,7 @@ describe('migrating a Checquery-written log', () => {
   test('every amount equals the original to the cent, and nothing else changes', async () => {
     const { db, codec, nodeId } = await openFixture()
     const log = await ActionLog.open(db, codec, nodeId)
-    expect(readSchemaVersion(db)).toBe(4)
+    expect(readSchemaVersion(db)).toBe(5)
 
     const actions = await collect(log.readActions())
     let checked = 0
@@ -115,6 +115,9 @@ describe('migrating a Checquery-written log', () => {
             ? (p.entries as Record<string, unknown>[]).map(({ debit: _d, credit: _c, ...rest }) => rest)
             : undefined,
           balance: undefined,
+          // Added by 0005 (roles.test.ts).
+          role: undefined,
+          roleAttrs: undefined,
         })
       expect(strip(migrated)).toBe(strip(original))
     }
@@ -125,11 +128,13 @@ describe('migrating a Checquery-written log', () => {
     const { db, codec, nodeId } = await openFixture()
     const before = new Map(db.all<{ id: string; iv: string }>('SELECT id, iv FROM actions').map((r) => [r.id, r.iv]))
     await ActionLog.open(db, codec, nodeId)
-    const rows = db.all<{ id: string; iv: string }>('SELECT id, iv FROM actions')
+    const rows = db.all<{ id: string; iv: string; action_type: string }>('SELECT id, iv, action_type FROM actions')
     for (const row of rows) {
       const original = JSON.parse(reference.plaintexts[row.id] ?? 'null') as Record<string, unknown>
-      if (amounts(original).length > 0) expect(row.iv).not.toBe(before.get(row.id))
-      else expect(row.iv).toBe(before.get(row.id) ?? '')
+      // Amounts change in 0004, accounts gain a role in 0005.
+      if (amounts(original).length > 0 || row.action_type === 'create-account') {
+        expect(row.iv).not.toBe(before.get(row.id))
+      } else expect(row.iv).toBe(before.get(row.id) ?? '')
     }
   })
 

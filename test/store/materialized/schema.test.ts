@@ -36,6 +36,7 @@ describe('createSchema', () => {
       'acct_type',
       'name',
       'description',
+      'default_role',
       'is_deleted',
     ])
   })
@@ -51,6 +52,8 @@ describe('createSchema', () => {
       'name',
       'description',
       'is_primary',
+      'role',
+      'role_attrs',
       'is_deleted',
     ])
   })
@@ -137,11 +140,11 @@ describe('createSchema', () => {
     const db = openBunDriver()
     createSchema(db)
     db.run(
-      `INSERT INTO accounts (id, orig_id, parent_ctg_id, acct_type, name, description, is_primary) VALUES ('a', 'o', 'c', 'ASSET', 'n', '', 0)`,
+      `INSERT INTO accounts (id, orig_id, parent_ctg_id, acct_type, name, description, is_primary, role, role_attrs) VALUES ('a', 'o', 'c', 'ASSET', 'n', '', 0, 'other-asset', '{}')`,
     )
     expect(() =>
       db.run(
-        `INSERT INTO accounts (id, orig_id, parent_ctg_id, acct_type, name, description, is_primary) VALUES ('a', 'o', 'c', 'ASSET', 'n', '', 0)`,
+        `INSERT INTO accounts (id, orig_id, parent_ctg_id, acct_type, name, description, is_primary, role, role_attrs) VALUES ('a', 'o', 'c', 'ASSET', 'n', '', 0, 'other-asset', '{}')`,
       ),
     ).toThrow()
   })

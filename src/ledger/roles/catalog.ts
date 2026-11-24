@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 
 // The role catalog [FR-ROLE-1, FR-ROLE-2, FR-ROLE-4, FR-LED-7; D: OQ-ROLE-1, OQ-ROLE-9]. A role tells the app what
@@ -221,6 +222,9 @@ export const roleIds = [
 ] as const
 
 export type RoleId = (typeof roleIds)[number]
+
+/** Schema for a role id, as stored on accounts and categories. */
+export const roleIdSchema = z.enum(roleIds)
 
 // ---- attribute building blocks ----
 

@@ -24,6 +24,8 @@ describe('Sample Accounts', () => {
       acctType: 'ASSET',
       description: 'an example of an account',
       isPrimary: true,
+      role: 'checking',
+      roleAttrs: { owner: 'joint' },
     })
 
     expect(acct.id).toBe(id)
@@ -65,7 +67,7 @@ describe('Sample Accounts', () => {
     const accountJson = JSON.stringify(acct)
 
     expect(accountJson).toBe(
-      `{"id":"${id}","origId":"${origId}","parentCtgId":"${parentCtgId}","acctType":"LIABILITY","name":"example","description":"an example of an account","isPrimary":false}`,
+      `{"id":"${id}","origId":"${origId}","parentCtgId":"${parentCtgId}","acctType":"LIABILITY","name":"example","description":"an example of an account","isPrimary":false,"roleAttrs":{}}`,
     )
   })
 
@@ -162,7 +164,7 @@ describe('Sample Accounts', () => {
         },
       },
       readOnly: true,
-      required: ['id', 'origId', 'parentCtgId', 'acctType', 'name', 'description', 'isPrimary'],
+      required: ['id', 'origId', 'parentCtgId', 'acctType', 'name', 'description', 'isPrimary', 'roleAttrs'],
       type: 'object',
     })
   })
@@ -177,6 +179,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'example',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -189,6 +193,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'example',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -201,6 +207,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'example',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -216,6 +224,8 @@ describe('Invalid Accounts', () => {
           acctType: 'ASSET',
           description: '',
           isPrimary: false,
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -230,6 +240,8 @@ describe('Invalid Accounts', () => {
           acctType: 'ASSET',
           description: '',
           isPrimary: false,
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -245,6 +257,8 @@ describe('Invalid Accounts', () => {
           acctType: 'ASSET',
           description: '',
           isPrimary: false,
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -259,6 +273,8 @@ describe('Invalid Accounts', () => {
           acctType: 'ASSET',
           description: '',
           isPrimary: false,
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -273,6 +289,8 @@ describe('Invalid Accounts', () => {
           acctType: 'ASSET',
           description: '',
           isPrimary: false,
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -314,6 +332,8 @@ describe('Invalid Accounts', () => {
           origId: genOrigId(),
           parentCtgId: genAcctCtgId(),
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -326,6 +346,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: '',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -338,6 +360,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: '   ',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -350,6 +374,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'x'.repeat(201),
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -362,6 +388,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'Line one\nLine two',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -374,6 +402,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'Line one\rLine two',
           acctType: 'ASSET',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -387,6 +417,8 @@ describe('Invalid Accounts', () => {
           origId: genOrigId(),
           parentCtgId: genAcctCtgId(),
           name: 'example',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -399,6 +431,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'example',
           acctType: 'INVALID',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -411,6 +445,8 @@ describe('Invalid Accounts', () => {
           parentCtgId: genAcctCtgId(),
           name: 'example',
           acctType: 'asset',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -426,6 +462,8 @@ describe('Invalid Accounts', () => {
           name: 'example',
           acctType: 'ASSET',
           description: 'x'.repeat(201),
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -439,6 +477,8 @@ describe('Invalid Accounts', () => {
           name: 'example',
           acctType: 'ASSET',
           description: 'Line one\nLine two',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -454,6 +494,8 @@ describe('Invalid Accounts', () => {
           name: 'example',
           acctType: 'ASSET',
           unknownField: 'should fail',
+          role: 'other-asset',
+          roleAttrs: {},
         }),
       ).toThrow()
     })
@@ -643,6 +685,8 @@ describe('Net Worth / EQUITY invariants', () => {
       name: 'Net Worth',
       description: '',
       isPrimary: false,
+      role: 'net-worth',
+      roleAttrs: {},
     })
     expect(acct.id).toBe(acctIdNetWorth)
     expect(acct.parentCtgId).toBe(acctCtgIdEquity)
@@ -658,6 +702,8 @@ describe('Net Worth / EQUITY invariants', () => {
         name: 'Retained Earnings',
         description: '',
         isPrimary: false,
+        role: 'net-worth',
+        roleAttrs: {},
       }),
     ).toThrow('Net Worth is the only EQUITY account, and only Net Worth may use its predefined ID.')
   })
@@ -672,6 +718,8 @@ describe('Net Worth / EQUITY invariants', () => {
         name: 'Net Worth',
         description: '',
         isPrimary: false,
+        role: 'net-worth',
+        roleAttrs: {},
       }),
     ).toThrow('Net Worth is the only EQUITY account, and only Net Worth may use its predefined ID.')
   })
@@ -686,6 +734,8 @@ describe('Net Worth / EQUITY invariants', () => {
         name: 'Not Actually Net Worth',
         description: '',
         isPrimary: false,
+        role: 'other-asset',
+        roleAttrs: {},
       }),
     ).toThrow('Net Worth is the only EQUITY account, and only Net Worth may use its predefined ID.')
   })
@@ -713,6 +763,8 @@ describe('non-equity accounts must be categorized beyond the root', () => {
       name: 'Checking',
       description: '',
       isPrimary: false,
+      role: 'other-asset',
+      roleAttrs: {},
     })
     expect(acct.acctType).toBe('ASSET')
   })
@@ -727,6 +779,8 @@ describe('non-equity accounts must be categorized beyond the root', () => {
         name: 'Checking',
         description: '',
         isPrimary: false,
+        role: 'other-asset',
+        roleAttrs: {},
       }),
     ).toThrow(
       "Every account other than Net Worth must be categorized at least one level beneath its type's root category.",

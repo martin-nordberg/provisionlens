@@ -10,6 +10,7 @@ import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 import type { DescriptionStr } from '@/ledger/core/Description.ts'
 import type { NameStr } from '@/ledger/core/Name.ts'
 import type { OrigId } from '@/ledger/origins/OrigId.ts'
+import { genericRole, type RoleId } from '@/ledger/roles/catalog.ts'
 import type { IAccountSvc } from '@/ledger/services/accounts/IAccountSvc.ts'
 import type { DbDriver, SqlValue } from '@/store/driver/DbDriver.ts'
 
@@ -21,6 +22,8 @@ type AccountRow = {
   name: string
   description: string
   is_primary: number
+  role: string
+  role_attrs: string
 }
 
 function rowToAccount(row: AccountRow): Account {
@@ -32,6 +35,8 @@ function rowToAccount(row: AccountRow): Account {
     name: row.name as NameStr,
     description: row.description as DescriptionStr,
     isPrimary: row.is_primary === 1,
+    role: row.role as RoleId,
+    roleAttrs: JSON.parse(row.role_attrs) as Record<string, unknown>,
   } as Account
 }
 
@@ -48,9 +53,9 @@ export class AccountMaterializedStoreSvc implements IAccountSvc {
   async createAccount(account: AccountCreationEvent): Promise<AccountCreationEvent | null> {
     // Creating a deleted id restores it (the undo of a delete); creating a live id is an error.
     const { changes } = this.db.run(
-      `INSERT INTO accounts (id, orig_id, parent_ctg_id, acct_type, name, description, is_primary)
-             VALUES (?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, parent_ctg_id = excluded.parent_ctg_id, acct_type = excluded.acct_type, name = excluded.name, description = excluded.description, is_primary = excluded.is_primary, is_deleted = 0 WHERE accounts.is_deleted = 1`,
+      `INSERT INTO accounts (id, orig_id, parent_ctg_id, acct_type, name, description, is_primary, role, role_attrs)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, parent_ctg_id = excluded.parent_ctg_id, acct_type = excluded.acct_type, name = excluded.name, description = excluded.description, is_primary = excluded.is_primary, role = excluded.role, role_attrs = excluded.role_attrs, is_deleted = 0 WHERE accounts.is_deleted = 1`,
       [
         account.id,
         account.origId,
@@ -59,6 +64,9 @@ export class AccountMaterializedStoreSvc implements IAccountSvc {
         account.name,
         account.description,
         account.isPrimary ? 1 : 0,
+        // Replayed payloads aren't parsed, so a role missing from an old payload falls back here too.
+        account.role ?? genericRole[account.acctType],
+        JSON.stringify(account.roleAttrs ?? {}),
       ],
     )
     if (changes === 0) throw new Error(`createAccount: an account with id ${account.id} already exists`)
@@ -84,6 +92,14 @@ export class AccountMaterializedStoreSvc implements IAccountSvc {
     if (accountPatch.isPrimary !== undefined) {
       sets.push('is_primary = ?')
       params.push(accountPatch.isPrimary ? 1 : 0)
+    }
+    if (accountPatch.role !== undefined) {
+      sets.push('role = ?')
+      params.push(accountPatch.role)
+    }
+    if (accountPatch.roleAttrs !== undefined) {
+      sets.push('role_attrs = ?')
+      params.push(JSON.stringify(accountPatch.roleAttrs))
     }
     params.push(accountPatch.id)
 
@@ -130,8 +146,12 @@ export class AccountMaterializedStoreSvc implements IAccountSvc {
                     OR EXISTS (
                         SELECT 1 FROM vendors WHERE default_acct_id = ? AND is_deleted = 0
                     )
+                    OR EXISTS (
+                        SELECT 1 FROM accounts a, json_each(a.role_attrs) j
+                        WHERE a.is_deleted = 0 AND a.id <> ? AND j.type = 'text' AND j.value = ?
+                    )
                 ) AS in_use`,
-      [accountId, accountId],
+      [accountId, accountId, accountId, accountId],
     ) as { in_use: number }
     return row.in_use === 1
   }

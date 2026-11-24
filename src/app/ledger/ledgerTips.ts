@@ -9,6 +9,10 @@ export const LEDGER_TIPS = {
     'The category the account is filed under. Moving it changes only where it appears in trees and reports.',
   'account.primary':
     'Primary accounts are the ones you use most, such as checking and credit cards. They get shortcuts on the Past pages.',
+  'account.role':
+    'What the account is, such as checking, a Roth IRA or a mortgage. Budgets, taxes and plans use the role, never the name.',
+  'category.defaultRole':
+    'The role new accounts in this category get. You can still change each account’s role afterward.',
   'category.name': 'The category’s name, unique within its parent. Categories group accounts in trees and reports.',
   'category.description': 'An optional note about what belongs in this category.',
   'category.parent': 'The category this one is filed under. A category can’t be moved inside itself.',

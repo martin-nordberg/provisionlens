@@ -7,6 +7,7 @@ import { descriptionSchema } from '@/ledger/core/Description.ts'
 import { hlcSchema } from '@/ledger/core/HybridLogicalClock.ts'
 import { nameSchema } from '@/ledger/core/Name.ts'
 import { origIdSchema } from '@/ledger/origins/OrigId.ts'
+import { roleIdSchema } from '@/ledger/roles/catalog.ts'
 
 /**
  * Checks that a category isn't its own parent. This is checkable purely from a delta, so it applies to
@@ -67,6 +68,9 @@ const accountCategoryAttributesSchema = z.strictObject({
 
   /* A short description of the category. */
   description: descriptionSchema,
+
+  /** The role new accounts created in this category (or its subcategories) receive [FR-ROLE-6]. */
+  defaultRole: roleIdSchema.optional(),
 })
 
 /** Schema for an account category. */
@@ -113,6 +117,10 @@ export const accountCategoryPatchEventSchema = accountCategoryAttributesSchema
   .omit({ acctType: true })
   .extend({
     hlc: hlcSchema.optional(),
+  })
+  .extend({
+    /** Null clears the default role. */
+    defaultRole: roleIdSchema.nullable().optional(),
   })
   .partial({
     parentCtgId: true,
