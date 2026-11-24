@@ -300,8 +300,8 @@ const handlers: Handlers = {
     return requireOpen().session.command(entity, method, input)
   },
 
-  commandBatch({ entity, method, inputs }) {
-    return requireOpen().session.commandBatch(entity, method, inputs)
+  commandBatch({ commands }) {
+    return requireOpen().session.commandBatch(commands)
   },
 }
 

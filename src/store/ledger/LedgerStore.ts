@@ -6,6 +6,7 @@ import type { SvcBundle } from '@/ledger/services/SvcBundle.ts'
 import { TransactionTeeSvc } from '@/ledger/services/transactions/TransactionTeeSvc.ts'
 import { VendorTeeSvc } from '@/ledger/services/vendors/VendorTeeSvc.ts'
 import type { ActionLog } from '@/store/actionLog/ActionLog.ts'
+import { exclusiveAsyncTransaction } from '@/store/driver/DbDriver.ts'
 import type { MaterializedStore } from '@/store/materialized/MaterializedStore.ts'
 
 /**
@@ -52,6 +53,16 @@ export class LedgerStore {
         materializedStore.cmdSvcs.origins,
       ]),
     }
+  }
+
+  /**
+   * Runs `fn` so that its writes land in both the log and the materialized store, or in neither: if it throws, both
+   * roll back. Only safe when nothing else writes meanwhile (the session runs it in its write queue).
+   */
+  atomically<T>(fn: () => Promise<T>): Promise<T> {
+    return exclusiveAsyncTransaction(this.actionLog.driver, () =>
+      exclusiveAsyncTransaction(this.materializedStore.driver, fn),
+    )
   }
 
   /**

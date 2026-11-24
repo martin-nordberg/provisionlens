@@ -28,6 +28,7 @@ import type { RoleAccount } from '@/ledger/roles/validate.ts'
 import { cn } from '@/lib/utils'
 import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
+import { AccountsExchange } from './AccountsExchange.tsx'
 import { AttrFields, impactNeedsConfirm, RoleImpactNotice, RolePicker } from './RoleFields.tsx'
 
 // Setup › Accounts and categories [FR-LED-1, FR-LED-3, D: OQ-UI-12]: a tree per account type, with inline add, and
@@ -112,6 +113,7 @@ function AccountsEditor({ type, initialSelect }: { type: EditableType; initialSe
           >
             <FolderPlus className="size-4" /> New category
           </Button>
+          <AccountsExchange />
         </>
       }
       list={

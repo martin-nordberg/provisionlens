@@ -166,24 +166,33 @@ export class LedgerSession {
   }
 
   /**
-   * Runs several creates of one kind as a unit (an import, FR-IMP-5): every input is validated and checked first,
-   * and nothing is written unless all pass. A refusal names the input by its position (`Item 3: …`). Only creates,
-   * whose rules don't depend on each other, can be batched.
+   * Runs several creates as a unit (an import, FR-IMP-5, FR-MIG-3): each is validated against the state the earlier
+   * ones leave, so a batch can create categories, then accounts in them, then vendors. If any is refused, nothing
+   * is written (the log and the materialized store roll back together) and the refusal names it by position
+   * (`Item 3: …`). Change notifications go out only once the whole batch is in.
    */
-  commandBatch(entity: string, method: string, inputs: unknown[]): Promise<unknown[]> {
+  commandBatch(commands: readonly { entity: string; method: string; input: unknown }[]): Promise<unknown[]> {
     const run = async () => {
-      if (!method.startsWith('create')) throw new InvalidRequestError('Only creates can be batched.')
-      const events: Record<string, unknown>[] = []
-      for (const [i, input] of inputs.entries()) {
-        try {
-          events.push(await this.validate(entity, method, input))
-        } catch (err) {
-          if (err instanceof InvalidRequestError) throw new InvalidRequestError(`Item ${i + 1}: ${err.message}`)
-          throw err
-        }
+      if (commands.some((c) => !c.method.startsWith('create'))) {
+        throw new InvalidRequestError('Only creates can be batched.')
       }
-      const results: unknown[] = []
-      for (const event of events) results.push(await this.execute(entity, method, event))
+      const changes: Change[] = []
+      const results = await this.store.atomically(async () => {
+        const out: unknown[] = []
+        for (const [i, { entity, method, input }] of commands.entries()) {
+          let event: Record<string, unknown>
+          try {
+            event = await this.validate(entity, method, input)
+          } catch (err) {
+            if (err instanceof InvalidRequestError) throw new InvalidRequestError(`Item ${i + 1}: ${err.message}`)
+            throw err
+          }
+          out.push(await this.method(entity, method)(event))
+          changes.push({ entity: entity as Entity, op: 'create', id: event.id as string })
+        }
+        return out
+      })
+      for (const change of changes) this.onChange(change)
       return results
     }
     const result = this.writes.then(run, run)

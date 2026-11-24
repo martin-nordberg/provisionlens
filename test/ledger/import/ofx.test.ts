@@ -119,7 +119,7 @@ describe('importing OFX', () => {
     const inputs = first.rows.map((row) =>
       importTransaction(row, checking, { kind: 'transfer', counterAcctId: other, needsReview: true }, genTxnId()),
     )
-    await session.commandBatch('transactions', 'createTransaction', inputs)
+    await session.commandBatch(inputs.map((input) => ({ entity: 'transactions', method: 'createTransaction', input })))
 
     const stored = await opened.store.svcs.transactions.findTransactionsByAccount(checking as never)
     expect(stored.map((t) => t.importId).sort()).toEqual(first.rows.map((r) => r.fitId).sort())

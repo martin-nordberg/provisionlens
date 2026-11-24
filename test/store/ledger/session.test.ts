@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { genAcctCtgId } from '@/ledger/accountCategories/AcctCtgId.ts'
 import { acctCtgIdAssets } from '@/ledger/accountCategories/AcctCtgRoot.ts'
 import { genAcctId } from '@/ledger/accounts/AcctId.ts'
+import { readContentVersion } from '@/store/actionLog/meta.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { type Change, InvalidRequestError, LedgerSession } from '@/store/ledger/session.ts'
@@ -79,24 +80,64 @@ describe('LedgerSession', () => {
   })
 })
 
-describe('LedgerSession batches (FR-IMP-5)', () => {
-  test('a batch of creates is all or nothing: one bad item and nothing is written', async () => {
-    const { session, changes } = await newSession()
+describe('LedgerSession batches (FR-IMP-5, FR-MIG-3)', () => {
+  const create = (input: object) => ({ entity: 'accountCategories', method: 'createAccountCategory', input })
+
+  test('a batch is all or nothing: one bad item and nothing is written or reported', async () => {
+    const { session, changes, opened } = await newSession()
     const ids = [genAcctCtgId(), genAcctCtgId(), genAcctCtgId()]
-    const inputs = ids.map((id) => category(id))
-    const bad = { ...category(), name: '' }
-    await expect(session.commandBatch('accountCategories', 'createAccountCategory', [...inputs, bad])).rejects.toThrow(
-      /^Item 4: /,
-    )
+    const version = readContentVersion(opened.store.actionLog.driver)
+    await expect(
+      session.commandBatch([...ids.map((id) => create(category(id))), create({ ...category(), name: '' })]),
+    ).rejects.toThrow(/^Item 4: /)
     expect(changes).toEqual([])
-    await session.commandBatch('accountCategories', 'createAccountCategory', inputs)
+    expect(await session.query('accountCategories', 'findAccountCategoriesAll', [])).toEqual([])
+    expect(readContentVersion(opened.store.actionLog.driver)).toBe(version)
+    await session.commandBatch(ids.map((id) => create(category(id))))
     expect(changes.map((c) => c.id)).toEqual(ids)
+  })
+
+  test('later items see earlier ones: a category, then an account in it', async () => {
+    const { session } = await newSession()
+    const ctg = genAcctCtgId()
+    const acct = genAcctId()
+    await session.commandBatch([
+      create(category(ctg)),
+      {
+        entity: 'accounts',
+        method: 'createAccount',
+        input: { id: acct, parentCtgId: ctg, acctType: 'ASSET', name: 'Cash' },
+      },
+    ])
+    expect(await session.query('accounts', 'findAccountById', [acct])).toMatchObject({ name: 'Cash' })
+  })
+
+  test('a refusal partway rolls back the earlier items too', async () => {
+    const { session } = await newSession()
+    const ctg = genAcctCtgId()
+    await expect(
+      session.commandBatch([
+        create(category(ctg)),
+        {
+          entity: 'accounts',
+          method: 'createAccount',
+          input: { id: genAcctId(), parentCtgId: ctg, acctType: 'ASSET', name: 'A' },
+        },
+        {
+          entity: 'accounts',
+          method: 'createAccount',
+          input: { id: genAcctId(), parentCtgId: ctg, acctType: 'ASSET', name: 'a' },
+        },
+      ]),
+    ).rejects.toThrow(/^Item 3: There is already/)
+    expect(await session.query('accountCategories', 'findAccountCategoriesAll', [])).toEqual([])
+    expect(await session.query('accounts', 'countAccountsAll', [])).toBe(1) // Net Worth only
   })
 
   test('only creates can be batched', async () => {
     const { session } = await newSession()
-    await expect(session.commandBatch('accountCategories', 'deleteAccountCategory', [])).rejects.toThrow(
-      InvalidRequestError,
-    )
+    await expect(
+      session.commandBatch([{ entity: 'accountCategories', method: 'deleteAccountCategory', input: {} }]),
+    ).rejects.toThrow(InvalidRequestError)
   })
 })

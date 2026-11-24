@@ -179,7 +179,10 @@ function Importer() {
       .map((p) => importTransaction(p.row, acctId, p.plan, genTxnId()))
       .filter((x): x is Record<string, unknown> => x !== null)
     const target = accounts.find((a) => a.id === acctId)
-    const ok = await runLedgerBatch('transactions', 'createTransaction', inputs as never[], 'import')
+    const ok = await runLedgerBatch(
+      inputs.map((input) => ({ entity: 'transactions', method: 'createTransaction', input })),
+      'import',
+    )
     if (!ok) return
     if (mappingName) settings.set({ csvMappingByAccount: { ...settings.csvMappingByAccount, [acctId]: mappingName } })
     toast.success(

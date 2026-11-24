@@ -20,6 +20,11 @@ import { createSchema } from '@/store/materialized/schema.ts'
  */
 export class MaterializedStore {
   private readonly db: DbDriver
+
+  /** The store's database, for transactions spanning the log and the store (LedgerStore.atomically). */
+  get driver(): DbDriver {
+    return this.db
+  }
   readonly cmdSvcs: CmdSvcBundle
   readonly qrySvcs: QrySvcBundle
 

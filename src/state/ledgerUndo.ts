@@ -72,22 +72,16 @@ export async function runLedgerCommand<E extends LedgerEntity, M extends Command
 }
 
 /**
- * Sends several creates as one unit (all or nothing, FR-IMP-5) and records them as one undo step. A refusal is shown
- * and resolves false; nothing was written.
+ * Sends several creates as one unit (all or nothing: an import, FR-IMP-5, FR-MIG-3) and records them as one undo
+ * step. A refusal is shown and resolves false; nothing was written.
  */
-export async function runLedgerBatch<E extends LedgerEntity, M extends CommandMethod<E>>(
-  entity: E,
-  method: M,
-  inputs: CommandInput<E, M>[],
-  label: string,
-): Promise<boolean> {
+export async function runLedgerBatch(commands: LedgerCommand[], label: string): Promise<boolean> {
   ensureSubscribed()
-  if (inputs.length === 0) return true
-  const forward: LedgerCommand[] = inputs.map((input) => ({ entity, method, input: input as Record<string, unknown> }))
+  if (commands.length === 0) return true
   try {
-    await getStoreClient().request('commandBatch', { entity, method, inputs })
-    const backward = forward.flatMap((cmd) => inverse(cmd, null)).reverse()
-    useLedgerUndo.setState((s) => ({ undo: [...s.undo, { label, forward, backward }].slice(-100), redo: [] }))
+    await getStoreClient().request('commandBatch', { commands })
+    const backward = commands.flatMap((cmd) => inverse(cmd, null)).reverse()
+    useLedgerUndo.setState((s) => ({ undo: [...s.undo, { label, forward: commands, backward }].slice(-100), redo: [] }))
     return true
   } catch (err) {
     toast.error(describeError(err))

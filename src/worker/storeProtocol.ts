@@ -110,8 +110,8 @@ export interface StoreOps {
   close: { req: { keepWorkingCopy: boolean }; res: null }
   query: { req: { entity: Entity; method: string; args: unknown[] }; res: unknown }
   command: { req: { entity: Entity; method: string; input: unknown }; res: unknown }
-  /** Several creates of one kind, all validated before any is written (an import, FR-IMP-5). */
-  commandBatch: { req: { entity: Entity; method: string; inputs: unknown[] }; res: unknown[] }
+  /** Several creates as a unit: all are written, or none (an import, FR-IMP-5, FR-MIG-3). */
+  commandBatch: { req: { commands: { entity: Entity; method: string; input: unknown }[] }; res: unknown[] }
 }
 
 export type Op = keyof StoreOps

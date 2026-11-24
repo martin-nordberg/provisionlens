@@ -86,6 +86,11 @@ export class ActionLog {
   readonly cmdSvcs: CmdSvcBundle
 
   private readonly db: DbDriver
+
+  /** The log's database, for transactions spanning the log and the materialized store (LedgerStore.atomically). */
+  get driver(): DbDriver {
+    return this.db
+  }
   private codec: PayloadCodec
   private readonly nodeId: string
 
