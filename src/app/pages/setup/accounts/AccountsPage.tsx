@@ -62,15 +62,15 @@ export function AccountsPage() {
 
 /** One editor per type, so switching types starts with nothing selected. */
 function AccountsEditorForType() {
-  const { type } = useSearch({ from: '/setup/accounts' })
-  return <AccountsEditor key={type} type={type} />
+  const { type, select } = useSearch({ from: '/setup/accounts' })
+  return <AccountsEditor key={`${type}-${select ?? ''}`} type={type} initialSelect={select} />
 }
 
-function AccountsEditor({ type }: { type: EditableType }) {
+function AccountsEditor({ type, initialSelect }: { type: EditableType; initialSelect: string | undefined }) {
   const accounts = useAccounts()
   const categories = useCategories()
   const editable = useEditable()
-  const [selection, setSelection] = useState<Selection>(null)
+  const [selection, setSelection] = useState<Selection>(initialSelect ? { kind: 'account', id: initialSelect } : null)
   const [adding, setAdding] = useState<Adding>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   const tree = useMemo(() => buildAccountTree(categories, accounts, type), [categories, accounts, type])
@@ -142,7 +142,9 @@ function AccountsEditor({ type }: { type: EditableType }) {
         </ul>
       }
       detail={
-        selection && (
+        // Only once the item has loaded, so the panel's fields start from its values.
+        selection &&
+        (selection.kind === 'account' ? accounts : categories).some((x) => x.id === selection.id) && (
           <DetailPanel
             key={`${selection.kind}-${selection.id}`}
             selection={selection}

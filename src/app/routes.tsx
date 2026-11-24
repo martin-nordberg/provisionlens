@@ -15,6 +15,7 @@ import { SectionPlaceholder } from './pages/placeholder/SectionPlaceholder.tsx'
 import { RetiringLayout, RetiringView } from './pages/retiring/RetiringLayout.tsx'
 import { AccountsPage, type EditableType, editableTypes } from './pages/setup/accounts/AccountsPage.tsx'
 import { FileSettingsPage } from './pages/setup/FileSettingsPage.tsx'
+import { RoleMapPage } from './pages/setup/roleMap/RoleMapPage.tsx'
 import { SetupPage } from './pages/setup/SetupPage.tsx'
 import { VendorsPage } from './pages/setup/vendors/VendorsPage.tsx'
 import type { Crumb } from './shell/Breadcrumbs.tsx'
@@ -108,10 +109,13 @@ const accountsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'setup/accounts',
   component: AccountsPage,
-  validateSearch: (search: Record<string, unknown>): { type: EditableType } => ({
+  validateSearch: (search: Record<string, unknown>): { type: EditableType; select?: string } => ({
     type: editableTypes.includes(search.type as EditableType) ? (search.type as EditableType) : 'ASSET',
+    // An account to select on arrival (links from the role map).
+    ...(typeof search.select === 'string' ? { select: search.select } : {}),
   }),
 })
+const roleMapRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/roles', component: RoleMapPage })
 const vendorsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/vendors', component: VendorsPage })
 
 const helpRoute = createRoute({ getParentRoute: () => rootRoute, path: 'help', component: HelpPage })
@@ -144,6 +148,7 @@ const routeTree = rootRoute.addChildren([
     retiringPage('compare'),
   ]),
   setupRoute,
+  roleMapRoute,
   fileSettingsRoute,
   accountsRoute,
   vendorsRoute,
