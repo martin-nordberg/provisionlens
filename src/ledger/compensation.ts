@@ -1,4 +1,4 @@
-// Compensating actions for undo and redo of ledger changes within a session (plan P2.7). The change log is
+// Compensating actions for undo and redo of ledger changes within a session [FR-LED-11]. The change log is
 // append-only, so undoing a change appends its inverse:
 // - a create is undone by deleting the item;
 // - a delete is undone by creating it again with the same id and its prior attributes (the store restores it);

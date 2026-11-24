@@ -38,7 +38,7 @@ export function useShortcuts() {
       } else if ((key === 'z' || key === 'y') && !inTextField(e.target)) {
         e.preventDefault()
         const redo = key === 'y' || e.shiftKey
-        // Ledger pages undo ledger changes (plan P2.7); the retirement model's pages undo household edits.
+        // Ledger pages undo ledger changes [FR-LED-11]; the retirement model's pages undo household edits.
         if (isLedgerPage(router.state.location.pathname)) void (redo ? redoLedger() : undoLedger())
         else {
           const doc = useDocument.getState()

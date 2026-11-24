@@ -516,7 +516,7 @@ function RegisterGrid({
   )
 }
 
-/** Undo and redo for ledger changes made in this session (also Ctrl+Z and Ctrl+Shift+Z) (plan P2.7). */
+/** Undo and redo for ledger changes made in this session (also Ctrl+Z and Ctrl+Shift+Z) [FR-LED-11]. */
 function UndoButtons() {
   const canUndo = useLedgerUndo((s) => s.undo.length > 0)
   const canRedo = useLedgerUndo((s) => s.redo.length > 0)

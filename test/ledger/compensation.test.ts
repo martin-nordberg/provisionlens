@@ -5,7 +5,7 @@ import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession } from '@/store/ledger/session.ts'
 
-// Plan P2.7: undo and redo by compensating actions appended to the change log.
+// FR-LED-11, D: OQ-LED-4: undo and redo by compensating actions appended to the change log.
 
 const id = (prefix: string, name: string) => `${prefix}${name.padEnd(24, '0').slice(0, 24)}`
 

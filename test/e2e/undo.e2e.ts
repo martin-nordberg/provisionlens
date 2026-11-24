@@ -3,7 +3,7 @@ import { installFsaMock } from './fsaMock.ts'
 import { ids, seed, seedTransactions } from './ledgerSeed.ts'
 import { createFile } from './plensHelpers.ts'
 
-// Plan P2.7, FR-HLP-6: undo and redo of ledger edits, and the plain or accounting view of registers.
+// FR-LED-11, FR-HLP-6: undo and redo of ledger edits, and the plain or accounting view of registers.
 
 const rows = (page: Page) => page.getByRole('grid', { name: 'Register' }).locator('tbody tr[id^="register-row-"]')
 

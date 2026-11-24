@@ -4,7 +4,7 @@ import { commandKind, findById, inverse, type LedgerCommand, type LedgerEntity }
 import { getStoreClient, StoreError } from '@/state/storeClient.ts'
 import type { CommandInput, CommandMethod } from '@/worker/storeProtocol.ts'
 
-// Undo and redo of ledger changes within a session (plan P2.7): each change made through runLedgerCommand records
+// Undo and redo of ledger changes within a session [FR-LED-11]: each change made through runLedgerCommand records
 // its compensating commands (src/ledger/compensation.ts). Undo appends them to the change log; redo appends the
 // original commands again. The stacks are cleared whenever a file is opened or closed.
 

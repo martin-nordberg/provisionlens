@@ -810,8 +810,8 @@ Goal: the first release to family and friends [FR-PRD-8].
     fit split entries. Splits are entered as signed allocations of the register's amount, so the plain view shows
     no debits or credits. Patches can now clear a transaction's cleared date or vendor (`null`).
   - P2.5: balance checks (balance assertions) are on asset and liability registers only, one per account and date.
-  - P2.7: the requirements define no FR-LED-11, so the code cites plan task P2.7 instead. Undoing a delete
-    re-creates the item with the same id, which the materialized store restores. The accounting view changes the
-    register's labels; split lines stay signed allocations.
+  - P2.7: undo and redo cite FR-LED-11 (an earlier note here wrongly said the requirements don't define it).
+    Undoing a delete re-creates the item with the same id, which the materialized store restores. The accounting
+    view changes the register's labels; split lines stay signed allocations.
   - P2.9: the converter writes a new file with its own id, ProvisionLens's key scheme and a new recovery key. It
     copies every action with its original timestamp and leaves the original untouched.
