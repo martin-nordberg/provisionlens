@@ -101,6 +101,7 @@ export function importTransaction(
     clearedDate: row.clearedDate,
     description: row.description,
     code: row.code,
+    ...(row.fitId ? { importId: row.fitId } : {}),
   }
   if (plan.kind === 'paycheck') {
     return { ...base, needsReview: false, entries: paycheckEntries(plan.wagesAcctId, plan.paycheck) }

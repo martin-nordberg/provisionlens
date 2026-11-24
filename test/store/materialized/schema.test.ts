@@ -85,6 +85,7 @@ describe('createSchema', () => {
       'vndr_id',
       'description',
       'needs_review',
+      'import_id',
       'is_deleted',
     ])
   })

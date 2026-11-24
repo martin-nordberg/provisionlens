@@ -16,6 +16,7 @@ import {
   importTransaction,
   type RowPlan,
 } from '@/ledger/import/importRows.ts'
+import { isOfx, parseOfx } from '@/ledger/import/ofx/parseOfx.ts'
 import { matchesNetPay, type Paycheck } from '@/ledger/paychecks/paycheck.ts'
 import { roleCatalog } from '@/ledger/roles/catalog.ts'
 import type { Transaction } from '@/ledger/transactions/Transaction.ts'
@@ -28,7 +29,7 @@ import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
 
 // Past › Import [FR-IMP-1, FR-IMP-2, FR-IMP-4, FR-IMP-5, D: OQ-IMP-1, D: OQ-IMP-4]: a bank or card CSV into one
-// account, through a saved column mapping per institution. Every line is checked first; one bad line fails the
+// account, through a saved column mapping per institution, or an OFX or QFX file, whose bank ids catch re-imports. Every line is checked first; one bad line fails the
 // file, naming each bad line. Possible duplicates of transactions already in the account are shown and skipped
 // unless the user says otherwise. A deposit matching a paycheck template's net pay is offered as that paycheck.
 // The rest are categorized by the vendors' import rules, their default accounts and past use [FR-IMP-3]; what's
@@ -83,7 +84,11 @@ function Importer() {
 
   const saved = settings.csvMappings.find((m) => m.name === mappingName)
   const mapping = saved ?? draft
-  const result = useMemo(() => (text ? applyMapping(text, mapping) : null), [text, mapping])
+  const ofx = text !== '' && isOfx(text)
+  const result = useMemo(
+    () => (text ? (isOfx(text) ? parseOfx(text) : applyMapping(text, mapping)) : null),
+    [text, mapping],
+  )
   const preview = useMemo(() => (text ? previewCsv(text, mapping.delimiter) : []), [text, mapping.delimiter])
 
   const txns = useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsByAccount', (acctId || 'none') as never)
@@ -98,6 +103,7 @@ function Importer() {
           ...(t.clearedDate ? { clearedDate: t.clearedDate } : {}),
           amount: mine.reduce((s, e) => s + e.debit - e.credit, 0),
           description: t.description,
+          ...(t.importId ? { fitId: t.importId } : {}),
         }
       }),
     [txns, acctId],
@@ -239,13 +245,16 @@ function Importer() {
           </select>
         </div>
         <div className="grid gap-1">
-          <TipLabel htmlFor="import-file" tip="The CSV file downloaded from the bank or card’s website.">
-            CSV file
+          <TipLabel
+            htmlFor="import-file"
+            tip="The file downloaded from the bank or card’s website: CSV, or OFX or QFX (Quicken or Money format)."
+          >
+            Bank file
           </TipLabel>
           <Input
             id="import-file"
             type="file"
-            accept=".csv,text/csv"
+            accept=".csv,.ofx,.qfx,text/csv"
             className="h-8 max-w-72"
             onChange={async (e) => {
               const f = e.target.files?.[0]
@@ -256,30 +265,32 @@ function Importer() {
             }}
           />
         </div>
-        <div className="grid gap-1">
-          <TipLabel
-            htmlFor="import-mapping"
-            tip="Which columns hold what. Save one mapping per bank, then reuse it every month."
-          >
-            Column mapping
-          </TipLabel>
-          <select
-            id="import-mapping"
-            className={selectClass}
-            value={mappingName}
-            onChange={(e) => setMappingName(e.target.value)}
-          >
-            <option value="">New mapping</option>
-            {settings.csvMappings.map((m) => (
-              <option key={m.name} value={m.name}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!ofx && (
+          <div className="grid gap-1">
+            <TipLabel
+              htmlFor="import-mapping"
+              tip="Which columns hold what. Save one mapping per bank, then reuse it every month."
+            >
+              Column mapping
+            </TipLabel>
+            <select
+              id="import-mapping"
+              className={selectClass}
+              value={mappingName}
+              onChange={(e) => setMappingName(e.target.value)}
+            >
+              <option value="">New mapping</option>
+              {settings.csvMappings.map((m) => (
+                <option key={m.name} value={m.name}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      {text && !saved && (
+      {text && !ofx && !saved && (
         <fieldset className="flex flex-col gap-3 rounded-md border p-3">
           <legend className="px-1 font-medium text-sm">Columns in {fileName}</legend>
           <div className="flex flex-wrap items-end gap-3">

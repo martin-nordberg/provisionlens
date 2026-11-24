@@ -24,6 +24,7 @@ type TransactionRow = {
   vndr_id: string | null
   description: string
   needs_review: number
+  import_id: string | null
 }
 
 type EntryRow = {
@@ -61,6 +62,7 @@ function rowToTransaction(row: TransactionRow, entryRows: EntryRow[]): Transacti
     vndrId: row.vndr_id !== null ? (row.vndr_id as VndrId) : undefined,
     description: row.description as DescriptionStr,
     needsReview: row.needs_review === 1,
+    ...(row.import_id !== null ? { importId: row.import_id } : {}),
     entries: entryRows.map(rowToEntry),
   } as Transaction
 }
@@ -89,9 +91,9 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     const clearedDate = normalizeClearedDate(transactionCreation.postDate, transactionCreation.clearedDate)
     // Creating a deleted id restores it (the undo of a delete); creating a live id is an error.
     const { changes } = this.db.run(
-      `INSERT INTO transactions (id, orig_id, post_date, cleared_date, code, vndr_id, description, needs_review)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, post_date = excluded.post_date, cleared_date = excluded.cleared_date, code = excluded.code, vndr_id = excluded.vndr_id, description = excluded.description, needs_review = excluded.needs_review, is_deleted = 0 WHERE transactions.is_deleted = 1`,
+      `INSERT INTO transactions (id, orig_id, post_date, cleared_date, code, vndr_id, description, needs_review, import_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, post_date = excluded.post_date, cleared_date = excluded.cleared_date, code = excluded.code, vndr_id = excluded.vndr_id, description = excluded.description, needs_review = excluded.needs_review, import_id = excluded.import_id, is_deleted = 0 WHERE transactions.is_deleted = 1`,
       [
         transactionCreation.id,
         transactionCreation.origId,
@@ -101,6 +103,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
         transactionCreation.vndrId ?? null,
         transactionCreation.description,
         transactionCreation.needsReview ? 1 : 0,
+        transactionCreation.importId ?? null,
       ],
     )
     if (changes === 0) throw new Error(`createTransaction: id ${transactionCreation.id} already exists`)

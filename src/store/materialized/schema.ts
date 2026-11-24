@@ -59,6 +59,7 @@ export function createSchema(db: DbDriver): void {
             vndr_id      TEXT REFERENCES vendors (id),
             description  TEXT NOT NULL,
             needs_review INTEGER NOT NULL,
+            import_id    TEXT,
             is_deleted   INTEGER NOT NULL DEFAULT 0
         )
     `)

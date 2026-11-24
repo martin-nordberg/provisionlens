@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { ids, seed, seedTransactions } from './ledgerSeed.ts'
@@ -16,7 +17,7 @@ const good = csv([
 ])
 
 async function chooseFile(page: Page, name: string, buffer: Buffer) {
-  await page.getByLabel('CSV file').setInputFiles({ name, mimeType: 'text/csv', buffer })
+  await page.getByLabel('Bank file').setInputFiles({ name, mimeType: 'text/csv', buffer })
 }
 
 test('import a bank CSV: errors by line, duplicates skipped, a paycheck recognized, the mapping saved', async ({
@@ -97,4 +98,26 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
   await openPage(page, 'Past', 'Import')
   await page.getByLabel('Account').selectOption({ label: 'Checking (Checking)' })
   await expect(page.getByLabel('Column mapping')).toHaveValue('First Bank')
+})
+
+test('import an OFX file; importing it again finds every transaction as a duplicate', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await seed(page)
+  const ofx = readFileSync(new URL('../fixtures/ofx/bank.ofx', import.meta.url).pathname)
+  await openPage(page, 'Past', 'Import')
+  await page.getByLabel('Account').selectOption({ label: 'Checking' })
+  await chooseFile(page, 'statement.ofx', ofx)
+  // OFX needs no column mapping.
+  await expect(page.getByLabel('Column mapping')).toHaveCount(0)
+  await page.getByLabel('Money out to').selectOption({ label: 'Groceries' })
+  await page.getByLabel('Money in from').selectOption({ label: 'Salary' })
+  await expect(page.getByTestId('import-summary')).toHaveText('4 in the file')
+  await page.getByRole('button', { name: 'Import 4 transactions' }).click()
+  await expect(page.getByText('Imported 4 transactions into Checking')).toBeVisible()
+
+  await chooseFile(page, 'statement again.ofx', ofx)
+  await expect(page.getByTestId('import-summary')).toHaveText('4 in the file, 4 possible duplicates')
+  await expect(page.getByRole('button', { name: 'Import 0 transactions' })).toBeDisabled()
 })

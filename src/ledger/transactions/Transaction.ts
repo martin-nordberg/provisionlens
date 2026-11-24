@@ -41,6 +41,9 @@ const transactionAttributesSchema = z.strictObject({
 
   /** Whether this transaction has been flagged for the user to look at again. */
   needsReview: z.boolean(),
+
+  /** The bank's own id for the transaction (an OFX FITID), when it was imported from a file that has one [FR-IMP-2]. */
+  importId: z.string().trim().min(1).max(100).optional(),
 })
 
 /** Validates that a transaction has either a vendor or a description (or both). */
