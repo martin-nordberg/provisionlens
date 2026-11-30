@@ -116,6 +116,8 @@ function affects(notification: StoreNotification, entity: Entity): boolean {
     transactions: ['transactions', 'accounts', 'vendors'],
     balanceAssertions: ['balanceAssertions', 'transactions'],
     origins: ['origins'],
+    // Reports read everything.
+    reports: ['accounts', 'accountCategories', 'vendors', 'transactions', 'balanceAssertions'],
   }
   return notification.changes.some((c: Change) => related[entity].includes(c.entity))
 }

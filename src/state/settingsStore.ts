@@ -18,6 +18,26 @@ export type Settings = {
   csvMappings: CsvMapping[]
   /** The mapping last used for each account. */
   csvMappingByAccount: Record<string, string>
+  /**
+   * Saved report views [FR-RPT-7], each for one file. Kept on this device for now; they move into the file with the
+   * planning document (P6).
+   */
+  savedViews: SavedView[]
+}
+
+/** A report's filters saved under a name [FR-RPT-7]: the page and its search params. */
+export interface SavedView {
+  id: string
+  /** The file whose accounts and vendors the filters name. */
+  fileId: string
+  name: string
+  /** The report's route, e.g. "/past/income-statement". */
+  path: string
+  search: Record<string, unknown>
+  /** Listed on Home. */
+  pinHome: boolean
+  /** Listed in its section's menu. */
+  pinMenu: boolean
 }
 
 const KEY = 'ssmodel.settings'
@@ -30,6 +50,7 @@ const defaults: Settings = {
   ledgerView: 'plain',
   csvMappings: [],
   csvMappingByAccount: {},
+  savedViews: [],
 }
 
 function load(): Settings {

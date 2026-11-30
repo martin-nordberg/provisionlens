@@ -52,6 +52,7 @@ export class LedgerStore {
         actionLog.cmdSvcs.origins,
         materializedStore.cmdSvcs.origins,
       ]),
+      reports: materializedStore.qrySvcs.reports,
     }
   }
 

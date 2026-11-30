@@ -39,6 +39,11 @@ export const sections: SectionDef[] = [
       { label: 'Balance Sheet', to: '/past/balance-sheet', description: 'What you own and owe, and net worth.' },
       { label: 'Income Statement', to: '/past/income-statement', description: 'Income and spending for a period.' },
       {
+        label: 'Transactions',
+        to: '/past/transactions',
+        description: 'The transactions behind a report amount, or found by a search.',
+      },
+      {
         label: 'Balance checks',
         to: '/past/balance-checks',
         description: 'Statement balances, and whether each register agrees.',

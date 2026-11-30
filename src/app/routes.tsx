@@ -1,7 +1,8 @@
 import { parseHref } from '@tanstack/history'
 import { createBrowserHistory, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import { AppShell } from '@/app/shell/AppShell.tsx'
-import { periodRegex } from '@/ledger/core/Period.ts'
+import type { TransactionsSearch } from './components/report/DrillLink.tsx'
+import { reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
 import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
@@ -11,7 +12,13 @@ import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
 import { RegistersPage } from './pages/past/RegistersPage.tsx'
 import { RegisterPage } from './pages/past/register/RegisterPage.tsx'
-import { BalanceSheetPage, defaultPeriod, IncomeStatementPage } from './pages/past/statements/StatementsPages.tsx'
+import {
+  BalanceSheetPage,
+  type BalanceSheetSearch,
+  IncomeStatementPage,
+  type IncomeStatementSearch,
+} from './pages/past/statements/StatementsPages.tsx'
+import { TransactionsPage } from './pages/past/transactions/TransactionsPage.tsx'
 import { SectionPlaceholder } from './pages/placeholder/SectionPlaceholder.tsx'
 import { RetiringLayout, RetiringView } from './pages/retiring/RetiringLayout.tsx'
 import { AccountsPage, type EditableType, editableTypes } from './pages/setup/accounts/AccountsPage.tsx'
@@ -45,25 +52,50 @@ const expenseLogRoute = createRoute({
   path: 'past/expense-log',
   component: () => <LogsPage type="EXPENSE" />,
 })
-/** A report period from the address; a bare year arrives as a number (search params are JSON). */
-const period = (search: Record<string, unknown>) => {
-  const raw = typeof search.period === 'number' ? String(search.period) : search.period
-  return typeof raw === 'string' && periodRegex.test(raw) ? raw : defaultPeriod()
-}
 const balanceSheetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'past/balance-sheet',
   component: BalanceSheetPage,
-  validateSearch: (search: Record<string, unknown>): { period: string } => ({ period: period(search) }),
+  validateSearch: (search: Record<string, unknown>): BalanceSheetSearch => {
+    const s = reportSearch(search, { period: thisYear() })
+    // A balance sheet is at a date: a calendar period's end, and grouped by anything but vendors.
+    const { group, ...rest } = s
+    return {
+      ...rest,
+      period: /^\d{4}(-Q\d|-\d\d)?$/.test(s.period) ? s.period : thisYear(),
+      ...(group && group !== 'vendor' ? { group } : {}),
+    }
+  },
 })
 const incomeStatementRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'past/income-statement',
   component: IncomeStatementPage,
-  validateSearch: (search: Record<string, unknown>): { period: string; view: 'summary' | 'details' } => ({
-    period: period(search),
-    view: search.view === 'details' ? 'details' : 'summary',
+  validateSearch: (search: Record<string, unknown>): IncomeStatementSearch => ({
+    ...reportSearch(search, { period: thisYear() }),
+    ...(search.view === 'details' ? { view: 'details' as const } : {}),
   }),
+})
+const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
+const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
+const transactionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/transactions',
+  component: TransactionsPage,
+  validateSearch: (search: Record<string, unknown>): TransactionsSearch => {
+    const out: TransactionsSearch = { ...trailParam(search) }
+    for (const key of ['start', 'end', 'accts', 'vendor', 'text', 'label'] as const) {
+      const v = str(search[key])
+      if (v !== undefined) out[key] = v
+    }
+    const min = cents(search.min)
+    const max = cents(search.max)
+    if (min !== undefined) out.min = min
+    if (max !== undefined) out.max = max
+    if (search.review === true) out.review = true
+    if (search.cleared === 'cleared' || search.cleared === 'uncleared') out.cleared = search.cleared
+    return out
+  },
 })
 const balanceChecksRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -71,17 +103,13 @@ const balanceChecksRoute = createRoute({
   component: BalanceChecksPage,
 })
 
-/** Pages reached by drilling down accept the trail back up [FR-UI-22]. */
-const trailSearch = (search: Record<string, unknown>): { trail?: Crumb[] } =>
-  Array.isArray(search.trail) ? { trail: search.trail as Crumb[] } : {}
-
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'past/register/$acctId',
   component: RegisterPage,
   // `select`: a transaction to select (from search results).
   validateSearch: (search: Record<string, unknown>): { trail?: Crumb[]; select?: string } => ({
-    ...trailSearch(search),
+    ...trailParam(search),
     ...(typeof search.select === 'string' ? { select: search.select } : {}),
   }),
 })
@@ -144,6 +172,7 @@ const routeTree = rootRoute.addChildren([
   importRoute,
   balanceSheetRoute,
   incomeStatementRoute,
+  transactionsRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
   placeholder('next-year', 'nextYear'),

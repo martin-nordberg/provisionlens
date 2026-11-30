@@ -43,7 +43,7 @@ test('Income Statement: summary and details, by month, quarter and year', async 
   await setup(page)
   await openPage(page, 'Past', 'Income Statement')
   const period = page.getByRole('toolbar', { name: 'Report filters' })
-  await period.getByRole('button', { name: 'month' }).click()
+  await period.getByRole('button', { name: 'Month', exact: true }).click()
   await period.getByLabel('Year').selectOption('2026')
   await period.getByLabel('Month').selectOption({ label: 'Jan' })
   await expect(page).toHaveURL(/period=2026-01/)
@@ -56,10 +56,10 @@ test('Income Statement: summary and details, by month, quarter and year', async 
   await expect(page.getByTestId('net-income')).toHaveText('$0.00')
 
   // The quarter and the year include January.
-  await period.getByRole('button', { name: 'quarter' }).click()
+  await period.getByRole('button', { name: 'Quarter', exact: true }).click()
   await expect(page).toHaveURL(/period=2026-Q1/)
   await expect(page.getByTestId('net-income')).toHaveText('$2,950.00')
-  await period.getByRole('button', { name: 'year' }).click()
+  await period.getByRole('button', { name: 'Year', exact: true }).click()
   await expect(page.getByTestId('net-income')).toHaveText('$2,950.00')
 
   // Details list the entries under each account.

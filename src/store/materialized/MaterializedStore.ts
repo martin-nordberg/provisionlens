@@ -7,6 +7,7 @@ import { BalanceAssertionMaterializedStoreSvc } from '@/store/materialized/crudS
 import { OriginMaterializedStoreSvc } from '@/store/materialized/crudServices/OriginMaterializedStoreSvc.ts'
 import { TransactionMaterializedStoreSvc } from '@/store/materialized/crudServices/TransactionMaterializedStoreSvc.ts'
 import { VendorMaterializedStoreSvc } from '@/store/materialized/crudServices/VendorMaterializedStoreSvc.ts'
+import { ReportMaterializedStoreSvc } from '@/store/materialized/reports/ReportMaterializedStoreSvc.ts'
 import { createSchema } from '@/store/materialized/schema.ts'
 
 /**
@@ -40,6 +41,14 @@ export class MaterializedStore {
     const origins = new OriginMaterializedStoreSvc(this.db)
 
     this.cmdSvcs = { accounts, accountCategories, vendors, transactions, balanceAssertions, origins }
-    this.qrySvcs = { accounts, accountCategories, vendors, transactions, balanceAssertions, origins }
+    this.qrySvcs = {
+      accounts,
+      accountCategories,
+      vendors,
+      transactions,
+      balanceAssertions,
+      origins,
+      reports: new ReportMaterializedStoreSvc(this.db),
+    }
   }
 }

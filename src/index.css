@@ -258,4 +258,19 @@
   * {
     overflow: visible !important;
   }
+  /* Reports [FR-RPT-6]: plain black text, headings repeated on each page, no row split across pages. */
+  [data-template="report"] a {
+    color: inherit;
+    text-decoration: none;
+  }
+  [data-template="report"] thead {
+    display: table-header-group;
+    position: static !important;
+  }
+  [data-template="report"] tr {
+    break-inside: avoid;
+  }
+  [data-template="report"] section {
+    height: auto !important;
+  }
 }

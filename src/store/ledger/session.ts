@@ -78,6 +78,7 @@ const entities: readonly Entity[] = [
   'transactions',
   'balanceAssertions',
   'origins',
+  'reports',
 ]
 
 /** A request the session refuses: an unknown method, a command sent as a query, or an event that fails its schema. */

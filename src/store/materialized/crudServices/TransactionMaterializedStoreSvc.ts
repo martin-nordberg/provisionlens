@@ -15,7 +15,7 @@ import type { TxnId } from '@/ledger/transactions/TxnId.ts'
 import type { VndrId } from '@/ledger/vendors/VndrId.ts'
 import type { DbDriver, SqlValue } from '@/store/driver/DbDriver.ts'
 
-type TransactionRow = {
+export type TransactionRow = {
   id: string
   orig_id: string
   post_date: string
@@ -27,7 +27,7 @@ type TransactionRow = {
   import_id: string | null
 }
 
-type EntryRow = {
+export type EntryRow = {
   acct_id: string
   debit_cents: number
   credit_cents: number
@@ -52,7 +52,7 @@ function normalizeClearedDate(postDate: IsoDate, clearedDate: IsoDate | undefine
   return clearedDate
 }
 
-function rowToTransaction(row: TransactionRow, entryRows: EntryRow[]): Transaction {
+export function rowToTransaction(row: TransactionRow, entryRows: EntryRow[]): Transaction {
   return {
     id: row.id as TxnId,
     origId: row.orig_id as OrigId,

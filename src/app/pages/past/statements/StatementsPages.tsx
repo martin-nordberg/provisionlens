@@ -1,93 +1,57 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { PeriodPicker, periodLabel } from '@/app/components/PeriodPicker.tsx'
+import { ReportActions } from '@/app/components/report/ReportActions.tsx'
+import { CompareSelect, GroupSelect, HideZeroToggle } from '@/app/components/report/ReportFilters.tsx'
+import { ReportPeriodPicker } from '@/app/components/report/ReportPeriodPicker.tsx'
+import { ReportTable } from '@/app/components/report/ReportTable.tsx'
+import {
+  printTitle,
+  type ReportFilters,
+  type ReportSearch,
+  withDefaults,
+} from '@/app/components/report/reportSearch.ts'
+import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
+import { useLedger, useRangeTotalsOrEmpty, useReportTrail, useSetSearch } from '@/app/components/report/useReport.ts'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
-import { useAccounts, useCategories, useVendors } from '@/app/ledger/ledgerData.ts'
-import type { Crumb } from '@/app/shell/Breadcrumbs.tsx'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
-import { getEndDate, getStartDate, type Period } from '@/ledger/core/Period.ts'
-import {
-  buildBalanceSheet,
-  buildIncomeStatement,
-  incomeStatementEntries,
-  type RollupSection,
-} from '@/ledger/reports/statements.ts'
+import { type ColumnSpec, comparisonColumns, type LabeledRange } from '@/ledger/reports/columns.ts'
+import { reportCsvRows } from '@/ledger/reports/csv.ts'
+import { buildSection, columnAmounts } from '@/ledger/reports/grouping.ts'
+import { comparisonPeriod, resolvePeriod, shortDate } from '@/ledger/reports/periods.ts'
+import { incomeStatementEntries } from '@/ledger/reports/statements.ts'
+import { todayIso } from '@/lib/dateShortcuts.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
 import { cn } from '@/lib/utils'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
 
-// Past › Balance Sheet and Income Statement [FR-LED-2, FR-LED-3, RPT-LED-1, RPT-LED-2 base versions], by year,
-// quarter or month (Report template). Every account amount opens its register, with the trail back [FR-RPT-3].
+// Past › Balance Sheet and Income Statement [FR-LED-2, FR-LED-3, RPT-LED-1, RPT-LED-2] on the report template
+// [FR-RPT-1]: a period (and a comparison), grouping by categories, roles or planning groups (and vendors for the
+// income statement), CSV, printing and saved views. Account names open registers; amounts open the transactions
+// behind them [FR-RPT-3].
 
 const NONE: never[] = []
 
-/** The default period: this year. */
-export function defaultPeriod(): string {
-  return String(new Date().getFullYear())
-}
+export type BalanceSheetSearch = ReportSearch
+export type IncomeStatementSearch = ReportSearch & { view?: 'details' }
 
-function Section({
-  section,
-  trail,
-  testId,
-  renderAccount,
-}: {
-  section: RollupSection
-  trail: Crumb[]
-  testId: string
-  renderAccount?: (id: string) => React.ReactNode
-}) {
-  return (
-    <tbody data-testid={testId}>
-      <tr className="border-b">
-        <th colSpan={2} className="pt-3 pb-1 text-left font-semibold">
-          {section.heading}
-        </th>
-      </tr>
-      {section.lines.map((line) => (
-        <FragmentRows key={line.id}>
-          <tr className={cn('border-b border-border/50', line.kind === 'category' && 'font-medium')}>
-            <td className="py-0.5" style={{ paddingLeft: `${line.depth * 1.25 + 0.5}rem` }}>
-              {line.kind === 'account' ? (
-                <Link
-                  to="/past/register/$acctId"
-                  params={{ acctId: line.id }}
-                  search={{ trail }}
-                  className="hover:underline"
-                >
-                  {line.label}
-                </Link>
-              ) : (
-                line.label
-              )}
-            </td>
-            <td className="py-0.5 text-right tabular-nums">{formatCents(line.amount)}</td>
-          </tr>
-          {line.kind === 'account' && renderAccount?.(line.id)}
-        </FragmentRows>
-      ))}
-      <tr className="font-semibold">
-        <td className="py-1 pl-2">Total {section.heading.toLowerCase()}</td>
-        <td className="py-1 text-right tabular-nums" data-testid={`${testId}-total`}>
-          {formatCents(section.total)}
-        </td>
-      </tr>
-    </tbody>
-  )
-}
-
-function FragmentRows({ children }: { children: React.ReactNode }) {
-  return <>{children}</>
-}
-
-function usePeriod(from: '/past/balance-sheet' | '/past/income-statement') {
-  const search = useSearch({ from })
-  const navigate = useNavigate()
-  const set = (patch: Record<string, string>) => void navigate({ to: from, search: { ...search, ...patch } })
-  return { search, set }
+/** The report's ranges and columns for a period and its comparison. */
+function periodColumns(
+  search: ReportFilters,
+  asOf: boolean,
+): { ranges: LabeledRange[]; columns: ColumnSpec[]; label: string } {
+  const today = todayIso()
+  const p = resolvePeriod(search.period, today)
+  const c = comparisonPeriod(p, search.compare, today)
+  const range = (r: { start: string; end: string; label: string }): LabeledRange =>
+    asOf ? { start: '', end: r.end, label: shortDate(r.end) } : { start: r.start, end: r.end, label: r.label }
+  const ranges = [range(p), ...(c ? [range(c)] : [])]
+  const columns = c
+    ? comparisonColumns(ranges[0]!.label, ranges[1]!.label)
+    : [{ label: ranges[0]!.label, source: { range: 0 } }]
+  return { ranges, columns, label: p.label }
 }
 
 export function BalanceSheetPage() {
@@ -101,47 +65,65 @@ export function BalanceSheetPage() {
 }
 
 function BalanceSheet() {
-  const { search, set } = usePeriod('/past/balance-sheet')
-  const period = search.period as Period
-  const asOf = getEndDate(period)
-  const accounts = useAccounts()
-  const categories = useCategories()
-  const balances = useStoreQuery(getStoreClient(), 'transactions', 'findAccountBalancesAsOf', asOf).data ?? NONE
-  const sheet = useMemo(
-    () => buildBalanceSheet(categories, accounts, balances, asOf),
-    [categories, accounts, balances, asOf],
-  )
-  const trail: Crumb[] = [
-    { label: 'Past', href: '/past' },
-    { label: `Balance Sheet ${periodLabel(period)}`, href: `/past/balance-sheet?period=${period}` },
-  ]
+  const search = withDefaults(useSearch({ from: '/past/balance-sheet' }))
+  const set = useSetSearch<BalanceSheetSearch>()
+  const ledger = useLedger()
+  const { ranges, columns, label } = periodColumns(search, true)
+  const totals = useRangeTotalsOrEmpty(ranges)
+  const { assets, liabilities, netWorth } = useMemo(() => {
+    const amounts = columnAmounts(totals, ledger.accounts, ranges.length)
+    const assets = buildSection('assets', 'Assets', 'ASSET', search.group, ledger, amounts, ranges.length)
+    const liabilities = buildSection(
+      'liabilities',
+      'Liabilities',
+      'LIABILITY',
+      search.group,
+      ledger,
+      amounts,
+      ranges.length,
+    )
+    return { assets, liabilities, netWorth: assets.totals.map((a, i) => a - liabilities.totals[i]!) }
+  }, [totals, ledger, ranges.length, search.group])
+  const title = `Balance Sheet ${label}`
+  const trail = useReportTrail(title)
+  const totalLines = [{ label: 'Net worth (assets − liabilities)', values: netWorth, testId: 'net-worth' }]
   return (
     <ReportTemplate
       label="Balance Sheet"
+      printTitle={printTitle(title, search)}
       filters={
         <>
-          <PeriodPicker
-            period={period}
-            onChange={(p) => set({ period: p })}
+          <ReportPeriodPicker
+            period={search.period}
+            onChange={(period) => set({ period })}
             label="As of the end of"
-            tip="The balance sheet shows balances at the end of this period, or today for the period you're in."
+            tip={REPORT_TIPS.asOf}
+            kinds={['year', 'quarter', 'month']}
           />
-          <span className="text-muted-foreground text-xs">Balances as of {formatDate(asOf)}</span>
+          <span className="text-muted-foreground text-xs">Balances as of {formatDate(ranges[0]!.end)}</span>
+          <CompareSelect value={search.compare} onChange={(compare) => set({ compare })} />
+          <GroupSelect
+            value={search.group}
+            onChange={(group) => set({ group })}
+            allowed={['tree', 'role', 'planning']}
+          />
+          <HideZeroToggle value={search.hideZero} onChange={(hideZero) => set({ hideZero })} />
+          <ReportActions
+            title={title}
+            csvRows={() => reportCsvRows([assets, liabilities], columns, totalLines, { hideZero: search.hideZero })}
+          />
         </>
       }
       table={
-        <table className="w-full max-w-2xl text-sm">
-          <Section section={sheet.assets} trail={trail} testId="assets" />
-          <Section section={sheet.liabilities} trail={trail} testId="liabilities" />
-          <tbody>
-            <tr className="border-t-2 font-semibold">
-              <td className="py-2 pl-2">Net worth (assets − liabilities)</td>
-              <td className="py-2 text-right tabular-nums" data-testid="net-worth">
-                {formatCents(sheet.netWorth)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <ReportTable
+          caption={title}
+          columns={columns}
+          ranges={ranges}
+          sections={[assets, liabilities]}
+          totalLines={totalLines}
+          hideZero={search.hideZero}
+          trail={trail}
+        />
       }
     />
   )
@@ -158,62 +140,55 @@ export function IncomeStatementPage() {
 }
 
 function IncomeStatement() {
-  const { search, set } = usePeriod('/past/income-statement')
-  const period = search.period as Period
-  const details = 'view' in search && search.view === 'details'
-  const start = getStartDate(period)
-  const end = getEndDate(period)
-  const client = getStoreClient()
-  const accounts = useAccounts()
-  const categories = useCategories()
-  const vendors = useVendors()
-  const balances = useStoreQuery(client, 'transactions', 'findAccountBalancesForPeriod', start, end).data ?? NONE
+  const raw = useSearch({ from: '/past/income-statement' })
+  const search = { ...withDefaults(raw), view: raw.view ?? 'summary' }
+  const set = useSetSearch<IncomeStatementSearch>()
+  const ledger = useLedger()
+  const { ranges, columns, label } = periodColumns(search, false)
+  const byVendor = search.group === 'vendor'
+  const totals = useRangeTotalsOrEmpty(ranges, { byVendor })
+  const details = search.view === 'details' && !byVendor
+  const { income, expenses, netIncome } = useMemo(() => {
+    const amounts = columnAmounts(totals, ledger.accounts, ranges.length, byVendor)
+    const income = buildSection('income', 'Income', 'INCOME', search.group, ledger, amounts, ranges.length)
+    const expenses = buildSection('expenses', 'Expenses', 'EXPENSE', search.group, ledger, amounts, ranges.length)
+    return { income, expenses, netIncome: income.totals.map((v, i) => v - expenses.totals[i]!) }
+  }, [totals, ledger, ranges.length, search.group, byVendor])
+  const { start, end } = ranges[0]!
   const transactions =
-    useStoreQuery(client, 'transactions', 'findTransactionsForPeriod', start as IsoDate, end as IsoDate).data ?? NONE
-  const statement = useMemo(
-    () => buildIncomeStatement(categories, accounts, balances, start, end),
-    [categories, accounts, balances, start, end],
-  )
+    useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsForPeriod', start as IsoDate, end as IsoDate)
+      .data ?? NONE
   const entries = useMemo(
-    () => (details ? incomeStatementEntries(accounts, transactions, vendors) : new Map()),
-    [details, accounts, transactions, vendors],
+    () => (details ? incomeStatementEntries(ledger.accounts, transactions, ledger.vendors) : new Map()),
+    [details, ledger, transactions],
   )
-  const trail: Crumb[] = [
-    { label: 'Past', href: '/past' },
-    {
-      label: `Income Statement ${periodLabel(period)}`,
-      href: `/past/income-statement?period=${period}${details ? '&view=details' : ''}`,
-    },
-  ]
-  const renderEntries = (id: string) =>
-    (entries.get(id) ?? []).map((e: { txnId: string; date: string; label: string; amount: number }) => (
-      <tr key={`${id}-${e.txnId}`} className="text-muted-foreground text-xs">
-        <td className="py-0.5 pl-12">
-          {formatDate(e.date)} · {e.label}
-        </td>
-        <td className="py-0.5 text-right tabular-nums">{formatCents(e.amount)}</td>
-      </tr>
-    ))
+  const title = `Income Statement ${label}`
+  const trail = useReportTrail(title)
+  const totalLines = [{ label: 'Net income (income − expenses)', values: netIncome, testId: 'net-income' }]
   return (
     <ReportTemplate
       label="Income Statement"
+      printTitle={printTitle(title, search)}
       filters={
         <>
-          <PeriodPicker
-            period={period}
-            onChange={(p) => set({ period: p })}
-            label="Period"
-            tip="The income statement adds up income and spending posted in this period: a year, a quarter or a month."
-          />
+          <ReportPeriodPicker period={search.period} onChange={(period) => set({ period })} tip={REPORT_TIPS.period} />
+          <span className="text-muted-foreground text-xs">
+            {formatDate(start)} – {formatDate(end)}
+          </span>
+          <CompareSelect value={search.compare} onChange={(compare) => set({ compare })} />
+          <GroupSelect value={search.group} onChange={(group) => set({ group })} />
+          <HideZeroToggle value={search.hideZero} onChange={(hideZero) => set({ hideZero })} />
           <nav aria-label="View" className="flex rounded-md border p-0.5">
             {(['summary', 'details'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={(v === 'details') === details}
-                onClick={() => set({ view: v })}
+                disabled={byVendor && v === 'details'}
+                title={byVendor && v === 'details' ? 'Details are listed under accounts, not vendors.' : undefined}
+                onClick={() => set({ view: v === 'details' ? 'details' : undefined })}
                 className={cn(
-                  'rounded px-2 py-0.5 text-sm capitalize',
+                  'rounded px-2 py-0.5 text-sm capitalize disabled:opacity-50',
                   (v === 'details') === details ? 'bg-accent font-medium' : 'text-muted-foreground',
                 )}
               >
@@ -221,34 +196,41 @@ function IncomeStatement() {
               </button>
             ))}
           </nav>
-          <span className="text-muted-foreground text-xs">
-            {formatDate(start)} – {formatDate(end)}
-          </span>
+          <ReportActions
+            title={title}
+            csvRows={() => reportCsvRows([income, expenses], columns, totalLines, { hideZero: search.hideZero })}
+          />
         </>
       }
       table={
-        <table className="w-full max-w-2xl text-sm">
-          <Section
-            section={statement.income}
-            trail={trail}
-            testId="income"
-            renderAccount={details ? renderEntries : undefined}
-          />
-          <Section
-            section={statement.expenses}
-            trail={trail}
-            testId="expenses"
-            renderAccount={details ? renderEntries : undefined}
-          />
-          <tbody>
-            <tr className="border-t-2 font-semibold">
-              <td className="py-2 pl-2">Net income (income − expenses)</td>
-              <td className="py-2 text-right tabular-nums" data-testid="net-income">
-                {formatCents(statement.netIncome)}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <ReportTable
+          caption={title}
+          columns={columns}
+          ranges={ranges}
+          sections={[income, expenses]}
+          totalLines={totalLines}
+          hideZero={search.hideZero}
+          trail={trail}
+          renderAfterRow={
+            details
+              ? (row) =>
+                  row.kind === 'account' &&
+                  (entries.get(row.drill.acctIds[0]!) ?? []).map(
+                    (e: { txnId: string; date: string; label: string; amount: number }) => (
+                      <tr key={`${row.id}-${e.txnId}`} className="text-muted-foreground text-xs">
+                        <td className="py-0.5" style={{ paddingLeft: `${row.depth * 1.25 + 2.5}rem` }}>
+                          {formatDate(e.date)} · {e.label}
+                        </td>
+                        <td className="py-0.5 pl-4 text-right tabular-nums">{formatCents(e.amount)}</td>
+                        {columns.slice(1).map((c) => (
+                          <td key={c.label} />
+                        ))}
+                      </tr>
+                    ),
+                  )
+              : undefined
+          }
+        />
       }
     />
   )

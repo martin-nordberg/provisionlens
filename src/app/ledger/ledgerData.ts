@@ -32,7 +32,7 @@ export function useEditable(): boolean {
  * Sends a command that can be undone [FR-LED-11]; a refusal (a broken rule, a read-only window) is shown as a message
  * and resolves false. The worker stamps the origin.
  */
-export function runCommand<E extends Exclude<Entity, 'origins'>, M extends CommandMethod<E>>(
+export function runCommand<E extends Exclude<Entity, 'origins' | 'reports'>, M extends CommandMethod<E>>(
   entity: E,
   method: M,
   input: CommandInput<E, M>,

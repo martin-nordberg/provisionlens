@@ -2,6 +2,7 @@ import type { IAccountCategoryQrySvc } from '@/ledger/services/accountCategories
 import type { IAccountQrySvc } from '@/ledger/services/accounts/IAccountQrySvc.ts'
 import type { IBalanceAssertionQrySvc } from '@/ledger/services/balanceAssertions/IBalanceAssertionQrySvc.ts'
 import type { IOriginQrySvc } from '@/ledger/services/origins/IOriginQrySvc.ts'
+import type { IReportQrySvc } from '@/ledger/services/reports/IReportQrySvc.ts'
 import type { ITransactionQrySvc } from '@/ledger/services/transactions/ITransactionQrySvc.ts'
 import type { IVendorQrySvc } from '@/ledger/services/vendors/IVendorQrySvc.ts'
 
@@ -13,4 +14,5 @@ export type QrySvcBundle = {
   transactions: ITransactionQrySvc
   balanceAssertions: IBalanceAssertionQrySvc
   origins: IOriginQrySvc
+  reports: IReportQrySvc
 }

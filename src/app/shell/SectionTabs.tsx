@@ -1,20 +1,30 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
+import { SavedViewLink, useSavedViews } from '@/app/components/report/SavedViews.tsx'
 import { sectionOf, sections } from '@/app/sections.ts'
 import { phaseHue } from '@/app/theme/tokens.ts'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 // Top tabs, one per section [FR-UI-20, D: OQ-UI-5, D: OQ-UI-14]. Clicking a tab opens the section's main page; its
-// arrow opens a menu of the section's pages.
+// arrow opens a menu of the section's pages, and of the report views saved and pinned to it [FR-RPT-7].
 
 export function SectionTabs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const current = sectionOf(pathname)
+  const pinned = useSavedViews().filter((v) => v.pinMenu)
   return (
     <nav aria-label="Sections" className="flex items-center gap-0.5">
       {sections.map((section) => {
         const active = section.id === current.id
+        const views = pinned.filter((v) => sectionOf(v.path).id === section.id)
         return (
           <div
             key={section.id}
@@ -47,6 +57,17 @@ export function SectionTabs() {
                       <Link to={page.to as '/'}>{page.label}</Link>
                     </DropdownMenuItem>
                   ))}
+                  {views.length > 0 && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="text-muted-foreground text-xs">Saved views</DropdownMenuLabel>
+                      {views.map((v) => (
+                        <DropdownMenuItem key={v.id} asChild>
+                          <SavedViewLink view={v} className="" />
+                        </DropdownMenuItem>
+                      ))}
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

@@ -1,3 +1,4 @@
+import { SavedViewsList } from '@/app/components/report/SavedViews.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useFileCommands } from '@/app/files/useFileCommands.ts'
 import { Button } from '@/components/ui/button'
@@ -15,6 +16,7 @@ export function HomePage() {
       {file ? (
         <section aria-label="Dashboard" className="grid gap-2">
           <p className="text-muted-foreground text-sm">The dashboard tiles come with the ledger reports.</p>
+          <SavedViewsList only="home" />
           <SectionLinks section="past" />
         </section>
       ) : (

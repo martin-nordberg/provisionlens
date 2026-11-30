@@ -2,6 +2,7 @@ import type { IAccountCategorySvc } from '@/ledger/services/accountCategories/IA
 import type { IAccountSvc } from '@/ledger/services/accounts/IAccountSvc.ts'
 import type { IBalanceAssertionSvc } from '@/ledger/services/balanceAssertions/IBalanceAssertionSvc.ts'
 import type { IOriginSvc } from '@/ledger/services/origins/IOriginSvc.ts'
+import type { IReportQrySvc } from '@/ledger/services/reports/IReportQrySvc.ts'
 import type { ITransactionSvc } from '@/ledger/services/transactions/ITransactionSvc.ts'
 import type { IVendorSvc } from '@/ledger/services/vendors/IVendorSvc.ts'
 
@@ -13,4 +14,6 @@ export type SvcBundle = {
   transactions: ITransactionSvc
   balanceAssertions: IBalanceAssertionSvc
   origins: IOriginSvc
+  /** Read-only: the ledger reports' queries. */
+  reports: IReportQrySvc
 }

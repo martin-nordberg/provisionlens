@@ -85,23 +85,29 @@ export function EditorTemplate({
   )
 }
 
-/** Report: a filters bar, then the chart, then the table, from the same data [FR-RPT-1]. */
+/**
+ * Report: a filters bar, then the chart, then the table, from the same data [FR-RPT-1]. Printed, the filters give
+ * way to `printTitle`, which says what the report shows (e.g. "Income Statement 2026, by role") [FR-RPT-6].
+ */
 export function ReportTemplate({
   filters,
   chart,
   table,
   label,
+  printTitle,
 }: {
   filters: ReactNode
   chart?: ReactNode
   table: ReactNode
   label: string
+  printTitle?: string
 }) {
   return (
     <div data-template="report" className="flex flex-col gap-3">
       <div role="toolbar" aria-label="Report filters" className="no-print flex flex-wrap items-center gap-2">
         {filters}
       </div>
+      {printTitle && <p className="hidden font-medium print:block">{printTitle}</p>}
       {chart && (
         <section aria-label={`${label} chart`} className="h-64">
           {chart}

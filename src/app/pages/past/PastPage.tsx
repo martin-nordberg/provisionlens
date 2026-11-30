@@ -1,3 +1,4 @@
+import { SavedViewsList } from '@/app/components/report/SavedViews.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories } from '@/app/ledger/ledgerData.ts'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
@@ -16,6 +17,7 @@ export function PastPage() {
       {file ? (
         <>
           <PrimaryAccounts />
+          <SavedViewsList />
           <SectionLinks section="past" />
         </>
       ) : (
