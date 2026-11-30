@@ -1,0 +1,26 @@
+{
+  "description": "Federal items for working years [FR-TAX-10, FR-BLD-9, FR-BLD-11]: the student loan interest deduction and the qualified business income deduction. Pre-tax payroll deductions and self-employment tax use the payroll rules in ../federalTax.json.",
+  "sources": {
+    "studentLoanInterest": "IRC 221; 2025 phase-out from Rev. Proc. 2024-40 sec. 3.28 ($85,000-$100,000; $170,000-$200,000 joint), https://www.irs.gov/publications/p970 (chapter 4). Later years are projected from 2025 until a newer table is entered.",
+    "qbi": "IRC 199A as amended by P.L. 119-21 (OBBBA) sec. 70105: 20% of qualified business income, limited to 20% of taxable income less net capital gain; the 2026 threshold ($201,775; $403,550 joint) from Rev. Proc. 2025-32. Above it the W-2 wage, property and specified-service limits apply, which are not modeled (a warning is shown). https://www.irs.gov/newsroom/qualified-business-income-deduction",
+    "seHealthInsurance": "IRC 162(l): premiums for the self-employed person and family, up to net earnings from self-employment less half the SE tax. https://www.irs.gov/forms-pubs/about-form-7206"
+  },
+  "verification": "Student loan interest phase-out verified for 2025 only; enter 2026 from Rev. Proc. 2025-32 when checked.",
+  "studentLoanInterest": {
+    "maxDeduction": 2500,
+    "years": {
+      "2025": {
+        "phaseoutStart": { "mfj": 170000, "single": 85000, "hoh": 85000 },
+        "phaseoutRange": { "mfj": 30000, "single": 15000, "hoh": 15000 }
+      }
+    }
+  },
+  "qbi": {
+    "rate": 0.2,
+    "years": {
+      "2026": {
+        "threshold": { "mfj": 403550, "single": 201775, "hoh": 201775 }
+      }
+    }
+  }
+}

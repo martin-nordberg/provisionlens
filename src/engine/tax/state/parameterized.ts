@@ -15,6 +15,8 @@ export type StateParams = {
   age65ReducedByRetirement: boolean
   /** Share of net long-term capital gain excluded. */
   capitalGainDeductionRate: number
+  /** Contributions to the state's 529 plan subtracted: all of them, up to an amount, or none. */
+  plan529Deduction?: 'full' | number
   /** Progressive rates, when the state has no rate hook. */
   brackets?: Record<FilingStatus, [number, number][]>
   /** Standard deduction, when the state has no deduction hook. */
@@ -38,6 +40,9 @@ export type StateEvaluator = (
   out?: StateTaxResult,
 ) => StateTaxResult
 
+/** Amounts for the year besides income: contributions the state lets you deduct. */
+export type StateYearExtras = { contributions529?: number }
+
 export type StateHooks<P extends StateParams> = {
   deduction?: (agi: number, status: FilingStatus, params: P) => number
   tax?: (taxableIncome: number, status: FilingStatus, params: P) => number
@@ -48,8 +53,11 @@ export function parameterizedEvaluator<P extends StateParams>(
   status: FilingStatus,
   is65: [boolean, boolean],
   hooks: StateHooks<P> = {},
+  extras: StateYearExtras = {},
 ): StateEvaluator {
   const p = params
+  const c529 = Math.max(0, extras.contributions529 ?? 0)
+  const plan529 = p.plan529Deduction === 'full' ? c529 : Math.min(c529, p.plan529Deduction ?? 0)
   return (agi, tss, ltcg, ret, out) => {
     let personal = 0
     for (let k = 0; k < 2; k++) {
@@ -58,7 +66,8 @@ export function parameterizedEvaluator<P extends StateParams>(
       personal += retirement
       if (is65[k]) personal += Math.max(0, p.age65Deduction - (p.age65ReducedByRetirement ? retirement : 0))
     }
-    const subtractions = (p.socialSecurityExempt ? tss : 0) + p.capitalGainDeductionRate * Math.max(0, ltcg) + personal
+    const subtractions =
+      (p.socialSecurityExempt ? tss : 0) + p.capitalGainDeductionRate * Math.max(0, ltcg) + personal + plan529
     const deduction = hooks.deduction ? hooks.deduction(agi, status, p) : (p.standardDeduction?.[status] ?? 0)
     const taxableIncome = Math.max(0, agi - subtractions - deduction)
     const tax = hooks.tax
@@ -80,7 +89,13 @@ export type StateTaxModel = {
   /** Latest rule table year (null for a state without income tax). */
   latestYear: number | null
   /** The year's evaluator; `priceFactor` projects indexed amounts past the latest table. */
-  evaluator(year: number, status: FilingStatus, is65: [boolean, boolean], priceFactor: number): StateEvaluator
+  evaluator(
+    year: number,
+    status: FilingStatus,
+    is65: [boolean, boolean],
+    priceFactor: number,
+    extras?: StateYearExtras,
+  ): StateEvaluator
   /** The year's parameters, for explanations (null without income tax). */
   params(year: number, priceFactor: number): StateParams | null
 }

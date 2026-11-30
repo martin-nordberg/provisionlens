@@ -7,11 +7,19 @@ import { type FilingStatus, scRules } from '../../rules/tables.ts'
 import {
   parameterizedEvaluator,
   type StateEvaluator,
+  type StateParams,
   type StateTaxModel,
   type StateTaxResult,
+  type StateYearExtras,
 } from './parameterized.ts'
 
-export type ScParams = ReturnType<typeof scRules.params>['value']
+/** SC's year: the parameterized fields plus the SCIAD and rates its hooks use. */
+export type ScParams = Omit<ReturnType<typeof scRules.params>['value'], 'plan529Deduction'> & StateParams
+
+/** The year's SC parameters (indexed amounts projected by `priceFactor`). */
+export function scParams(year: number, priceFactor = 1): ScParams {
+  return scRules.params(year, priceFactor).value as ScParams
+}
 
 export function scIncomeAdjustedDeduction(agi: number, status: FilingStatus, s: ScParams['sciad']) {
   const fraction = Math.max(0, agi - s.phaseoutStart[status]) / s.phaseoutDenominator[status]
@@ -33,8 +41,13 @@ const hooks = {
 }
 
 /** Per-year SC evaluator for the withdrawal solver; writes into `out` when given. */
-export function scEvaluator(status: FilingStatus, is65: [boolean, boolean], p: ScParams): StateEvaluator {
-  return parameterizedEvaluator(p, status, is65, hooks)
+export function scEvaluator(
+  status: FilingStatus,
+  is65: [boolean, boolean],
+  p: ScParams,
+  extras?: StateYearExtras,
+): StateEvaluator {
+  return parameterizedEvaluator(p, status, is65, hooks, extras)
 }
 
 export type ScTaxInput = {
@@ -49,7 +62,7 @@ export type ScTaxInput = {
 }
 
 export function scTax(i: ScTaxInput, params?: ScParams): StateTaxResult {
-  const p = params ?? scRules.params(i.year, i.priceFactor).value
+  const p = params ?? scParams(i.year, i.priceFactor)
   const a = i.people[0]
   const b = i.people[1]
   return scEvaluator(i.status, [a?.is65 ?? false, b?.is65 ?? false], p)(i.federalAgi, i.taxableSocialSecurity, i.ltcg, [
@@ -62,6 +75,7 @@ export const southCarolina: StateTaxModel = {
   code: 'SC',
   name: 'South Carolina',
   latestYear: scRules.latestYear,
-  evaluator: (year, status, is65, priceFactor) => scEvaluator(status, is65, scRules.params(year, priceFactor).value),
-  params: (year, priceFactor) => scRules.params(year, priceFactor).value,
+  evaluator: (year, status, is65, priceFactor, extras) =>
+    scEvaluator(status, is65, scParams(year, priceFactor), extras),
+  params: (year, priceFactor) => scParams(year, priceFactor),
 }

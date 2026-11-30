@@ -1,6 +1,7 @@
 // Typed accessors over the versioned rule tables in data/rules [NFR-ARCH-4]. Years past the latest table are
 // projected by the caller-supplied price factor and flagged as projected [FR-DATA-2].
 import federalJson from '../../../data/rules/federalTax.json'
+import workingJson from '../../../data/rules/irs/workingYears.json'
 import lifeJson from '../../../data/rules/lifeTable.json'
 import medicareJson from '../../../data/rules/medicare.json'
 import rmdJson from '../../../data/rules/rmd.json'
@@ -147,6 +148,47 @@ export const federalRules = {
 /** IRC 24(i) rounds the indexed credit down to a multiple of $100. */
 function roundDown100(x: number): number {
   return Math.floor(x / 100 + 1e-9) * 100
+}
+
+// ---------- working-years federal items ----------
+
+type SliYear = (typeof workingJson.studentLoanInterest.years)['2025']
+const sliTable = numKeyed(workingJson.studentLoanInterest.years as Record<string, SliYear>)
+type QbiYear = (typeof workingJson.qbi.years)['2026']
+const qbiTable = numKeyed(workingJson.qbi.years as Record<string, QbiYear>)
+
+export const workingYearsRules = {
+  /** Student loan interest deduction (IRC 221); phase-out amounts are projected by `priceFactor` past the table. */
+  studentLoanInterest(
+    year: number,
+    priceFactor = 1,
+  ): Projected<{
+    maxDeduction: number
+    phaseoutStart: Record<FilingStatus, number>
+    phaseoutRange: Record<FilingStatus, number>
+  }> {
+    const [tableYear, v] = latestAtOrBefore(sliTable, year)
+    const f = year > tableYear ? priceFactor : 1
+    return {
+      value: {
+        maxDeduction: workingJson.studentLoanInterest.maxDeduction,
+        phaseoutStart: byStatus((st) => v.phaseoutStart[st] * f),
+        phaseoutRange: byStatus((st) => v.phaseoutRange[st]),
+      },
+      tableYear,
+      projected: year > tableYear,
+    }
+  },
+  /** Qualified business income deduction (IRC 199A): rate and the threshold above which limits apply. */
+  qbi(year: number, priceFactor = 1): Projected<{ rate: number; threshold: Record<FilingStatus, number> }> {
+    const [tableYear, v] = latestAtOrBefore(qbiTable, year)
+    const f = year > tableYear ? priceFactor : 1
+    return {
+      value: { rate: workingJson.qbi.rate, threshold: byStatus((st) => v.threshold[st] * f) },
+      tableYear,
+      projected: year > tableYear,
+    }
+  },
 }
 
 // ---------- Medicare ----------

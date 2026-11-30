@@ -1,9 +1,11 @@
 // Federal income and payroll tax for one household-year [§3.7, FR-TAX-1, FR-TAX-2, FR-TAX-4].
 // Sources: Rev. Proc. 2025-32 (2026 amounts); Pub 915 (taxation of benefits); P.L. 119-21 sec. 70103 (senior
 // deduction); IRC 1411 (NIIT); IRC 1401/3101 (SE and FICA); itemized deductions in ./itemized.ts.
-import { type FederalParams, type FilingStatus, federalRules } from '../rules/tables.ts'
+import { type FederalParams, type FilingStatus, federalRules, workingYearsRules } from '../rules/tables.ts'
 import { childTaxCredit } from './credits.ts'
+import { qbiDeduction, seHealthInsuranceDeduction, studentLoanInterestDeduction } from './deductions.ts'
 import { type ItemizedInput, type ItemizedResult, itemizedDeduction, NO_ITEMIZED } from './itemized.ts'
+import { payrollTax } from './payroll.ts'
 
 export type FederalTaxInput = {
   year: number
@@ -28,6 +30,16 @@ export type FederalTaxInput = {
   taxExemptInterest: number
   /** Gross Social Security benefits received in the year. */
   socialSecurity: number
+  /** Traditional 401(k) deferrals per person: not income-tax wages, still FICA wages [FR-TAX-10]. */
+  preTax401kByPerson?: number[]
+  /** Section 125 deductions per person (premiums, HSA through payroll): neither income-tax nor FICA wages. */
+  section125ByPerson?: number[]
+  /** Student loan interest paid (deductible up to $2,500, phased out by MAGI). */
+  studentLoanInterest?: number
+  /** Self-employed health insurance premiums (deductible up to SE earnings less half the SE tax). */
+  seHealthInsurance?: number
+  /** Qualified business income, for the simple QBI deduction [D: OQ-BLD-34]. */
+  qualifiedBusinessIncome?: number
   /** Qualifying children under 17 and other dependents, for the child tax credit [FR-TAX-10]. */
   dependents?: { children: number; others: number }
   /** Itemizable amounts other than state income tax [FR-TAX-6]. */
@@ -48,6 +60,12 @@ export type FederalTaxResult = {
   /** Deduction used: the larger of standard (with 65+ additions) and itemized, plus the senior deduction. */
   deduction: number
   seniorDeduction: number
+  /** Above-the-line: student loan interest and self-employed health insurance deducted. */
+  studentLoanInterest: number
+  seHealthInsurance: number
+  /** Qualified business income deduction, and whether income was above the threshold where its limits apply. */
+  qbiDeduction: number
+  qbiAboveThreshold: boolean
   /** Itemized deductions after limits (0 when none), and whether they beat the standard deduction. */
   itemized: number
   itemizing: boolean
@@ -116,26 +134,6 @@ export function seniorDeduction(year: number, count65: number, magi: number, sta
   return count65 * Math.max(0, sd.amount - reduction)
 }
 
-function payroll(i: FederalTaxInput): { tax: number; halfSe: number } {
-  const p = federalRules.payroll
-  let tax = 0
-  let halfSe = 0
-  let medicareWages = 0
-  const people = Math.max(i.wagesByPerson.length, i.seByPerson.length)
-  for (let k = 0; k < people; k++) {
-    const w = i.wagesByPerson[k] ?? 0
-    const se = (i.seByPerson[k] ?? 0) * p.seNetFactor
-    tax += Math.min(w, i.taxableMax) * p.oasdiRate + w * p.medicareRate
-    const seOasdiBase = Math.max(0, Math.min(se, i.taxableMax - w))
-    const seTax = seOasdiBase * p.oasdiRate * 2 + se * p.medicareRate * 2
-    tax += seTax
-    halfSe += seTax / 2
-    medicareWages += w + se
-  }
-  tax += p.additionalMedicare.rate * Math.max(0, medicareWages - p.additionalMedicare.threshold[i.status])
-  return { tax, halfSe }
-}
-
 /** Evaluates tax for extra income; writes into `out` when given (to avoid allocation in hot loops). */
 export type FederalEvaluator = (extraOrdinary: number, extraLtcg: number, out?: FederalTaxResult) => FederalTaxResult
 
@@ -150,22 +148,31 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
   const [zeroTop, fifteenTop] = fp.ltcg[st]
   let wages = 0
   for (const w of i.wagesByPerson) wages += w
+  // Income-tax wages leave out 401(k) deferrals and Section 125 deductions.
+  if (i.preTax401kByPerson) for (const x of i.preTax401kByPerson) wages -= x
+  if (i.section125ByPerson) for (const x of i.section125ByPerson) wages -= x
   let se = 0
   for (const x of i.seByPerson) se += x
-  const pay = payroll(i)
+  const pay = payrollTax(i)
+  const seHealth = i.seHealthInsurance ? seHealthInsuranceDeduction(i.seHealthInsurance, se, pay.halfSe) : 0
+  const sliRules = i.studentLoanInterest ? workingYearsRules.studentLoanInterest(i.year, i.priceFactor).value : null
+  const qbiRules = i.qualifiedBusinessIncome ? workingYearsRules.qbi(i.year, i.priceFactor).value : null
   const baseDeduction = fp.standardDeduction[st] + fp.additional65[st] * i.count65
   const topBracketStart = brackets[brackets.length - 1]![0]
   const itemizedScratch = {} as ItemizedResult
   const niitRate = federalRules.niit.rate
   const niitThreshold = federalRules.niit.threshold[st]
-  const fixedAgi = wages + se - pay.halfSe + i.ordinary + i.investmentOrdinary + i.qualifiedDividends
+  const fixedAgi = wages + se - pay.halfSe - seHealth + i.ordinary + i.investmentOrdinary + i.qualifiedDividends
   const dependents = i.dependents
   const earned = wages + se * federalRules.payroll.seNetFactor
   return (extraOrdinary, extraLtcg, out) => {
     const pref = i.qualifiedDividends + Math.max(0, i.ltcg + extraLtcg)
     const agiExSs = fixedAgi + extraOrdinary + Math.max(0, i.ltcg + extraLtcg)
     const taxableSs = taxableSocialSecurity(i.socialSecurity, agiExSs + i.taxExemptInterest, st)
-    const agi = agiExSs + taxableSs
+    // Student loan interest phases out by MAGI before the deduction (Pub 970 worksheet; taxable Social Security is
+    // taken before it, a simplification).
+    const sli = sliRules ? studentLoanInterestDeduction(i.studentLoanInterest!, agiExSs + taxableSs, st, sliRules) : 0
+    const agi = agiExSs + taxableSs - sli
     const magi = agi + i.taxExemptInterest
     const senior = seniorDeduction(i.year, i.count65, magi, st)
     const stateTax = i.stateIncomeTax ? i.stateIncomeTax(agi, taxableSs) : 0
@@ -184,7 +191,16 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
         : 0
     const itemizing = itemized > baseDeduction
     const deduction = (itemizing ? itemized : baseDeduction) + senior
-    const taxableIncome = Math.max(0, agi - deduction)
+    const qbi = qbiRules
+      ? qbiDeduction({
+          qualifiedIncome: i.qualifiedBusinessIncome!,
+          taxableBeforeQbi: Math.max(0, agi - deduction),
+          netCapitalGain: pref,
+          rate: qbiRules.rate,
+          threshold: qbiRules.threshold[st],
+        })
+      : null
+    const taxableIncome = Math.max(0, agi - deduction - (qbi?.deduction ?? 0))
     const prefTaxable = Math.min(pref, taxableIncome)
     const ordinaryTaxable = taxableIncome - prefTaxable
     const ordinaryTax = bracketTax(ordinaryTaxable, brackets)
@@ -219,6 +235,10 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     r.taxableSocialSecurity = taxableSs
     r.deduction = deduction
     r.seniorDeduction = senior
+    r.studentLoanInterest = sli
+    r.seHealthInsurance = seHealth
+    r.qbiDeduction = qbi?.deduction ?? 0
+    r.qbiAboveThreshold = qbi?.aboveThreshold ?? false
     r.itemized = itemized
     r.itemizing = itemizing
     r.stateTax = stateTax
