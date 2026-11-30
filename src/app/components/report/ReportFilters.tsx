@@ -1,5 +1,6 @@
 import { Checkbox } from '@/components/ui/checkbox'
 import { type Grouping, groupings } from '@/ledger/reports/grouping.ts'
+import { type ColumnsMode, columnsModes } from '@/ledger/reports/multiPeriod.ts'
 import { type Comparison, comparisons } from '@/ledger/reports/periods.ts'
 import { TipLabel } from '../TipLabel.tsx'
 import { REPORT_TIPS } from './reportTips.ts'
@@ -69,6 +70,28 @@ export function HideZeroToggle({ value, onChange }: { value: boolean; onChange: 
       <TipLabel htmlFor="report-hide-zero" tip={REPORT_TIPS.hideZero}>
         Hide zero rows
       </TipLabel>
+    </div>
+  )
+}
+
+export function ColumnsSelect({ value, onChange }: { value: ColumnsMode; onChange: (m: ColumnsMode) => void }) {
+  return (
+    <div className="flex items-center gap-1">
+      <TipLabel htmlFor="report-columns" tip={REPORT_TIPS.columns}>
+        Columns
+      </TipLabel>
+      <select
+        id="report-columns"
+        className={selectClass}
+        value={value}
+        onChange={(e) => onChange(e.target.value as ColumnsMode)}
+      >
+        {columnsModes.map((m) => (
+          <option key={m.value} value={m.value}>
+            {m.label}
+          </option>
+        ))}
+      </select>
     </div>
   )
 }

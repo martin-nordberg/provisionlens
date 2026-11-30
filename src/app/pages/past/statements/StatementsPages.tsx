@@ -1,24 +1,21 @@
 import { useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
+import { IncomeExpenseReport } from '@/app/components/report/IncomeExpenseReport.tsx'
 import { ReportActions } from '@/app/components/report/ReportActions.tsx'
-import { CompareSelect, GroupSelect, HideZeroToggle } from '@/app/components/report/ReportFilters.tsx'
+import { ColumnsSelect, CompareSelect, GroupSelect, HideZeroToggle } from '@/app/components/report/ReportFilters.tsx'
 import { ReportPeriodPicker } from '@/app/components/report/ReportPeriodPicker.tsx'
 import { ReportTable } from '@/app/components/report/ReportTable.tsx'
-import {
-  printTitle,
-  type ReportFilters,
-  type ReportSearch,
-  withDefaults,
-} from '@/app/components/report/reportSearch.ts'
+import { printTitle, type ReportSearch, withDefaults } from '@/app/components/report/reportSearch.ts'
 import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
 import { useLedger, useRangeTotalsOrEmpty, useReportTrail, useSetSearch } from '@/app/components/report/useReport.ts'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
-import { type ColumnSpec, comparisonColumns, type LabeledRange } from '@/ledger/reports/columns.ts'
 import { reportCsvRows } from '@/ledger/reports/csv.ts'
 import { buildSection, columnAmounts } from '@/ledger/reports/grouping.ts'
-import { comparisonPeriod, resolvePeriod, shortDate } from '@/ledger/reports/periods.ts'
+import { statementLayout } from '@/ledger/reports/layouts.ts'
+import type { ColumnsMode } from '@/ledger/reports/multiPeriod.ts'
+import { resolvePeriod } from '@/ledger/reports/periods.ts'
 import { incomeStatementEntries } from '@/ledger/reports/statements.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
@@ -28,31 +25,15 @@ import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
 
 // Past › Balance Sheet and Income Statement [FR-LED-2, FR-LED-3, RPT-LED-1, RPT-LED-2] on the report template
-// [FR-RPT-1]: a period (and a comparison), grouping by categories, roles or planning groups (and vendors for the
-// income statement), CSV, printing and saved views. Account names open registers; amounts open the transactions
-// behind them [FR-RPT-3].
+// [FR-RPT-1]: a period and a comparison, or multi-period columns (each month of a year, or the last N years);
+// grouping by categories, roles or planning groups (and vendors for the income statement); CSV, printing and saved
+// views. Account names open registers; amounts open the transactions behind them [FR-RPT-3].
 
 const NONE: never[] = []
 
-export type BalanceSheetSearch = ReportSearch
-export type IncomeStatementSearch = ReportSearch & { view?: 'details' }
-
-/** The report's ranges and columns for a period and its comparison. */
-function periodColumns(
-  search: ReportFilters,
-  asOf: boolean,
-): { ranges: LabeledRange[]; columns: ColumnSpec[]; label: string } {
-  const today = todayIso()
-  const p = resolvePeriod(search.period, today)
-  const c = comparisonPeriod(p, search.compare, today)
-  const range = (r: { start: string; end: string; label: string }): LabeledRange =>
-    asOf ? { start: '', end: r.end, label: shortDate(r.end) } : { start: r.start, end: r.end, label: r.label }
-  const ranges = [range(p), ...(c ? [range(c)] : [])]
-  const columns = c
-    ? comparisonColumns(ranges[0]!.label, ranges[1]!.label)
-    : [{ label: ranges[0]!.label, source: { range: 0 } }]
-  return { ranges, columns, label: p.label }
-}
+export type StatementSearch = ReportSearch & { columns?: Exclude<ColumnsMode, 'one'> }
+export type BalanceSheetSearch = StatementSearch
+export type IncomeStatementSearch = StatementSearch & { view?: 'details' }
 
 export function BalanceSheetPage() {
   const file = usePlensFile((s) => s.file)
@@ -65,10 +46,12 @@ export function BalanceSheetPage() {
 }
 
 function BalanceSheet() {
-  const search = withDefaults(useSearch({ from: '/past/balance-sheet' }))
+  const raw = useSearch({ from: '/past/balance-sheet' })
+  const search = withDefaults(raw)
+  const mode = raw.columns ?? 'one'
   const set = useSetSearch<BalanceSheetSearch>()
   const ledger = useLedger()
-  const { ranges, columns, label } = periodColumns(search, true)
+  const { ranges, columns, label } = statementLayout(search, mode, true, todayIso())
   const totals = useRangeTotalsOrEmpty(ranges)
   const { assets, liabilities, netWorth } = useMemo(() => {
     const amounts = columnAmounts(totals, ledger.accounts, ranges.length)
@@ -96,12 +79,15 @@ function BalanceSheet() {
           <ReportPeriodPicker
             period={search.period}
             onChange={(period) => set({ period })}
-            label="As of the end of"
+            label={mode === 'one' ? 'As of the end of' : 'Year'}
             tip={REPORT_TIPS.asOf}
-            kinds={['year', 'quarter', 'month']}
+            kinds={mode === 'one' ? ['year', 'quarter', 'month'] : ['year']}
           />
-          <span className="text-muted-foreground text-xs">Balances as of {formatDate(ranges[0]!.end)}</span>
-          <CompareSelect value={search.compare} onChange={(compare) => set({ compare })} />
+          {mode === 'one' && (
+            <span className="text-muted-foreground text-xs">Balances as of {formatDate(ranges[0]!.end)}</span>
+          )}
+          <ColumnsSelect value={mode} onChange={(columns) => set(columnsPatch(columns, search.period))} />
+          {mode === 'one' && <CompareSelect value={search.compare} onChange={(compare) => set({ compare })} />}
           <GroupSelect
             value={search.group}
             onChange={(group) => set({ group })}
@@ -129,6 +115,13 @@ function BalanceSheet() {
   )
 }
 
+/** Switching to multi-period columns uses the period's year (and drops the comparison). */
+function columnsPatch(mode: ColumnsMode, period: string): Partial<StatementSearch> {
+  if (mode === 'one') return { columns: undefined }
+  const year = resolvePeriod(period, todayIso()).end.slice(0, 4)
+  return { columns: mode, period: year, compare: undefined }
+}
+
 export function IncomeStatementPage() {
   const file = usePlensFile((s) => s.file)
   return (
@@ -141,19 +134,14 @@ export function IncomeStatementPage() {
 
 function IncomeStatement() {
   const raw = useSearch({ from: '/past/income-statement' })
-  const search = { ...withDefaults(raw), view: raw.view ?? 'summary' }
+  const search = withDefaults(raw)
+  const mode = raw.columns ?? 'one'
   const set = useSetSearch<IncomeStatementSearch>()
   const ledger = useLedger()
-  const { ranges, columns, label } = periodColumns(search, false)
+  const { ranges, columns, label } = statementLayout(search, mode, false, todayIso())
   const byVendor = search.group === 'vendor'
-  const totals = useRangeTotalsOrEmpty(ranges, { byVendor })
-  const details = search.view === 'details' && !byVendor
-  const { income, expenses, netIncome } = useMemo(() => {
-    const amounts = columnAmounts(totals, ledger.accounts, ranges.length, byVendor)
-    const income = buildSection('income', 'Income', 'INCOME', search.group, ledger, amounts, ranges.length)
-    const expenses = buildSection('expenses', 'Expenses', 'EXPENSE', search.group, ledger, amounts, ranges.length)
-    return { income, expenses, netIncome: income.totals.map((v, i) => v - expenses.totals[i]!) }
-  }, [totals, ledger, ranges.length, search.group, byVendor])
+  // Details list each account's entries under it, so only with one column and accounts as rows.
+  const details = raw.view === 'details' && !byVendor && mode === 'one'
   const { start, end } = ranges[0]!
   const transactions =
     useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsForPeriod', start as IsoDate, end as IsoDate)
@@ -163,74 +151,73 @@ function IncomeStatement() {
     [details, ledger, transactions],
   )
   const title = `Income Statement ${label}`
-  const trail = useReportTrail(title)
-  const totalLines = [{ label: 'Net income (income − expenses)', values: netIncome, testId: 'net-income' }]
   return (
-    <ReportTemplate
+    <IncomeExpenseReport
       label="Income Statement"
+      title={title}
       printTitle={printTitle(title, search)}
+      ranges={ranges}
+      columns={columns}
+      group={search.group}
+      hideZero={search.hideZero}
       filters={
         <>
-          <ReportPeriodPicker period={search.period} onChange={(period) => set({ period })} tip={REPORT_TIPS.period} />
-          <span className="text-muted-foreground text-xs">
-            {formatDate(start)} – {formatDate(end)}
-          </span>
-          <CompareSelect value={search.compare} onChange={(compare) => set({ compare })} />
+          <ReportPeriodPicker
+            period={search.period}
+            onChange={(period) => set({ period })}
+            label={mode === 'one' ? 'Period' : 'Year'}
+            tip={REPORT_TIPS.period}
+            kinds={mode === 'one' ? undefined : ['year']}
+          />
+          {mode === 'one' && (
+            <span className="text-muted-foreground text-xs">
+              {formatDate(start)} – {formatDate(end)}
+            </span>
+          )}
+          <ColumnsSelect value={mode} onChange={(columns) => set(columnsPatch(columns, search.period))} />
+          {mode === 'one' && <CompareSelect value={search.compare} onChange={(compare) => set({ compare })} />}
           <GroupSelect value={search.group} onChange={(group) => set({ group })} />
           <HideZeroToggle value={search.hideZero} onChange={(hideZero) => set({ hideZero })} />
-          <nav aria-label="View" className="flex rounded-md border p-0.5">
-            {(['summary', 'details'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={(v === 'details') === details}
-                disabled={byVendor && v === 'details'}
-                title={byVendor && v === 'details' ? 'Details are listed under accounts, not vendors.' : undefined}
-                onClick={() => set({ view: v === 'details' ? 'details' : undefined })}
-                className={cn(
-                  'rounded px-2 py-0.5 text-sm capitalize disabled:opacity-50',
-                  (v === 'details') === details ? 'bg-accent font-medium' : 'text-muted-foreground',
-                )}
-              >
-                {v}
-              </button>
-            ))}
-          </nav>
-          <ReportActions
-            title={title}
-            csvRows={() => reportCsvRows([income, expenses], columns, totalLines, { hideZero: search.hideZero })}
-          />
+          {mode === 'one' && (
+            <nav aria-label="View" className="flex rounded-md border p-0.5">
+              {(['summary', 'details'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={(v === 'details') === details}
+                  disabled={byVendor && v === 'details'}
+                  title={byVendor && v === 'details' ? 'Details are listed under accounts, not vendors.' : undefined}
+                  onClick={() => set({ view: v === 'details' ? 'details' : undefined })}
+                  className={cn(
+                    'rounded px-2 py-0.5 text-sm capitalize disabled:opacity-50',
+                    (v === 'details') === details ? 'bg-accent font-medium' : 'text-muted-foreground',
+                  )}
+                >
+                  {v}
+                </button>
+              ))}
+            </nav>
+          )}
         </>
       }
-      table={
-        <ReportTable
-          caption={title}
-          columns={columns}
-          ranges={ranges}
-          sections={[income, expenses]}
-          totalLines={totalLines}
-          hideZero={search.hideZero}
-          trail={trail}
-          renderAfterRow={
-            details
-              ? (row) =>
-                  row.kind === 'account' &&
-                  (entries.get(row.drill.acctIds[0]!) ?? []).map(
-                    (e: { txnId: string; date: string; label: string; amount: number }) => (
-                      <tr key={`${row.id}-${e.txnId}`} className="text-muted-foreground text-xs">
-                        <td className="py-0.5" style={{ paddingLeft: `${row.depth * 1.25 + 2.5}rem` }}>
-                          {formatDate(e.date)} · {e.label}
-                        </td>
-                        <td className="py-0.5 pl-4 text-right tabular-nums">{formatCents(e.amount)}</td>
-                        {columns.slice(1).map((c) => (
-                          <td key={c.label} />
-                        ))}
-                      </tr>
-                    ),
-                  )
-              : undefined
-          }
-        />
+      renderAfterRow={
+        details
+          ? (row) =>
+              row.kind === 'account' &&
+              (entries.get(row.drill.acctIds[0]!) ?? []).map(
+                (e: { txnId: string; date: string; label: string; amount: number }) => (
+                  <tr key={`${row.id}-${e.txnId}`} className="text-muted-foreground text-xs">
+                    <td className="py-0.5" style={{ paddingLeft: `${row.depth * 1.25 + 2.5}rem` }}>
+                      {formatDate(e.date)} · {e.label}
+                    </td>
+                    <td className="py-0.5 pl-4 text-right tabular-nums">{formatCents(e.amount)}</td>
+                    {columns.slice(1).map((c) => (
+                      <td key={c.label} />
+                    ))}
+                  </tr>
+                ),
+              )
+          : undefined
       }
     />
   )

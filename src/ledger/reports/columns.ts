@@ -9,6 +9,7 @@ export type ColumnSource =
   | { percentChange: [from: number, to: number] }
   | { average: number[] }
   | { median: number[] }
+  | { sum: number[] }
 
 export interface ColumnSpec {
   label: string
@@ -36,6 +37,7 @@ export function deriveCells(values: readonly number[], specs: readonly ColumnSpe
       const to = values[source.percentChange[1]] ?? 0
       return { kind: 'percent', value: from === 0 ? null : (to - from) / Math.abs(from) }
     }
+    if ('sum' in source) return { kind: 'money', value: source.sum.reduce((s, i) => s + (values[i] ?? 0), 0) }
     const picked = ('average' in source ? source.average : source.median).map((i) => values[i] ?? 0)
     if ('average' in source) {
       return { kind: 'money', value: picked.length ? Math.round(picked.reduce((s, v) => s + v, 0) / picked.length) : 0 }

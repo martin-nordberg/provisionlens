@@ -91,3 +91,32 @@ test('a saved view reopens the report as it was filtered', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete the view Q1 by role' }).click()
   await expect(page.getByRole('region', { name: 'Saved views' })).toHaveCount(0)
 })
+
+test('multi-period statements, year over year and monthly averages', async ({ page }) => {
+  await openReportLedger(page)
+  // The Income Statement by month: twelve months of 2025 and their total.
+  await go(page, '#/past/income-statement?period=2025')
+  await page.getByLabel('Columns').selectOption('months')
+  await expect(page).toHaveURL(/columns=months/)
+  const table = page.getByRole('table', { name: 'Income Statement 2025 by month' })
+  await expect(table.locator('thead').getByRole('columnheader')).toHaveText([
+    'Account',
+    ...'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),
+    'Total',
+  ])
+  await expect(page.getByTestId('net-income')).toHaveText('$0.00') // January
+  await expect(page.getByRole('row', { name: /^Net income/ })).toContainText('$2,800.00')
+
+  // The Balance Sheet at the end of each of the last 3 years.
+  await go(page, '#/past/balance-sheet?period=2025&columns=years-3')
+  await expect(page.getByRole('row', { name: /^Net worth/ })).toContainText('$103,800.00')
+
+  // Year over year: 2025 against 2024 (a past year, so whole years).
+  await go(page, '#/past/year-over-year?period=2025&years=1')
+  await expect(page.getByRole('row', { name: /^Total expenses/ })).toContainText('$1,400.00')
+
+  // Monthly averages: the span is the complete months before this one.
+  await go(page, '#/past/monthly-averages?months=3')
+  await expect(page.getByTestId('averages-span')).toContainText('–')
+  await expect(page.getByRole('columnheader', { name: 'Median month' })).toBeVisible()
+})

@@ -1,6 +1,7 @@
 import { parseHref } from '@tanstack/history'
 import { createBrowserHistory, createRootRoute, createRoute, createRouter, redirect } from '@tanstack/react-router'
 import { AppShell } from '@/app/shell/AppShell.tsx'
+import { type ColumnsMode, columnsModes } from '@/ledger/reports/multiPeriod.ts'
 import type { TransactionsSearch } from './components/report/DrillLink.tsx'
 import { reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
 import { AboutPage } from './pages/help/AboutPage.tsx'
@@ -12,6 +13,14 @@ import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
 import { RegistersPage } from './pages/past/RegistersPage.tsx'
 import { RegisterPage } from './pages/past/register/RegisterPage.tsx'
+import {
+  MonthlyAveragesPage,
+  type MonthlyAveragesSearch,
+  monthChoices,
+  YearOverYearPage,
+  type YearOverYearSearch,
+  yearChoices,
+} from './pages/past/reports/TrendTables.tsx'
 import {
   BalanceSheetPage,
   type BalanceSheetSearch,
@@ -52,6 +61,11 @@ const expenseLogRoute = createRoute({
   path: 'past/expense-log',
   component: () => <LogsPage type="EXPENSE" />,
 })
+/** A statement's multi-period columns, when not the default single period. */
+const columnsParam = (search: Record<string, unknown>): { columns?: Exclude<ColumnsMode, 'one'> } =>
+  columnsModes.some((m) => m.value === search.columns && m.value !== 'one')
+    ? { columns: search.columns as Exclude<ColumnsMode, 'one'> }
+    : {}
 const balanceSheetRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'past/balance-sheet',
@@ -62,6 +76,7 @@ const balanceSheetRoute = createRoute({
     const { group, ...rest } = s
     return {
       ...rest,
+      ...columnsParam(search),
       period: /^\d{4}(-Q\d|-\d\d)?$/.test(s.period) ? s.period : thisYear(),
       ...(group && group !== 'vendor' ? { group } : {}),
     }
@@ -73,8 +88,33 @@ const incomeStatementRoute = createRoute({
   component: IncomeStatementPage,
   validateSearch: (search: Record<string, unknown>): IncomeStatementSearch => ({
     ...reportSearch(search, { period: thisYear() }),
+    ...columnsParam(search),
     ...(search.view === 'details' ? { view: 'details' as const } : {}),
   }),
+})
+const yearOverYearRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/year-over-year',
+  component: YearOverYearPage,
+  validateSearch: (search: Record<string, unknown>): YearOverYearSearch => {
+    const { compare: _c, ...s } = reportSearch(search, { period: thisYear() })
+    const years = Number(search.years)
+    return {
+      ...s,
+      period: s.period.slice(0, 4),
+      ...(years !== 3 && (yearChoices as readonly number[]).includes(years) ? { years } : {}),
+    }
+  },
+})
+const monthlyAveragesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/monthly-averages',
+  component: MonthlyAveragesPage,
+  validateSearch: (search: Record<string, unknown>): MonthlyAveragesSearch => {
+    const { compare: _c, period: _p, ...s } = reportSearch(search, { period: thisYear() })
+    const months = Number(search.months)
+    return { ...s, ...(months !== 12 && (monthChoices as readonly number[]).includes(months) ? { months } : {}) }
+  },
 })
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
@@ -173,6 +213,8 @@ const routeTree = rootRoute.addChildren([
   balanceSheetRoute,
   incomeStatementRoute,
   transactionsRoute,
+  yearOverYearRoute,
+  monthlyAveragesRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
   placeholder('next-year', 'nextYear'),
