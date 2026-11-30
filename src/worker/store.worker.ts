@@ -24,6 +24,7 @@ import {
   writeOpenBy,
 } from '@/store/ledger/ledgerFile.ts'
 import { InvalidRequestError, LedgerSession, ReadOnlyError } from '@/store/ledger/session.ts'
+import { PlanDocumentError, readPlan, writePlan } from '@/store/plan/planDocument.ts'
 import type {
   Change,
   Op,
@@ -300,6 +301,18 @@ const handlers: Handlers = {
     return requireOpen().session.command(entity, method, input)
   },
 
+  async planGet() {
+    const { file, codec } = requireOpen()
+    return readPlan(file, codec)
+  },
+
+  async planPut({ doc }) {
+    const open = requireWriter()
+    await open.session.exclusive(() => writePlan(open.file, open.codec, doc))
+    onChange({ entity: 'plan', op: 'patch', id: 'plan' })
+    return null
+  },
+
   commandBatch({ commands }) {
     return requireOpen().session.commandBatch(commands)
   },
@@ -312,6 +325,7 @@ function errorOf(err: unknown): { code: StoreErrorCode; message: string } {
   }
   if (err instanceof ReadOnlyError) return { code: 'read-only', message: err.message }
   if (err instanceof WorkingCopyLockedError) return { code: 'file-locked', message: err.message }
+  if (err instanceof PlanDocumentError) return { code: 'invalid-request', message: err.message }
   return { code: 'internal', message: err instanceof Error ? err.message : String(err) }
 }
 

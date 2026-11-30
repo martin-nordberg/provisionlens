@@ -119,7 +119,7 @@ function affects(notification: StoreNotification, entity: Entity): boolean {
     // Reports read everything.
     reports: ['accounts', 'accountCategories', 'vendors', 'transactions', 'balanceAssertions'],
   }
-  return notification.changes.some((c: Change) => related[entity].includes(c.entity))
+  return notification.changes.some((c: Change) => c.entity !== 'plan' && related[entity].includes(c.entity))
 }
 
 export interface QueryState<T> {

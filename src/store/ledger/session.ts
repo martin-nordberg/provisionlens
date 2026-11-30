@@ -40,7 +40,8 @@ export type Entity = keyof SvcBundle
 
 /** One committed change, sent to every listener after the command's action is in the log. */
 export interface Change {
-  entity: Entity
+  /** A ledger entity, or the planning document (FR-STO-8). */
+  entity: Entity | 'plan'
   op: 'create' | 'patch' | 'delete'
   id: string
 }

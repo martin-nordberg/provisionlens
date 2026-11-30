@@ -110,6 +110,13 @@ export interface StoreOps {
   close: { req: { keepWorkingCopy: boolean }; res: null }
   query: { req: { entity: Entity; method: string; args: unknown[] }; res: unknown }
   command: { req: { entity: Entity; method: string; input: unknown }; res: unknown }
+  /**
+   * The household's plan [FR-STO-8]: migrated and validated, or null when the file has none. `migrated` says it was
+   * stored by an older schema version (saving writes the current one).
+   */
+  planGet: { req: Record<string, never>; res: { doc: unknown; migrated: boolean; notes: string[] } | null }
+  /** Validates and stores the plan, replacing the old one. A change notification for `plan` follows. */
+  planPut: { req: { doc: unknown }; res: null }
   /** Several creates as a unit: all are written, or none (an import, FR-IMP-5, FR-MIG-3). */
   commandBatch: { req: { commands: { entity: Entity; method: string; input: unknown }[] }; res: unknown[] }
 }

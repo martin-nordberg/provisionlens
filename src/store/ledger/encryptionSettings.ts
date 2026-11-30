@@ -10,6 +10,7 @@ import { PlaintextCodec } from '@/store/actionLog/encryption/PlaintextCodec.ts'
 import { bumpContentVersion } from '@/store/actionLog/meta.ts'
 import { type DbDriver, exclusiveAsyncTransaction } from '@/store/driver/DbDriver.ts'
 import type { LedgerStore } from '@/store/ledger/LedgerStore.ts'
+import { rewritePlanPayload } from '@/store/plan/planDocument.ts'
 
 // File encryption settings [FR-STO-5, D: OQ-STO-2, D: OQ-STO-3]: change the password, replace the recovery key, turn
 // encryption on or off. Each is one transaction on the open file and counts as a change (it must be saved). Callers
@@ -54,6 +55,7 @@ export async function turnEncryptionOn(
     const { key, words } = await setUpEncryption(db, password)
     bumpContentVersion(db)
     const next = new AesGcmCodec(key)
+    await rewritePlanPayload(db, codec, next)
     await store.actionLog.rewritePayloads(next) // last: it switches the log's codec only when it succeeds
     return { codec: next, words }
   })
@@ -66,6 +68,7 @@ export async function turnEncryptionOff(db: DbDriver, store: LedgerStore, codec:
     clearEncryption(db)
     bumpContentVersion(db)
     const next = new PlaintextCodec()
+    await rewritePlanPayload(db, codec, next)
     await store.actionLog.rewritePayloads(next)
     return next
   })
