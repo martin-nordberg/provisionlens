@@ -11,6 +11,8 @@ export const REPORT_TIPS = {
   columns: 'One column for the period, or one for each month of its year, or one for each of several years.',
   years: 'How many earlier years to show beside the chosen year. The change column compares it with the year before.',
   months: 'How many complete months to average, ending with last month. This month is left out because it isn’t over.',
+  span: 'How far back the chart and table go, ending with this month.',
+  account: 'The account whose balance is shown. Liabilities, such as cards and loans, show what you owe.',
   'view.name': 'A name for these filters, such as "Groceries this year". Saved views open the report as it is now.',
   'view.pinHome': 'Lists the view on Home, so it is one click away.',
   'view.pinMenu': 'Lists the view in its section’s menu at the top of the page.',

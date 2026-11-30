@@ -38,6 +38,23 @@ export const sections: SectionDef[] = [
       { label: 'Expense Log', to: '/past/expense-log', description: 'Each expense account’s transactions.' },
       { label: 'Balance Sheet', to: '/past/balance-sheet', description: 'What you own and owe, and net worth.' },
       { label: 'Income Statement', to: '/past/income-statement', description: 'Income and spending for a period.' },
+      { label: 'Net Worth', to: '/past/net-worth', description: 'Assets, liabilities and net worth by month.' },
+      {
+        label: 'Balance History',
+        to: '/past/balance-history',
+        description: 'An account’s balance by month, with its balance checks.',
+      },
+      { label: 'Spending', to: '/past/spending', description: 'Where the money went, by category.' },
+      {
+        label: 'Category Trend',
+        to: '/past/category-trend',
+        description: 'Chosen categories month by month, with averages.',
+      },
+      {
+        label: 'Income vs. Spending',
+        to: '/past/income-vs-spending',
+        description: 'Each month’s income and spending, and the difference.',
+      },
       {
         label: 'Year over Year',
         to: '/past/year-over-year',

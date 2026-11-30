@@ -67,3 +67,15 @@ export function trailingMonths(n: number, today: string): LabeledRange[] {
 export function asOfRanges(ranges: readonly LabeledRange[], label: (r: LabeledRange) => string): LabeledRange[] {
   return ranges.map((r) => ({ start: '', end: r.end, label: label(r) }))
 }
+
+/** The `n` months ending with this one (which ends today), oldest first. */
+export function recentMonths(n: number, today: string): LabeledRange[] {
+  const firstOfThisMonth = `${today.slice(0, 7)}-01`
+  const out: LabeledRange[] = []
+  for (let i = n - 1; i >= 0; i--) {
+    const start = addMonths(firstOfThisMonth, -i)
+    const end = i === 0 ? today : addDays(addMonths(start, 1), -1)
+    out.push({ start, end, label: monthLabel(start.slice(0, 7)) })
+  }
+  return out
+}

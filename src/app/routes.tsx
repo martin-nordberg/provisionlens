@@ -14,6 +14,22 @@ import { PastPage } from './pages/past/PastPage.tsx'
 import { RegistersPage } from './pages/past/RegistersPage.tsx'
 import { RegisterPage } from './pages/past/register/RegisterPage.tsx'
 import {
+  BalanceHistoryPage,
+  type BalanceHistorySearch,
+  NetWorthPage,
+  type NetWorthSearch,
+  yearSpans,
+} from './pages/past/reports/BalanceCharts.tsx'
+import {
+  CategoryTrendPage,
+  type CategoryTrendSearch,
+  IncomeVsSpendingPage,
+  type IncomeVsSpendingSearch,
+  monthSpans,
+  SpendingPage,
+  type SpendingSearch,
+} from './pages/past/reports/SpendingCharts.tsx'
+import {
   MonthlyAveragesPage,
   type MonthlyAveragesSearch,
   monthChoices,
@@ -116,6 +132,60 @@ const monthlyAveragesRoute = createRoute({
     return { ...s, ...(months !== 12 && (monthChoices as readonly number[]).includes(months) ? { months } : {}) }
   },
 })
+/** A number from the address if it's one of the choices and not the default. */
+const choice = (v: unknown, choices: readonly number[], fallback: number): number | undefined => {
+  const n = Number(v)
+  return n !== fallback && choices.includes(n) ? n : undefined
+}
+const netWorthRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/net-worth',
+  component: NetWorthPage,
+  validateSearch: (search: Record<string, unknown>): NetWorthSearch => {
+    const years = choice(search.years, yearSpans, 3)
+    return years ? { years } : {}
+  },
+})
+const balanceHistoryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/balance-history',
+  component: BalanceHistoryPage,
+  validateSearch: (search: Record<string, unknown>): BalanceHistorySearch => {
+    const years = choice(search.years, yearSpans, 3)
+    return { ...(typeof search.acct === 'string' ? { acct: search.acct } : {}), ...(years ? { years } : {}) }
+  },
+})
+const spendingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/spending',
+  component: SpendingPage,
+  validateSearch: (search: Record<string, unknown>): SpendingSearch => {
+    const { compare: _c, hideZero: _h, ...s } = reportSearch(search, { period: thisYear() })
+    return {
+      ...s,
+      ...(typeof search.ctg === 'string' ? { ctg: search.ctg } : {}),
+      ...(search.view === 'treemap' ? { view: 'treemap' as const } : {}),
+    }
+  },
+})
+const categoryTrendRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/category-trend',
+  component: CategoryTrendPage,
+  validateSearch: (search: Record<string, unknown>): CategoryTrendSearch => {
+    const months = choice(search.months, monthSpans, 12)
+    return { ...(months ? { months } : {}), ...(typeof search.ids === 'string' ? { ids: search.ids } : {}) }
+  },
+})
+const incomeVsSpendingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/income-vs-spending',
+  component: IncomeVsSpendingPage,
+  validateSearch: (search: Record<string, unknown>): IncomeVsSpendingSearch => {
+    const months = choice(search.months, monthSpans, 12)
+    return months ? { months } : {}
+  },
+})
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
 const transactionsRoute = createRoute({
@@ -215,6 +285,11 @@ const routeTree = rootRoute.addChildren([
   transactionsRoute,
   yearOverYearRoute,
   monthlyAveragesRoute,
+  netWorthRoute,
+  balanceHistoryRoute,
+  spendingRoute,
+  categoryTrendRoute,
+  incomeVsSpendingRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
   placeholder('next-year', 'nextYear'),
