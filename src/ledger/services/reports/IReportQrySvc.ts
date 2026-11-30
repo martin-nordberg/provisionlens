@@ -48,10 +48,35 @@ export interface TransactionFilter {
   limit?: number
 }
 
+/** How often a vendor appears in a range [RPT-LED-10]. */
+export interface VendorActivity {
+  vndrId: string
+  count: number
+  /** The latest posted date. */
+  lastDate: string
+}
+
+/** A balance check with the register's balance at the end of its date (by transaction date, as registers order). */
+export interface AssertionStatus {
+  asrtId: string
+  acctId: string
+  date: string
+  /** The statement's balance, cents. */
+  stated: number
+  /** The register's balance, cents, in the account's normal direction. */
+  balance: number
+}
+
 export interface IReportQrySvc {
   /** Totals per account for each range, in request order. Accounts with no entries in a range are left out. */
   rangeTotals(ranges: DateRange[], options?: RangeTotalsOptions): Promise<RangeTotal[]>
 
   /** Live transactions matching the filter, oldest first by posted date. */
   filterTransactions(filter: TransactionFilter): Promise<Transaction[]>
+
+  /** Each vendor's number of transactions and latest date in a range. */
+  vendorActivity(range: DateRange): Promise<VendorActivity[]>
+
+  /** Every live balance check with the register's balance at its date [RPT-LED-18]. */
+  assertionStatuses(): Promise<AssertionStatus[]>
 }

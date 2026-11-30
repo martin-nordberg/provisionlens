@@ -66,9 +66,20 @@ export const sections: SectionDef[] = [
         description: 'Each category’s average and median month.',
       },
       {
-        label: 'Transactions',
+        label: 'Vendors',
+        to: '/past/vendor-report',
+        description: 'Top vendors in a period, and one vendor’s history.',
+      },
+      { label: 'Giving', to: '/past/giving', description: 'Giving by recipient and year, deductible or not.' },
+      {
+        label: 'Review queue',
+        to: '/past/review',
+        description: 'Transactions and balance checks that need a look.',
+      },
+      {
+        label: 'Transaction search',
         to: '/past/transactions',
-        description: 'The transactions behind a report amount, or found by a search.',
+        description: 'Find transactions by date, account, vendor, amount or words.',
       },
       {
         label: 'Balance checks',

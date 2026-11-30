@@ -1,10 +1,12 @@
 import { acctIdNetWorth } from '@/ledger/accounts/NetWorthAccount.ts'
 import type {
+  AssertionStatus,
   DateRange,
   IReportQrySvc,
   RangeTotal,
   RangeTotalsOptions,
   TransactionFilter,
+  VendorActivity,
 } from '@/ledger/services/reports/IReportQrySvc.ts'
 import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 import type { DbDriver, SqlValue } from '@/store/driver/DbDriver.ts'
@@ -129,5 +131,37 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
       else byTxn.set(e.transaction_id, [e])
     }
     return rows.map((row) => rowToTransaction(row, byTxn.get(row.id) ?? []))
+  }
+
+  async vendorActivity(range: DateRange): Promise<VendorActivity[]> {
+    const rows = this.db.all(
+      `SELECT vndr_id, COUNT(*) AS n, MAX(post_date) AS last_date FROM transactions
+       WHERE is_deleted = 0 AND vndr_id IS NOT NULL AND post_date >= ? AND post_date <= ?
+       GROUP BY vndr_id`,
+      [range.start || '0000-01-01', range.end],
+    ) as { vndr_id: string; n: number; last_date: string }[]
+    return rows.map((r) => ({ vndrId: r.vndr_id, count: r.n, lastDate: r.last_date }))
+  }
+
+  async assertionStatuses(): Promise<AssertionStatus[]> {
+    // The register orders by transaction date: the cleared date when there is one, otherwise the posted date.
+    const rows = this.db.all(
+      `SELECT b.id AS id, b.acct_id AS acct_id, b.assertion_date AS d, b.balance_cents AS stated,
+              a.acct_type AS acct_type,
+              COALESCE((SELECT SUM(e.debit_cents - e.credit_cents) FROM entries e
+                        JOIN transactions t ON t.id = e.transaction_id
+                        WHERE e.acct_id = b.acct_id AND t.is_deleted = 0
+                          AND COALESCE(t.cleared_date, t.post_date) <= b.assertion_date), 0) AS net
+       FROM balance_assertions b JOIN accounts a ON a.id = b.acct_id
+       WHERE b.is_deleted = 0
+       ORDER BY b.acct_id, b.assertion_date`,
+    ) as { id: string; acct_id: string; d: string; stated: number; acct_type: string; net: number }[]
+    return rows.map((r) => ({
+      asrtId: r.id,
+      acctId: r.acct_id,
+      date: r.d,
+      stated: r.stated,
+      balance: (r.acct_type === 'ASSET' || r.acct_type === 'EXPENSE' ? 1 : -1) * r.net || 0,
+    }))
   }
 }

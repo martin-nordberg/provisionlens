@@ -3,7 +3,7 @@ import { createBrowserHistory, createRootRoute, createRoute, createRouter, redir
 import { AppShell } from '@/app/shell/AppShell.tsx'
 import { type ColumnsMode, columnsModes } from '@/ledger/reports/multiPeriod.ts'
 import type { TransactionsSearch } from './components/report/DrillLink.tsx'
-import { reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
+import { periodParam, reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
 import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
@@ -20,6 +20,16 @@ import {
   type NetWorthSearch,
   yearSpans,
 } from './pages/past/reports/BalanceCharts.tsx'
+import {
+  GivingPage,
+  type GivingSearch,
+  givingYears,
+  ReviewQueuePage,
+  type ReviewSearch,
+  reviewDays,
+  VendorReportPage,
+  type VendorReportSearch,
+} from './pages/past/reports/LedgerLists.tsx'
 import {
   CategoryTrendPage,
   type CategoryTrendSearch,
@@ -186,6 +196,37 @@ const incomeVsSpendingRoute = createRoute({
     return months ? { months } : {}
   },
 })
+const vendorReportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/vendor-report',
+  component: VendorReportPage,
+  validateSearch: (search: Record<string, unknown>): VendorReportSearch => ({
+    period: periodParam(search.period, thisYear()),
+    ...(typeof search.vendor === 'string' ? { vendor: search.vendor } : {}),
+  }),
+})
+const givingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/giving',
+  component: GivingPage,
+  validateSearch: (search: Record<string, unknown>): GivingSearch => {
+    const years = choice(search.years, givingYears, 3)
+    return {
+      period: periodParam(search.period, thisYear()).slice(0, 4),
+      ...(years ? { years } : {}),
+      ...(search.hideZero === true ? { hideZero: true } : {}),
+    }
+  },
+})
+const reviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/review',
+  component: ReviewQueuePage,
+  validateSearch: (search: Record<string, unknown>): ReviewSearch => {
+    const days = choice(search.days, reviewDays, 30)
+    return days ? { days } : {}
+  },
+})
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
 const transactionsRoute = createRoute({
@@ -290,6 +331,9 @@ const routeTree = rootRoute.addChildren([
   spendingRoute,
   categoryTrendRoute,
   incomeVsSpendingRoute,
+  vendorReportRoute,
+  givingRoute,
+  reviewRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
   placeholder('next-year', 'nextYear'),

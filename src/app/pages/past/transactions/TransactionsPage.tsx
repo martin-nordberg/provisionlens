@@ -1,20 +1,30 @@
 import { Link, useRouterState, useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import type { TransactionsSearch } from '@/app/components/report/DrillLink.tsx'
+import { ReportActions } from '@/app/components/report/ReportActions.tsx'
+import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
+import { useSetSearch } from '@/app/components/report/useReport.ts'
+import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories, useVendors } from '@/app/ledger/ledgerData.ts'
 import type { Crumb } from '@/app/shell/Breadcrumbs.tsx'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
+import { csvCents } from '@/ledger/reports/csv.ts'
 import { drilledAmount } from '@/ledger/reports/drill.ts'
 import type { TransactionFilter } from '@/ledger/services/reports/IReportQrySvc.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
+import { AmountField } from '../register/registerFields.tsx'
 
-// Past › Transactions: a filtered register [FR-RPT-3, RPT-LED-11]. Report amounts drill down to it, and its total
-// is the amount drilled into: each transaction's amount is its entries in the filtered accounts [NFR-TEST-16].
+// Past › Transaction search: a filtered register [RPT-LED-11, FR-RPT-3]. Filters by dates, account, vendor, amount,
+// text, needs-review and cleared; the results are a register, exported as CSV or saved as a view [FR-RPT-7]. Report
+// amounts drill down to it, and its total is the amount drilled into: each transaction's amount is its entries in
+// the filtered accounts [NFR-TEST-16].
 
 const NONE: never[] = []
 const LIMIT = 10_000
@@ -41,8 +51,8 @@ export function TransactionsPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col p-4">
       <PageHeader
-        title={search.label ?? 'Transactions'}
-        description="The transactions behind a report amount, or found by a search. Amounts are in the filtered accounts."
+        title={search.label ?? 'Transaction search'}
+        description="Find transactions by date, account, vendor, amount or words. With an account chosen, amounts are its entries."
         trail={search.trail}
       />
       {file ? <TransactionList search={search} /> : <NoPlensFile />}
@@ -75,13 +85,32 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
     [txns, drilled, typeOf],
   )
   const total = rows.reduce((s, r) => s + r.amount, 0)
-  const trail: Crumb[] = [...(search.trail ?? []), { label: search.label ?? 'Transactions', href }]
+  const title = search.label ?? 'Transaction search'
+  const trail: Crumb[] = [...(search.trail ?? []), { label: title, href }]
   const names = (entries: { acctId: string }[]) =>
     [...new Set(entries.map((e) => pathOf.get(e.acctId) ?? 'Unknown account'))].join('; ')
   return (
     <RegisterTemplate
       label="Transactions"
-      filters={<FilterSummary search={search} pathOf={pathOf} vendorName={vendorName} />}
+      filters={
+        <>
+          <SearchFilters search={search} pathOf={pathOf} />
+          <ReportActions
+            title={title}
+            csvRows={() => [
+              ['Date', 'Cleared', 'Vendor', 'Description', 'Accounts', 'Amount'],
+              ...rows.map(({ t, amount, inFilter }) => [
+                t.postDate,
+                t.clearedDate ?? '',
+                t.vndrId ? (vendorName.get(t.vndrId) ?? '') : '',
+                t.description,
+                names(inFilter),
+                csvCents(amount),
+              ]),
+            ]}
+          />
+        </>
+      }
       grid={
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-muted text-left text-muted-foreground text-xs">
@@ -139,26 +168,137 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
   )
 }
 
-function FilterSummary({
-  search,
-  pathOf,
-  vendorName,
-}: {
-  search: TransactionsSearch
-  pathOf: Map<string, string>
-  vendorName: Map<string, string>
-}) {
-  const parts: string[] = []
-  if (search.start || search.end) {
-    parts.push(
-      search.start
-        ? `${formatDate(search.start)} – ${formatDate(search.end ?? '')}`
-        : `Through ${formatDate(search.end ?? '')}`,
-    )
-  }
+function SearchFilters({ search, pathOf }: { search: TransactionsSearch; pathOf: Map<string, string> }) {
+  const set = useSetSearch<TransactionsSearch>()
+  const vendors = useVendors()
+  // A changed filter no longer describes what was drilled into, so the drill-down label goes.
+  const change = (patch: Partial<TransactionsSearch>) => set({ ...patch, label: undefined })
   const accts = search.accts?.split(',').filter(Boolean) ?? []
-  if (accts.length === 1) parts.push(pathOf.get(accts[0]!) ?? 'An account')
-  else if (accts.length > 1) parts.push(`${accts.length} accounts`)
-  if (search.vendor) parts.push(search.vendor === 'none' ? 'No vendor' : (vendorName.get(search.vendor) ?? 'A vendor'))
-  return <p className="text-muted-foreground text-xs">{parts.join(' · ') || 'All transactions'}</p>
+  const accounts = [...pathOf.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  const select = 'h-8 max-w-56 rounded-md border bg-background px-2 text-sm'
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <div className="grid gap-1">
+        <TipLabel htmlFor="search-from" tip={REPORT_TIPS['search.from']}>
+          From
+        </TipLabel>
+        <Input
+          id="search-from"
+          type="date"
+          className="h-8 w-36"
+          value={search.start ?? ''}
+          onChange={(e) => change({ start: e.target.value || undefined })}
+        />
+      </div>
+      <div className="grid gap-1">
+        <TipLabel htmlFor="search-to" tip={REPORT_TIPS['search.to']}>
+          To
+        </TipLabel>
+        <Input
+          id="search-to"
+          type="date"
+          className="h-8 w-36"
+          value={search.end ?? ''}
+          onChange={(e) => change({ end: e.target.value || undefined })}
+        />
+      </div>
+      <div className="grid gap-1">
+        <TipLabel htmlFor="search-account" tip={REPORT_TIPS['search.account']}>
+          Account
+        </TipLabel>
+        <select
+          id="search-account"
+          className={select}
+          value={accts.length > 1 ? 'many' : (accts[0] ?? '')}
+          onChange={(e) => change({ accts: e.target.value === 'many' ? search.accts : e.target.value || undefined })}
+        >
+          <option value="">Any account</option>
+          {accts.length > 1 && <option value="many">{accts.length} accounts (from a report)</option>}
+          {accounts.map(([id, path]) => (
+            <option key={id} value={id}>
+              {path}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <TipLabel htmlFor="search-vendor" tip={REPORT_TIPS['search.vendor']}>
+          Vendor
+        </TipLabel>
+        <select
+          id="search-vendor"
+          className={select}
+          value={search.vendor ?? ''}
+          onChange={(e) => change({ vendor: e.target.value || undefined })}
+        >
+          <option value="">Any vendor</option>
+          <option value="none">No vendor</option>
+          {[...vendors]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+        </select>
+      </div>
+      <div className="grid gap-1">
+        <TipLabel htmlFor="search-text" tip={REPORT_TIPS['search.text']}>
+          Words
+        </TipLabel>
+        <Input
+          id="search-text"
+          className="h-8 w-40"
+          key={search.text ?? ''}
+          defaultValue={search.text ?? ''}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') change({ text: e.currentTarget.value.trim() || undefined })
+          }}
+          onBlur={(e) => {
+            const text = e.currentTarget.value.trim() || undefined
+            if (text !== search.text) change({ text })
+          }}
+        />
+      </div>
+      <AmountField
+        label="At least"
+        tip={REPORT_TIPS['search.min']}
+        cents={search.min ?? null}
+        onChange={(min) => change({ min: min ?? undefined })}
+        className="w-28"
+      />
+      <AmountField
+        label="At most"
+        tip={REPORT_TIPS['search.max']}
+        cents={search.max ?? null}
+        onChange={(max) => change({ max: max ?? undefined })}
+        className="w-28"
+      />
+      <div className="grid gap-1">
+        <TipLabel htmlFor="search-cleared" tip={REPORT_TIPS['search.cleared']}>
+          Cleared
+        </TipLabel>
+        <select
+          id="search-cleared"
+          className={select}
+          value={search.cleared ?? ''}
+          onChange={(e) => change({ cleared: (e.target.value || undefined) as TransactionsSearch['cleared'] })}
+        >
+          <option value="">Cleared or not</option>
+          <option value="cleared">Cleared</option>
+          <option value="uncleared">Not cleared yet</option>
+        </select>
+      </div>
+      <div className="flex h-8 items-center gap-1.5">
+        <Checkbox
+          id="search-review"
+          checked={search.review === true}
+          onCheckedChange={(v) => change({ review: v === true ? true : undefined })}
+        />
+        <TipLabel htmlFor="search-review" tip={REPORT_TIPS['search.review']}>
+          Needs review
+        </TipLabel>
+      </div>
+    </div>
+  )
 }
