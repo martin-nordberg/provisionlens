@@ -1,5 +1,6 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { exportPlanYaml, startPlanImport } from '@/app/files/importYaml.tsx'
 import {
   closePlens,
   convertChecqueryFile,
@@ -82,6 +83,12 @@ export function FileMenu() {
           Close ProvisionLens file
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => void convertChecqueryFile()}>Convert a Checquery file…</DropdownMenuItem>
+        <DropdownMenuItem disabled={!hasPlens} onSelect={() => void startPlanImport()}>
+          Import household YAML into this file…
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={!hasPlens} onSelect={() => void exportPlanYaml()}>
+          Export plan as YAML…
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-muted-foreground text-xs">
           Retirement model (household YAML)

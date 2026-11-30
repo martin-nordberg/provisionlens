@@ -109,9 +109,19 @@ export const Household = z.object({
 
 // ---------- scenario: accounts ----------
 
+/**
+ * The plan's link to a ledger account [FR-STO-8, FR-MIG-2], and where its starting balance comes from: the entered
+ * `balance` (the default, as in a YAML file), or the ledger's balance at the base date (FR-LED-6, P6.3).
+ */
+const ledgerLink = {
+  ledgerAcctId: z.string().optional(),
+  balanceFrom: z.enum(['entered', 'ledger']).optional(),
+}
+
 const accountBase = {
   id: z.string().optional(),
   label: z.string().optional(),
+  ...ledgerLink,
   balance: NonNegMoney.default(0),
   return: ReturnSpec,
   fee: z.number().finite().min(0).max(0.05).default(0),
@@ -161,6 +171,7 @@ export const Account = z.discriminatedUnion('type', [
     owner: OwnerJ.default('joint'),
     id: z.string().optional(),
     label: z.string().optional(),
+    ...ledgerLink,
     balance: NonNegMoney.default(0),
     rate: z.number().finite().min(0).max(0.2).default(0.03),
     targetMonths: z.number().finite().min(0).max(60).default(0),
@@ -288,6 +299,8 @@ export const IncomeStream = z.object({
 
 export const ExpenseItem = z.object({
   label: z.string(),
+  /** The ledger expense account this line plans for [FR-MIG-2]. */
+  ledgerAcctId: z.string().optional(),
   /** Annual amount in base-date dollars (or nominal when indexing is 'none'); for oneTime, the total amount. */
   annual: NonNegMoney,
   start: YearMonth,

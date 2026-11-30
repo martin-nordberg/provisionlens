@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { CircleHelp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { PlanImportDialog } from '@/app/files/importYaml.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { flushPlens, hasUnsavedPlens, openPlensHandle, usePlensFile } from '@/app/files/plensFile.ts'
 import { useFileCommands } from '@/app/files/useFileCommands.ts'
@@ -88,6 +89,7 @@ export function AppShell() {
       <StatusBar />
       <NewHouseholdDialog />
       <PlensDialogs />
+      <PlanImportDialog />
       <CommandPalette />
     </div>
   )
