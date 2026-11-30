@@ -42,6 +42,16 @@ function recordingTarget(): { target: CmdSvcBundle; calls: Map<string, unknown[]
     origins: {
       createOrigin: record('origins.createOrigin'),
     } as never,
+    budgets: {
+      createBudget: record('budgets.createBudget'),
+      patchBudget: record('budgets.patchBudget'),
+      deleteBudget: record('budgets.deleteBudget'),
+    } as never,
+    budgetLines: {
+      createBudgetLine: record('budgetLines.createBudgetLine'),
+      patchBudgetLine: record('budgetLines.patchBudgetLine'),
+      deleteBudgetLine: record('budgetLines.deleteBudgetLine'),
+    } as never,
   }
 
   return { target, calls }
@@ -64,10 +74,16 @@ const expectedMethodFor: Record<ActionType, string> = {
   'update-balance-assertion': 'balanceAssertions.patchBalanceAssertion',
   'delete-balance-assertion': 'balanceAssertions.deleteBalanceAssertion',
   'create-origin': 'origins.createOrigin',
+  'create-budget': 'budgets.createBudget',
+  'update-budget': 'budgets.patchBudget',
+  'delete-budget': 'budgets.deleteBudget',
+  'create-budget-line': 'budgetLines.createBudgetLine',
+  'update-budget-line': 'budgetLines.patchBudgetLine',
+  'delete-budget-line': 'budgetLines.deleteBudgetLine',
 }
 
 describe('replayInto dispatch table', () => {
-  it('dispatches every one of the 16 action types to its matching method with its matching payload', async () => {
+  it('dispatches every one of the 22 action types to its matching method with its matching payload', async () => {
     const log = createInMemoryActionLog()
     for (const actionType of ACTION_TYPES) {
       const payload: { id: string; marker: ActionType; hlc?: HLClock } = { id: `id-${actionType}`, marker: actionType }

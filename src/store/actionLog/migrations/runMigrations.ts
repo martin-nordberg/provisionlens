@@ -5,6 +5,7 @@ import { up as up0002 } from '@/store/actionLog/migrations/0002_actions.ts'
 import { up as up0003 } from '@/store/actionLog/migrations/0003_drop_vendor_category_actions.ts'
 import { up as up0004 } from '@/store/actionLog/migrations/0004_cents.ts'
 import { up as up0005 } from '@/store/actionLog/migrations/0005_roles.ts'
+import { up as up0006 } from '@/store/actionLog/migrations/0006_budget.ts'
 import type { DbDriver } from '@/store/driver/DbDriver.ts'
 
 // The change log's migrations [FR-STO-7]: Checquery's schema migrations (1–3) and ProvisionLens's own. A schema
@@ -25,6 +26,7 @@ const migrations: Migration[] = [
   { version: 3, kind: 'schema', up: up0003 },
   { version: 4, kind: 'payload', up: up0004 },
   { version: 5, kind: 'payload', up: up0005 },
+  { version: 6, kind: 'schema', up: up0006 },
 ]
 
 /** The highest schema_version this build can migrate to. A file with a higher version is from a newer build. */
@@ -51,15 +53,25 @@ function applySchema(db: DbDriver, migration: Migration & { kind: 'schema' }): v
 
 /**
  * Runs the pending schema migrations, in order, each in its own transaction, recording the version after each. It
- * stops at the first pending payload migration (which needs the key; see runAllMigrations). Idempotent. If one
+ * stops at the first pending payload migration (which needs the key; see runAllMigrations), unless the log is empty.
+ * Idempotent. If one
  * throws, the database stays at the last version that applied.
  */
 export function runMigrations(db: DbDriver): void {
   for (const migration of migrations) {
     if (migration.version <= readSchemaVersion(db)) continue
-    if (migration.kind === 'payload') return
+    if (migration.kind === 'payload') {
+      // A payload migration has nothing to rewrite in an empty log (a new file), so it needs no key there.
+      if (!isEmptyLog(db)) return
+      setMetaValue(db, 'schema_version', migration.version.toString())
+      continue
+    }
     applySchema(db, migration)
   }
+}
+
+function isEmptyLog(db: DbDriver): boolean {
+  return db.get<{ n: number }>('SELECT COUNT(*) AS n FROM actions')?.n === 0
 }
 
 /** Runs every pending migration, schema and payload, in order. */

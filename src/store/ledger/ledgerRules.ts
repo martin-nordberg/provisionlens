@@ -1,5 +1,14 @@
 import { acctCtgRootId, isRootAcctCtgId } from '@/ledger/accountCategories/AcctCtgRoot.ts'
+import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 import { acctIdNetWorth } from '@/ledger/accounts/NetWorthAccount.ts'
+import type { BudgetStatus } from '@/ledger/budget/Budget.ts'
+import {
+  ancestorsOf,
+  budgetableTypes,
+  categoryLineConflict,
+  offersLoanPayment,
+  statusProblem,
+} from '@/ledger/budget/lines.ts'
 import { type Paycheck, paycheckProblems } from '@/ledger/paychecks/paycheck.ts'
 import { attrProblems } from '@/ledger/roles/attributes.ts'
 import { isRoleId, type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
@@ -17,7 +26,10 @@ import type { LedgerStore } from '@/store/ledger/LedgerStore.ts'
 // - an account's role fits its type, and its role attributes fit the role (Net Worth's role is its alone); links
 //   point at live accounts, and an account another account links to can't be deleted [FR-ROLE-1, FR-ROLE-5];
 // - a category's default role fits its type [FR-ROLE-6];
-// - balance checks are for asset and liability accounts, at most one per account and date.
+// - balance checks are for asset and liability accounts, at most one per account and date;
+// - one budget per year, at most three open and one active; a budget with lines can't be deleted, and a closed
+//   budget's lines can't change; a line is on one live account or category of a budgetable type, a category's line
+//   covers everything beneath it, and loan payments are on loan accounts [FR-BUD-1, FR-BUD-2, D: OQ-BUD-2].
 
 /** A command that breaks a ledger rule. The message is shown to the user. */
 export class LedgerRuleError extends Error {}
@@ -216,7 +228,83 @@ export async function checkLedgerRules(store: LedgerStore, command: string, even
       }
       return
     }
+    case 'budgets.createBudget':
+    case 'budgets.patchBudget': {
+      const all = await store.svcs.budgets.findBudgetsAll()
+      const current = all.find((b) => b.id === id)
+      if (command === 'budgets.patchBudget' && !current) throw new LedgerRuleError('That budget no longer exists.')
+      if (command === 'budgets.createBudget' && all.some((b) => b.year === event.year)) {
+        throw new LedgerRuleError(`There is already a budget for ${event.year}.`)
+      }
+      const status = (event.status as BudgetStatus | undefined) ?? current!.status
+      if (event.status !== undefined && event.status !== current?.status) {
+        const problem = statusProblem({ id: id as never, status }, all)
+        if (problem) throw new LedgerRuleError(problem)
+      }
+      return
+    }
+    case 'budgets.deleteBudget':
+      if ((await store.svcs.budgetLines.findBudgetLinesByBudget(id as never)).length > 0) {
+        throw new LedgerRuleError('This budget still has lines. Delete them first.')
+      }
+      return
+    case 'budgetLines.createBudgetLine':
+    case 'budgetLines.patchBudgetLine':
+    case 'budgetLines.deleteBudgetLine':
+      await checkBudgetLine(store, command, event)
+      return
     default:
       return
+  }
+}
+
+/** A line's budget is open, it's on one live account or category of a budgetable type, and the category rule holds. */
+async function checkBudgetLine(store: LedgerStore, command: string, event: Event): Promise<void> {
+  const id = event.id as string
+  const current = await store.svcs.budgetLines.findBudgetLineById(id as never)
+  if (command !== 'budgetLines.createBudgetLine' && !current)
+    throw new LedgerRuleError('That budget line no longer exists.')
+  const merged = { ...current, ...event } as Record<string, unknown>
+  for (const key of ['acctId', 'acctCtgId', 'vndrId']) if (merged[key] === null) delete merged[key]
+  const budget = await store.svcs.budgets.findBudgetById(merged.bdgtId as never)
+  if (!budget) throw new LedgerRuleError('That budget no longer exists.')
+  if (budget.status === 'closed')
+    throw new LedgerRuleError(`The ${budget.year} budget is closed. Reopen it to change it.`)
+  if (command === 'budgetLines.deleteBudgetLine') return
+
+  const s = await snapshot(store)
+  const acctId = merged.acctId as string | undefined
+  const acctCtgId = merged.acctCtgId as string | undefined
+  if ((acctId === undefined) === (acctCtgId === undefined)) {
+    throw new LedgerRuleError('A budget line is on one account or one category.')
+  }
+  const account = acctId ? s.accounts.find((a) => a.id === acctId) : undefined
+  const category = acctCtgId ? s.categories.find((c) => c.id === acctCtgId) : undefined
+  if (acctId && !account) throw new LedgerRuleError('That account no longer exists.')
+  if (acctCtgId && (!category || category.parentCtgId === undefined)) {
+    throw new LedgerRuleError('A line can be on any category except a top-level one.')
+  }
+  const acctType = (account?.acctType ?? category?.acctType) as AcctTypeStr
+  if (!budgetableTypes.includes(acctType)) {
+    throw new LedgerRuleError('Budget lines are on income, expense, asset or liability accounts.')
+  }
+  if (typeof merged.vndrId === 'string') {
+    const vendors = await store.svcs.vendors.findVendorsAll()
+    if (!vendors.some((v) => v.id === merged.vndrId)) throw new LedgerRuleError('That vendor no longer exists.')
+  }
+  const pattern = merged.pattern as { kind: string }
+  if (pattern.kind === 'loan-payment' && !(account && offersLoanPayment(account.role))) {
+    throw new LedgerRuleError(
+      'A loan payment is on a loan’s account: a mortgage, home equity, student, auto or personal loan.',
+    )
+  }
+  const others = (await store.svcs.budgetLines.findBudgetLinesByBudget(budget.id)).filter((l) => l.id !== id)
+  const conflict = categoryLineConflict({ acctId, acctCtgId } as never, others, s)
+  if (conflict) {
+    throw new LedgerRuleError(
+      conflict.acctCtgId && ancestorsOf({ acctId, acctCtgId } as never, s).includes(conflict.acctCtgId)
+        ? 'A category above this one already has a line, which covers it.'
+        : 'Something beneath this category already has a line. A category line covers everything beneath it.',
+    )
   }
 }

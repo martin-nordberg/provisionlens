@@ -5,7 +5,14 @@
 // - a patch is undone by patching back the fields it changed to their prior values.
 // Pure functions: the caller supplies the item's state before the change.
 
-export type LedgerEntity = 'accounts' | 'accountCategories' | 'vendors' | 'transactions' | 'balanceAssertions'
+export type LedgerEntity =
+  | 'accounts'
+  | 'accountCategories'
+  | 'vendors'
+  | 'transactions'
+  | 'balanceAssertions'
+  | 'budgets'
+  | 'budgetLines'
 
 export interface LedgerCommand {
   entity: LedgerEntity
@@ -27,6 +34,8 @@ const methods: Record<LedgerEntity, { create: string; patch: string; delete: str
     patch: 'patchBalanceAssertion',
     delete: 'deleteBalanceAssertion',
   },
+  budgets: { create: 'createBudget', patch: 'patchBudget', delete: 'deleteBudget' },
+  budgetLines: { create: 'createBudgetLine', patch: 'patchBudgetLine', delete: 'deleteBudgetLine' },
 }
 
 export function commandKind(cmd: Pick<LedgerCommand, 'method'>): 'create' | 'patch' | 'delete' {
@@ -34,7 +43,7 @@ export function commandKind(cmd: Pick<LedgerCommand, 'method'>): 'create' | 'pat
 }
 
 /** Fields a patch can set to null to clear them (others can't be cleared by a patch). */
-const clearable = new Set(['clearedDate', 'vndrId', 'defaultRole'])
+const clearable = new Set(['clearedDate', 'vndrId', 'defaultRole', 'acctId', 'acctCtgId'])
 
 /** A read item as a creation input: everything but the origin (the store stamps the session's own). */
 function asCreation(item: Record<string, unknown>): Record<string, unknown> {
@@ -76,4 +85,6 @@ export const findById: Record<LedgerEntity, string> = {
   vendors: 'findVendorById',
   transactions: 'findTransactionById',
   balanceAssertions: 'findBalanceAssertionById',
+  budgets: 'findBudgetById',
+  budgetLines: 'findBudgetLineById',
 }

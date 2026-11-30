@@ -15,6 +15,12 @@ import type {
   BalanceAssertionDeletionEvent,
   BalanceAssertionPatchEvent,
 } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
+import type { BudgetCreationEvent, BudgetDeletionEvent, BudgetPatchEvent } from '@/ledger/budget/Budget.ts'
+import type {
+  BudgetLineCreationEvent,
+  BudgetLineDeletionEvent,
+  BudgetLinePatchEvent,
+} from '@/ledger/budget/BudgetLine.ts'
 import { advanceHLClock, getHLClock, type HLClock, mergeHLClock } from '@/ledger/core/HybridLogicalClock.ts'
 import type { OrigId } from '@/ledger/origins/OrigId.ts'
 import type { OriginCreationEvent } from '@/ledger/origins/Origin.ts'
@@ -30,6 +36,10 @@ import type { VndrId } from '@/ledger/vendors/VndrId.ts'
 import { AccountActionLogCmdSvc } from '@/store/actionLog/crudServices/AccountActionLogCmdSvc.ts'
 import { AccountCategoryActionLogCmdSvc } from '@/store/actionLog/crudServices/AccountCategoryActionLogCmdSvc.ts'
 import { BalanceAssertionActionLogCmdSvc } from '@/store/actionLog/crudServices/BalanceAssertionActionLogCmdSvc.ts'
+import {
+  BudgetActionLogCmdSvc,
+  BudgetLineActionLogCmdSvc,
+} from '@/store/actionLog/crudServices/BudgetActionLogCmdSvc.ts'
 import { OriginActionLogCmdSvc } from '@/store/actionLog/crudServices/OriginActionLogCmdSvc.ts'
 import { TransactionActionLogCmdSvc } from '@/store/actionLog/crudServices/TransactionActionLogCmdSvc.ts'
 import { VendorActionLogCmdSvc } from '@/store/actionLog/crudServices/VendorActionLogCmdSvc.ts'
@@ -66,6 +76,12 @@ const lookupTableFor: Record<ActionType, { table: string; column: string }> = {
   'update-balance-assertion': { table: 'balance_assertion_actions', column: 'asrt_id' },
   'delete-balance-assertion': { table: 'balance_assertion_actions', column: 'asrt_id' },
   'create-origin': { table: 'origin_actions', column: 'orig_id' },
+  'create-budget': { table: 'budget_actions', column: 'bdgt_id' },
+  'update-budget': { table: 'budget_actions', column: 'bdgt_id' },
+  'delete-budget': { table: 'budget_actions', column: 'bdgt_id' },
+  'create-budget-line': { table: 'budget_line_actions', column: 'bdln_id' },
+  'update-budget-line': { table: 'budget_line_actions', column: 'bdln_id' },
+  'delete-budget-line': { table: 'budget_line_actions', column: 'bdln_id' },
 }
 
 // From Checquery's ActionLog (NFR-ARCH-10), on DbDriver and an asynchronous PayloadCodec: reads are async iterators
@@ -118,6 +134,8 @@ export class ActionLog {
       transactions: new TransactionActionLogCmdSvc(this),
       balanceAssertions: new BalanceAssertionActionLogCmdSvc(this),
       origins: new OriginActionLogCmdSvc(this),
+      budgets: new BudgetActionLogCmdSvc(this),
+      budgetLines: new BudgetLineActionLogCmdSvc(this),
     }
   }
 
@@ -335,6 +353,24 @@ async function dispatchAction(target: CmdSvcBundle, action: Action): Promise<voi
       return
     case 'create-origin':
       await target.origins.createOrigin(action.payload as OriginCreationEvent)
+      return
+    case 'create-budget':
+      await target.budgets.createBudget(action.payload as BudgetCreationEvent)
+      return
+    case 'update-budget':
+      await target.budgets.patchBudget(action.payload as BudgetPatchEvent)
+      return
+    case 'delete-budget':
+      await target.budgets.deleteBudget(action.payload as BudgetDeletionEvent)
+      return
+    case 'create-budget-line':
+      await target.budgetLines.createBudgetLine(action.payload as BudgetLineCreationEvent)
+      return
+    case 'update-budget-line':
+      await target.budgetLines.patchBudgetLine(action.payload as BudgetLinePatchEvent)
+      return
+    case 'delete-budget-line':
+      await target.budgetLines.deleteBudgetLine(action.payload as BudgetLineDeletionEvent)
       return
     default: {
       const exhaustiveCheck: never = action.actionType

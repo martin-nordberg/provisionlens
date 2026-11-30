@@ -116,6 +116,9 @@ function affects(notification: StoreNotification, entity: Entity): boolean {
     transactions: ['transactions', 'accounts', 'vendors'],
     balanceAssertions: ['balanceAssertions', 'transactions'],
     origins: ['origins'],
+    budgets: ['budgets', 'budgetLines'],
+    // Lines name accounts, categories and vendors, so their layout follows the tree (FR-BUD-4).
+    budgetLines: ['budgetLines', 'budgets', 'accounts', 'accountCategories', 'vendors'],
     // Reports read everything.
     reports: ['accounts', 'accountCategories', 'vendors', 'transactions', 'balanceAssertions'],
   }

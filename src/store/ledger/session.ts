@@ -14,6 +14,12 @@ import {
   balanceAssertionDeletionEventSchema,
   balanceAssertionPatchEventSchema,
 } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
+import { budgetCreationEventSchema, budgetDeletionEventSchema, budgetPatchEventSchema } from '@/ledger/budget/Budget.ts'
+import {
+  budgetLineCreationEventSchema,
+  budgetLineDeletionEventSchema,
+  budgetLinePatchEventSchema,
+} from '@/ledger/budget/BudgetLine.ts'
 import type { OrigId } from '@/ledger/origins/OrigId.ts'
 import { attrsForRole } from '@/ledger/roles/attributes.ts'
 import { genericRole, type RoleId } from '@/ledger/roles/catalog.ts'
@@ -63,6 +69,12 @@ const commandSchemas = {
   'balanceAssertions.createBalanceAssertion': balanceAssertionCreationEventSchema,
   'balanceAssertions.patchBalanceAssertion': balanceAssertionPatchEventSchema,
   'balanceAssertions.deleteBalanceAssertion': balanceAssertionDeletionEventSchema,
+  'budgets.createBudget': budgetCreationEventSchema,
+  'budgets.patchBudget': budgetPatchEventSchema,
+  'budgets.deleteBudget': budgetDeletionEventSchema,
+  'budgetLines.createBudgetLine': budgetLineCreationEventSchema,
+  'budgetLines.patchBudgetLine': budgetLinePatchEventSchema,
+  'budgetLines.deleteBudgetLine': budgetLineDeletionEventSchema,
 } as const satisfies Record<string, z.ZodType>
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -79,6 +91,8 @@ const entities: readonly Entity[] = [
   'transactions',
   'balanceAssertions',
   'origins',
+  'budgets',
+  'budgetLines',
   'reports',
 ]
 

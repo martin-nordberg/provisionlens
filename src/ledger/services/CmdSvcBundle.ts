@@ -1,6 +1,7 @@
 import type { IAccountCategoryCmdSvc } from '@/ledger/services/accountCategories/IAccountCategoryCmdSvc.ts'
 import type { IAccountCmdSvc } from '@/ledger/services/accounts/IAccountCmdSvc.ts'
 import type { IBalanceAssertionCmdSvc } from '@/ledger/services/balanceAssertions/IBalanceAssertionCmdSvc.ts'
+import type { IBudgetCmdSvc, IBudgetLineCmdSvc } from '@/ledger/services/budgets/IBudgetSvc.ts'
 import type { IOriginCmdSvc } from '@/ledger/services/origins/IOriginCmdSvc.ts'
 import type { ITransactionCmdSvc } from '@/ledger/services/transactions/ITransactionCmdSvc.ts'
 import type { IVendorCmdSvc } from '@/ledger/services/vendors/IVendorCmdSvc.ts'
@@ -14,4 +15,6 @@ export type CmdSvcBundle = {
   transactions: ITransactionCmdSvc
   balanceAssertions: IBalanceAssertionCmdSvc
   origins: IOriginCmdSvc
+  budgets: IBudgetCmdSvc
+  budgetLines: IBudgetLineCmdSvc
 }

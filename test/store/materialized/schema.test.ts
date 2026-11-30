@@ -18,11 +18,21 @@ function indexNames(db: DbDriver): string[] {
 }
 
 describe('createSchema', () => {
-  it('creates all seven tables', () => {
+  it('creates all nine tables', () => {
     const db = openBunDriver()
     createSchema(db)
     expect(tableNames(db).sort()).toEqual(
-      ['account_categories', 'accounts', 'balance_assertions', 'entries', 'origins', 'transactions', 'vendors'].sort(),
+      [
+        'account_categories',
+        'accounts',
+        'balance_assertions',
+        'budget_lines',
+        'budgets',
+        'entries',
+        'origins',
+        'transactions',
+        'vendors',
+      ].sort(),
     )
   })
 
@@ -134,6 +144,7 @@ describe('createSchema', () => {
         'entries_transaction_id_idx',
         'entries_acct_id_idx',
         'balance_assertions_acct_id_idx',
+        'budget_lines_bdgt_id_idx',
       ].sort(),
     )
   })

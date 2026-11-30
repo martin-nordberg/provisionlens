@@ -4,8 +4,10 @@ import { up as up0001 } from '@/store/actionLog/migrations/0001_meta.ts'
 import { up as up0002 } from '@/store/actionLog/migrations/0002_actions.ts'
 import { readSchemaVersion, runMigrations } from '@/store/actionLog/migrations/runMigrations.ts'
 
-// runMigrations runs the schema migrations (1–3); the payload migration 0004 needs the key (see cents.test.ts).
+// runMigrations runs the schema migrations (1–3); the payload migration 0004 needs the key (see cents.test.ts) unless
+// the log is empty, as in a new file, which goes straight to the latest version.
 const lastSchemaVersion = 3
+const freshVersion = 6
 
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import type { DbDriver } from '@/store/driver/DbDriver.ts'
@@ -29,7 +31,7 @@ describe('runMigrations', () => {
   it('brings a fresh database to the latest schema_version', () => {
     const db = openBunDriver()
     runMigrations(db)
-    expect(readSchemaVersion(db)).toBe(lastSchemaVersion)
+    expect(readSchemaVersion(db)).toBe(freshVersion)
   })
 
   it('creates _checquery_meta, actions, and the six per-entity lookup tables', () => {
@@ -151,7 +153,7 @@ describe('runMigrations', () => {
     const db = openBunDriver()
     runMigrations(db)
     expect(() => runMigrations(db)).not.toThrow()
-    expect(readSchemaVersion(db)).toBe(lastSchemaVersion)
+    expect(readSchemaVersion(db)).toBe(freshVersion)
   })
 
   it('leaves an unrelated pre-existing schema_version key alone as the migration checkpoint', () => {

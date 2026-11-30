@@ -17,6 +17,12 @@ export type ActionType =
   | 'update-balance-assertion'
   | 'delete-balance-assertion'
   | 'create-origin'
+  | 'create-budget'
+  | 'update-budget'
+  | 'delete-budget'
+  | 'create-budget-line'
+  | 'update-budget-line'
+  | 'delete-budget-line'
 
 export const ACTION_TYPES: readonly ActionType[] = [
   'create-account',
@@ -35,6 +41,12 @@ export const ACTION_TYPES: readonly ActionType[] = [
   'update-balance-assertion',
   'delete-balance-assertion',
   'create-origin',
+  'create-budget',
+  'update-budget',
+  'delete-budget',
+  'create-budget-line',
+  'update-budget-line',
+  'delete-budget-line',
 ]
 
 /** Schema for a Checquery action type. */

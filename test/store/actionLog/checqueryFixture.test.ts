@@ -42,7 +42,7 @@ describe('a Checquery-written file', () => {
     expect(readSchemaVersion(db)).toBe(3)
     runMigrations(db) // schema migrations only: nothing to do, and 0004 and 0005 need the key
     expect(readSchemaVersion(db)).toBe(3)
-    expect(latestKnownVersion).toBe(5)
+    expect(latestKnownVersion).toBe(6)
   })
 
   test('accepts its password and rejects a wrong one', async () => {

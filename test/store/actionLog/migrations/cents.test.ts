@@ -90,7 +90,7 @@ describe('migrating a Checquery-written log', () => {
   test('every amount equals the original to the cent, and nothing else changes', async () => {
     const { db, codec, nodeId } = await openFixture()
     const log = await ActionLog.open(db, codec, nodeId)
-    expect(readSchemaVersion(db)).toBe(5)
+    expect(readSchemaVersion(db)).toBe(6)
 
     const actions = await collect(log.readActions())
     let checked = 0

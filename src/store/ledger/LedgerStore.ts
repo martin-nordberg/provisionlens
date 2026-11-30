@@ -1,6 +1,7 @@
 import { AccountCategoryTeeSvc } from '@/ledger/services/accountCategories/AccountCategoryTeeSvc.ts'
 import { AccountTeeSvc } from '@/ledger/services/accounts/AccountTeeSvc.ts'
 import { BalanceAssertionTeeSvc } from '@/ledger/services/balanceAssertions/BalanceAssertionTeeSvc.ts'
+import { BudgetLineTeeSvc, BudgetTeeSvc } from '@/ledger/services/budgets/BudgetTeeSvc.ts'
 import { OriginTeeSvc } from '@/ledger/services/origins/OriginTeeSvc.ts'
 import type { SvcBundle } from '@/ledger/services/SvcBundle.ts'
 import { TransactionTeeSvc } from '@/ledger/services/transactions/TransactionTeeSvc.ts'
@@ -51,6 +52,14 @@ export class LedgerStore {
       origins: new OriginTeeSvc(materializedStore.qrySvcs.origins, [
         actionLog.cmdSvcs.origins,
         materializedStore.cmdSvcs.origins,
+      ]),
+      budgets: new BudgetTeeSvc(materializedStore.qrySvcs.budgets, [
+        actionLog.cmdSvcs.budgets,
+        materializedStore.cmdSvcs.budgets,
+      ]),
+      budgetLines: new BudgetLineTeeSvc(materializedStore.qrySvcs.budgetLines, [
+        actionLog.cmdSvcs.budgetLines,
+        materializedStore.cmdSvcs.budgetLines,
       ]),
       reports: materializedStore.qrySvcs.reports,
     }

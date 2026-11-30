@@ -92,6 +92,36 @@ export function createSchema(db: DbDriver): void {
   db.exec(`CREATE INDEX balance_assertions_acct_id_idx ON balance_assertions (acct_id)`)
 
   db.exec(`
+        CREATE TABLE budgets (
+            id          TEXT PRIMARY KEY,
+            orig_id     TEXT NOT NULL,
+            year        INTEGER NOT NULL,
+            status      TEXT NOT NULL,
+            description TEXT NOT NULL,
+            extra       TEXT NOT NULL,
+            is_deleted  INTEGER NOT NULL DEFAULT 0
+        )
+    `)
+
+  db.exec(`
+        CREATE TABLE budget_lines (
+            seq          INTEGER PRIMARY KEY,
+            id           TEXT NOT NULL UNIQUE,
+            orig_id      TEXT NOT NULL,
+            bdgt_id      TEXT NOT NULL REFERENCES budgets (id),
+            acct_id      TEXT REFERENCES accounts (id),
+            acct_ctg_id  TEXT REFERENCES account_categories (id),
+            vndr_id      TEXT REFERENCES vendors (id),
+            description  TEXT NOT NULL,
+            pattern      TEXT NOT NULL,
+            rollover     INTEGER,
+            earmark      INTEGER,
+            is_deleted   INTEGER NOT NULL DEFAULT 0
+        )
+    `)
+  db.exec(`CREATE INDEX budget_lines_bdgt_id_idx ON budget_lines (bdgt_id)`)
+
+  db.exec(`
         CREATE TABLE origins (
             id         TEXT PRIMARY KEY,
             name       TEXT NOT NULL,

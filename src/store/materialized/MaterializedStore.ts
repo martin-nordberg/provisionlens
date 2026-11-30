@@ -4,6 +4,10 @@ import type { DbDriver } from '@/store/driver/DbDriver.ts'
 import { AccountCategoryMaterializedStoreSvc } from '@/store/materialized/crudServices/AccountCategoryMaterializedStoreSvc.ts'
 import { AccountMaterializedStoreSvc } from '@/store/materialized/crudServices/AccountMaterializedStoreSvc.ts'
 import { BalanceAssertionMaterializedStoreSvc } from '@/store/materialized/crudServices/BalanceAssertionMaterializedStoreSvc.ts'
+import {
+  BudgetLineMaterializedStoreSvc,
+  BudgetMaterializedStoreSvc,
+} from '@/store/materialized/crudServices/BudgetMaterializedStoreSvc.ts'
 import { OriginMaterializedStoreSvc } from '@/store/materialized/crudServices/OriginMaterializedStoreSvc.ts'
 import { TransactionMaterializedStoreSvc } from '@/store/materialized/crudServices/TransactionMaterializedStoreSvc.ts'
 import { VendorMaterializedStoreSvc } from '@/store/materialized/crudServices/VendorMaterializedStoreSvc.ts'
@@ -39,8 +43,19 @@ export class MaterializedStore {
     const transactions = new TransactionMaterializedStoreSvc(this.db)
     const balanceAssertions = new BalanceAssertionMaterializedStoreSvc(this.db)
     const origins = new OriginMaterializedStoreSvc(this.db)
+    const budgets = new BudgetMaterializedStoreSvc(this.db)
+    const budgetLines = new BudgetLineMaterializedStoreSvc(this.db)
 
-    this.cmdSvcs = { accounts, accountCategories, vendors, transactions, balanceAssertions, origins }
+    this.cmdSvcs = {
+      accounts,
+      accountCategories,
+      vendors,
+      transactions,
+      balanceAssertions,
+      origins,
+      budgets,
+      budgetLines,
+    }
     this.qrySvcs = {
       accounts,
       accountCategories,
@@ -48,6 +63,8 @@ export class MaterializedStore {
       transactions,
       balanceAssertions,
       origins,
+      budgets,
+      budgetLines,
       reports: new ReportMaterializedStoreSvc(this.db),
     }
   }
