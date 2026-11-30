@@ -209,6 +209,10 @@ export const TIPS = {
   // ---------- healthcare ----------
   'healthcare.medicalInflationSpread':
     'How much faster medical costs rise than general inflation each year. Applies to premiums, out-of-pocket costs and expenses indexed to medical inflation.',
+  'healthcare.pre65.coverage':
+    'Coverage before Medicare: COBRA, an employer plan, or a marketplace (ACA) plan, which can get the premium tax credit when income is under 400% of the poverty line.',
+  'healthcare.pre65.acaBenchmarkMonthly':
+    'The benchmark (second-lowest-cost silver) premium for this person on healthcare.gov. The tax credit is the benchmark less a share of income.',
   'healthcare.pre65.cobraMonthly':
     "Monthly health-insurance premium before Medicare (COBRA or a marketplace plan), in today's dollars. Paid until this person turns 65.",
   'healthcare.pre65.start':

@@ -316,8 +316,15 @@ export const PersonalPropertyTax = z.object({
   included: z.boolean().default(true),
 })
 
+/**
+ * Health coverage before Medicare [FR-RET-6]: COBRA, an employer plan, or an ACA marketplace plan (with the premium
+ * tax credit). `cobraMonthly` is the monthly premium paid for whichever coverage it is.
+ */
 export const Pre65 = z.object({
+  coverage: z.enum(['cobra', 'employer', 'aca']).default('cobra'),
   cobraMonthly: NonNegMoney.default(0),
+  /** Marketplace only: the benchmark (second-lowest-cost silver) premium for this person, monthly, base-date dollars. */
+  acaBenchmarkMonthly: NonNegMoney.optional(),
   start: YearMonth.optional(),
   outOfPocket: NonNegMoney.default(0),
 })

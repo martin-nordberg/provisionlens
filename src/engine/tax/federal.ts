@@ -1,11 +1,18 @@
 // Federal income and payroll tax for one household-year [§3.7, FR-TAX-1, FR-TAX-2, FR-TAX-4].
 // Sources: Rev. Proc. 2025-32 (2026 amounts); Pub 915 (taxation of benefits); P.L. 119-21 sec. 70103 (senior
 // deduction); IRC 1411 (NIIT); IRC 1401/3101 (SE and FICA); itemized deductions in ./itemized.ts.
-import { type FederalParams, type FilingStatus, federalRules, workingYearsRules } from '../rules/tables.ts'
+import {
+  type FederalParams,
+  type FilingStatus,
+  federalRules,
+  premiumTaxCreditRules,
+  workingYearsRules,
+} from '../rules/tables.ts'
 import { childTaxCredit } from './credits.ts'
 import { qbiDeduction, seHealthInsuranceDeduction, studentLoanInterestDeduction } from './deductions.ts'
 import { type ItemizedInput, type ItemizedResult, itemizedDeduction, NO_ITEMIZED } from './itemized.ts'
 import { payrollTax } from './payroll.ts'
+import { premiumTaxCredit } from './premiumTaxCredit.ts'
 
 export type FederalTaxInput = {
   year: number
@@ -40,6 +47,8 @@ export type FederalTaxInput = {
   seHealthInsurance?: number
   /** Qualified business income, for the simple QBI deduction [D: OQ-BLD-34]. */
   qualifiedBusinessIncome?: number
+  /** Marketplace coverage, for the premium tax credit [FR-RET-6]. */
+  marketplace?: { householdSize: number; benchmarkByMonth: number[]; premiumByMonth: number[] }
   /** Qualifying children under 17 and other dependents, for the child tax credit [FR-TAX-10]. */
   dependents?: { children: number; others: number }
   /** Itemizable amounts other than state income tax [FR-TAX-6]. */
@@ -84,7 +93,9 @@ export type FederalTaxResult = {
   incomeTax: number
   /** Employee FICA plus SE tax plus additional Medicare tax. */
   payrollTax: number
-  /** Income tax plus payroll tax, less the refundable credit. */
+  /** Premium tax credit for marketplace coverage (refundable). */
+  premiumTaxCredit: number
+  /** Income tax plus payroll tax, less the refundable credits. */
   total: number
   /** Marginal ordinary rate at the final taxable income. */
   marginalRate: number
@@ -157,6 +168,7 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
   const seHealth = i.seHealthInsurance ? seHealthInsuranceDeduction(i.seHealthInsurance, se, pay.halfSe) : 0
   const sliRules = i.studentLoanInterest ? workingYearsRules.studentLoanInterest(i.year, i.priceFactor).value : null
   const qbiRules = i.qualifiedBusinessIncome ? workingYearsRules.qbi(i.year, i.priceFactor).value : null
+  const ptcRules = i.marketplace ? premiumTaxCreditRules.params(i.year, i.priceFactor).value : null
   const baseDeduction = fp.standardDeduction[st] + fp.additional65[st] * i.count65
   const topBracketStart = brackets[brackets.length - 1]![0]
   const itemizedScratch = {} as ItemizedResult
@@ -228,6 +240,18 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
       refundableCredit = c.refundable
     }
     const incomeTax = ordinaryTax + capitalGainsTax + niit - childCredit
+    // ACA modified AGI adds back untaxed Social Security (IRC 36B(d)(2)(B)).
+    const ptc = ptcRules
+      ? premiumTaxCredit(
+          {
+            magi: magi + i.socialSecurity - taxableSs,
+            householdSize: i.marketplace!.householdSize,
+            benchmarkByMonth: i.marketplace!.benchmarkByMonth,
+            premiumByMonth: i.marketplace!.premiumByMonth,
+          },
+          ptcRules,
+        )
+      : 0
     const r = out ?? ({} as FederalTaxResult)
     r.agi = agi
     r.magi = magi
@@ -251,7 +275,8 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     r.refundableCredit = refundableCredit
     r.incomeTax = incomeTax
     r.payrollTax = pay.tax
-    r.total = incomeTax + pay.tax - refundableCredit
+    r.premiumTaxCredit = ptc
+    r.total = incomeTax + pay.tax - refundableCredit - ptc
     r.marginalRate = out ? 0 : marginalRate(ordinaryTaxable, brackets)
     return r
   }

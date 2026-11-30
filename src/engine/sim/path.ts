@@ -522,6 +522,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     const traceHealth: [HealthcareCost | null, HealthcareCost | null] | null = td ? [null, null] : null
     let irmaaTotal = 0
     let hsaQualified = 0
+    let marketplace: { benchmark: number[]; premium: number[] } | null = null
     for (const [idx, person] of [P, S].entries()) {
       const death = idx === 0 ? deathP : deathS
       const alive = Math.max(0, Math.min(12, death - m0 + 1))
@@ -542,6 +543,15 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       })
       healthTotal += hc.total
       if (traceHealth) traceHealth[idx] = hc
+      // Marketplace months: premium and benchmark, for the premium tax credit [FR-RET-6].
+      if (person.pre65.coverage === 'aca' && cobra > 0) {
+        if (!marketplace) marketplace = { benchmark: new Array(12).fill(0), premium: new Array(12).fill(0) }
+        const from = Math.max(m0, person.pre65.cobraStart) - m0
+        for (let k = from; k < from + cobra; k++) {
+          marketplace.benchmark[k]! += person.pre65.acaBenchmarkMonthly * medical
+          marketplace.premium[k]! += person.pre65.cobraMonthly * medical
+        }
+      }
       irmaaTotal += hc.irmaaSurcharge
       hsaQualified += hc.hsaQualified
     }
@@ -640,6 +650,15 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       taxExemptInterest: 0,
       socialSecurity: ssP + ssS,
       ...(deps.qualifyingPerson ? { dependents: { children: deps.children, others: deps.others } } : {}),
+      ...(marketplace
+        ? {
+            marketplace: {
+              householdSize: (deathP >= m0 ? 1 : 0) + (deathS >= m0 ? 1 : 0) + deps.children + deps.others,
+              benchmarkByMonth: marketplace.benchmark,
+              premiumByMonth: marketplace.premium,
+            },
+          }
+        : {}),
     }
     const fedEval = federalEvaluator(
       {

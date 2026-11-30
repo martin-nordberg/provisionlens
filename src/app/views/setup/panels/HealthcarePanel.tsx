@@ -1,7 +1,13 @@
-import { Field, FieldRow, Panel } from '@/app/components/fields.tsx'
+import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
 import { TIPS } from '@/app/tips.ts'
 import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
 import { personName, presentPeople } from '../people.ts'
+
+const coverages = [
+  { value: 'cobra' as const, label: 'COBRA' },
+  { value: 'employer' as const, label: 'Employer plan' },
+  { value: 'aca' as const, label: 'Marketplace (ACA)' },
+]
 
 export function HealthcarePanel() {
   const s = useActiveScenario()
@@ -33,8 +39,35 @@ export function HealthcarePanel() {
         <div key={who} className="grid gap-2">
           <h3 className="font-medium text-xs">Before Medicare — {personName(file, who)}</h3>
           <FieldRow>
+            <SelectField
+              label="Coverage"
+              tip={TIPS['healthcare.pre65.coverage']}
+              value={h.pre65[who].coverage}
+              options={coverages}
+              onChange={(v) =>
+                updateScenario((d) => {
+                  d.healthcare.pre65[who].coverage = v
+                })
+              }
+            />
+            {h.pre65[who].coverage === 'aca' && (
+              <Field
+                label="Benchmark silver premium (monthly)"
+                tip={TIPS['healthcare.pre65.acaBenchmarkMonthly']}
+                type="currency"
+                min={0}
+                optional
+                value={h.pre65[who].acaBenchmarkMonthly}
+                hint="Blank = the premium you pay"
+                onCommit={(v) =>
+                  updateScenario((d) => {
+                    d.healthcare.pre65[who].acaBenchmarkMonthly = v as number | undefined
+                  })
+                }
+              />
+            )}
             <Field
-              label="COBRA premium (monthly)"
+              label="Premium (monthly)"
               tip={TIPS['healthcare.pre65.cobraMonthly']}
               type="currency"
               min={0}

@@ -83,7 +83,14 @@ export type EnginePerson = {
   age: SsaAge
   birthYear: number
   earnings: { year: number; wages: number; selfEmployment: number }[]
-  pre65: { cobraMonthly: number; cobraStart: YM; outOfPocket: number }
+  pre65: {
+    coverage: 'cobra' | 'employer' | 'aca'
+    cobraMonthly: number
+    cobraStart: YM
+    outOfPocket: number
+    /** Marketplace benchmark premium (monthly, base-date dollars). */
+    acaBenchmarkMonthly: number
+  }
   fixedDeathAge: number
   ageOffset: number
   ss: EngineSs
@@ -225,6 +232,8 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       birthYear: age.birth.year,
       earnings: adult.earnings,
       pre65: {
+        coverage: pre65.coverage,
+        acaBenchmarkMonthly: pre65.acaBenchmarkMonthly ?? pre65.cobraMonthly,
         cobraMonthly: pre65.cobraMonthly,
         cobraStart: pre65.start ? parseYM(pre65.start) : baseYM,
         outOfPocket: pre65.outOfPocket,

@@ -1,6 +1,7 @@
 // Typed accessors over the versioned rule tables in data/rules [NFR-ARCH-4]. Years past the latest table are
 // projected by the caller-supplied price factor and flagged as projected [FR-DATA-2].
 import federalJson from '../../../data/rules/federalTax.json'
+import ptcJson from '../../../data/rules/irs/premiumTaxCredit.json'
 import workingJson from '../../../data/rules/irs/workingYears.json'
 import lifeJson from '../../../data/rules/lifeTable.json'
 import medicareJson from '../../../data/rules/medicare.json'
@@ -185,6 +186,35 @@ export const workingYearsRules = {
     const f = year > tableYear ? priceFactor : 1
     return {
       value: { rate: workingJson.qbi.rate, threshold: byStatus((st) => v.threshold[st] * f) },
+      tableYear,
+      projected: year > tableYear,
+    }
+  },
+}
+
+// ---------- premium tax credit ----------
+
+type PtcYear = (typeof ptcJson.years)['2026']
+const ptcTable = numKeyed(ptcJson.years as Record<string, PtcYear>)
+
+export const premiumTaxCreditRules = {
+  /** The poverty line is projected by `priceFactor` past the table; the percentages are not. */
+  params(
+    year: number,
+    priceFactor = 1,
+  ): Projected<{
+    povertyLine: { base: number; perPerson: number }
+    maxPovertyPercent: number
+    applicablePercentage: [number, number][]
+  }> {
+    const [tableYear, v] = latestAtOrBefore(ptcTable, year)
+    const f = year > tableYear ? priceFactor : 1
+    return {
+      value: {
+        povertyLine: { base: v.povertyLine.base * f, perPerson: v.povertyLine.perPerson * f },
+        maxPovertyPercent: v.maxPovertyPercent,
+        applicablePercentage: v.applicablePercentage as [number, number][],
+      },
       tableYear,
       projected: year > tableYear,
     }

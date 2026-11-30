@@ -1,0 +1,24 @@
+{
+  "description": "Premium tax credit for ACA marketplace coverage [FR-RET-6, FR-TAX-10]: the benchmark (second-lowest-cost silver) premium less the household's required contribution, a percentage of modified AGI set by income as a share of the federal poverty line. No credit above 400% of the poverty line (the enhanced credits of 2021-2025 have expired).",
+  "sources": {
+    "applicablePercentage": "Rev. Proc. 2025-25 (2026 applicable percentage table: 2.10% to 9.96%), https://www.irs.gov/pub/irs-drop/rp-25-25.pdf ; IRC 36B(b)(3)(A)",
+    "povertyLine": "HHS 2025 poverty guidelines, 48 contiguous states, used for 2026 coverage: $15,650 for one person plus $5,500 for each additional person, https://aspe.hhs.gov/topics/poverty-economic-mobility/poverty-guidelines",
+    "magi": "IRC 36B(d)(2)(B): AGI plus tax-exempt interest and Social Security benefits not included in gross income. Form 8962 instructions, https://www.irs.gov/forms-pubs/about-form-8962"
+  },
+  "years": {
+    "2026": {
+      "povertyLine": { "base": 15650, "perPerson": 5500 },
+      "maxPovertyPercent": 400,
+      "applicablePercentage": [
+        [0, 0.021],
+        [133, 0.021],
+        [133, 0.0314],
+        [150, 0.0419],
+        [200, 0.066],
+        [250, 0.0844],
+        [300, 0.0996],
+        [400, 0.0996]
+      ]
+    }
+  }
+}
