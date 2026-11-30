@@ -769,7 +769,7 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 ---
 
-## Implementation status (2026-11-24)
+## Implementation status (2026-11-30)
 
 - **P0 done** (P0.1–P0.4). Gate: continue as planned; see `docs/benchmarks.md`. Confirmed on the real household file:
   it decrypts, replays and matches Checquery's balances, and opens in about 0.4 s.
@@ -847,3 +847,34 @@ Goal: the first release to family and friends [FR-PRD-8].
     `importId`.
   - P3.9: export and import are on Accounts and categories. Categories with the same name in the same place are
     reused; accounts and vendors whose names are taken are errors.
+
+- **P4 done** (P4.1–P4.7). Every Base ledger report (RPT-LED-1 to RPT-LED-19) is in Past, on one report template,
+  and renders in under 500 ms on a generated 10-year, 30,000-transaction household (`docs/benchmarks.md`). Help
+  pages for the report pages come with the help system in P10, like P2's and P3's; every input has a tooltip.
+  Where the build differs from the plan:
+  - P4.1: reports read the store through a read-only `reports` service in the store protocol
+    (`src/store/materialized/reports/`): totals grouped by account (and vendor) over date ranges, plus filtered
+    transactions; rows are built in `src/ledger/reports/`. Drill-down opens Past › Transaction search, a filtered
+    register whose total matches the amount drilled into. Saved views are kept in this browser's settings, per file,
+    until the planning document (P6) gives them a place in the file (D: OQ-RPT-3). The budget comparison
+    (FR-RPT-2) comes with the budget (P7), and comparisons with a baseline or scenario with the projected reports.
+    A chart's table equivalent is the table below it on the report template.
+  - P4.2: a statement shows either its period and a comparison, or multi-period columns (each month of a year, or
+    the last 3, 5 or 10 years). This year runs to today, so it's compared with earlier years to the same date.
+  - P4.3: balance history is by posted date, as the balance sheet is; its balance checks are compared with the
+    register (by transaction date), as the Balance checks page does. Spending can also be grouped by role, planning
+    group or vendor.
+  - P4.4: the review queue counts a balance check as stale when an account's latest one is more than 45 days old.
+    Home shows net worth and the review count as its first dashboard tiles (FR-UI-34). Giving counts as deductible
+    when its role is in the giving planning group with an itemized-deduction tax meaning.
+  - P4.5: saving is the money that went into asset accounts and "principal paid" the net paydown of every liability
+    (cards included), so together they equal net income; revaluations and opening balances are left out. After-tax
+    income is gross income less income and payroll taxes. Payoff progress is measured against each liability's
+    highest month-end balance in the span (roles have no original-amount fact); interest per loan comes from the
+    interest accounts linked to it.
+  - P4.6: investment change covers investment and property roles; an entry against Net Worth on an account's first
+    date is an opening balance, the rest market change. The money-weighted return (XIRR) is still to come
+    (D: OQ-RPT-8). The Sankey is Recharts' own.
+  - P4.7: the speed check builds the household's file with bun (`scripts/samples/bigLedgerFile.ts`) and opens it in
+    the app, since entering 30,000 transactions through the app takes many minutes. Right after a file opens, the
+    store worker is still writing the working copy, and a report asked for in that second waits about 1 s for it.
