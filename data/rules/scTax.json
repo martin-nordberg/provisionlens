@@ -7,7 +7,7 @@
     "socialSecurity": "S.C. Code 12-6-1120",
     "capitalGains": "S.C. Code 12-6-1150"
   },
-  "verification": "Rates and SCIAD verified against the ratified Act 110 text on 2026-11-04. Section 12-6-1170 amounts are unchanged law; confirm against the 2026 SC1040 instructions when published.",
+  "verification": "Rates and SCIAD verified against the ratified Act 110 text on 2026-11-04. Section 12-6-1170 amounts are unchanged law; confirm against the 2026 SC1040 instructions when published. Head of household uses the single SCIAD amounts, unverified: confirm against the 2026 SC1040 instructions.",
   "years": {
     "2026": {
       "rates": {
@@ -19,15 +19,18 @@
       "sciad": {
         "amount": {
           "mfj": 30000,
-          "single": 15000
+          "single": 15000,
+          "hoh": 15000
         },
         "phaseoutStart": {
           "mfj": 80000,
-          "single": 40000
+          "single": 40000,
+          "hoh": 40000
         },
         "phaseoutDenominator": {
           "mfj": 110000,
-          "single": 55000
+          "single": 55000,
+          "hoh": 55000
         }
       },
       "retirementDeduction": {

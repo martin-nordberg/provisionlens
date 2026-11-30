@@ -149,6 +149,8 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
   await page.getByLabel('Value today').press('Enter')
 
   await page.keyboard.press('Control+s')
+  // The save is asynchronous: wait for it to reach the file.
+  await expect.poll(async () => (await readDisk(page, 'minimal.yaml')) ?? '').toContain('value: 450000')
   const saved = (await readDisk(page, 'minimal.yaml')) ?? ''
   expect(saved).toContain("label: Mother's estate")
   expect(saved).toContain('label: Property')

@@ -17,6 +17,7 @@ import { monthlyBenefit, ownBenefitFactor } from '../ss/ownBenefit.ts'
 import { truncDime } from '../ss/pia.ts'
 import { spousalExcess, survivorBenefit } from '../ss/spouse.ts'
 import { bracketTop, type FederalTaxInput, federalEvaluator, type federalTax } from '../tax/federal.ts'
+import { filingStatus } from '../tax/filingStatus.ts'
 import { irmaaTier } from '../tax/irmaa.ts'
 import { deductibleInterestShare, type ItemizedInput } from '../tax/itemized.ts'
 import { scEvaluator, type scTax } from '../tax/sc.ts'
@@ -218,7 +219,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // Trace capture for one year (explain a number); null in every other year and in Monte Carlo runs.
     const td: Partial<TraceData> | null = opts.trace?.year === y ? { year: y, price, status: 'mfj' } : null
     if (y > prep.baseYear) colaIndex *= 1 + colaFn(y)
-    const status: FilingStatus = deathP >= m0 && deathS >= m0 ? 'mfj' : 'single'
+    const status: FilingStatus = filingStatus({ bothAlive: deathP >= m0 && deathS >= m0, qualifyingPerson: false })
     const medical = price * (1 + spread) ** yi
     const fedFactor = price * (1 + meanInfl) ** (prep.baseYear - federalRules.latestYear)
     const medFactor = price * (1 + meanInfl) ** (prep.baseYear - medicareRules.latestYear)

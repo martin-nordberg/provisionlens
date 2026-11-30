@@ -1,11 +1,12 @@
 {
   "description": "Federal income tax parameters. Indexed amounts are projected forward with simulated inflation after the latest year [FR-DATA-2].",
   "sources": {
-    "2026": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill (Rev. Proc. 2025-32)",
+    "2026": "https://www.irs.gov/newsroom/irs-releases-tax-inflation-adjustments-for-tax-year-2026-including-amendments-from-the-one-big-beautiful-bill (Rev. Proc. 2025-32); head of household amounts from the same Rev. Proc. 2025-32 tables (sec. 4.01 Table 2, 4.02, 4.03)",
     "ssTaxation": "https://www.irs.gov/publications/p915",
     "seniorDeduction": "P.L. 119-21 (OBBBA) sec. 70103",
     "niit": "https://www.irs.gov/individuals/net-investment-income-tax",
-    "itemized": "P.L. 119-21 (OBBBA): IRC 164(b)(7) SALT cap $40,000 (2025), $40,400 (2026), +1%/yr through 2029, $10,000 from 2030; phase-down 30% of MAGI over $500,000 (2025, +1%/yr), floor $10,000. IRC 170(b)(1)(I) 0.5%-of-AGI charitable floor from 2026. IRC 68 2/37 limitation from 2026. IRC 163(h)(3)(F) $750,000 acquisition debt. IRC 213 7.5% medical floor. https://www.congress.gov/bill/119th-congress/house-bill/1/text"
+    "itemized": "P.L. 119-21 (OBBBA): IRC 164(b)(7) SALT cap $40,000 (2025), $40,400 (2026), +1%/yr through 2029, $10,000 from 2030; phase-down 30% of MAGI over $500,000 (2025, +1%/yr), floor $10,000. IRC 170(b)(1)(I) 0.5%-of-AGI charitable floor from 2026. IRC 68 2/37 limitation from 2026. IRC 163(h)(3)(F) $750,000 acquisition debt. IRC 213 7.5% medical floor. https://www.congress.gov/bill/119th-congress/house-bill/1/text",
+    "filingStatus": "https://www.irs.gov/publications/p501 (filing status: head of household, qualifying person)"
   },
   "years": {
     "2026": {
@@ -27,32 +28,38 @@
           [201775, 0.32],
           [256225, 0.35],
           [640600, 0.37]
-        ]
+        ],
+        "hoh": [[0, 0.1], [17700, 0.12], [67450, 0.22], [105700, 0.24], [201775, 0.32], [256225, 0.35], [640600, 0.37]]
       },
       "standardDeduction": {
         "mfj": 32200,
-        "single": 16100
+        "single": 16100,
+        "hoh": 24150
       },
       "additional65": {
         "mfj": 1650,
-        "single": 2050
+        "single": 2050,
+        "hoh": 2050
       },
       "ltcg": {
         "mfj": [98900, 613700],
-        "single": [49450, 545500]
+        "single": [49450, 545500],
+        "hoh": [66200, 579600]
       }
     }
   },
   "unindexed": {
     "ssTaxation": {
       "mfj": [32000, 44000],
-      "single": [25000, 34000]
+      "single": [25000, 34000],
+      "hoh": [25000, 34000]
     },
     "niit": {
       "rate": 0.038,
       "threshold": {
         "mfj": 250000,
-        "single": 200000
+        "single": 200000,
+        "hoh": 200000
       }
     },
     "seniorDeduction": {
@@ -62,7 +69,8 @@
       "phaseoutRate": 0.06,
       "phaseoutStart": {
         "mfj": 150000,
-        "single": 75000
+        "single": 75000,
+        "hoh": 75000
       }
     },
     "payroll": {
@@ -73,7 +81,8 @@
         "rate": 0.009,
         "threshold": {
           "mfj": 250000,
-          "single": 200000
+          "single": 200000,
+          "hoh": 200000
         }
       }
     },

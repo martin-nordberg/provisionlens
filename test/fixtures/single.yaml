@@ -1,0 +1,26 @@
+# One adult (synthetic): a worked federal tax example for 2027 at 2026 amounts (no inflation) [FR-TAX-8].
+# Social Security 30,000 (2,500 a month, already claiming) and a 40,000 pension; see test/engine/tax/filingStatus.test.ts.
+schemaVersion: 4
+household:
+  baseDate: 2027-01
+  people:
+    person1:
+      name: Robin
+      birthDate: 1958-06-15
+      sex: female
+      ss: { status: claiming, currentMonthly: 2500, claimedDate: 2024-06 }
+scenarios:
+  - id: base
+    name: Base case
+    trustFund: { preset: none }
+    accounts:
+      - { type: cash, balance: 20000, rate: 0 }
+    income:
+      streams:
+        - { label: Pension, owner: person1, annual: 40000, start: 2027-01, indexing: none }
+    expenses:
+      items:
+        - { label: Living, annual: 20000, start: 2027-01 }
+    assumptions:
+      inflation: { mean: 0, sd: 0 }
+      mortality: { mode: fixed }

@@ -7,7 +7,9 @@ import rmdJson from '../../../data/rules/rmd.json'
 import scJson from '../../../data/rules/scTax.json'
 import ssaJson from '../../../data/rules/ssa.json'
 
-export type FilingStatus = 'mfj' | 'single'
+/** Married filing jointly, single, or head of household [FR-TAX-8, FR-HH-5]. */
+export type FilingStatus = 'mfj' | 'single' | 'hoh'
+export const FILING_STATUSES: readonly FilingStatus[] = ['mfj', 'single', 'hoh']
 export type Projected<T> = { value: T; tableYear: number; projected: boolean }
 
 const numKeyed = <V>(o: Record<string, V>): Map<number, V> =>
@@ -70,6 +72,11 @@ export const ssaRules = {
   },
 }
 
+/** A value for each filing status. */
+function byStatus<V>(f: (status: FilingStatus) => V): Record<FilingStatus, V> {
+  return { mfj: f('mfj'), single: f('single'), hoh: f('hoh') }
+}
+
 // ---------- federal tax ----------
 
 type FederalYear = (typeof federalJson.years)['2026']
@@ -113,14 +120,11 @@ export const federalRules = {
       b.map(([lo, r]) => [lo! * f, Math.min(1, Math.max(0, r! + shift))] as [number, number])
     return {
       value: {
-        brackets: { mfj: scaleBrackets(v.brackets.mfj), single: scaleBrackets(v.brackets.single) },
+        brackets: byStatus((st) => scaleBrackets(v.brackets[st])),
         rateShift: shift,
-        standardDeduction: { mfj: v.standardDeduction.mfj * f, single: v.standardDeduction.single * f },
-        additional65: { mfj: v.additional65.mfj * f, single: v.additional65.single * f },
-        ltcg: {
-          mfj: [v.ltcg.mfj[0]! * f, v.ltcg.mfj[1]! * f],
-          single: [v.ltcg.single[0]! * f, v.ltcg.single[1]! * f],
-        },
+        standardDeduction: byStatus((st) => v.standardDeduction[st] * f),
+        additional65: byStatus((st) => v.additional65[st] * f),
+        ltcg: byStatus((st) => [v.ltcg[st][0]! * f, v.ltcg[st][1]! * f] as [number, number]),
       },
       tableYear,
       projected: year > tableYear,
@@ -161,10 +165,7 @@ export const medicareRules = {
       value: {
         partBStandardMonthly: v.partBStandardMonthly * p,
         partDBaseMonthly: v.partDBaseMonthly * p,
-        thresholds: {
-          mfj: v.irmaa.thresholds.mfj.map((t) => t * f),
-          single: v.irmaa.thresholds.single.map((t) => t * f),
-        },
+        thresholds: byStatus((st) => v.irmaa.thresholds[st].map((t) => t * f)),
         partBMonthlyTotal: v.irmaa.partBMonthlyTotal.map((t) => t * p),
         partDMonthlyAdd: v.irmaa.partDMonthlyAdd.map((t) => t * p),
       },
@@ -192,9 +193,9 @@ export const scRules = {
         ...v,
         rates: { ...v.rates, bracket: v.rates.bracket * f, highSubtract: v.rates.highSubtract * f },
         sciad: {
-          amount: { mfj: s.amount.mfj * f, single: s.amount.single * f },
-          phaseoutStart: { mfj: s.phaseoutStart.mfj * f, single: s.phaseoutStart.single * f },
-          phaseoutDenominator: { mfj: s.phaseoutDenominator.mfj * f, single: s.phaseoutDenominator.single * f },
+          amount: byStatus((st) => s.amount[st] * f),
+          phaseoutStart: byStatus((st) => s.phaseoutStart[st] * f),
+          phaseoutDenominator: byStatus((st) => s.phaseoutDenominator[st] * f),
         },
       },
       tableYear,

@@ -60,7 +60,7 @@ describe('federal tax tables', () => {
   test('2026 values from Rev. Proc. 2025-32', () => {
     const p = federalRules.params(2026).value
     expect(p.brackets.mfj[1]).toEqual([24800, 0.12])
-    expect(p.standardDeduction).toEqual({ mfj: 32200, single: 16100 })
+    expect(p.standardDeduction).toEqual({ mfj: 32200, single: 16100, hoh: 24150 })
     expect(p.ltcg.mfj).toEqual([98900, 613700])
   })
   test('later years are projected', () => {
