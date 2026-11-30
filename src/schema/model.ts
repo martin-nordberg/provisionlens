@@ -473,6 +473,11 @@ export const Scenario = z.object({
   id: z.string(),
   name: z.string(),
   trustFund: TrustFund,
+  /**
+   * Which ledger accounts the plan uses [FR-LED-5]: every account in a modeled role ('all', the default), or only the
+   * accounts listed here and linked by ID ('linked': a plan imported from YAML keeps exactly its accounts).
+   */
+  ledgerAccounts: z.enum(['all', 'linked']).optional(),
   accounts: z.array(Account).default([]),
   home: Home.optional(),
   inheritances: z.array(Inheritance).default([]),

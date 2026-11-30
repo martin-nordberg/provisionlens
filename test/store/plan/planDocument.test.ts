@@ -35,14 +35,14 @@ describe('planning document', () => {
     const doc = await household()
     await writePlan(enc.store.actionLog.driver, enc.codec, doc)
     const stored = enc.store.actionLog.driver.get<{ payload: string }>('SELECT payload FROM plan_document')!
-    expect(stored.payload).not.toContain('Pat')
+    expect(stored.payload).not.toContain('"person1"')
     expect((await readPlan(enc.store.actionLog.driver, enc.codec))!.doc).toEqual(doc)
 
     const plain = await newFile()
     const db = plain.store.actionLog.driver
     await writePlan(db, plain.codec, doc)
     const { codec } = await turnEncryptionOn(db, plain.store, plain.codec, 'pw')
-    expect(db.get<{ payload: string }>('SELECT payload FROM plan_document')!.payload).not.toContain('Pat')
+    expect(db.get<{ payload: string }>('SELECT payload FROM plan_document')!.payload).not.toContain('"person1"')
     expect((await readPlan(db, codec))!.doc).toEqual(doc)
   })
 

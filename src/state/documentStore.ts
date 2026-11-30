@@ -15,6 +15,11 @@ const UNDO_LIMIT = 200
 
 export type DocumentState = {
   file: HouseholdFile | null
+  /**
+   * Where the plan lives [FR-STO-8]: a household YAML file (saved through File › Save), or the open .plens file's
+   * planning document (saved automatically, src/app/files/planSync.ts).
+   */
+  source: 'yaml' | 'plens'
   /** Document the file was loaded from; merged into on save so comments survive [FR-FILE-2]. */
   yamlDoc: Document | null
   handle: FileSystemFileHandle | null
@@ -29,6 +34,8 @@ export type DocumentState = {
   redoStack: Change[]
 
   newFile(file: HouseholdFile): void
+  /** Opens the .plens file's plan; `dirty` when it was migrated and needs writing back. */
+  loadPlan(file: HouseholdFile, name: string, notes: string[], migrated: boolean): void
   /** Returns true if the text parsed; otherwise loadErrors is set and the current file is kept. */
   loadText(text: string, handle: FileSystemFileHandle | null, name: string): boolean
   serialize(): string
@@ -91,6 +98,7 @@ export function withOverrides(s: ScenarioT, ov: Record<string, unknown> | undefi
 
 const initial = {
   file: null,
+  source: 'yaml' as 'yaml' | 'plens',
   yamlDoc: null,
   handle: null,
   name: 'Untitled.yaml',
@@ -124,6 +132,18 @@ export const useDocument = create<DocumentState>()((set, get) => {
 
     newFile(file) {
       set({ ...initial, file, dirty: true, activeScenarioId: file.scenarios[0]?.id ?? null })
+    },
+
+    loadPlan(file, name, notes, migrated) {
+      set({
+        ...initial,
+        file,
+        source: 'plens',
+        name,
+        dirty: migrated,
+        loadNotes: notes,
+        activeScenarioId: file.scenarios[0]?.id ?? null,
+      })
     },
 
     loadText(text, handle, name) {

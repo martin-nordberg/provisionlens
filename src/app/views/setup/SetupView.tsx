@@ -1,5 +1,8 @@
 import { CircleCheck, CircleDashed } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
 import { useActiveScenario, useFile } from '@/state/scenario.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { completeness, type SectionId } from './completeness.ts'
@@ -30,6 +33,36 @@ export const SECTIONS: Section[] = [
   { id: 'assumptions', label: 'Assumptions', render: () => <AssumptionsPanel /> },
   { id: 'strategy', label: 'Strategy', render: () => <StrategyPanel /> },
 ]
+
+/**
+ * Sections that don't apply yet at the household's ages are collapsed with a one-line explanation, not hidden
+ * [FR-UI-35, D: OQ-UI-3]: Medicare for adults under 50, and inheritances (when none is entered) under 45.
+ */
+export function lifeStageNote(file: HouseholdFile, scenario: ScenarioT, section: SectionId): string | null {
+  const base = Number(file.household.baseDate.slice(0, 4))
+  const people = [file.household.people.person1, file.household.people.person2].filter((p) => p !== undefined)
+  const oldest = Math.max(...people.map((p) => base - Number(p.birthDate.slice(0, 4))))
+  if (section === 'healthcare' && oldest < 50) {
+    return 'Medicare starts at 65, years from now. Coverage before Medicare is set here when you need it.'
+  }
+  if (section === 'inheritances' && oldest < 45 && scenario.inheritances.length === 0) {
+    return 'Expected inheritances are rarely part of a plan at this age. Add one here if you expect it.'
+  }
+  return null
+}
+
+function LifeStage({ note, children }: { note: string | null; children: React.ReactNode }) {
+  const [shown, setShown] = useState(false)
+  if (!note || shown) return <>{children}</>
+  return (
+    <div className="flex max-w-xl flex-col items-start gap-2 rounded-md border p-3 text-sm" data-testid="life-stage">
+      <p className="text-muted-foreground">{note}</p>
+      <Button size="sm" variant="outline" onClick={() => setShown(true)}>
+        Show this section
+      </Button>
+    </div>
+  )
+}
 
 /** Setup view [§8.1, §8.2]: one panel at a time with a section list and completeness checklist. */
 export function SetupView() {
@@ -91,7 +124,11 @@ export function SetupView() {
           </div>
         )}
       </nav>
-      <main className="min-w-0 flex-1 overflow-auto p-4">{current.render()}</main>
+      <main className="min-w-0 flex-1 overflow-auto p-4">
+        <LifeStage key={current.id} note={lifeStageNote(file, scenario, current.id)}>
+          {current.render()}
+        </LifeStage>
+      </main>
     </div>
   )
 }

@@ -24,6 +24,7 @@ import { parseHouseholdYaml, serializeHouseholdYaml } from '@/schema/yamlio.ts'
 import { runLedgerBatch } from '@/state/ledgerUndo.ts'
 import { getStoreClient } from '@/state/storeClient.ts'
 import { pickAndOpen, pickSaveTarget, writeHandle } from './fileAccess.ts'
+import { loadFilePlan } from './planSync.ts'
 
 // Household YAML into and out of the .plens file's plan [FR-MIG-2, FR-STO-9]. Importing links each of the plan's
 // accounts to a ledger account the user chooses (or one created with the right role) and each expense line to an
@@ -102,6 +103,7 @@ export function PlanImportDialog() {
       toast.error(`The plan wasn't stored: ${err instanceof Error ? err.message : String(err)}`)
       return
     }
+    await loadFilePlan()
     toast.success(
       `Imported the plan from ${s.name}${imp.created.accounts > 0 ? `, with ${imp.created.accounts} new accounts` : ''}.`,
     )

@@ -1,7 +1,10 @@
 import { useMemo } from 'react'
+import { balanceDate, type LedgerSnapshot, planWithLedger } from '@/engine/model/fromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
+import type { IsoDate } from '@/ledger/core/IsoDate.ts'
 import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
+import { getStoreClient, useStoreQuery } from './storeClient.ts'
 
 export function useActiveScenario(): ScenarioT | null {
   return useDocument(activeScenario)
@@ -25,16 +28,43 @@ export function updateFile(recipe: (f: HouseholdFile) => void, label?: string) {
   useDocument.getState().update(recipe, label)
 }
 
+/**
+ * The ledger's accounts and balances the day before the plan's base date, when the plan is the .plens file's
+ * (FR-LED-6); null otherwise or until they arrive.
+ */
+function useLedgerSnapshot(file: HouseholdFile | null): LedgerSnapshot | null {
+  const fromPlens = useDocument((s) => s.source === 'plens')
+  const asOf = balanceDate(file?.household.baseDate ?? '2027-01')
+  const client = getStoreClient()
+  const accounts = useStoreQuery(client, 'accounts', 'findAccountsAll').data
+  const rows = useStoreQuery(client, 'transactions', 'findAccountBalancesAsOf', asOf as IsoDate).data
+  return useMemo(() => {
+    if (!fromPlens || !accounts || !rows) return null
+    const type = new Map(accounts.map((a) => [a.id as string, a.acctType]))
+    const balances = new Map(
+      rows.map((r) => [r.acctId as string, (type.get(r.acctId) === 'LIABILITY' ? -1 : 1) * (r.debit - r.credit)]),
+    )
+    return { accounts, balances, asOf }
+  }, [fromPlens, accounts, rows, asOf])
+}
+
+/** The plan as the engine sees it: with the .plens file's ledger accounts and balances joined in [FR-LED-5]. */
+function useEngineFile(file: HouseholdFile | null): HouseholdFile | null {
+  const snapshot = useLedgerSnapshot(file)
+  return useMemo(() => (file && snapshot ? planWithLedger(file, snapshot) : file), [file, snapshot])
+}
+
 /** The file with the active scenario's what-if overrides applied; what the Console and Results compute on. */
 export function useEffectiveFile(): HouseholdFile | null {
   const file = useDocument((s) => s.file)
   const id = useDocument((s) => s.activeScenarioId)
   const ov = useDocument((s) => (id ? s.overrides[id] : undefined))
-  return useMemo(() => {
+  const withOv = useMemo(() => {
     if (!file) return null
     if (!ov || Object.keys(ov).length === 0) return file
     return { ...file, scenarios: file.scenarios.map((s) => (s.id === id ? withOverrides(s, ov) : s)) }
   }, [file, id, ov])
+  return useEngineFile(withOv)
 }
 
 export function useOverrideCount(scenarioId: string | null): number {
@@ -55,7 +85,7 @@ function usePreparedFor(file: HouseholdFile | null) {
 
 /** Engine preparation for the saved active scenario (Setup's computed values). */
 export function usePrepared() {
-  return usePreparedFor(useFile())
+  return usePreparedFor(useEngineFile(useFile()))
 }
 
 /** Engine preparation including what-if overrides (Console and Results). */

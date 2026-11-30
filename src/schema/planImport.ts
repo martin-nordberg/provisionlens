@@ -186,7 +186,12 @@ export function buildPlanImport(file: HouseholdFile, ledger: ImportLedger, choic
     })
     const items = s.expenses.items.map((e) => ({ ...e, ledgerAcctId: linkExpense(e, false) }))
     const discretionary = s.expenses.discretionary.map((e) => ({ ...e, ledgerAcctId: linkExpense(e, true) }))
-    return { ...s, accounts: linked, expenses: { ...s.expenses, items, discretionary } }
+    return {
+      ...s,
+      ledgerAccounts: 'linked' as const,
+      accounts: linked,
+      expenses: { ...s.expenses, items, discretionary },
+    }
   })
   return { plan: { ...file, scenarios } as HouseholdFile, commands, created }
 }

@@ -38,8 +38,8 @@ function RecentItems({ files, open }: { files: RecentFile[]; open: (r: RecentFil
 }
 
 /**
- * File commands [FR-STO-1]: the ProvisionLens file first, then the retirement model's household YAML file
- * [FR-FILE-1], which the Retiring Years pages use until the plan moves into the ProvisionLens file (P6).
+ * File commands [FR-STO-1]: the ProvisionLens file first (its plan is what Retiring Years edits, FR-STO-8), then a
+ * household YAML file [FR-FILE-1, FR-STO-9], for examples and fixtures, which Retiring Years edits while it's open.
  */
 export function FileMenu() {
   const cmd = useFileCommands()
@@ -90,9 +90,7 @@ export function FileMenu() {
           Export plan as YAML…
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-muted-foreground text-xs">
-          Retirement model (household YAML)
-        </DropdownMenuLabel>
+        <DropdownMenuLabel className="text-muted-foreground text-xs">Household YAML file</DropdownMenuLabel>
         <DropdownMenuItem onSelect={cmd.newHousehold}>
           New household…<DropdownMenuShortcut>{mod}Alt+N</DropdownMenuShortcut>
         </DropdownMenuItem>

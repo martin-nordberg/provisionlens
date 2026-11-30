@@ -117,6 +117,14 @@ describe('plan accounts from the ledger', () => {
     expect(accounts.length).toBe(4)
   })
 
+  test('a plan imported from YAML uses only its linked accounts', async () => {
+    const { snapshot } = await ledger()
+    const linked = structuredClone(plan)
+    linked.scenarios[0]!.ledgerAccounts = 'linked'
+    const accounts = planWithLedger(linked, await snapshot('2026-12-31')).scenarios[0]!.accounts
+    expect(accounts.map((a) => a.type)).toEqual(['roth_ira', 'roth_401k'])
+  })
+
   test('a scenario can override a ledger balance', async () => {
     const { snapshot } = await ledger()
     const override = structuredClone(plan)

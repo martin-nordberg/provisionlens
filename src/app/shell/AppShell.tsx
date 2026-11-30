@@ -3,6 +3,7 @@ import { CircleHelp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { PlanImportDialog } from '@/app/files/importYaml.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
+import { usePlanSync } from '@/app/files/planSync.ts'
 import { flushPlens, hasUnsavedPlens, openPlensHandle, usePlensFile } from '@/app/files/plensFile.ts'
 import { useFileCommands } from '@/app/files/useFileCommands.ts'
 import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
@@ -25,6 +26,7 @@ import { useShortcuts } from './useShortcuts.ts'
 // page, and the status bar.
 
 export function AppShell() {
+  usePlanSync()
   useShortcuts()
   usePwa()
   const { openHandle } = useFileCommands()

@@ -8,8 +8,9 @@ import { SetupView } from '@/app/views/setup/SetupView.tsx'
 import { Button } from '@/components/ui/button'
 import { useDocument } from '@/state/documentStore.ts'
 
-// Retiring Years [FR-UI-19, FR-UI-21]: ssmodel's Console, Setup, Results and Compare, unchanged, with the scenario
-// tabs (only on scenario pages, FR-UI-25). They still use the household YAML file until P6.
+// Retiring Years [FR-UI-19, FR-UI-21]: ssmodel's Console, Setup, Results and Compare, with the scenario tabs (only
+// on scenario pages, FR-UI-25). They edit the open .plens file's plan [FR-STO-8], or a household YAML file opened
+// from the File menu (for fixtures and examples, FR-STO-9).
 
 export function RetiringLayout() {
   const hasFile = useDocument((s) => s.file !== null)

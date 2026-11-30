@@ -81,7 +81,7 @@ export function scenarioAccountsFromLedger(s: ScenarioT, ledger: LedgerSnapshot)
     out.push(entry.balanceFrom === 'ledger' ? ({ ...entry, balance: dollars(entry.ledgerAcctId) } as AccountT) : entry)
   }
   for (const a of ledger.accounts) {
-    if (linked.has(a.id)) continue
+    if (linked.has(a.id) || s.ledgerAccounts === 'linked') continue
     const derived = engineAccountFor(a, dollars(a.id))
     if (derived) out.push({ return: { preset: 'moderate' }, fee: 0, ...derived } as AccountT)
   }
