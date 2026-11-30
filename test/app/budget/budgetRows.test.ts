@@ -56,3 +56,14 @@ describe('budget rows', () => {
     )
   })
 })
+
+describe('the trailing twelve months', () => {
+  test('end with the last complete month, each with its calendar month', async () => {
+    const { trailingMonths } = await import('@/app/budget/startBudget.ts')
+    const months = trailingMonths('2026-11-30')
+    expect(months[0]).toEqual({ start: '2025-11-01', end: '2025-11-30', month: 10 })
+    expect(months[11]).toEqual({ start: '2026-10-01', end: '2026-10-31', month: 9 })
+    expect(trailingMonths('2027-01-15')[11]).toEqual({ start: '2026-12-01', end: '2026-12-31', month: 11 })
+    expect(trailingMonths('2028-03-02')[11]!.end).toBe('2028-02-29')
+  })
+})

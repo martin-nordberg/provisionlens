@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
-import { seed } from './ledgerSeed.ts'
+import { ids, seed } from './ledgerSeed.ts'
 import { openPage } from './nav.ts'
-import { createFile } from './plensHelpers.ts'
+import { createFile, store } from './plensHelpers.ts'
 
 // P7.4 [FR-BUD-13, FR-BUD-14]: build a small budget by keyboard and paste; the checks follow live.
 
@@ -20,7 +20,8 @@ test('build next year’s budget by keyboard and paste', async ({ page }) => {
   await createFile(page, undefined)
   await seed(page)
   await openPage(page, 'Next Year')
-  await page.getByRole('button', { name: 'Start a blank budget' }).click()
+  await page.getByRole('radio', { name: 'Blank' }).check()
+  await page.getByRole('button', { name: /^Start the \d{4} budget$/ }).click()
   const grid = page.getByRole('grid')
   await expect(grid).toBeVisible()
 
@@ -29,7 +30,13 @@ test('build next year’s budget by keyboard and paste', async ({ page }) => {
   await grid.focus()
   await page.keyboard.press('Enter')
   await page.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Income : Work : Salary' })
-  await expect(page.getByTestId('budget-net')).toHaveText('$0.00')
+  // Stored as a line once it has an account: its month cells fill in.
+  await expect(
+    grid
+      .getByRole('row', { name: /Salary/ })
+      .getByRole('gridcell')
+      .nth(6),
+  ).toHaveText('$0')
   await grid.focus()
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Enter')
@@ -69,4 +76,27 @@ test('build next year’s budget by keyboard and paste', async ({ page }) => {
   await inspector.getByLabel('Amount', { exact: true }).fill('20000')
   await inspector.getByLabel('Amount', { exact: true }).press('Enter')
   await expect(page.getByTestId('budget-short')).toHaveText('Short in Jun.')
+})
+
+test('start next year from a template, then the year after from next year’s draft', async ({ page }) => {
+  await installFsaMock(page, {})
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await seed(page)
+  // Give Groceries the essential-living role, so the template finds it.
+  await store(page, 'command', 'accounts', 'patchAccount', { id: ids.groceries, role: 'essential-living' })
+  await openPage(page, 'Next Year')
+  await page.getByRole('radio', { name: 'From a template' }).check()
+  await page.getByLabel('Template', { exact: true }).selectOption('renting')
+  await page.getByRole('button', { name: /^Start the \d{4} budget$/ }).click()
+  await expect(page.getByText(/No account has these roles yet/)).toBeVisible()
+  const grid = page.getByRole('grid')
+  await expect(grid.getByRole('row', { name: /Groceries/ })).toContainText('$7,200')
+
+  await page.getByRole('tab', { name: /the year after/ }).click()
+  await expect(page.getByRole('radio', { name: /budget, rolled forward$/ })).toBeChecked()
+  await page.getByLabel('Raise amounts by').fill('10%')
+  await page.getByLabel('Raise amounts by').press('Enter')
+  await page.getByRole('button', { name: /^Start the \d{4} budget$/ }).click()
+  await expect(grid.getByRole('row', { name: /Groceries/ })).toContainText('$7,920')
 })
