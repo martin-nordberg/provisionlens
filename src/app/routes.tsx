@@ -21,6 +21,18 @@ import {
   yearSpans,
 } from './pages/past/reports/BalanceCharts.tsx'
 import {
+  CashFlowPage,
+  type CashFlowSearch,
+  DebtPage,
+  type DebtSearch,
+  debtYears,
+  SavingsRatePage,
+  type SavingsRateSearch,
+  TaxSummaryPage,
+  type TaxSummarySearch,
+  taxYears,
+} from './pages/past/reports/FinanceReports.tsx'
+import {
   GivingPage,
   type GivingSearch,
   givingYears,
@@ -227,6 +239,43 @@ const reviewRoute = createRoute({
     return days ? { days } : {}
   },
 })
+const year = (search: Record<string, unknown>) => periodParam(search.period, thisYear()).slice(0, 4)
+const taxSummaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/tax-summary',
+  component: TaxSummaryPage,
+  validateSearch: (search: Record<string, unknown>): TaxSummarySearch => {
+    const years = choice(search.years, taxYears, 1)
+    return { period: year(search), ...(years ? { years } : {}) }
+  },
+})
+const cashFlowRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/cash-flow',
+  component: CashFlowPage,
+  validateSearch: (search: Record<string, unknown>): CashFlowSearch => {
+    const { period, compare } = reportSearch(search, { period: thisYear() })
+    return { period, ...(compare ? { compare } : {}) }
+  },
+})
+const savingsRateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/savings-rate',
+  component: SavingsRatePage,
+  validateSearch: (search: Record<string, unknown>): SavingsRateSearch => ({
+    period: year(search),
+    ...(search.by === 'year' ? { by: 'year' as const } : {}),
+  }),
+})
+const debtRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/debt',
+  component: DebtPage,
+  validateSearch: (search: Record<string, unknown>): DebtSearch => {
+    const years = choice(search.years, debtYears, 3)
+    return years ? { years } : {}
+  },
+})
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
 const transactionsRoute = createRoute({
@@ -334,6 +383,10 @@ const routeTree = rootRoute.addChildren([
   vendorReportRoute,
   givingRoute,
   reviewRoute,
+  taxSummaryRoute,
+  cashFlowRoute,
+  savingsRateRoute,
+  debtRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
   placeholder('next-year', 'nextYear'),

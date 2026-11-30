@@ -133,6 +133,26 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
     return rows.map((row) => rowToTransaction(row, byTxn.get(row.id) ?? []))
   }
 
+  async assetTransfers(ranges: DateRange[]): Promise<number[]> {
+    if (ranges.length === 0) return []
+    const values = ranges.map(() => '(?, ?, ?)').join(', ')
+    const params: SqlValue[] = ranges.flatMap((r, i) => [i, r.start || '0000-01-01', r.end])
+    const rows = this.db.all(
+      `WITH r(col, s, e) AS (VALUES ${values})
+       SELECT r.col AS col, SUM(en.debit_cents) AS cents
+       FROM r
+       JOIN transactions t ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
+       JOIN entries en ON en.transaction_id = t.id
+       WHERE NOT EXISTS (SELECT 1 FROM entries x JOIN accounts a ON a.id = x.acct_id
+                         WHERE x.transaction_id = t.id AND a.acct_type <> 'ASSET')
+       GROUP BY r.col`,
+      params,
+    ) as { col: number; cents: number }[]
+    const out = new Array<number>(ranges.length).fill(0)
+    for (const r of rows) out[r.col] = r.cents
+    return out
+  }
+
   async vendorActivity(range: DateRange): Promise<VendorActivity[]> {
     const rows = this.db.all(
       `SELECT vndr_id, COUNT(*) AS n, MAX(post_date) AS last_date FROM transactions

@@ -74,6 +74,12 @@ export interface IReportQrySvc {
   /** Live transactions matching the filter, oldest first by posted date. */
   filterTransactions(filter: TransactionFilter): Promise<Transaction[]>
 
+  /**
+   * Money moved between asset accounts in each range [RPT-LED-14]: the debits of transactions whose entries are all
+   * in asset accounts (a transfer from checking to savings, say), in cents.
+   */
+  assetTransfers(ranges: DateRange[]): Promise<number[]>
+
   /** Each vendor's number of transactions and latest date in a range. */
   vendorActivity(range: DateRange): Promise<VendorActivity[]>
 

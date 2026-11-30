@@ -65,6 +65,10 @@ export const sections: SectionDef[] = [
         to: '/past/monthly-averages',
         description: 'Each category’s average and median month.',
       },
+      { label: 'Cash Flow', to: '/past/cash-flow', description: 'Income and spending, and where the difference went.' },
+      { label: 'Savings Rate', to: '/past/savings-rate', description: 'What you saved, as a share of income.' },
+      { label: 'Debt', to: '/past/debt', description: 'Balances owed, payoff progress and interest paid.' },
+      { label: 'Tax Summary', to: '/past/tax-summary', description: 'The year’s totals by tax role.' },
       {
         label: 'Vendors',
         to: '/past/vendor-report',
