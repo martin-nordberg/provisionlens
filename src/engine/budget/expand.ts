@@ -2,7 +2,9 @@ import type { BudgetLineBody } from '../../ledger/budget/BudgetLine.ts'
 import type { SeasonalProfile } from '../../ledger/budget/pattern.ts'
 import { type Months, zeroMonths } from '../../ledger/budget/rollup.ts'
 import { clampedDay, dayToIso, isoToDay, monthOf, shiftWeekend, toDay } from './calendar.ts'
+import { type LoanState, loanPaymentOccurrences } from './loanPayment.ts'
 import { recurringOccurrences } from './patterns.ts'
+import { incomeBase, percentageOccurrences } from './percentage.ts'
 import { findProfile, splitCents } from './profiles.ts'
 
 // Calendar expansion [FR-BUD-11, NFR-SIM-5]: each line becomes dated occurrences for its year, in integer cents. The
@@ -29,6 +31,10 @@ export interface Occurrence {
 export interface ExpandOptions {
   /** The budget's own seasonal profiles, beside the built-in ones. */
   profiles?: readonly SeasonalProfile[]
+  /** Each account's role, for percentage lines' income base. */
+  roles?: ReadonlyMap<string, string>
+  /** Each loan account's state, for loan-payment lines (loanStates). */
+  loans?: ReadonlyMap<string, LoanState>
 }
 
 /** The occurrences of one calendar-pattern line (recurring, seasonal, one-time, irregular) in a year. */
@@ -102,7 +108,20 @@ export function summarize(occurrences: Occurrence[]): ExpandedBudget {
   return { occurrences, byLine, byTarget }
 }
 
-/** Expands a year's budget: every line's occurrences, and their monthly totals. */
+/**
+ * Expands a year's budget: every line's occurrences, and their monthly totals. Calendar lines and loan payments come
+ * first; percentage lines then take their base from the income and taxes those budget.
+ */
 export function expandBudget(lines: readonly ExpandLine[], year: number, opts: ExpandOptions = {}): ExpandedBudget {
-  return summarize(lines.flatMap((l) => expandCalendarLine(l, year, opts)))
+  const first = lines.flatMap((l) =>
+    l.pattern.kind === 'loan-payment'
+      ? loanPaymentOccurrences(l, year, opts.loans?.get(l.acctId as string))
+      : l.pattern.kind === 'percentage'
+        ? []
+        : expandCalendarLine(l, year, opts),
+  )
+  const percentages = lines.filter((l) => l.pattern.kind === 'percentage')
+  if (percentages.length === 0) return summarize(first)
+  const base = incomeBase(first, opts.roles ?? new Map())
+  return summarize([...first, ...percentages.flatMap((l) => percentageOccurrences(l, year, base))])
 }
