@@ -193,7 +193,10 @@ function CashFlow() {
                 data-testid={`cash-flow-${l.id}`}
                 className={cn('border-b border-border/50', l.total && 'border-t-2 font-semibold')}
               >
-                <th scope="row" className={cn('py-0.5 text-left font-[inherit]', l.part && 'pl-5')}>
+                <th
+                  scope="row"
+                  className={cn('py-0.5 text-left', l.total ? 'font-semibold' : 'font-normal', l.part && 'pl-5')}
+                >
                   {l.id === 'cash' && <span className="sr-only">Where it went: </span>}
                   {l.label}
                 </th>

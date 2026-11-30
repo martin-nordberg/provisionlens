@@ -51,7 +51,11 @@ export function DataTable({
           >
             {r.cells.map((c, i) =>
               i === 0 ? (
-                <th key={columns[i]} scope="row" className="py-0.5 pr-4 text-left font-[inherit]">
+                <th
+                  key={columns[i]}
+                  scope="row"
+                  className={cn('py-0.5 pr-4 text-left', r.total ? 'font-semibold' : 'font-normal')}
+                >
                   {c}
                 </th>
               ) : (

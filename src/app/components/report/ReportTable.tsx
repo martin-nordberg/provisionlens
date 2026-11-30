@@ -154,7 +154,7 @@ export function ReportTable({
                   <tr className={cn('border-b border-border/50', row.kind === 'group' && 'font-medium')}>
                     <th
                       scope="row"
-                      className="py-0.5 text-left font-[inherit]"
+                      className={cn('py-0.5 text-left', row.kind === 'group' ? 'font-medium' : 'font-normal')}
                       style={{ paddingLeft: `${row.depth * 1.25 + (row.hasChildren ? 0 : 1.25)}rem` }}
                     >
                       <span className="flex items-center gap-0.5">
@@ -203,7 +203,7 @@ export function ReportTable({
               )
             })}
             <tr className="font-semibold">
-              <th scope="row" className="py-1 pl-2 text-left">
+              <th scope="row" className="py-1 pl-2 text-left font-semibold">
                 Total {section.heading.toLowerCase()}
               </th>
               {deriveCells(section.totals, columns).map((cell, i) => (
@@ -224,7 +224,7 @@ export function ReportTable({
           <tbody>
             {totalLines.map((t) => (
               <tr key={t.label} className="border-t-2 font-semibold">
-                <th scope="row" className="py-2 pl-2 text-left">
+                <th scope="row" className="py-2 pl-2 text-left font-semibold">
                   {t.label}
                 </th>
                 {deriveCells(t.values, columns).map((cell, i) => (

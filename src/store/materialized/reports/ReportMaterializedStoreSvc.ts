@@ -153,6 +153,15 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
     return out
   }
 
+  async accountFirstDates(): Promise<{ acctId: string; date: string }[]> {
+    const rows = this.db.all(
+      `SELECT e.acct_id AS acct_id, MIN(t.post_date) AS d FROM entries e
+       JOIN transactions t ON t.id = e.transaction_id WHERE t.is_deleted = 0
+       GROUP BY e.acct_id`,
+    ) as { acct_id: string; d: string }[]
+    return rows.map((r) => ({ acctId: r.acct_id, date: r.d }))
+  }
+
   async vendorActivity(range: DateRange): Promise<VendorActivity[]> {
     const rows = this.db.all(
       `SELECT vndr_id, COUNT(*) AS n, MAX(post_date) AS last_date FROM transactions

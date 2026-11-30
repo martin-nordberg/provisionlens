@@ -33,6 +33,12 @@ import {
   taxYears,
 } from './pages/past/reports/FinanceReports.tsx'
 import {
+  InvestmentChangePage,
+  type InvestmentSearch,
+  MoneyFlowPage,
+  type MoneyFlowSearch,
+} from './pages/past/reports/FlowReports.tsx'
+import {
   GivingPage,
   type GivingSearch,
   givingYears,
@@ -276,6 +282,23 @@ const debtRoute = createRoute({
     return years ? { years } : {}
   },
 })
+const investmentsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/investments',
+  component: InvestmentChangePage,
+  validateSearch: (search: Record<string, unknown>): InvestmentSearch => ({
+    period: periodParam(search.period, thisYear()),
+  }),
+})
+const moneyFlowRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'past/money-flow',
+  component: MoneyFlowPage,
+  validateSearch: (search: Record<string, unknown>): MoneyFlowSearch => {
+    const { period, group } = reportSearch(search, { period: thisYear() })
+    return { period, ...(group && group !== 'vendor' ? { group } : {}) }
+  },
+})
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
 const transactionsRoute = createRoute({
@@ -387,6 +410,8 @@ const routeTree = rootRoute.addChildren([
   cashFlowRoute,
   savingsRateRoute,
   debtRoute,
+  investmentsRoute,
+  moneyFlowRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
   placeholder('next-year', 'nextYear'),

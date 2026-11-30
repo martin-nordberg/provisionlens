@@ -80,6 +80,9 @@ export interface IReportQrySvc {
    */
   assetTransfers(ranges: DateRange[]): Promise<number[]>
 
+  /** Each account's first posted date (an entry against Net Worth on it is an opening balance) [RPT-LED-17]. */
+  accountFirstDates(): Promise<{ acctId: string; date: string }[]>
+
   /** Each vendor's number of transactions and latest date in a range. */
   vendorActivity(range: DateRange): Promise<VendorActivity[]>
 

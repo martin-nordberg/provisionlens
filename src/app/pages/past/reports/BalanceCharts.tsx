@@ -310,7 +310,7 @@ function BalanceHistory() {
         </ReportChart>
       }
       table={
-        <div className="flex flex-wrap gap-8">
+        <div className="flex flex-wrap items-start gap-8">
           <DataTable
             caption="Month-end balances"
             className="max-w-sm"
