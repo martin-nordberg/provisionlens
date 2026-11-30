@@ -1,8 +1,63 @@
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
+import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
+import type { DependentT } from '@/schema/model.ts'
 import { updateFile, useFile } from '@/state/scenario.ts'
 import { person2Uses, personName, type Who } from '../people.ts'
+
+type DependentRow = DependentT
+
+const dependentColumns: GridColumn<DependentRow>[] = [
+  {
+    id: 'name',
+    header: 'Name',
+    tip: TIPS['dependents.name'],
+    type: 'text',
+    width: 140,
+    get: (r) => r.name,
+    set: (r, v) => ({ ...r, name: v as string }),
+  },
+  {
+    id: 'birthDate',
+    header: 'Birth date',
+    tip: TIPS['dependents.birthDate'],
+    type: 'date',
+    width: 110,
+    get: (r) => r.birthDate,
+    set: (r, v) => ({ ...r, birthDate: v as string }),
+  },
+  {
+    id: 'qualifying',
+    header: 'Tax dependent',
+    tip: TIPS['dependents.qualifying'],
+    type: 'boolean',
+    width: 100,
+    get: (r) => r.qualifying,
+    set: (r, v) => ({ ...r, qualifying: v as boolean }),
+  },
+  {
+    id: 'student',
+    header: 'Full-time student',
+    tip: TIPS['dependents.student'],
+    type: 'boolean',
+    width: 120,
+    get: (r) => r.student,
+    set: (r, v) => ({ ...r, student: v as boolean }),
+  },
+  {
+    id: 'endAge',
+    header: 'Dependent until age',
+    tip: TIPS['dependents.endAge'],
+    type: 'integer',
+    width: 130,
+    min: 1,
+    max: 30,
+    optional: true,
+    get: (r) => r.endAge,
+    set: (r, v) => ({ ...r, endAge: v as number | undefined }),
+  },
+]
 
 const sexes = [
   { value: 'male' as const, label: 'Male' },
@@ -128,6 +183,27 @@ export function HouseholdPanel() {
           </Button>
         </div>
       )}
+      <h3 className="font-medium text-xs">Dependents</h3>
+      <DataGrid
+        label="Dependents"
+        rows={h.dependents}
+        columns={dependentColumns}
+        newRow={() => ({
+          name: 'Child',
+          birthDate: `${h.baseDate.slice(0, 4)}-06-01`,
+          qualifying: true,
+          student: false,
+        })}
+        onChange={(rows) =>
+          updateFile((f) => {
+            f.household.dependents = rows
+          })
+        }
+      />
+      <p className="text-muted-foreground text-xs">
+        Planned children can have future birth dates. A dependent counts until 18 (24 for a full-time student) unless an
+        age is given; they make a single adult head of household and bring the child tax credit.
+      </p>
       <h3 className="font-medium text-xs">IRMAA lookback (actual MAGI before the model starts)</h3>
       <FieldRow>
         {[0, 1].map((k) => {

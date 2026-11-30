@@ -10,6 +10,7 @@ import { earningsForYear, expenseForYear, incomeForYear } from '../cashflow/expe
 import { type HealthcareCost, healthcareCost } from '../cashflow/healthcare.ts'
 import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
 import type { Amount, TraceData, YearTrace } from '../explain/trace.ts'
+import { dependentsInYear } from '../household/dependents.ts'
 import type { EngineAccount, Prepared } from '../model/prepare.ts'
 import { type FilingStatus, federalRules, medicareRules, scRules, ssaRules } from '../rules/tables.ts'
 import { earningsTest } from '../ss/earningsTest.ts'
@@ -219,7 +220,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // Trace capture for one year (explain a number); null in every other year and in Monte Carlo runs.
     const td: Partial<TraceData> | null = opts.trace?.year === y ? { year: y, price, status: 'mfj' } : null
     if (y > prep.baseYear) colaIndex *= 1 + colaFn(y)
-    const status: FilingStatus = filingStatus({ bothAlive: deathP >= m0 && deathS >= m0, qualifyingPerson: false })
+    const deps = dependentsInYear(prep.dependents, y)
+    const status: FilingStatus = filingStatus({
+      bothAlive: deathP >= m0 && deathS >= m0,
+      qualifyingPerson: deps.qualifyingPerson,
+    })
     const medical = price * (1 + spread) ** yi
     const fedFactor = price * (1 + meanInfl) ** (prep.baseYear - federalRules.latestYear)
     const medFactor = price * (1 + meanInfl) ** (prep.baseYear - medicareRules.latestYear)
@@ -627,6 +632,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       ltcg: realizedGain,
       taxExemptInterest: 0,
       socialSecurity: ssP + ssS,
+      ...(deps.qualifyingPerson ? { dependents: { children: deps.children, others: deps.others } } : {}),
     }
     const fedEval = federalEvaluator(
       {

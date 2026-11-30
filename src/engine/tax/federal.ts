@@ -2,6 +2,7 @@
 // Sources: Rev. Proc. 2025-32 (2026 amounts); Pub 915 (taxation of benefits); P.L. 119-21 sec. 70103 (senior
 // deduction); IRC 1411 (NIIT); IRC 1401/3101 (SE and FICA); itemized deductions in ./itemized.ts.
 import { type FederalParams, type FilingStatus, federalRules } from '../rules/tables.ts'
+import { childTaxCredit } from './credits.ts'
 import { type ItemizedInput, type ItemizedResult, itemizedDeduction, NO_ITEMIZED } from './itemized.ts'
 
 export type FederalTaxInput = {
@@ -27,6 +28,8 @@ export type FederalTaxInput = {
   taxExemptInterest: number
   /** Gross Social Security benefits received in the year. */
   socialSecurity: number
+  /** Qualifying children under 17 and other dependents, for the child tax credit [FR-TAX-10]. */
+  dependents?: { children: number; others: number }
   /** Itemizable amounts other than state income tax [FR-TAX-6]. */
   itemized?: ItemizedInput
   /**
@@ -55,9 +58,15 @@ export type FederalTaxResult = {
   ordinaryTax: number
   capitalGainsTax: number
   niit: number
+  /** Child tax credit and credit for other dependents taken against income tax. */
+  childCredit: number
+  /** The refundable part (additional child tax credit), which lowers the total even below zero income tax. */
+  refundableCredit: number
+  /** After nonrefundable credits. */
   incomeTax: number
   /** Employee FICA plus SE tax plus additional Medicare tax. */
   payrollTax: number
+  /** Income tax plus payroll tax, less the refundable credit. */
   total: number
   /** Marginal ordinary rate at the final taxable income. */
   marginalRate: number
@@ -150,6 +159,8 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
   const niitRate = federalRules.niit.rate
   const niitThreshold = federalRules.niit.threshold[st]
   const fixedAgi = wages + se - pay.halfSe + i.ordinary + i.investmentOrdinary + i.qualifiedDividends
+  const dependents = i.dependents
+  const earned = wages + se * federalRules.payroll.seNetFactor
   return (extraOrdinary, extraLtcg, out) => {
     const pref = i.qualifiedDividends + Math.max(0, i.ltcg + extraLtcg)
     const agiExSs = fixedAgi + extraOrdinary + Math.max(0, i.ltcg + extraLtcg)
@@ -183,7 +194,24 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     const capitalGainsTax = 0.15 * at15 + 0.2 * at20
     const nii = i.investmentOrdinary + pref
     const niit = niitRate * Math.max(0, Math.min(nii, magi - niitThreshold))
-    const incomeTax = ordinaryTax + capitalGainsTax + niit
+    let childCredit = 0
+    let refundableCredit = 0
+    if (dependents && (dependents.children > 0 || dependents.others > 0)) {
+      const c = childTaxCredit(
+        {
+          status: st,
+          magi,
+          taxLiability: ordinaryTax + capitalGainsTax,
+          earnedIncome: earned,
+          children: dependents.children,
+          otherDependents: dependents.others,
+        },
+        fp,
+      )
+      childCredit = c.nonrefundable
+      refundableCredit = c.refundable
+    }
+    const incomeTax = ordinaryTax + capitalGainsTax + niit - childCredit
     const r = out ?? ({} as FederalTaxResult)
     r.agi = agi
     r.magi = magi
@@ -199,9 +227,11 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     r.ordinaryTax = ordinaryTax
     r.capitalGainsTax = capitalGainsTax
     r.niit = niit
+    r.childCredit = childCredit
+    r.refundableCredit = refundableCredit
     r.incomeTax = incomeTax
     r.payrollTax = pay.tax
-    r.total = incomeTax + pay.tax
+    r.total = incomeTax + pay.tax - refundableCredit
     r.marginalRate = out ? 0 : marginalRate(ordinaryTaxable, brackets)
     return r
   }

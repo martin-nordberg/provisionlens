@@ -30,6 +30,14 @@ export const TIPS = {
   'household.birthDate':
     'Exact birth date. It sets full retirement age, the claiming window, Medicare at 65, the RMD age and the life-table odds of dying each year.',
   'household.sex': 'Picks the male or female SSA life table for the chance of dying each year. It has no other effect.',
+  'dependents.name': 'What to call this child or dependent in results and explanations.',
+  'dependents.birthDate':
+    'Birth date. A planned child can have a future date: they count from that year, with the costs and tax items that come with them.',
+  'dependents.qualifying':
+    'Whether they count as your qualifying child or relative for taxes: head of household status, and the child tax credit or the credit for other dependents.',
+  'dependents.student': 'A full-time student stays a dependent through age 23, rather than until 18.',
+  'dependents.endAge':
+    'The age at which they stop being a dependent, if not the usual 18 (or 24 for a full-time student). Leave blank for the usual.',
   'household.priorMagi':
     "Modified AGI (AGI plus tax-exempt interest) from that year's tax return. Medicare's IRMAA surcharges use income from two years earlier, so the first two model years need these actual figures.",
 

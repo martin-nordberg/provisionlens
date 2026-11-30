@@ -7,6 +7,7 @@ import type { EngineProperty } from '../accounts/property.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
+import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
 import { ssaRules } from '../rules/tables.ts'
 import { PRESET_MIX } from '../sim/bootstrap.ts'
 import { resolveReturn } from '../sim/returnPresets.ts'
@@ -92,6 +93,8 @@ export type Prepared = {
   endYear: number
   /** Person 1 and Person 2; a one-adult household has a placeholder Person 2 (`present` false). */
   people: [EnginePerson, EnginePerson]
+  /** Children and other dependents [FR-HH-4]. */
+  dependents: EngineDependent[]
   /** The person whose claiming month is searched (the first not yet claiming), or null when both are claiming. */
   claimant: PersonIndex | null
   /** Claiming months searched for the claimant; just the base month when nobody's claim is searched. */
@@ -456,6 +459,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     baseYear,
     endYear,
     people,
+    dependents: prepareDependents(hh.dependents),
     claimant,
     candidates: claimant === null ? [baseYM] : claimCandidates(people[claimant].age, baseYM),
     accounts,

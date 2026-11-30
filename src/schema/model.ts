@@ -73,6 +73,20 @@ const adult = (defaultName: string) =>
 export const Person1 = adult('Person 1')
 export const Person2 = adult('Person 2')
 
+/**
+ * A dependent [FR-HH-4]: a child (or planned child, with a future birth date) or other dependent. Dependent status
+ * ends in the year they reach `endAge` (18 by default, 24 for a full-time student).
+ */
+export const Dependent = z.object({
+  name: z.string().default('Child'),
+  birthDate: DateStr,
+  /** Counts as a qualifying child or relative for tax purposes (head of household, child tax credit). */
+  qualifying: z.boolean().default(true),
+  /** A full-time student: dependent through 23 unless `endAge` says otherwise. */
+  student: z.boolean().default(false),
+  endAge: z.int().min(1).max(30).optional(),
+})
+
 export const Household = z.object({
   baseDate: YearMonth.default('2027-01').refine((s) => s >= '2027-01', 'base date cannot be before 2027-01'),
   state: z.literal('SC').default('SC'),
@@ -80,6 +94,7 @@ export const Household = z.object({
   priorMagi: z.record(z.string().regex(/^\d{4}$/), NonNegMoney).default({}),
   /** Two adults are married [FR-HH-2]; one adult files single (or head of household) [FR-HH-5]. */
   people: z.object({ person1: Person1, person2: Person2.optional() }),
+  dependents: z.array(Dependent).default([]),
 })
 
 // ---------- scenario: accounts ----------
@@ -476,6 +491,7 @@ export type HomeT = z.output<typeof Home>
 export type ReturnSpecT = z.output<typeof ReturnSpec>
 export type IndexingT = z.output<typeof Indexing>
 export type PersonT = z.output<typeof Person>
+export type DependentT = z.output<typeof Dependent>
 export type AdultT = z.output<typeof Person1>
 export type SsStatusT = z.output<typeof SsStatus>
 export type OwnerT = z.output<typeof OwnerJ>

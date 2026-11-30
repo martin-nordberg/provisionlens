@@ -90,6 +90,8 @@ export type FederalParams = {
   standardDeduction: Record<FilingStatus, number>
   additional65: Record<FilingStatus, number>
   ltcg: Record<FilingStatus, [number, number]>
+  /** Child tax credit per qualifying child and its refundable maximum, indexed and rounded down to $100. */
+  childTaxCredit: { perChild: number; refundableMax: number }
 }
 
 /**
@@ -125,6 +127,10 @@ export const federalRules = {
         standardDeduction: byStatus((st) => v.standardDeduction[st] * f),
         additional65: byStatus((st) => v.additional65[st] * f),
         ltcg: byStatus((st) => [v.ltcg[st][0]! * f, v.ltcg[st][1]! * f] as [number, number]),
+        childTaxCredit: {
+          perChild: roundDown100(v.childTaxCredit.perChild * f),
+          refundableMax: roundDown100(v.childTaxCredit.refundableMax * f),
+        },
       },
       tableYear,
       projected: year > tableYear,
@@ -135,6 +141,12 @@ export const federalRules = {
   seniorDeduction: federalJson.unindexed.seniorDeduction,
   payroll: federalJson.unindexed.payroll,
   itemized: federalJson.unindexed.itemized,
+  childTaxCredit: federalJson.unindexed.childTaxCredit,
+}
+
+/** IRC 24(i) rounds the indexed credit down to a multiple of $100. */
+function roundDown100(x: number): number {
+  return Math.floor(x / 100 + 1e-9) * 100
 }
 
 // ---------- Medicare ----------
