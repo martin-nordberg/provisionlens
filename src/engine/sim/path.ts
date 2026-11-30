@@ -12,7 +12,7 @@ import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
 import type { Amount, TraceData, YearTrace } from '../explain/trace.ts'
 import { dependentsInYear } from '../household/dependents.ts'
 import type { EngineAccount, Prepared } from '../model/prepare.ts'
-import { type FilingStatus, federalRules, medicareRules, scRules, ssaRules } from '../rules/tables.ts'
+import { type FilingStatus, federalRules, medicareRules, ssaRules } from '../rules/tables.ts'
 import { earningsTest } from '../ss/earningsTest.ts'
 import { monthlyBenefit, ownBenefitFactor } from '../ss/ownBenefit.ts'
 import { truncDime } from '../ss/pia.ts'
@@ -21,7 +21,7 @@ import { bracketTop, type FederalTaxInput, federalEvaluator, type federalTax } f
 import { filingStatus } from '../tax/filingStatus.ts'
 import { irmaaTier } from '../tax/irmaa.ts'
 import { deductibleInterestShare, type ItemizedInput } from '../tax/itemized.ts'
-import { scEvaluator, type scTax } from '../tax/sc.ts'
+import type { StateTaxResult } from '../tax/state/parameterized.ts'
 import { type FundingSources, fundConversionTax, fundingCapacity } from '../withdraw/conversionFunding.ts'
 import {
   ordinaryRoom,
@@ -72,7 +72,10 @@ export type YearRow = {
   deduction: number
   itemizing: boolean
   federalTax: number
-  scTax: number
+  /** State income tax, for the year's state of residence [FR-TAX-9]. */
+  stateTax: number
+  /** The year's state of residence [FR-TAX-11]. */
+  state: string
   payrollTax: number
   totalTax: number
   shortfall: number
@@ -616,8 +619,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     const count65 = (deathP >= m0 && y - P.birthYear >= 65 ? 1 : 0) + (deathS >= m0 && y - S.birthYear >= 65 ? 1 : 0)
     const is65: [boolean, boolean] = [y - P.birthYear >= 65, y - S.birthYear >= 65]
     const tmax = prep.taxableMaxByYear[yi]!
-    const scFactor = price * (1 + meanInfl) ** (prep.baseYear - scRules.latestYear)
-    const scParams = scRules.params(y, scFactor).value
+    const stateM = prep.stateByYear[yi]!
+    const stateFactor = price * (1 + meanInfl) ** (prep.baseYear - (stateM.latestYear ?? prep.baseYear))
     const fedInputBase: FederalTaxInput = {
       year: y,
       status,
@@ -638,18 +641,18 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       {
         ...fedInputBase,
         itemized: itemizable,
-        // SC tax (computed from federal AGI) is itemizable as SALT; `curDelta` is the delta being evaluated.
+        // State tax (computed from federal AGI) is itemizable as SALT; `curDelta` is the delta being evaluated.
         stateIncomeTax: (agi, tss) => {
           retScratch[0] = retirementByPerson[0] + curDelta.ordinaryByPerson[0]
           retScratch[1] = retirementByPerson[1] + curDelta.ordinaryByPerson[1]
-          return scEval(agi, tss, curDelta.ltcg + realizedGain, retScratch, scScratch).tax
+          return stateEval(agi, tss, curDelta.ltcg + realizedGain, retScratch, stateScratch).tax
         },
       },
       fedParams,
     )
-    const scEval = scEvaluator(status, is65, scParams)
+    const stateEval = stateM.evaluator(y, status, is65, stateFactor)
     const fedScratch = {} as ReturnType<typeof federalTax>
-    const scScratch = {} as ReturnType<typeof scTax>
+    const stateScratch = {} as StateTaxResult
     const retScratch: [number, number] = [0, 0]
     let curDelta: TaxDelta = { ordinaryByPerson: [0, 0], ltcg: 0, penalty: 0 }
     const outScratch: TaxOutcome = { total: 0, ordinaryTaxable: 0, magi: 0 }
@@ -884,7 +887,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
     curDelta = finalDelta
     const fedRes = fedEval(finalDelta.ordinaryByPerson[0] + finalDelta.ordinaryByPerson[1], finalDelta.ltcg)
-    const scRes = scEval(fedRes.agi, fedRes.taxableSocialSecurity, finalDelta.ltcg + realizedGain, [
+    const stateRes = stateEval(fedRes.agi, fedRes.taxableSocialSecurity, finalDelta.ltcg + realizedGain, [
       retirementByPerson[0] + finalDelta.ordinaryByPerson[0],
       retirementByPerson[1] + finalDelta.ordinaryByPerson[1],
     ])
@@ -892,16 +895,18 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     magiHistory.set(y, finalTax.magi)
     const beforeReturns = td ? accounts.map((a) => a.balance) : null
     if (td) {
-      const scTaxValue = scRes.tax
+      const stateTaxValue = stateRes.tax
       td.withdrawals = withdrawalsRow.slice()
       td.tax = {
-        fedInput: { ...fedInputBase, itemized: { ...itemizable }, stateIncomeTax: () => scTaxValue },
+        fedInput: { ...fedInputBase, itemized: { ...itemizable }, stateIncomeTax: () => stateTaxValue },
         fedParams,
         extraOrdinary: finalDelta.ordinaryByPerson[0] + finalDelta.ordinaryByPerson[1],
         extraLtcg: finalDelta.ltcg,
         itemizable: { ...itemizable },
         fed: { ...fedRes },
-        sc: {
+        state: {
+          code: stateM.code,
+          name: stateM.name,
           agi: fedRes.agi,
           tss: fedRes.taxableSocialSecurity,
           ltcg: finalDelta.ltcg + realizedGain,
@@ -911,8 +916,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           ],
           is65,
         },
-        scParams,
-        scResult: { ...scRes },
+        stateParams: stateM.params(y, stateFactor),
+        stateResult: { ...stateRes },
         total: finalTax.total,
       }
     }
@@ -985,7 +990,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         deduction: fedRes.deduction,
         itemizing: fedRes.itemizing,
         federalTax: fedRes.incomeTax,
-        scTax: scRes.tax,
+        stateTax: stateRes.tax,
+        state: stateM.code,
         payrollTax: fedRes.payrollTax,
         totalTax,
         shortfall: solved.shortfall,

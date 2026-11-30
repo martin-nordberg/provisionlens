@@ -1,4 +1,6 @@
 {
+  "code": "SC",
+  "name": "South Carolina",
   "description": "South Carolina individual income tax. 2026 rates and SC income adjusted deduction (SCIAD) from Act 110 of 2026 (H.4216); starting point is federal AGI. Retirement, age-65, Social Security and capital gain provisions are from existing SC Code sections not amended by Act 110.",
   "sources": {
     "act110": "https://www.scstatehouse.gov/sess126_2025-2026/bills/4216.htm (ratified text, Act No. 110, approved 2026-03-30)",
@@ -39,7 +41,8 @@
       },
       "age65Deduction": 15000,
       "capitalGainDeductionRate": 0.44,
-      "socialSecurityExempt": true
+      "socialSecurityExempt": true,
+      "age65ReducedByRetirement": true
     }
   }
 }

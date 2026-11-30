@@ -2,6 +2,7 @@ import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
+import { plannedStates, supportedStates } from '@/engine/tax/state/index.ts'
 import type { DependentT } from '@/schema/model.ts'
 import { updateFile, useFile } from '@/state/scenario.ts'
 import { person2Uses, personName, type Who } from '../people.ts'
@@ -56,6 +57,31 @@ const dependentColumns: GridColumn<DependentRow>[] = [
     optional: true,
     get: (r) => r.endAge,
     set: (r, v) => ({ ...r, endAge: v as number | undefined }),
+  },
+]
+
+const stateOptions = supportedStates.map((s) => ({ value: s.code, label: s.name }))
+
+type MoveRow = { date: string; state: string }
+const moveColumns: GridColumn<MoveRow>[] = [
+  {
+    id: 'date',
+    header: 'Moving (month)',
+    tip: TIPS['moves.date'],
+    type: 'yearMonth',
+    width: 120,
+    get: (r) => r.date,
+    set: (r, v) => ({ ...r, date: v as string }),
+  },
+  {
+    id: 'state',
+    header: 'To',
+    tip: TIPS['moves.state'],
+    type: 'select',
+    width: 160,
+    options: stateOptions,
+    get: (r) => r.state,
+    set: (r, v) => ({ ...r, state: v as string }),
   },
 ]
 
@@ -124,13 +150,16 @@ export function HouseholdPanel() {
             })
           }
         />
-        <Field
-          label="State"
+        <SelectField
+          label="State of residence"
           tip={TIPS['household.state']}
-          type="text"
           value={h.state}
-          onCommit={() => {}}
-          hint="South Carolina (fixed)"
+          options={stateOptions}
+          onChange={(v) =>
+            updateFile((f) => {
+              f.household.state = v
+            })
+          }
         />
       </FieldRow>
       <h3 className="font-medium text-xs">{personName(file, 'person1')}</h3>
@@ -183,6 +212,22 @@ export function HouseholdPanel() {
           </Button>
         </div>
       )}
+      <h3 className="font-medium text-xs">Moves</h3>
+      <DataGrid
+        label="Moves"
+        rows={h.moves}
+        columns={moveColumns}
+        newRow={() => ({ date: `${Number(h.baseDate.slice(0, 4)) + 5}-06`, state: h.state })}
+        onChange={(rows) =>
+          updateFile((f) => {
+            f.household.moves = rows
+          })
+        }
+      />
+      <p className="text-muted-foreground text-xs">
+        After a move, state tax follows the new state from January 1 of the next year. Only states whose tax rules are
+        in the app can be chosen: South Carolina and states without income tax; {plannedStates.join(', ')} come next.
+      </p>
       <h3 className="font-medium text-xs">Dependents</h3>
       <DataGrid
         label="Dependents"

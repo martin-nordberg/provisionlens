@@ -5,7 +5,7 @@ import type { YM } from '../core/dates.ts'
 import type { FederalParams, FilingStatus } from '../rules/tables.ts'
 import type { FederalTaxInput, FederalTaxResult } from '../tax/federal.ts'
 import type { ItemizedInput } from '../tax/itemized.ts'
-import type { ScParams, ScTaxResult } from '../tax/sc.ts'
+import type { StateParams, StateTaxResult } from '../tax/state/parameterized.ts'
 
 export type Amount = { label: string; amount: number }
 
@@ -65,9 +65,18 @@ export type TraceData = {
     extraLtcg: number
     itemizable: ItemizedInput
     fed: FederalTaxResult
-    sc: { agi: number; tss: number; ltcg: number; retirement: [number, number]; is65: [boolean, boolean] }
-    scParams: ScParams
-    scResult: ScTaxResult
+    state: {
+      code: string
+      name: string
+      agi: number
+      tss: number
+      ltcg: number
+      retirement: [number, number]
+      is65: [boolean, boolean]
+    }
+    /** The year's state parameters (null for a state without income tax). */
+    stateParams: StateParams | null
+    stateResult: StateTaxResult
     total: number
   }
   balances: { start: number[]; beforeReturns: number[]; end: number[] }

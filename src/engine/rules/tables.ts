@@ -4,8 +4,8 @@ import federalJson from '../../../data/rules/federalTax.json'
 import lifeJson from '../../../data/rules/lifeTable.json'
 import medicareJson from '../../../data/rules/medicare.json'
 import rmdJson from '../../../data/rules/rmd.json'
-import scJson from '../../../data/rules/scTax.json'
 import ssaJson from '../../../data/rules/ssa.json'
+import scJson from '../../../data/rules/states/sc.json'
 
 /** Married filing jointly, single, or head of household [FR-TAX-8, FR-HH-5]. */
 export type FilingStatus = 'mfj' | 'single' | 'hoh'

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { scRules } from '@/engine/rules/tables.ts'
-import { scIncomeAdjustedDeduction, scTax } from '@/engine/tax/sc.ts'
+import { scIncomeAdjustedDeduction, scTax } from '@/engine/tax/state/sc.ts'
 
 const sciad = scRules.params(2026).value.sciad
 
@@ -33,7 +33,7 @@ describe('scTax', () => {
       ],
     })
     expect(r.subtractions).toBe(76900)
-    expect(r.sciad).toBe(14320)
+    expect(r.deduction).toBe(14320)
     expect(r.taxableIncome).toBe(46280)
     expect(r.tax).toBeCloseTo(1445.188, 3)
   })

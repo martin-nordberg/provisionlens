@@ -9,7 +9,7 @@ import { bendPoints, colaWithFallback, PiaCalculator, projectedAwi } from '@/eng
 import { spousalExcess } from '@/engine/ss/spouse.ts'
 import { emptyFederalInput, federalTax } from '@/engine/tax/federal.ts'
 import { irmaaTier, monthlyPremiums } from '@/engine/tax/irmaa.ts'
-import { scTax } from '@/engine/tax/sc.ts'
+import { scTax } from '@/engine/tax/state/sc.ts'
 import { fundConversionTax } from '@/engine/withdraw/conversionFunding.ts'
 import { solveWithdrawals } from '@/engine/withdraw/solver.ts'
 
@@ -90,7 +90,7 @@ describe('4. One year of federal and SC tax', () => {
       ],
     })
     expect(sc.subtractions).toBe(76900)
-    expect(sc.sciad).toBe(14320)
+    expect(sc.deduction).toBe(14320)
     expect(sc.taxableIncome).toBe(46280)
     expect(sc.tax).toBeCloseTo(1445.19, 2)
   })

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/index.ts'
 
 // Input model for a household file (requirements §9). Facts live under `household`; plan and levers live per
 // scenario. Every nested object uses `.prefault({})` so minimal files parse with defaults filled in.
@@ -73,6 +74,12 @@ const adult = (defaultName: string) =>
 export const Person1 = adult('Person 1')
 export const Person2 = adult('Person 2')
 
+/** A two-letter state code whose income tax the engine computes [FR-TAX-9]. */
+export const StateCode = z
+  .string()
+  .regex(/^[A-Z]{2}$/, 'expected a two-letter state code')
+  .refine(isSupportedState, { error: (iss) => unsupportedStateMessage(String(iss.input)) })
+
 /**
  * A dependent [FR-HH-4]: a child (or planned child, with a future birth date) or other dependent. Dependent status
  * ends in the year they reach `endAge` (18 by default, 24 for a full-time student).
@@ -89,7 +96,10 @@ export const Dependent = z.object({
 
 export const Household = z.object({
   baseDate: YearMonth.default('2027-01').refine((s) => s >= '2027-01', 'base date cannot be before 2027-01'),
-  state: z.literal('SC').default('SC'),
+  /** State of residence at the base date [FR-HH-6]; only states with tax rules are accepted. */
+  state: StateCode.default('SC'),
+  /** Dated moves; residence changes on January 1 after each move [FR-TAX-11]. */
+  moves: z.array(z.object({ date: YearMonth, state: StateCode })).default([]),
   /** Actual MAGI for the two years before the model starts, for the IRMAA lookback [FR-TAX-5]. */
   priorMagi: z.record(z.string().regex(/^\d{4}$/), NonNegMoney).default({}),
   /** Two adults are married [FR-HH-2]; one adult files single (or head of household) [FR-HH-5]. */

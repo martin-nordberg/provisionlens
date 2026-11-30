@@ -1,0 +1,40 @@
+{
+  "description": "States with no tax on wages, pensions, retirement distributions, Social Security, interest, dividends or capital gains [FR-TAX-9]. Washington taxes some capital gains, so it is not listed; New Hampshire repealed its interest and dividends tax from 2025.",
+  "effectiveYear": 2026,
+  "sourceUrl": "https://taxfoundation.org/data/all/state/state-income-tax-rates-2026/",
+  "states": {
+    "AK": {
+      "name": "Alaska",
+      "sourceUrl": "https://tax.alaska.gov/programs/programs/index.aspx"
+    },
+    "FL": {
+      "name": "Florida",
+      "sourceUrl": "https://floridarevenue.com/taxes/taxesfees/Pages/default.aspx (Fla. Const. art. VII sec. 5)"
+    },
+    "NV": {
+      "name": "Nevada",
+      "sourceUrl": "https://tax.nv.gov/ (Nev. Const. art. 10 sec. 1)"
+    },
+    "NH": {
+      "name": "New Hampshire",
+      "sourceUrl": "https://www.revenue.nh.gov/taxes/interest-dividends-tax (repealed for periods after Dec 31, 2024, HB 2 of 2023)"
+    },
+    "SD": {
+      "name": "South Dakota",
+      "sourceUrl": "https://dor.sd.gov/individuals/taxes/"
+    },
+    "TN": {
+      "name": "Tennessee",
+      "sourceUrl": "https://www.tn.gov/revenue/taxes/hall-income-tax.html (Hall tax repealed from 2021)"
+    },
+    "TX": {
+      "name": "Texas",
+      "sourceUrl": "https://comptroller.texas.gov/taxes/ (Tex. Const. art. 8 sec. 24-a)"
+    },
+    "WY": {
+      "name": "Wyoming",
+      "sourceUrl": "https://revenue.wyo.gov/"
+    }
+  },
+  "planned": ["NC", "GA", "NY", "VA", "PA"]
+}

@@ -53,7 +53,7 @@ export function yearColumns(accounts: EngineAccount[]): YearColumn[] {
     { id: 'itemized', header: 'Itemized', group: 'Tax', money: false, value: (r) => (r.itemizing ? 'Yes' : 'No') },
     money('ti', 'Taxable income', 'Tax', (r) => r.taxableIncome),
     money('fed', 'Federal tax', 'Tax', (r) => r.federalTax),
-    money('sc', 'SC tax', 'Tax', (r) => r.scTax),
+    money('state', 'State tax', 'Tax', (r) => r.stateTax),
     money('payroll', 'Payroll tax', 'Tax', (r) => r.payrollTax),
     ...accounts.map((a, i) => money(`b${i}`, a.label, 'Year-end balances', (r) => r.endBalances[i] ?? 0)),
     money('liquid', 'Total liquid', 'Year-end balances', (r) => r.liquid),

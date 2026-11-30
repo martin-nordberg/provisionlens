@@ -483,7 +483,7 @@ export function TaxChart({ rows, real, pathName }: { rows: YearRow[]; real: bool
       real={real}
       series={[
         { key: 'fed', label: 'Federal income tax', value: (r) => r.federalTax },
-        { key: 'sc', label: 'SC tax', value: (r) => r.scTax },
+        { key: 'state', label: 'State tax', value: (r) => r.stateTax },
         { key: 'pay', label: 'Payroll tax', value: (r) => r.payrollTax },
         { key: 'irmaa', label: 'IRMAA', value: (r) => r.irmaa },
       ]}

@@ -4,7 +4,7 @@
 import { formatYM } from '../core/dates.ts'
 import { federalRules } from '../rules/tables.ts'
 import { itemizedDeduction } from '../tax/itemized.ts'
-import { scIncomeAdjustedDeduction } from '../tax/sc.ts'
+import { type ScParams, scIncomeAdjustedDeduction } from '../tax/state/sc.ts'
 import type { TraceData } from './trace.ts'
 
 /** `unit` marks lines that are not dollar amounts (counts, or a note with no value). */
@@ -44,7 +44,7 @@ export function explainValue(t: TraceData, columnId: string): Explanation | null
   if (columnId === 'rmd' || columnId === 'inhDist') return explainRequired(t, columnId === 'rmd')
   if (columnId === 'conv') return explainConversions(t)
   if (['agi', 'deduction', 'itemized', 'ti', 'fed'].includes(columnId)) return explainFederal(t, columnId)
-  if (columnId === 'sc') return explainSc(t)
+  if (columnId === 'state') return explainState(t)
   if (columnId === 'liquid') return explainLiquid(t)
   // Console detail-strip totals.
   if (columnId === 'ss') return explainSsTotal(t)
@@ -86,7 +86,7 @@ function explainSocialSecurity(t: TraceData, who: 0 | 1): Explanation {
   if (who === 0 && t.ss.monthsWithheld > 0)
     notes.push({ label: 'Months withheld (earnings test)', value: t.ss.monthsWithheld, unit: 'count' })
   return {
-    title: `Social Security, ${who === 0 ? 'Primary' : 'Spouse'}, ${t.year}`,
+    title: `Social Security, ${personLabel(who)}, ${t.year}`,
     value: t.ss.total[who],
     sections: [
       section('Monthly benefits paid', lines, 'Total benefits'),
@@ -128,7 +128,7 @@ function explainHealthcare(t: TraceData): Explanation {
   const lines: ExplainLine[] = []
   for (const [i, c] of h.people.entries()) {
     if (!c) continue
-    const who = i === 0 ? 'Primary' : 'Spouse'
+    const who = personLabel(i)
     lines.push({ label: `${who}: COBRA`, value: c.cobra })
     lines.push({
       label: `${who}: Medicare Part B + D`,
@@ -161,7 +161,7 @@ function explainHealthcare(t: TraceData): Explanation {
 function explainIrmaa(t: TraceData): Explanation {
   const h = t.health
   const lines = h.people.flatMap((c, i) =>
-    c ? [{ label: `${i === 0 ? 'Primary' : 'Spouse'}: Part B and D surcharges`, value: c.irmaaSurcharge }] : [],
+    c ? [{ label: `${personLabel(i)}: Part B and D surcharges`, value: c.irmaaSurcharge }] : [],
   )
   const total = lines.reduce((s, l) => s + l.value, 0)
   return {
@@ -198,7 +198,7 @@ function explainRequired(t: TraceData, lifetime: boolean): Explanation {
 
 function explainConversions(t: TraceData): Explanation {
   const lines = t.conversions.map((c) => ({
-    label: `${c.owner === 0 ? 'Primary' : 'Spouse'}: traditional → Roth`,
+    label: `${personLabel(c.owner)}: traditional → Roth`,
     value: c.amount,
     note:
       `tax ${money(c.tax)} paid from cash ${money(c.fromCash)} and shares ${money(c.sold)}` +
@@ -330,12 +330,26 @@ function explainFederal(t: TraceData, columnId: string): Explanation {
   return { title: `${titles[columnId]}, ${t.year}`, value: values[columnId]!, sections: order[columnId]! }
 }
 
-function explainSc(t: TraceData): Explanation {
-  const s = t.tax.sc
-  const p = t.tax.scParams
+function explainState(t: TraceData): Explanation {
+  const s = t.tax.state
+  const p = t.tax.stateParams
+  const r = t.tax.stateResult
+  if (!p) {
+    return {
+      title: `${s.name} tax, ${t.year}`,
+      value: 0,
+      sections: [
+        section(
+          'State income tax',
+          [{ label: `${s.name} has no income tax on this household’s income`, value: 0 }],
+          'State tax',
+        ),
+      ],
+    }
+  }
   const lines: ExplainLine[] = [
     { label: 'Federal AGI', value: s.agi },
-    { label: 'Taxable Social Security (exempt in SC)', value: p.socialSecurityExempt ? -s.tss : 0 },
+    { label: `Taxable Social Security (exempt in ${s.code})`, value: p.socialSecurityExempt ? -s.tss : 0 },
     {
       label: `${pct(p.capitalGainDeductionRate)} of long-term gains`,
       value: -p.capitalGainDeductionRate * Math.max(0, s.ltcg),
@@ -344,27 +358,36 @@ function explainSc(t: TraceData): Explanation {
   for (let k = 0; k < 2; k++) {
     const cap = s.is65[k] ? p.retirementDeduction.age65 : p.retirementDeduction.under65
     const retirement = Math.min(Math.max(0, s.retirement[k]!), cap)
-    const age65 = s.is65[k] ? Math.max(0, p.age65Deduction - retirement) : 0
-    lines.push({ label: `${k === 0 ? 'Primary' : 'Spouse'}: retirement income deduction`, value: -retirement })
-    lines.push({ label: `${k === 0 ? 'Primary' : 'Spouse'}: age-65 deduction`, value: -age65 })
+    const age65 = s.is65[k] ? Math.max(0, p.age65Deduction - (p.age65ReducedByRetirement ? retirement : 0)) : 0
+    lines.push({ label: `${personLabel(k)}: retirement income deduction`, value: -retirement })
+    lines.push({ label: `${personLabel(k)}: age-65 deduction`, value: -age65 })
   }
+  const sc = s.code === 'SC' ? (p as ScParams) : null
   lines.push({
-    label: 'SC income adjusted deduction (SCIAD)',
-    value: -scIncomeAdjustedDeduction(s.agi, t.status, p.sciad),
+    label: sc ? 'SC income adjusted deduction (SCIAD)' : 'Standard deduction',
+    value: sc ? -scIncomeAdjustedDeduction(s.agi, t.status, sc.sciad) : -r.deduction,
   })
-  const taxable = section('SC taxable income (Act 110)', lines, 'SC taxable income')
-  const r = p.rates
-  const ti = t.tax.scResult.taxableIncome
-  const formula =
-    ti < r.bracket ? `${pct(r.lowRate)} × ${money(ti)}` : `${pct(r.highRate)} × ${money(ti)} − ${money(r.highSubtract)}`
+  const taxable = section(`${s.code} taxable income`, lines, `${s.code} taxable income`)
+  const ti = r.taxableIncome
+  let formula: string | undefined
+  if (sc) {
+    const rt = sc.rates
+    formula =
+      ti < rt.bracket
+        ? `${pct(rt.lowRate)} × ${money(ti)}`
+        : `${pct(rt.highRate)} × ${money(ti)} − ${money(rt.highSubtract)}`
+  }
   const tax: ExplainSection = {
-    title: 'SC income tax',
-    lines: [{ label: 'SC taxable income', value: ti }],
-    total: { label: 'SC tax', value: t.tax.scResult.tax, note: formula },
+    title: `${s.code} income tax`,
+    lines: [{ label: `${s.code} taxable income`, value: ti }],
+    total: { label: `${s.code} tax`, value: r.tax, note: formula },
     additive: false,
   }
-  return { title: `South Carolina tax, ${t.year}`, value: t.tax.scResult.tax, sections: [tax, taxable] }
+  return { title: `${s.name} tax, ${t.year}`, value: r.tax, sections: [tax, taxable] }
 }
+
+/** The household's adults in explanations [FR-RET-1]. */
+const personLabel = (k: number) => (k === 0 ? 'Person 1' : 'Person 2')
 
 function cashFlowSection(t: TraceData): ExplainSection {
   const solverDrawn = t.solver.withdrawals.reduce((s, w) => s + w, 0)
@@ -491,13 +514,13 @@ function explainSsTotal(t: TraceData): Explanation {
       section(
         'By person',
         [
-          { label: 'Primary', value: t.ss.total[0] },
-          { label: 'Spouse', value: t.ss.total[1] },
+          { label: 'Person 1', value: t.ss.total[0] },
+          { label: 'Person 2', value: t.ss.total[1] },
         ],
         'Social Security',
       ),
-      { ...p.sections[0]!, title: 'Primary: monthly benefits' },
-      { ...sp.sections[0]!, title: 'Spouse: monthly benefits' },
+      { ...p.sections[0]!, title: 'Person 1: monthly benefits' },
+      { ...sp.sections[0]!, title: 'Person 2: monthly benefits' },
     ],
   }
 }
@@ -545,7 +568,7 @@ function explainAllWithdrawals(t: TraceData): Explanation {
 
 function explainTotalTax(t: TraceData): Explanation {
   const f = t.tax.fed
-  const other = t.tax.total - f.incomeTax - t.tax.scResult.tax - f.payrollTax
+  const other = t.tax.total - f.incomeTax - t.tax.stateResult.tax - f.payrollTax
   return {
     title: `Taxes, ${t.year}`,
     value: t.tax.total,
@@ -554,7 +577,7 @@ function explainTotalTax(t: TraceData): Explanation {
         'Taxes',
         [
           { label: 'Federal income tax', value: f.incomeTax },
-          { label: 'South Carolina income tax', value: t.tax.scResult.tax },
+          { label: `${t.tax.state.name} income tax`, value: t.tax.stateResult.tax },
           { label: 'Payroll and self-employment tax', value: f.payrollTax },
           { label: 'Penalties (early HSA withdrawals)', value: other },
         ],

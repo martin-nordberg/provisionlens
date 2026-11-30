@@ -25,7 +25,9 @@ export const TIPS = {
   'household.baseDate':
     "The month the model starts. Balances are as of this month, and today's dollars means dollars of this month. It can't be earlier than January 2027.",
   'household.state':
-    'State whose income tax applies. Only South Carolina is modelled, including its retirement-income and age-65 deductions.',
+    'Where the household lives at the base date. It picks the state income tax rules; only states whose rules are in the app can be chosen.',
+  'moves.date': 'The month of a move. State tax follows the new state from January 1 of the following year.',
+  'moves.state': 'The state moved to. Only states whose income tax rules are in the app are offered.',
   'household.name': "Name shown in headings and tables. It doesn't affect any calculation.",
   'household.birthDate':
     'Exact birth date. It sets full retirement age, the claiming window, Medicare at 65, the RMD age and the life-table odds of dying each year.',
