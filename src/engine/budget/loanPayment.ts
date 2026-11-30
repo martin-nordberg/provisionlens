@@ -56,7 +56,9 @@ export function loanPaymentOccurrences(line: ExpandLine, year: number, loan: Loa
   const asOf = parseYmd(loan.asOf)
   const asOfDay = isoToDay(loan.asOf)
   const months: { y: number; m: number }[] = []
-  for (let y = asOf.y, m = asOf.m; y < year || (y === year && m <= 12); m === 12 ? ((m = 1), y++) : m++) {
+  for (let k = asOf.y * 12 + asOf.m - 1; k <= year * 12 + 11; k++) {
+    const y = Math.floor(k / 12)
+    const m = (k % 12) + 1
     if (clampedDay(y, m, p.day) > asOfDay) months.push({ y, m })
   }
   const rows = amortize(

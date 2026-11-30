@@ -66,7 +66,7 @@ export type DataGridProps<R> = {
   dimRow?: (row: R) => boolean
   /** Row index to highlight (linked highlighting) [FR-UI-11]. */
   highlightRow?: number
-  /** Pointer or keyboard focus moved to a row (null when leaving the grid). */
+  /** Keyboard focus moved to a row, or a row's cell was clicked (null when the pointer leaves the grid). */
   onRowHover?: (index: number | null) => void
   /** A read-only cell was clicked or Enter was pressed on it (e.g. to explain the value) [FR-UI-14]. */
   onCellActivate?: (rowIndex: number, columnId: string) => void
@@ -491,6 +491,7 @@ export function DataGrid<R>({
                         if (e.shiftKey) setAnchor((a) => a ?? active)
                         else setAnchor(null)
                         setActive({ r: ri, c: ci })
+                        onRowHover?.(ri)
                       }}
                       onClick={(e) => {
                         if (e.shiftKey || isEditing) return

@@ -109,7 +109,13 @@ export const sections: SectionDef[] = [
     id: 'nextYear',
     label: 'Next Year',
     to: '/next-year',
-    pages: [{ label: 'Overview', to: '/next-year', description: 'The budget for next year and the year after.' }],
+    pages: [
+      {
+        label: 'Budget editor',
+        to: '/next-year',
+        description: 'Next year’s budget and the year after’s, line by line and month by month.',
+      },
+    ],
   },
   {
     id: 'goals',

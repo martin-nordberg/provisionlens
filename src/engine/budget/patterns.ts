@@ -48,7 +48,9 @@ export function seriesDates(freq: Frequency, anchor: string, from: number, to: n
       const [d1, d2] = [...freq.days].sort((x, y) => x - y) as [number, number]
       // Index the series by walking months from the anchor's; dates before the anchor aren't in it.
       let n = 0
-      for (let y = a.y, m = a.m; ; m === 12 ? ((m = 1), y++) : m++) {
+      for (let k = a.y * 12 + a.m - 1; ; k++) {
+        const y = Math.floor(k / 12)
+        const m = (k % 12) + 1
         if (toDay(y, m, 1) > to) break
         for (const d of [d1, d2]) {
           const day = toDay(y, m, Math.min(d, daysInMonth(y, m)))

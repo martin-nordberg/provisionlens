@@ -8,6 +8,7 @@ import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
+import { NextYearPage, type NextYearSearch, nextYears } from './pages/nextYear/NextYearPage.tsx'
 import { ImportPage } from './pages/past/import/ImportPage.tsx'
 import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
@@ -340,6 +341,18 @@ const registerRoute = createRoute({
 const placeholder = (path: string, id: Parameters<typeof SectionPlaceholder>[0]['section']) =>
   createRoute({ getParentRoute: () => rootRoute, path, component: () => <SectionPlaceholder section={id} /> })
 
+const nextYearRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'next-year',
+  component: function NextYear() {
+    return <NextYearPage search={nextYearRoute.useSearch()} />
+  },
+  validateSearch: (search: Record<string, unknown>): NextYearSearch => {
+    const year = Number(search.year)
+    return nextYears().includes(year) ? { year } : {}
+  },
+})
+
 const retiringRoute = createRoute({ getParentRoute: () => rootRoute, path: 'retiring', component: RetiringLayout })
 const retiringIndex = createRoute({
   getParentRoute: () => retiringRoute,
@@ -414,7 +427,7 @@ const routeTree = rootRoute.addChildren([
   moneyFlowRoute,
   registerRoute,
   placeholder('this-year', 'thisYear'),
-  placeholder('next-year', 'nextYear'),
+  nextYearRoute,
   placeholder('goals', 'goals'),
   placeholder('building', 'building'),
   retiringRoute.addChildren([

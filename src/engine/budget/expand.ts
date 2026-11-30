@@ -98,7 +98,10 @@ export function summarize(occurrences: Occurrence[]): ExpandedBudget {
   const byTarget = new Map<string, Months>()
   const add = (map: Map<string, Months>, key: string, o: Occurrence) => {
     let m = map.get(key)
-    if (!m) map.set(key, (m = zeroMonths()))
+    if (!m) {
+      m = zeroMonths()
+      map.set(key, m)
+    }
     m[o.month - 1]! += o.amount
   }
   for (const o of occurrences) {
