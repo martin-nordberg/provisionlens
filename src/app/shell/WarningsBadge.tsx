@@ -1,6 +1,7 @@
 import { AlertTriangle, Info } from 'lucide-react'
 import { useMemo } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { collectWarnings } from '@/engine/warnings/warnings.ts'
 import { shownClaim, useConsole } from '@/state/consoleStore.ts'
@@ -14,9 +15,7 @@ export function WarningsBadge() {
   const warnings = useMemo(() => {
     if (!prep) return []
     const claim =
-      shownClaim({ inspect, result }) ??
-      prep.candidates.find((c) => c >= prep.people[0].age.fraMonth) ??
-      prep.candidates.at(-1)
+      shownClaim({ inspect, result }) ?? prep.candidates.find((c) => c >= fraKey(prep)) ?? prep.candidates.at(-1)
     const rows = claim === undefined ? [] : (runDeterministic(prep, claim).rows ?? [])
     return collectWarnings(prep, rows, result?.recommendation ?? null, result?.withoutInheritance)
   }, [prep, result, inspect])

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { SsaAge } from '@/engine/core/dates.ts'
+import { formatAge, formatYM, SsaAge } from '@/engine/core/dates.ts'
 import { type CandidateMetrics, candidateMetrics, percentiles } from '@/engine/recommend/metrics.ts'
 import { breakEvenAge, explain, recommend } from '@/engine/recommend/recommend.ts'
 import type { CandidateSamples } from '@/engine/sim/monteCarlo.ts'
@@ -85,8 +85,7 @@ describe('break-even and explanation', () => {
     const lines = explain(
       r,
       [m(fra, 0.95, 1_000_000), m(late, 0.96, 1_100_000)],
-      age,
-      { fra },
+      { describe: (c) => `${formatAge(age.ageAt(c))} (${formatYM(c)})`, fra, age },
       (x) => `$${Math.round(x / 1000)}k`,
     )
     expect(lines[0]).toContain('70y0m')
@@ -139,8 +138,9 @@ test('inheritance note says whether the date changes', () => {
   const age = new SsaAge('1966-05-02')
   const a = recommend([m(age.fraMonth, 0.95, 100)], o)!
   const b = recommend([m(age.fraMonth + 12, 0.95, 100)], o)!
-  expect(inheritanceNote(a, a, age)).toContain('the same')
-  expect(inheritanceNote(a, b, age)).toContain('would be 68y0m')
+  const describe = (c: number) => formatAge(age.ageAt(c))
+  expect(inheritanceNote(a, a, describe)).toContain('the same')
+  expect(inheritanceNote(a, b, describe)).toContain('would be 68y0m')
 })
 
 import { sensitivityVariants } from '@/engine/recommend/sensitivity.ts'

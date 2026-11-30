@@ -1,4 +1,5 @@
 import { prepare } from '@/engine/model/prepare.ts'
+import { jointPrefilter } from '@/engine/recommend/joint.ts'
 import { pathWithStory, runDetailShard, runShard } from '@/engine/sim/monteCarlo.ts'
 import { createRng, Stream } from '@/engine/sim/rng.ts'
 import type { TaskKind, TaskMap } from './protocol.ts'
@@ -21,4 +22,5 @@ export const handlers: Handlers = {
   mcShard: (req, ctx) => runShard(prepare(req.file, req.scenarioId), req, ctx.progress),
   mcDetail: (req, ctx) => runDetailShard(prepare(req.file, req.scenarioId), req, ctx.progress),
   pathStory: (req) => pathWithStory(prepare(req.file, req.scenarioId), req.seed, req.path, req.claim),
+  jointPrefilter: (req) => jointPrefilter(prepare(req.file, req.scenarioId), req.top),
 }

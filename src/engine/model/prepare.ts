@@ -8,6 +8,7 @@ import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
 import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
+import { encodePair } from '../recommend/claims.ts'
 import { ssaRules } from '../rules/tables.ts'
 import { PRESET_MIX } from '../sim/bootstrap.ts'
 import { resolveReturn } from '../sim/returnPresets.ts'
@@ -102,10 +103,20 @@ export type Prepared = {
   personalPropertyTaxes: PersonalPropertyItem[]
   /** Children and other dependents [FR-HH-4]. */
   dependents: EngineDependent[]
-  /** The person whose claiming month is searched (the first not yet claiming), or null when both are claiming. */
+  /**
+   * The people whose claiming months are searched: those not yet claiming and within 10 years of 62 at the base
+   * date [FR-RET-2, FR-RET-3]. Others use their planned claim (FRA unless set), as an assumption.
+   */
+  claimants: PersonIndex[]
+  /** The first searched person, or null when nobody's claim is searched. */
   claimant: PersonIndex | null
-  /** Claiming months searched for the claimant; just the base month when nobody's claim is searched. */
-  candidates: YM[]
+  /**
+   * Claim keys to evaluate (./recommend/claims.ts): claiming months for one searched person, yearly pairs for two
+   * (the quarterly pairs are narrowed by jointPrefilter), or just the base month when nobody's claim is searched.
+   */
+  candidates: number[]
+  /** Every quarterly pair, when two people's claims are searched [NFR-SIM-4]. */
+  pairCandidates: number[]
   accounts: EngineAccount[]
   expenses: ExpenseItem[]
   incomes: IncomeStream[]
@@ -227,8 +238,30 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     mk(p, scenario.healthcare.pre65.person1, 'person1', true),
     mk(s, scenario.healthcare.pre65.person2, 'person2', hh.people.person2 !== undefined),
   ]
-  const claimant: PersonIndex | null =
-    people[0].ss.kind === 'not_claiming' ? 0 : people[1].present && people[1].ss.kind === 'not_claiming' ? 1 : null
+  // A claim is searched only within 10 years of age 62 [FR-RET-3, D: OQ-RET-2].
+  const searchable = (pe: EnginePerson) =>
+    pe.present &&
+    pe.ss.kind === 'not_claiming' &&
+    pe.age.ageAt(baseYM) >= 52 * 12 &&
+    claimCandidates(pe.age, baseYM).length > 0
+  const claimants = ([0, 1] as const).filter((i) => searchable(people[i]))
+  const claimant: PersonIndex | null = claimants[0] ?? null
+  const single = claimant === null ? [baseYM] : claimCandidates(people[claimant].age, baseYM)
+  const pairCandidates =
+    claimants.length === 2
+      ? claimCandidates(people[0].age, baseYM).flatMap((c1) =>
+          claimCandidates(people[1].age, baseYM).map((c2) => encodePair(c1, c2)),
+        )
+      : []
+  // Yearly pairs (every fourth quarter, plus 70) for choosing one in Results.
+  const yearly = (age: SsaAge) => {
+    const all = claimCandidates(age, baseYM)
+    return all.filter((_, i) => i % 4 === 0 || i === all.length - 1)
+  }
+  const candidates =
+    claimants.length === 2
+      ? yearly(people[0].age).flatMap((c1) => yearly(people[1].age).map((c2) => encodePair(c1, c2)))
+      : single
 
   // The SSA statement's FRA estimate cross-checks the claimant's (or Person 1's) earnings record.
   let statementCheck: StatementCheck | null = null
@@ -471,8 +504,10 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     ),
     dependents: prepareDependents(hh.dependents),
     personalPropertyTaxes: scenario.personalPropertyTaxes.filter((t) => t.included),
+    claimants,
     claimant,
-    candidates: claimant === null ? [baseYM] : claimCandidates(people[claimant].age, baseYM),
+    candidates,
+    pairCandidates,
     accounts,
     expenses: [
       ...scenario.expenses.items.map((e) => ({ ...e, discretionary: false })),

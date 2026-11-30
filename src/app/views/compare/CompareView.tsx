@@ -4,6 +4,7 @@ import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/Cha
 import { Button } from '@/components/ui/button'
 import { formatAge } from '@/engine/core/dates.ts'
 import { prepare } from '@/engine/model/prepare.ts'
+import { fraKey, leadClaim } from '@/engine/recommend/claims.ts'
 import type { CandidateMetrics } from '@/engine/recommend/metrics.ts'
 import type { Recommendation } from '@/engine/recommend/recommend.ts'
 import { useEffectiveFile } from '@/state/scenario.ts'
@@ -49,7 +50,7 @@ export function CompareView() {
           paths: Math.min(PATHS, s.simulation.paths),
           seed: s.simulation.seed,
           candidates: prep.candidates,
-          fra: prep.people[0].age.fraMonth,
+          fra: fraKey(prep),
           objective: { ...s.objective, bequestTarget: s.expenses.bequestTarget },
           refine: false,
           onProgress: (f) => setProgress((i + f) / file.scenarios.length),
@@ -59,7 +60,7 @@ export function CompareView() {
           name: s.name,
           metrics: r.metrics,
           rec: r.recommendation,
-          ageOf: (c) => prep.people[0].age.ageAt(c),
+          ageOf: (c) => prep.people[prep.claimant ?? 0].age.ageAt(leadClaim(prep, c)),
         })
       }
       setRows(out)

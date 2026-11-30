@@ -3,6 +3,7 @@ import { ChartFrame, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { Button } from '@/components/ui/button'
 import { formatAge } from '@/engine/core/dates.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
+import { describeClaim, fraKey, leadClaim } from '@/engine/recommend/claims.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { useEffectiveFile } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
@@ -17,7 +18,9 @@ export function SensitivityPanel({ prep }: { prep: Prepared }) {
   const [rows, setRows] = useState<SensitivityRow[] | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const age = prep.people[0].age
+  const age = prep.people[prep.claimant ?? 0].age
+  // For a pair of claims the chart places each by the first searched person's age.
+  const ageAt = (claim: number) => age.ageAt(leadClaim(prep, claim))
 
   const run = async () => {
     if (!file || !scenarioId) return
@@ -29,7 +32,7 @@ export function SensitivityPanel({ prep }: { prep: Prepared }) {
         paths: Math.min(PATHS, s.simulation.paths),
         seed: s.simulation.seed,
         candidates: prep.candidates,
-        fra: age.fraMonth,
+        fra: fraKey(prep),
         objective: { ...s.objective, bequestTarget: s.expenses.bequestTarget },
       }
       const base = await runRecommendation(getPool(), file, scenarioId, {
@@ -56,9 +59,9 @@ export function SensitivityPanel({ prep }: { prep: Prepared }) {
     }
   }
 
-  const minAge = prep.candidates.length ? age.ageAt(prep.candidates[0]!) / 12 : 62
-  const maxAge = prep.candidates.length ? age.ageAt(prep.candidates.at(-1)!) / 12 : 70
-  const x = (claim: number) => ((age.ageAt(claim) / 12 - minAge) / Math.max(0.25, maxAge - minAge)) * 100
+  const minAge = prep.candidates.length ? ageAt(prep.candidates[0]!) / 12 : 62
+  const maxAge = prep.candidates.length ? ageAt(prep.candidates.at(-1)!) / 12 : 70
+  const x = (claim: number) => ((ageAt(claim) / 12 - minAge) / Math.max(0.25, maxAge - minAge)) * 100
   const base = rows?.[0]
 
   return (
@@ -83,7 +86,7 @@ export function SensitivityPanel({ prep }: { prep: Prepared }) {
             rows: rows.map((r) => [
               r.factor,
               r.label,
-              r.claim === null ? '—' : `${formatAge(age.ageAt(r.claim))}${r.floorsMet ? '' : ' (floor not met)'}`,
+              r.claim === null ? '—' : `${describeClaim(prep, r.claim)}${r.floorsMet ? '' : ' (floor not met)'}`,
               fullMoney(r.medianEstate),
               `${Math.round(r.successProb * 100)}%`,
             ]),

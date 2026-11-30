@@ -1,7 +1,7 @@
 // Recommendation [FR-REC-2, FR-REC-3]: maximize median real after-tax terminal wealth among candidates that meet
 // the success floor (and the bequest floor when a bequest target is set). If none qualifies, recommend the highest
 // success probability and say so. The runner-up range shows every qualifying date within the tolerance.
-import { formatAge, formatYM, type SsaAge, type YM } from '../core/dates.ts'
+import type { SsaAge, YM } from '../core/dates.ts'
 import { ownBenefitFactor } from '../ss/ownBenefit.ts'
 import type { CandidateMetrics } from './metrics.ts'
 
@@ -52,15 +52,24 @@ export function breakEvenAge(age: SsaAge, pia: number, earlier: YM, later: YM): 
   return Math.ceil(m) - age.attainBase
 }
 
+/** How the recommendation text names claims [FR-RET-1, FR-RET-2]. */
+export type ClaimText = {
+  /** "67y0m (2028-05)", or both people's for a pair. */
+  describe: (key: number) => string
+  /** The reference: everyone searched at full retirement age. */
+  fra: number
+  /** The searched person's age when there's one (for the benefit comparison); null for a pair. */
+  age: SsaAge | null
+}
+
 export function explain(
   rec: Recommendation,
   metrics: CandidateMetrics[],
-  age: SsaAge,
-  reference: { fra: YM },
+  t: ClaimText,
   money: (x: number) => string,
 ): string[] {
   const b = rec.best
-  const at = (c: YM) => `${formatAge(age.ageAt(c))} (${formatYM(c)})`
+  const at = t.describe
   const pct = (x: number) => `${Math.round(x * 100)}%`
   const lines: string[] = []
   if (!rec.floorsMet) {
@@ -69,18 +78,20 @@ export function explain(
     )
     return lines
   }
-  const fra = metrics.find((m) => m.claim === reference.fra)
+  const fra = metrics.find((m) => m.claim === t.fra)
   let line = `Claiming at ${at(b.claim)} maximizes median after-tax terminal wealth (${money(b.terminal.p50)}, in today's dollars)`
   if (fra && fra.claim !== b.claim) {
     const d = b.terminal.p50 - fra.terminal.p50
     line += `: ${d >= 0 ? '+' : '−'}${money(Math.abs(d))} vs. claiming at full retirement age`
   }
   lines.push(`${line}.`)
-  const survivor = ownBenefitFactor(b.claim, age) / ownBenefitFactor(reference.fra, age) - 1
-  if (Math.abs(survivor) > 0.005) {
-    lines.push(
-      `Its monthly benefit, and the survivor benefit after the first death, is ${pct(Math.abs(survivor))} ${survivor > 0 ? 'higher' : 'lower'} than at full retirement age.`,
-    )
+  if (t.age) {
+    const survivor = ownBenefitFactor(b.claim, t.age) / ownBenefitFactor(t.fra, t.age) - 1
+    if (Math.abs(survivor) > 0.005) {
+      lines.push(
+        `Its monthly benefit, and the survivor benefit after the first death, is ${pct(Math.abs(survivor))} ${survivor > 0 ? 'higher' : 'lower'} than at full retirement age.`,
+      )
+    }
   }
   lines.push(
     `Success probability ${pct(b.successProb)}${fra && fra.claim !== b.claim ? ` (vs. ${pct(fra.successProb)} at full retirement age)` : ''}; 10th-percentile terminal wealth ${money(b.terminal.p10)}.`,
@@ -88,7 +99,9 @@ export function explain(
   if (rec.runnerUp.length > 1) {
     const sorted = [...rec.runnerUp].sort((x, y) => x - y)
     lines.push(
-      `Every date from ${at(sorted[0]!)} to ${at(sorted.at(-1)!)} is within the runner-up tolerance — the optimum is flat.`,
+      t.age
+        ? `Every date from ${at(sorted[0]!)} to ${at(sorted.at(-1)!)} is within the runner-up tolerance — the optimum is flat.`
+        : `${rec.runnerUp.length} pairs of claiming dates are within the runner-up tolerance — the optimum is flat.`,
     )
   }
   return lines
@@ -98,11 +111,10 @@ export function explain(
 export function inheritanceNote(
   withInh: Recommendation | null,
   without: Recommendation | null,
-  age: SsaAge,
+  name: (key: number) => string,
 ): string | null {
   if (!withInh || !without) return null
-  const a = (c: YM) => `${formatAge(age.ageAt(c))} (${formatYM(c)})`
   if (withInh.best.claim === without.best.claim)
-    return `Without the expected inheritances the recommendation is the same: ${a(without.best.claim)}.`
-  return `Without the expected inheritances the recommendation would be ${a(without.best.claim)}${without.floorsMet ? '' : ' (no date meets the success floor)'}.`
+    return `Without the expected inheritances the recommendation is the same: ${name(without.best.claim)}.`
+  return `Without the expected inheritances the recommendation would be ${name(without.best.claim)}${without.floorsMet ? '' : ' (no date meets the success floor)'}.`
 }

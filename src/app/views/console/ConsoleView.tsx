@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
 import { Button } from '@/components/ui/button'
-import { formatAge, formatYM } from '@/engine/core/dates.ts'
 import { explainValue } from '@/engine/explain/explain.ts'
 import type { YearTrace } from '@/engine/explain/trace.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
 import { prepare } from '@/engine/model/prepare.ts'
+import { describeClaim, fraKey, leadAge } from '@/engine/recommend/claims.ts'
 import { explain, inheritanceNote } from '@/engine/recommend/recommend.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { pathRows } from '@/engine/sim/monteCarlo.ts'
@@ -87,11 +87,16 @@ function ConsoleBody() {
   const shown = c.result?.metrics.find((m) => m.claim === claim) ?? null
   const lines =
     rec && c.result
-      ? explain(rec, c.result.metrics, prep.people[0].age, { fra: prep.people[0].age.fraMonth }, money)
+      ? explain(
+          rec,
+          c.result.metrics,
+          { describe: (k) => describeClaim(prep, k), fra: fraKey(prep), age: leadAge(prep) },
+          money,
+        )
       : []
   const inhNote =
     c.result?.withoutInheritance !== undefined
-      ? inheritanceNote(rec, c.result.withoutInheritance, prep.people[0].age)
+      ? inheritanceNote(rec, c.result.withoutInheritance, (k) => describeClaim(prep, k))
       : null
   if (inhNote) lines.push(inhNote)
   const dim = c.stale || c.draft !== null
@@ -109,7 +114,7 @@ function ConsoleBody() {
             <>
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h2 className="font-semibold text-base" data-testid="recommendation">
-                  Claim at {formatAge(prep.people[0].age.ageAt(rec.best.claim))} ({formatYM(rec.best.claim)})
+                  Claim at {describeClaim(prep, rec.best.claim)}
                 </h2>
                 <span className="text-muted-foreground text-xs">
                   {c.result?.preview ? `preview, ${c.result.paths} paths` : `${c.result?.paths} paths`}
@@ -151,7 +156,7 @@ function ConsoleBody() {
             setExplain({
               explanation: e,
               price: trace.data!.price,
-              source: `${sel ? pathLabel(sel.pct) : 'Deterministic path'}, claiming ${formatYM(claim)}`,
+              source: `${sel ? pathLabel(sel.pct) : 'Deterministic path'}, claiming ${describeClaim(prep, claim)}`,
             })
           }}
         />

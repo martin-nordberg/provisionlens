@@ -108,7 +108,9 @@ export function SocialSecurityPanel() {
               optional
               value={ss.plannedClaim}
               hint={
-                prep?.claimant === index ? 'Searched: the recommendation chooses it' : 'Full retirement age if blank'
+                prep?.claimants.includes(index)
+                  ? 'Searched: the recommendation chooses it'
+                  : 'Full retirement age if blank'
               }
               onCommit={(v) =>
                 updateFile((f) => {
@@ -124,13 +126,13 @@ export function SocialSecurityPanel() {
             FRA {formatAge(engine.age.fraMonths)} in {formatYM(engine.age.fraMonth)}.{' '}
             {engine.ss.kind === 'claiming'
               ? `Derived PIA ${formatCurrency(engine.ss.pia)}.`
-              : prep.claimant === index
-                ? `Claiming months searched: ${
-                    prep.candidates.length > 0
-                      ? `${formatYM(prep.candidates[0]!)} to ${formatYM(prep.candidates.at(-1)!)}`
-                      : 'none (past 70)'
-                  }.`
-                : `Assumed to claim in ${formatYM(engine.ss.plannedClaim)}.`}
+              : prep.claimants.includes(index)
+                ? prep.claimants.length === 2
+                  ? 'The recommendation searches both adults’ claiming months together, in quarterly pairs.'
+                  : `Claiming months searched: ${formatYM(prep.candidates[0]!)} to ${formatYM(prep.candidates.at(-1)!)}.`
+                : engine.age.ageAt(prep.baseYM) < 52 * 12
+                  ? `More than 10 years from 62, so the claim is an assumption, not a recommendation: ${formatYM(engine.ss.plannedClaim)} (indicative).`
+                  : `Assumed to claim in ${formatYM(engine.ss.plannedClaim)}.`}
           </div>
         )}
       </div>

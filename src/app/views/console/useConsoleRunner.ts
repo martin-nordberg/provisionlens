@@ -2,6 +2,7 @@
 // runs first, then the full run (coarse→fine grid when there are many candidates), then the per-year detail for
 // the date shown. Runs in flight are cancelled when inputs change again.
 import { useEffect } from 'react'
+import { fraKey } from '@/engine/recommend/claims.ts'
 import { shownClaim, useConsole } from '@/state/consoleStore.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
@@ -34,7 +35,7 @@ export function useConsoleRunner() {
       const base = {
         seed: s.simulation.seed,
         candidates: prep.candidates,
-        fra: prep.people[0].age.fraMonth,
+        fra: fraKey(prep),
         objective,
         signal: ac.signal,
       }

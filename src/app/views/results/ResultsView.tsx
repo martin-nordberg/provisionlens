@@ -10,9 +10,10 @@ import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { formatAge, formatYM } from '@/engine/core/dates.ts'
+import { formatYM } from '@/engine/core/dates.ts'
 import { explainValue } from '@/engine/explain/explain.ts'
 import type { YearTrace } from '@/engine/explain/trace.ts'
+import { describeClaim, fraKey, leadClaim } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import type { YearRow } from '@/engine/sim/path.ts'
 import { useEffectivePrepared } from '@/state/scenario.ts'
@@ -54,7 +55,7 @@ export function ResultsView() {
     prep &&
     (claimSel !== null && prep.candidates.includes(claimSel)
       ? claimSel
-      : (prep.candidates.find((c) => c >= prep.people[0].age.fraMonth) ?? prep.candidates.at(-1)))
+      : (prep.candidates.find((c) => c >= fraKey(prep)) ?? prep.candidates.at(-1)))
   const result = useMemo(
     () => (prep && claim !== undefined && claim !== null ? runDeterministic(prep, claim) : null),
     [prep, claim],
@@ -88,7 +89,7 @@ export function ResultsView() {
     const blob = new Blob([toCsv(rows, cols, real)], { type: 'text/csv' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `${prep.scenario.name.replace(/\W+/g, '-')}-${formatYM(claim)}-${dollars}.csv`
+    a.download = `${prep.scenario.name.replace(/\W+/g, '-')}-${formatYM(leadClaim(prep, claim))}-${dollars}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
   }
@@ -101,7 +102,7 @@ export function ResultsView() {
           value={claim}
           options={prep.candidates.map((c) => ({
             value: c,
-            label: `${formatYM(c)} — age ${formatAge(prep.people[0].age.ageAt(c))}`,
+            label: describeClaim(prep, c),
           }))}
           onChange={(v) => setClaim(v)}
           className="w-64"
@@ -167,7 +168,7 @@ export function ResultsView() {
             setExplain({
               explanation: e,
               price: trace.data!.price,
-              source: `Deterministic path, claiming ${formatYM(claim)}`,
+              source: `Deterministic path, claiming ${describeClaim(prep, claim)}`,
             })
           }}
         />

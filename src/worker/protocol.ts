@@ -17,6 +17,8 @@ export interface TaskMap {
   }
   mcDetail: { req: ScenarioRef & { seed: number; pathStart: number; pathEnd: number; claim: number }; res: DetailShard }
   pathStory: { req: ScenarioRef & { seed: number; path: number; claim: number }; res: StoryPath }
+  /** The short list of claiming pairs for Monte Carlo [NFR-SIM-4]. */
+  jointPrefilter: { req: ScenarioRef & { top: number }; res: number[] }
 }
 
 export type ToWorker = { id: number; kind: TaskKind; payload: unknown }

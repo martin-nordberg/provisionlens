@@ -17,7 +17,10 @@ import { toggleVariants } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { YM } from '@/engine/core/dates.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
+import { leadClaim } from '@/engine/recommend/claims.ts'
 import { accountMedians, fanSummary } from '@/engine/recommend/fan.ts'
+import type { CandidateMetrics } from '@/engine/recommend/metrics.ts'
+import type { Recommendation } from '@/engine/recommend/recommend.ts'
 import { cn } from '@/lib/utils'
 import { useConsole } from '@/state/consoleStore.ts'
 import { CHART_LABELS, type ChartId, TILE_LABELS, useLayout } from '@/state/layoutStore.ts'
@@ -38,6 +41,7 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
   const real = useSettings((s) => s.dollars) === 'real'
   const [stacked, setStacked] = useState(false)
   const detailOk = detail && detailClaim === claim
+  const curve = useMemo(() => claimCurve(prep, result), [prep, result])
   const pathPct = useConsole((s) => s.pathPct)
   const sel = detailOk ? detail.pctPaths[pathPct] : null
 
@@ -108,13 +112,13 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
       </div>
       {current === 'claimCurve' && result && (
         <ClaimCurveChart
-          metrics={result.metrics}
-          age={prep.people[0].age}
-          recommended={result.recommendation?.best.claim ?? null}
-          shown={claim}
+          metrics={curve.metrics}
+          age={prep.people[prep.claimant ?? 0].age}
+          recommended={curve.recommended}
+          shown={claim === null ? null : leadClaim(prep, claim)}
           successFloor={prep.scenario.objective.successFloor}
-          baseline={baseline?.result.metrics ?? null}
-          onPick={(c) => set({ inspect: c })}
+          baseline={prep.claimants.length === 2 ? null : (baseline?.result.metrics ?? null)}
+          onPick={(c) => set({ inspect: curve.keyOf(c) })}
         />
       )}
       {current === 'fan' &&
@@ -228,4 +232,31 @@ function LayoutRow({
       </button>
     </div>
   )
+}
+
+/**
+ * The claim-age curve's points. With two people's claims searched, each of the first person's claiming months shows
+ * the best pair that includes it, plotted at that month (FR-RET-2).
+ */
+function claimCurve(
+  prep: Prepared,
+  result: { metrics: CandidateMetrics[]; recommendation: Recommendation | null } | null,
+) {
+  const metrics = result?.metrics ?? []
+  if (prep.claimants.length < 2) {
+    return { metrics, recommended: result?.recommendation?.best.claim ?? null, keyOf: (c: number) => c }
+  }
+  const best = new Map<number, CandidateMetrics>()
+  for (const m of metrics) {
+    const lead = leadClaim(prep, m.claim)
+    const cur = best.get(lead)
+    if (!cur || m.terminal.p50 > cur.terminal.p50) best.set(lead, m)
+  }
+  const keys = new Map([...best].map(([lead, m]) => [lead, m.claim]))
+  const rec = result?.recommendation?.best.claim
+  return {
+    metrics: [...best].map(([lead, m]) => ({ ...m, claim: lead })).sort((a, b) => a.claim - b.claim),
+    recommended: rec === undefined ? null : leadClaim(prep, rec),
+    keyOf: (c: number) => keys.get(c) ?? c,
+  }
 }

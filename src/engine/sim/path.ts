@@ -12,6 +12,7 @@ import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
 import type { Amount, TraceData, YearTrace } from '../explain/trace.ts'
 import { dependentsInYear } from '../household/dependents.ts'
 import type { EngineAccount, Prepared } from '../model/prepare.ts'
+import { claimsOf } from '../recommend/claims.ts'
 import { type FilingStatus, federalRules, medicareRules, ssaRules } from '../rules/tables.ts'
 import { earningsTest } from '../ss/earningsTest.ts'
 import { monthlyBenefit, ownBenefitFactor } from '../ss/ownBenefit.ts'
@@ -173,11 +174,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   const excess = [new Float64Array(12), new Float64Array(12)] as const
   const required = new Float64Array(nAcc)
   // Each person's claiming month: the searched claim for the claimant, otherwise the one claimed or planned.
-  const claims: [YM, YM] = BOTH.map((i) => {
-    const pe = prep.people[i]
-    if (pe.ss.kind === 'claiming') return pe.ss.claimed
-    return i === prep.claimant ? claim : pe.ss.plannedClaim
-  }) as [YM, YM]
+  const claims = claimsOf(prep, claim)
   // PIA from an earnings record, updated incrementally while the earnings base is unchanged.
   const piaCache = BOTH.map(() => ({ last: 0, base: Number.NaN, year: Number.NaN })) as [PiaState, PiaState]
   const withheld: [number, number] = [0, 0]
@@ -825,7 +822,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
     const rc = st.rothConversions
     const convEnd =
-      rc.until === 'claim' ? ymYear(claim) - 1 : rc.until === 'rmd' ? rmdStartYear(P.birthDate) - 1 : rc.until
+      rc.until === 'claim'
+        ? ymYear(claims[prep.claimant ?? 0]) - 1
+        : rc.until === 'rmd'
+          ? rmdStartYear(P.birthDate) - 1
+          : rc.until
     if (rc.enabled && y >= (rc.startYear ?? prep.baseYear) && y <= convEnd) {
       for (const owner of [0, 1] as const) {
         if ((owner === 0 ? deathP : deathS) < m0) continue

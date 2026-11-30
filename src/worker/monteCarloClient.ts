@@ -1,6 +1,8 @@
 // Main-thread orchestration of Monte Carlo runs across the worker pool [FR-MC-1, NFR-SIM-1, FR-UI-9].
 
+import { prepare } from '@/engine/model/prepare.ts'
 import { coarseCandidates, refineCandidates } from '@/engine/recommend/grid.ts'
+import { JOINT_SHORT_LIST } from '@/engine/recommend/joint.ts'
 import { type CandidateMetrics, candidateMetrics } from '@/engine/recommend/metrics.ts'
 import { type ObjectiveSettings, type Recommendation, recommend } from '@/engine/recommend/recommend.ts'
 import { sensitivityVariants } from '@/engine/recommend/sensitivity.ts'
@@ -132,6 +134,11 @@ export async function runRecommendation(
   scenarioId: string,
   o: McOptions & { fra: number; objective: ObjectiveSettings; refine: boolean },
 ): Promise<RecommendationRun> {
+  // Two people's claims: the deterministic prefilter picks the pairs to simulate [NFR-SIM-4].
+  if (prepare(file, scenarioId).claimants.length === 2) {
+    const short = await pool.run('jointPrefilter', { file, scenarioId, top: JOINT_SHORT_LIST }, { signal: o.signal })
+    o = { ...o, candidates: short, refine: false }
+  }
   const first = o.refine ? coarseCandidates(o.candidates, o.fra) : o.candidates
   const total = o.refine ? first.length + Math.min(8, o.candidates.length - first.length) : first.length
   const metrics: CandidateMetrics[] = []

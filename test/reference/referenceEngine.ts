@@ -253,7 +253,7 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
   const baseY = Math.floor(base / 12)
   // The reference covers the original household shape: Person 1 not yet claiming, Person 2 already claiming.
   const p2 = hh.people.person2
-  if (!p2 || p2.ss.status !== 'claiming' || hh.people.person1.ss.status !== 'not_claiming') {
+  if (p2?.ss.status !== 'claiming' || hh.people.person1.ss.status !== 'not_claiming') {
     throw new Error('the reference engine needs Person 1 not claiming and Person 2 claiming')
   }
   const p2ss = p2.ss
