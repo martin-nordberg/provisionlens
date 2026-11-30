@@ -10,7 +10,8 @@ test('warnings: projected tables, forced inherited lump sum, statement mismatch'
   const f = structuredClone(r.value)
   for (const a of f.scenarios[0]!.accounts) if (a.type === 'inherited_ira') a.schedule = 'back_loaded'
   f.scenarios[0]!.strategy.withdrawal = 'proportional'
-  f.household.people.primary.ss.fraEstimateMonthly = 2000
+  const ss = f.household.people.person1.ss
+  if (ss.status === 'not_claiming') ss.fraEstimateMonthly = 2000
   const p = prepare(f)
   const rows = runDeterministic(p, p.people[0].age.fraMonth).rows!
   const w = collectWarnings(p, rows, null, undefined).map((x) => x.text)

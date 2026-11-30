@@ -24,8 +24,8 @@ const columns: GridColumn<InheritanceT>[] = [
     type: 'select',
     width: 80,
     options: [
-      { value: 'primary', label: 'Primary' },
-      { value: 'spouse', label: 'Spouse' },
+      { value: 'person1', label: 'Person 1' },
+      { value: 'person2', label: 'Person 2' },
     ],
     get: (r) => r.heir,
     set: (r, v) => ({ ...r, heir: v as InheritanceT['heir'] }),
@@ -328,7 +328,7 @@ export function InheritancesPanel() {
         label="Inheritances"
         rows={s.inheritances}
         columns={columns}
-        newRow={() => Inheritance.parse({ label: 'Inheritance', heir: 'primary', decedentBirthDate: '1940-01-01' })}
+        newRow={() => Inheritance.parse({ label: 'Inheritance', heir: 'person1', decedentBirthDate: '1940-01-01' })}
         onChange={(rows) =>
           updateScenario((d) => {
             d.inheritances = rows

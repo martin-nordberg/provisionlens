@@ -16,7 +16,7 @@ export function sensitivityVariants(s: ScenarioT): Variant[] {
         ...x,
         assumptions: {
           ...x.assumptions,
-          mortality: { ...x.assumptions.mortality, mode: 'fixed', deathAge: { primary: age, spouse: age } },
+          mortality: { ...x.assumptions.mortality, mode: 'fixed', deathAge: { person1: age, person2: age } },
         },
       }),
     })

@@ -178,7 +178,7 @@ describe('HSA contributions', () => {
       run((f) => {
         const hsa = f.scenarios[0]!.accounts.find((a) => a.type === 'hsa')!
         if (hsa.type === 'hsa') {
-          hsa.owner = 'spouse'
+          hsa.owner = 'person2'
           hsa.annualContribution = amount
         }
       })

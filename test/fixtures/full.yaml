@@ -1,15 +1,16 @@
 # Full synthetic household (not real data). Exercises every section of the schema.
-schemaVersion: 3
+schemaVersion: 4
 household:
   baseDate: 2027-01
   state: SC
   priorMagi: { "2025": 118000, "2026": 124000 } # IRMAA lookback
   people:
-    primary:
-      name: Husband
+    person1:
+      name: Pat
       birthDate: 1961-05-14
       sex: male
       ss:
+        status: not_claiming
         fraEstimateMonthly: 3150 # from SSA statement, today's dollars
         estimateAsOf: 2026-10
       earningsRecord:
@@ -59,11 +60,12 @@ household:
       earnings:
         - { year: 2026, wages: 85000 }
         - { year: 2027, wages: 40000, selfEmployment: 15000 }
-    spouse:
-      name: Wife
+    person2:
+      name: Sam
       birthDate: 1963-02-02
       sex: female
       ss:
+        status: claiming
         currentMonthly: 1400
         claimedDate: 2025-03 # PIA derived from these
 scenarios:
@@ -72,18 +74,18 @@ scenarios:
     trustFund:
       preset: trustees_2026_oasi
     accounts:
-      - { type: roth_ira, owner: primary, balance: 180000, return: { preset: aggressive }, fee: 0.0005 }
-      - { type: traditional_ira, owner: primary, balance: 650000, return: { mean: 0.055, sd: 0.11 }, fee: 0.001 }
-      - { type: traditional_401k, owner: spouse, balance: 90000, return: { preset: moderate }, fee: 0.004 }
+      - { type: roth_ira, owner: person1, balance: 180000, return: { preset: aggressive }, fee: 0.0005 }
+      - { type: traditional_ira, owner: person1, balance: 650000, return: { mean: 0.055, sd: 0.11 }, fee: 0.001 }
+      - { type: traditional_401k, owner: person2, balance: 90000, return: { preset: moderate }, fee: 0.004 }
       - type: inherited_ira
         flavor: traditional
-        beneficiary: spouse
+        beneficiary: person2
         balance: 220000
         decedentBirthDate: 1938-07-01
         decedentDeathDate: 2023-04-15 # deadline 2033, annual RMDs required
         beneficiaryClass: designated
         return: { preset: moderate }
-      - { type: hsa, owner: primary, balance: 25000, payMedicalFirst: true, return: { preset: moderate } }
+      - { type: hsa, owner: person1, balance: 25000, payMedicalFirst: true, return: { preset: moderate } }
       - type: taxable
         owner: joint
         balance: 300000
@@ -102,7 +104,7 @@ scenarios:
       sale: { mode: backstop, liquidFloor: 50000, sellingCostPct: 0.07, replacementCost: 0 }
     inheritances:
       - label: Mother's estate
-        heir: primary
+        heir: person1
         decedentBirthDate: 1940-09-10
         decedentSex: female
         timing: { mode: mortality, ageOffset: 0 }
@@ -122,7 +124,7 @@ scenarios:
     income:
       annuities:
         - label: SPIA
-          owner: primary
+          owner: person1
           monthly: 800
           start: 2030-01
           colaPercent: 0
@@ -140,8 +142,8 @@ scenarios:
     healthcare:
       medicalInflationSpread: 0.015
       pre65:
-        primary: { cobraMonthly: 0, outOfPocket: 0 } # already 65 by the base date
-        spouse: { cobraMonthly: 1150, start: 2027-01, outOfPocket: 3000 } # runs until 65
+        person1: { cobraMonthly: 0, outOfPocket: 0 } # already 65 by the base date
+        person2: { cobraMonthly: 1150, start: 2027-01, outOfPocket: 3000 } # runs until 65
       medicare: { medigapAnnual: 2400, outOfPocket: 1500 }
     strategy:
       withdrawal: bracket_fill

@@ -51,12 +51,39 @@ export function parseHouseholdYaml(text: string): ParseResult {
   }
   const notes: string[] = []
   const migrated = migrate(raw as Record<string, unknown>, version, notes)
+  // Keys the v4 migration renamed are renamed in the document too, so their comments survive a save.
+  if (version < 4) renameV4Keys(doc)
   const parsed = HouseholdFile.safeParse(migrated)
   if (!parsed.success) {
     return { ok: false, errors: zodErrors(parsed.error, doc, lineOf), doc }
   }
   // A migrated file keeps its original document: saving merges the new structure into it, so comments survive.
   return { ok: true, value: parsed.data, doc, migrated: version < CURRENT_SCHEMA_VERSION, notes }
+}
+
+/** Renames a map key in place (keeping its comments and position). */
+function renameKey(doc: Document, path: (string | number)[], from: string, to: string) {
+  const node = path.length === 0 ? doc.contents : doc.getIn(path, true)
+  if (!isMap(node)) return
+  for (const pair of node.items) {
+    if (isScalar(pair.key) && pair.key.value === from) pair.key.value = to
+  }
+}
+
+/** The v4 renames of Primary and Spouse to Person 1 and Person 2, as keys (values are merged on save). */
+function renameV4Keys(doc: Document) {
+  const people = (p: (string | number)[]) => {
+    renameKey(doc, p, 'primary', 'person1')
+    renameKey(doc, p, 'spouse', 'person2')
+  }
+  people(['household', 'people'])
+  const scenarios = doc.getIn(['scenarios'], true)
+  if (!isSeq(scenarios)) return
+  for (let i = 0; i < scenarios.items.length; i++) {
+    people(['scenarios', i, 'healthcare', 'pre65'])
+    people(['scenarios', i, 'assumptions', 'mortality', 'deathAge'])
+    people(['scenarios', i, 'assumptions', 'mortality', 'ageOffset'])
+  }
 }
 
 function zodErrors(error: ZodError, doc: Document, lineOf: (o: number | undefined) => number | undefined) {

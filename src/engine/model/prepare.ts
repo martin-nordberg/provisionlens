@@ -53,7 +53,25 @@ export type EngineInheritance = {
   accountIndex: { traditional: number; roth: number }
 }
 
+/** A person's Social Security [FR-HH-3]: an earnings record (not yet claiming) or a benefit already started. */
+export type EngineSs =
+  | {
+      kind: 'not_claiming'
+      pia: PiaCalculator
+      /** The claim assumed when this person's claim isn't the one searched (FRA unless planned). */
+      plannedClaim: YM
+    }
+  | {
+      kind: 'claiming'
+      claimed: YM
+      currentMonthly: number
+      /** PIA in base-year dollars (COLAs through the base year included). */
+      pia: number
+    }
+
 export type EnginePerson = {
+  /** False for the placeholder second adult of a one-adult household (dead before the base date). */
+  present: boolean
   name: string
   birthDate: string
   sex: 'male' | 'female'
@@ -63,18 +81,20 @@ export type EnginePerson = {
   pre65: { cobraMonthly: number; cobraStart: YM; outOfPocket: number }
   fixedDeathAge: number
   ageOffset: number
+  ss: EngineSs
 }
 
 export type Prepared = {
   scenario: ScenarioT
   baseYM: YM
   baseYear: number
-  /** Last simulated year: the younger spouse reaches maxAge. */
+  /** Last simulated year: the younger adult reaches maxAge. */
   endYear: number
+  /** Person 1 and Person 2; a one-adult household has a placeholder Person 2 (`present` false). */
   people: [EnginePerson, EnginePerson]
-  primaryPia: PiaCalculator
-  /** The Spouse's own PIA and benefit in base-year dollars (COLAs through the base year included). */
-  spouse: { claimed: YM; currentMonthly: number; pia: number }
+  /** The person whose claiming month is searched (the first not yet claiming), or null when both are claiming. */
+  claimant: PersonIndex | null
+  /** Claiming months searched for the claimant; just the base month when nobody's claim is searched. */
   candidates: YM[]
   accounts: EngineAccount[]
   expenses: ExpenseItem[]
@@ -129,10 +149,10 @@ function defaultLabel(acc: ScenarioT['accounts'][number]): string {
   const who = 'owner' in acc ? acc.owner : acc.beneficiary
   const name =
     acc.type === 'inherited_ira' ? `Inherited ${acc.flavor === 'roth' ? 'Roth' : 'IRA'}` : TYPE_LABELS[acc.type]
-  return who === 'joint' ? name : `${name} (${who === 'primary' ? 'Primary' : 'Spouse'})`
+  return who === 'joint' ? name : `${name} (${who === 'person1' ? 'Person 1' : 'Person 2'})`
 }
 
-const personIndex = (p: 'primary' | 'spouse' | 'joint'): PersonIndex => (p === 'spouse' ? 1 : 0)
+const personIndex = (p: 'person1' | 'person2' | 'joint'): PersonIndex => (p === 'person2' ? 1 : 0)
 
 export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
   const scenario = file.scenarios.find((s) => s.id === scenarioId) ?? file.scenarios[0]!
@@ -143,24 +163,46 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
   const awiGrowth = a.inflation.mean + a.realWageGrowth
   const awi = projectedAwi(awiGrowth)
 
-  const p = hh.people.primary
-  const s = hh.people.spouse
+  const p = hh.people.person1
+  // A one-adult household gets a placeholder Person 2: same birth date, no benefits, dead before the base date.
+  const s = hh.people.person2 ?? {
+    ...p,
+    name: '',
+    earningsRecord: [],
+    earnings: [],
+    ss: { status: 'claiming' as const, currentMonthly: 0, claimedDate: hh.baseDate },
+  }
   const mk = (
-    name: string,
-    birthDate: string,
-    sex: 'male' | 'female',
-    earnings: EnginePerson['earnings'],
-    pre65: ScenarioT['healthcare']['pre65']['primary'],
-    key: 'primary' | 'spouse',
+    adult: typeof p,
+    pre65: ScenarioT['healthcare']['pre65']['person1'],
+    key: 'person1' | 'person2',
+    present: boolean,
   ): EnginePerson => {
-    const age = new SsaAge(birthDate)
+    const age = new SsaAge(adult.birthDate)
+    const ss: EngineSs =
+      adult.ss.status === 'claiming'
+        ? {
+            kind: 'claiming',
+            claimed: parseYM(adult.ss.claimedDate),
+            currentMonthly: adult.ss.currentMonthly,
+            pia: present ? piaFromCurrentBenefit(adult.ss.currentMonthly, parseYM(adult.ss.claimedDate), age) : 0,
+          }
+        : {
+            kind: 'not_claiming',
+            pia: new PiaCalculator(
+              { birthDate: adult.birthDate, record: adult.earningsRecord, projected: adult.earnings },
+              awi,
+            ),
+            plannedClaim: adult.ss.plannedClaim ? parseYM(adult.ss.plannedClaim) : age.fraMonth,
+          }
     return {
-      name,
-      birthDate,
-      sex,
+      present,
+      name: adult.name,
+      birthDate: adult.birthDate,
+      sex: adult.sex,
       age,
       birthYear: age.birth.year,
-      earnings,
+      earnings: adult.earnings,
       pre65: {
         cobraMonthly: pre65.cobraMonthly,
         cobraStart: pre65.start ? parseYM(pre65.start) : baseYM,
@@ -168,23 +210,24 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       },
       fixedDeathAge: a.mortality.deathAge[key],
       ageOffset: a.mortality.ageOffset[key],
+      ss,
     }
   }
   const people: [EnginePerson, EnginePerson] = [
-    mk(p.name, p.birthDate, p.sex, p.earnings, scenario.healthcare.pre65.primary, 'primary'),
-    mk(s.name, s.birthDate, s.sex, s.earnings, scenario.healthcare.pre65.spouse, 'spouse'),
+    mk(p, scenario.healthcare.pre65.person1, 'person1', true),
+    mk(s, scenario.healthcare.pre65.person2, 'person2', hh.people.person2 !== undefined),
   ]
+  const claimant: PersonIndex | null =
+    people[0].ss.kind === 'not_claiming' ? 0 : people[1].present && people[1].ss.kind === 'not_claiming' ? 1 : null
 
-  const primaryPia = new PiaCalculator({ birthDate: p.birthDate, record: p.earningsRecord, projected: p.earnings }, awi)
-  const spouseClaimed = parseYM(s.ss.claimedDate)
-  const spousePia = piaFromCurrentBenefit(s.ss.currentMonthly, spouseClaimed, people[1].age)
-
+  // The SSA statement's FRA estimate cross-checks the claimant's (or Person 1's) earnings record.
   let statementCheck: StatementCheck | null = null
-  if (p.ss.fraEstimateMonthly && p.earningsRecord.length > 0) {
-    const asOf = p.ss.estimateAsOf ? ymYear(parseYM(p.ss.estimateAsOf)) : ssaRules.latestColaYear - 1
+  const checked = [hh.people.person1, hh.people.person2][claimant ?? 0]!
+  if (checked.ss.status === 'not_claiming' && checked.ss.fraEstimateMonthly && checked.earningsRecord.length > 0) {
+    const asOf = checked.ss.estimateAsOf ? ymYear(parseYM(checked.ss.estimateAsOf)) : ssaRules.latestColaYear - 1
     statementCheck = statementCrossCheck(
-      { birthDate: p.birthDate, record: p.earningsRecord, projected: [] },
-      p.ss.fraEstimateMonthly,
+      { birthDate: checked.birthDate, record: checked.earningsRecord, projected: [] },
+      checked.ss.fraEstimateMonthly,
       asOf,
       awi,
     )
@@ -196,7 +239,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     const owner = acc.type === 'inherited_ira' ? personIndex(acc.beneficiary) : personIndex(acc.owner)
     let inherited: EngineAccount['inherited'] = null
     if (acc.type === 'inherited_ira') {
-      const ben = owner === 0 ? p.birthDate : s.birthDate
+      const ben = people[owner].birthDate
       const rules = inheritedRules({
         flavor: acc.flavor,
         decedentBirthDate: acc.decedentBirthDate,
@@ -294,7 +337,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     const ret = resolveReturn({ preset: 'moderate' })
     accounts.push({
       index: accounts.length,
-      label: `Roth IRA (conversions, ${owner === 0 ? 'Primary' : 'Spouse'})`,
+      label: `Roth IRA (conversions, ${owner === 0 ? 'Person 1' : 'Person 2'})`,
       kind: 'roth',
       owner,
       joint: false,
@@ -413,9 +456,8 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     baseYear,
     endYear,
     people,
-    primaryPia,
-    spouse: { claimed: spouseClaimed, currentMonthly: s.ss.currentMonthly, pia: spousePia },
-    candidates: claimCandidates(people[0].age, baseYM),
+    claimant,
+    candidates: claimant === null ? [baseYM] : claimCandidates(people[claimant].age, baseYM),
     accounts,
     expenses: [
       ...scenario.expenses.items.map((e) => ({ ...e, discretionary: false })),

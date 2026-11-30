@@ -4,6 +4,7 @@ import { formatCurrency } from '@/app/components/grid/parse.ts'
 import { TIPS } from '@/app/tips.ts'
 import { formatAge, formatYM } from '@/engine/core/dates.ts'
 import { updateFile, updateScenario, useActiveScenario, useFile, usePrepared } from '@/state/scenario.ts'
+import { personName, presentPeople, type Who } from '../people.ts'
 
 type Step = { effective: string; payablePercent: number }
 const stepColumns: GridColumn<Step>[] = [
@@ -36,58 +37,111 @@ const presets = [
   { value: 'custom' as const, label: 'Custom' },
 ]
 
+const statuses = [
+  { value: 'not_claiming' as const, label: 'Not yet claiming' },
+  { value: 'claiming' as const, label: 'Already claiming' },
+]
+
+/** Each adult's Social Security [FR-HH-3]: an earnings record (Earnings panel), or a benefit already started. */
 export function SocialSecurityPanel() {
   const file = useFile()
   const s = useActiveScenario()
   const prep = usePrepared()
   if (!file || !s) return null
-  const sp = file.household.people.spouse
+  const person = (who: Who, index: 0 | 1) => {
+    const ss = file.household.people[who]!.ss
+    const name = personName(file, who)
+    const engine = prep?.people[index]
+    return (
+      <div key={who} className="grid gap-1">
+        <h3 className="font-medium text-xs">{name}</h3>
+        <FieldRow>
+          <SelectField
+            label="Social Security"
+            tip={TIPS['ss.status']}
+            value={ss.status}
+            options={statuses}
+            onChange={(v) =>
+              updateFile((f) => {
+                const p = f.household.people[who]!
+                if (v === p.ss.status) return
+                p.ss =
+                  v === 'claiming'
+                    ? { status: 'claiming', currentMonthly: 0, claimedDate: f.household.baseDate }
+                    : { status: 'not_claiming' }
+              })
+            }
+          />
+          {ss.status === 'claiming' ? (
+            <>
+              <Field
+                label="Current monthly benefit"
+                tip={TIPS['ss.currentMonthly']}
+                type="currency"
+                min={0}
+                value={ss.currentMonthly}
+                onCommit={(v) =>
+                  updateFile((f) => {
+                    const x = f.household.people[who]!.ss
+                    if (x.status === 'claiming') x.currentMonthly = v as number
+                  })
+                }
+              />
+              <Field
+                label="Month the benefit started"
+                tip={TIPS['ss.claimedDate']}
+                type="yearMonth"
+                value={ss.claimedDate}
+                onCommit={(v) =>
+                  updateFile((f) => {
+                    const x = f.household.people[who]!.ss
+                    if (x.status === 'claiming') x.claimedDate = v as string
+                  })
+                }
+              />
+            </>
+          ) : (
+            <Field
+              label="Planned claiming month"
+              tip={TIPS['ss.plannedClaim']}
+              type="yearMonth"
+              optional
+              value={ss.plannedClaim}
+              hint={
+                prep?.claimant === index ? 'Searched: the recommendation chooses it' : 'Full retirement age if blank'
+              }
+              onCommit={(v) =>
+                updateFile((f) => {
+                  const x = f.household.people[who]!.ss
+                  if (x.status === 'not_claiming') x.plannedClaim = v as string | undefined
+                })
+              }
+            />
+          )}
+        </FieldRow>
+        {engine && (
+          <div className="rounded-md border bg-muted/40 p-2 text-xs" data-testid={`ss-summary-${who}`}>
+            FRA {formatAge(engine.age.fraMonths)} in {formatYM(engine.age.fraMonth)}.{' '}
+            {engine.ss.kind === 'claiming'
+              ? `Derived PIA ${formatCurrency(engine.ss.pia)}.`
+              : prep.claimant === index
+                ? `Claiming months searched: ${
+                    prep.candidates.length > 0
+                      ? `${formatYM(prep.candidates[0]!)} to ${formatYM(prep.candidates.at(-1)!)}`
+                      : 'none (past 70)'
+                  }.`
+                : `Assumed to claim in ${formatYM(engine.ss.plannedClaim)}.`}
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <Panel
       title="Social Security"
-      description="The Spouse is already collecting on her own record; her PIA is derived from her current benefit."
+      description="For each adult: not yet claiming (benefits come from the earnings record), or already claiming (the PIA is derived from the current benefit)."
     >
-      <h3 className="font-medium text-xs">Spouse</h3>
-      <FieldRow>
-        <Field
-          label="Current monthly benefit"
-          tip={TIPS['ss.spouse.currentMonthly']}
-          type="currency"
-          min={0}
-          value={sp.ss.currentMonthly}
-          onCommit={(v) =>
-            updateFile((f) => {
-              f.household.people.spouse.ss.currentMonthly = v as number
-            })
-          }
-        />
-        <Field
-          label="Month her benefit started"
-          tip={TIPS['ss.spouse.claimedDate']}
-          type="yearMonth"
-          value={sp.ss.claimedDate}
-          onCommit={(v) =>
-            updateFile((f) => {
-              f.household.people.spouse.ss.claimedDate = v as string
-            })
-          }
-        />
-      </FieldRow>
-      {prep && (
-        <div className="rounded-md border bg-muted/40 p-2 text-xs" data-testid="ss-summary">
-          <div>
-            Primary: FRA {formatAge(prep.people[0].age.fraMonths)} in {formatYM(prep.people[0].age.fraMonth)}; claiming
-            candidates{' '}
-            {prep.candidates.length > 0
-              ? `${formatYM(prep.candidates[0]!)} to ${formatYM(prep.candidates.at(-1)!)}`
-              : 'none (past 70)'}
-            .
-          </div>
-          <div>
-            Spouse: derived PIA {formatCurrency(prep.spouse.pia)}; FRA {formatYM(prep.people[1].age.fraMonth)}.
-          </div>
-        </div>
-      )}
+      {presentPeople(file).map((who, i) => person(who, i as 0 | 1))}
       <h3 className="font-medium text-xs">Trust fund</h3>
       <FieldRow>
         <SelectField

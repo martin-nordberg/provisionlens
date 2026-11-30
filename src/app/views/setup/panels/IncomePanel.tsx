@@ -6,8 +6,8 @@ import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
 import { includedColumn, isExcluded } from './includedColumn.ts'
 
 const people = [
-  { value: 'primary', label: 'Primary' },
-  { value: 'spouse', label: 'Spouse' },
+  { value: 'person1', label: 'Person 1' },
+  { value: 'person2', label: 'Person 2' },
 ]
 
 const annuityColumns: GridColumn<AnnuityT>[] = [
@@ -200,7 +200,7 @@ export function IncomePanel() {
         dimRow={isExcluded}
         newRow={(): AnnuityT => ({
           label: 'Annuity',
-          owner: 'primary',
+          owner: 'person1',
           monthly: 0,
           start: file.household.baseDate,
           colaPercent: 0,

@@ -49,6 +49,71 @@ export const migrations: Record<number, (raw: Raw, notes: string[]) => Raw> = {
       }),
     }
   },
+  // v4: generic adults [FR-HH-1, FR-HH-3, FR-RET-1]. The Primary becomes Person 1, not yet claiming; the Spouse
+  // becomes Person 2, already claiming. Owners, heirs and per-person settings follow; sex was optional and is now
+  // required, so the old defaults are written in.
+  3: (raw) => {
+    const hh = isObj(raw.household) ? raw.household : {}
+    const people = isObj(hh.people) ? hh.people : {}
+    const p = isObj(people.primary) ? people.primary : {}
+    const s = isObj(people.spouse) ? people.spouse : undefined
+    const { ss: pss, ...pRest } = p
+    const person1 = { sex: 'male', ...pRest, ss: { status: 'not_claiming', ...(isObj(pss) ? pss : {}) } }
+    let person2: Raw | undefined
+    if (s) {
+      const { ss: sss, ...sRest } = s
+      person2 = { sex: 'female', ...sRest, ss: { status: 'claiming', ...(isObj(sss) ? sss : {}) } }
+    }
+    const who = (v: unknown) => (v === 'primary' ? 'person1' : v === 'spouse' ? 'person2' : v)
+    const rekey = (o: unknown) =>
+      isObj(o)
+        ? Object.fromEntries(
+            Object.entries(o).map(([k, v]) => [k === 'primary' ? 'person1' : k === 'spouse' ? 'person2' : k, v]),
+          )
+        : o
+    const mapList = (list: unknown, key: string) =>
+      Array.isArray(list) ? list.map((x) => (isObj(x) && key in x ? { ...x, [key]: who(x[key]) } : x)) : list
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    return {
+      ...raw,
+      household: { ...hh, people: { person1, ...(person2 ? { person2 } : {}) } },
+      scenarios: scenarios.map((sc: unknown) => {
+        if (!isObj(sc)) return sc
+        const out: Raw = { ...sc }
+        if (Array.isArray(sc.accounts)) out.accounts = mapList(mapList(sc.accounts, 'owner'), 'beneficiary')
+        if (Array.isArray(sc.inheritances)) out.inheritances = mapList(sc.inheritances, 'heir')
+        if (isObj(sc.income)) {
+          out.income = {
+            ...sc.income,
+            ...(Array.isArray(sc.income.annuities) ? { annuities: mapList(sc.income.annuities, 'owner') } : {}),
+            ...(Array.isArray(sc.income.streams) ? { streams: mapList(sc.income.streams, 'owner') } : {}),
+          }
+        }
+        if (isObj(sc.healthcare) && isObj(sc.healthcare.pre65)) {
+          out.healthcare = { ...sc.healthcare, pre65: rekey(sc.healthcare.pre65) }
+        }
+        if (isObj(sc.assumptions) && isObj(sc.assumptions.mortality)) {
+          const m = sc.assumptions.mortality
+          out.assumptions = {
+            ...sc.assumptions,
+            mortality: {
+              ...m,
+              ...(isObj(m.deathAge) ? { deathAge: rekey(m.deathAge) } : {}),
+              ...(isObj(m.ageOffset) ? { ageOffset: rekey(m.ageOffset) } : {}),
+            },
+          }
+        }
+        if (Array.isArray(sc.consoleLevers)) {
+          out.consoleLevers = sc.consoleLevers.map((l: unknown) =>
+            isObj(l) && typeof l.path === 'string'
+              ? { ...l, path: l.path.replace(/\.primary\b/g, '.person1').replace(/\.spouse\b/g, '.person2') }
+              : l,
+          )
+        }
+        return out
+      }),
+    }
+  },
 }
 
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)

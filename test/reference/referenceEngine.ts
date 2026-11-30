@@ -251,21 +251,27 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
   const growth = infl + asm.realWageGrowth
   const base = mi(hh.baseDate)
   const baseY = Math.floor(base / 12)
-  const pB = hh.people.primary.birthDate
-  const sB = hh.people.spouse.birthDate
+  // The reference covers the original household shape: Person 1 not yet claiming, Person 2 already claiming.
+  const p2 = hh.people.person2
+  if (!p2 || p2.ss.status !== 'claiming' || hh.people.person1.ss.status !== 'not_claiming') {
+    throw new Error('the reference engine needs Person 1 not claiming and Person 2 claiming')
+  }
+  const p2ss = p2.ss
+  const pB = hh.people.person1.birthDate
+  const sB = p2.birthDate
   const ip = ssaInfo(pB)
   const is = ssaInfo(sB)
   const claim = mi(claimStr)
-  const deathP = ip.attain0 + (Math.floor(asm.mortality.deathAge.primary) + 1) * 12 - 1
-  const deathS = is.attain0 + (Math.floor(asm.mortality.deathAge.spouse) + 1) * 12 - 1
+  const deathP = ip.attain0 + (Math.floor(asm.mortality.deathAge.person1) + 1) * 12 - 1
+  const deathS = is.attain0 + (Math.floor(asm.mortality.deathAge.person2) + 1) * 12 - 1
   const endY = Math.max(ip.by, is.by) + sc.simulation.maxAge
 
   const earnP = new Map<number, number>()
-  for (const r of hh.people.primary.earningsRecord) earnP.set(r.year, r.amount)
-  for (const r of hh.people.primary.earnings) earnP.set(r.year, r.wages + r.selfEmployment * 0.9235)
+  for (const r of hh.people.person1.earningsRecord) earnP.set(r.year, r.amount)
+  for (const r of hh.people.person1.earnings) earnP.set(r.year, r.wages + r.selfEmployment * 0.9235)
 
-  const sClaim = mi(hh.people.spouse.ss.claimedDate)
-  const sPia0 = (hh.people.spouse.ss.currentMonthly + 0.5) / factorFor(sClaim, is.fraM, is.m70, 0)
+  const sClaim = mi(p2ss.claimedDate)
+  const sPia0 = (p2ss.currentMonthly + 0.5) / factorFor(sClaim, is.fraM, is.m70, 0)
 
   const presets: Record<string, [number, number]> = {
     conservative: [0.045, 0.07],
@@ -288,7 +294,7 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
     let inh: Acc['inh'] = null
     let owner: 0 | 1 = 0
     if (a.type === 'inherited_ira') {
-      owner = a.beneficiary === 'spouse' ? 1 : 0
+      owner = a.beneficiary === 'person2' ? 1 : 0
       const [dy, dm] = parts(a.decedentDeathDate)
       const dby = parts(a.decedentBirthDate)[0]
       const rbdY = dby + rmdRules.rmdAge(dby) + 1
@@ -304,7 +310,7 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
         div: after ? Math.max(benLife, ownLife) : benLife,
         sched: a.schedule ?? sc.strategy.inheritedIraSchedule[a.flavor],
       }
-    } else if ('owner' in a) owner = a.owner === 'spouse' ? 1 : 0
+    } else if ('owner' in a) owner = a.owner === 'person2' ? 1 : 0
     return {
       kind,
       owner,
@@ -362,10 +368,14 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
     let piaP = basePiaP
     for (let t = elig + 1; t <= y; t++) piaP = dime(piaP * (1 + cola(t, inflAt)))
     const piaS = sPia0 * colaIdx
-    const ownS = Math.floor(hh.people.spouse.ss.currentMonthly * colaIdx)
+    const ownS = Math.floor(p2ss.currentMonthly * colaIdx)
     const nSp = Math.max(0, is.fraM - claim)
     const exc =
       Math.max(0, 0.5 * piaP - piaS) * (1 - (Math.min(36, nSp) * 25) / 3600 - (Math.max(0, nSp - 36) * 5) / 1200)
+    // Person 1's spousal excess on Person 2's record, once both have filed (Person 2 claimed in the past).
+    const nSpP = Math.max(0, ip.fraM - Math.max(claim, sClaim))
+    const excP =
+      Math.max(0, 0.5 * piaS - piaP) * (1 - (Math.min(36, nSpP) * 25) / 3600 - (Math.max(0, nSpP - 36) * 5) / 1200)
     const survRed = (start: number, info: ReturnType<typeof ssaInfo>) => {
       const e = info.sfraM - start
       if (e <= 0) return 0
@@ -393,10 +403,13 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
     const mP: number[] = []
     const mS: number[] = []
     const mX: number[] = []
+    const mXP: number[] = []
     for (let k = 0; k < 12; k++) {
       const m = m0 + k
       let a = 0
+      let xp = 0
       if (m <= deathP && m >= claim) {
+        if (m <= deathS && m >= sClaim) xp = Math.floor(excP)
         a = Math.floor(
           piaP * (m >= ip.fraM ? factorFor(claim, ip.fraM, ip.m70, withheld) : factorFor(claim, ip.fraM, ip.m70, 0)) +
             1e-9,
@@ -413,6 +426,7 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
       mP.push(a)
       mS.push(b)
       mX.push(x)
+      mXP.push(xp)
     }
     const earnRow = (rowsE: { year: number; wages: number; selfEmployment: number }[], death: number) => {
       const r = rowsE.find((e) => e.year === y)
@@ -420,8 +434,8 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
       const months = death < m0 + 11 ? Math.max(0, Math.min(12, death - m0 + 1)) : 12
       return [(r.wages * months) / 12, (r.selfEmployment * months) / 12] as const
     }
-    const [wP, seP] = earnRow(hh.people.primary.earnings, deathP)
-    const [wS, seS] = earnRow(hh.people.spouse.earnings, deathS)
+    const [wP, seP] = earnRow(hh.people.person1.earnings, deathP)
+    const [wS, seS] = earnRow(p2.earnings, deathS)
     const lim = ssaRules.earningsTest(y, P * (1 + infl) ** (baseY - ssaRules.latestEarningsTestYear)).value
     const etest = (amts: number[], extra: number[] | null, fraM: number, earn: number) => {
       if (Math.floor(fraM / 12) < y || earn <= 0) return 0
@@ -440,11 +454,11 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
       return n
     }
     withheld += etest(mP, mX, ip.fraM, wP + seP * 0.9235)
-    etest(mS, null, is.fraM, wS + seS * 0.9235)
+    etest(mS, mXP, is.fraM, wS + seS * 0.9235)
     let ssP = 0
     let ssS = 0
     for (let k = 0; k < 12; k++) {
-      ssP += mP[k]! * hcut(m0 + k)
+      ssP += (mP[k]! + mXP[k]!) * hcut(m0 + k)
       ssS += (mS[k]! + mX[k]!) * hcut(m0 + k)
     }
 
@@ -453,7 +467,7 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
     let freeOther = 0
     for (const s of sc.income.streams) {
       if (!s.included) continue
-      const od = s.owner === 'primary' ? deathP : s.owner === 'spouse' ? deathS : Number.POSITIVE_INFINITY
+      const od = s.owner === 'person1' ? deathP : s.owner === 'person2' ? deathS : Number.POSITIVE_INFINITY
       let end = s.end ? mi(s.end) : Number.POSITIVE_INFINITY
       if (od <= m0 + 11) end = Math.min(end, od)
       const months = Math.max(0, Math.min(end, m0 + 11) - Math.max(mi(s.start), m0) + 1)
@@ -508,8 +522,8 @@ export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
     let health = 0
     let hsaQ = 0
     const people = [
-      { info: ip, death: deathP, pre: sc.healthcare.pre65.primary },
-      { info: is, death: deathS, pre: sc.healthcare.pre65.spouse },
+      { info: ip, death: deathP, pre: sc.healthcare.pre65.person1 },
+      { info: is, death: deathS, pre: sc.healthcare.pre65.person2 },
     ]
     for (const p of people) {
       const alive = Math.max(0, Math.min(12, p.death - m0 + 1))

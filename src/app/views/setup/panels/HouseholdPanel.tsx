@@ -1,19 +1,62 @@
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
 import { TIPS } from '@/app/tips.ts'
+import { Button } from '@/components/ui/button'
 import { updateFile, useFile } from '@/state/scenario.ts'
+import { person2Uses, personName, type Who } from '../people.ts'
 
 const sexes = [
   { value: 'male' as const, label: 'Male' },
   { value: 'female' as const, label: 'Female' },
 ]
 
+/** Household facts [FR-HH-1, FR-HH-2]: one or two adults (two are married), the base date and the IRMAA lookback. */
 export function HouseholdPanel() {
   const file = useFile()
   if (!file) return null
   const { household: h } = file
-  const { primary: p, spouse: s } = h.people
+  const uses = person2Uses(file)
+  const person = (who: Who) => {
+    const p = h.people[who]!
+    return (
+      <FieldRow>
+        <Field
+          label="Name"
+          tip={TIPS['household.name']}
+          type="text"
+          value={p.name}
+          onCommit={(v) =>
+            updateFile((f) => {
+              f.household.people[who]!.name = v as string
+            })
+          }
+        />
+        <Field
+          label="Birth date"
+          tip={TIPS['household.birthDate']}
+          type="date"
+          value={p.birthDate}
+          onCommit={(v) =>
+            updateFile((f) => {
+              f.household.people[who]!.birthDate = v as string
+            })
+          }
+        />
+        <SelectField
+          label="Sex (for life-expectancy tables)"
+          tip={TIPS['household.sex']}
+          value={p.sex}
+          options={sexes}
+          onChange={(v) =>
+            updateFile((f) => {
+              f.household.people[who]!.sex = v
+            })
+          }
+        />
+      </FieldRow>
+    )
+  }
   return (
-    <Panel title="Household" description="Facts shared by every scenario.">
+    <Panel title="Household" description="Facts shared by every scenario. Two adults in one file are married.">
       <FieldRow>
         <Field
           label="Base date (month)"
@@ -35,78 +78,56 @@ export function HouseholdPanel() {
           hint="South Carolina (fixed)"
         />
       </FieldRow>
-      <h3 className="font-medium text-xs">Primary</h3>
-      <FieldRow>
-        <Field
-          label="Name"
-          tip={TIPS['household.name']}
-          type="text"
-          value={p.name}
-          onCommit={(v) =>
-            updateFile((f) => {
-              f.household.people.primary.name = v as string
-            })
-          }
-        />
-        <Field
-          label="Birth date"
-          tip={TIPS['household.birthDate']}
-          type="date"
-          value={p.birthDate}
-          onCommit={(v) =>
-            updateFile((f) => {
-              f.household.people.primary.birthDate = v as string
-            })
-          }
-        />
-        <SelectField
-          label="Sex (for life tables)"
-          tip={TIPS['household.sex']}
-          value={p.sex}
-          options={sexes}
-          onChange={(v) =>
-            updateFile((f) => {
-              f.household.people.primary.sex = v
-            })
-          }
-        />
-      </FieldRow>
-      <h3 className="font-medium text-xs">Spouse</h3>
-      <FieldRow>
-        <Field
-          label="Name"
-          tip={TIPS['household.name']}
-          type="text"
-          value={s.name}
-          onCommit={(v) =>
-            updateFile((f) => {
-              f.household.people.spouse.name = v as string
-            })
-          }
-        />
-        <Field
-          label="Birth date"
-          tip={TIPS['household.birthDate']}
-          type="date"
-          value={s.birthDate}
-          onCommit={(v) =>
-            updateFile((f) => {
-              f.household.people.spouse.birthDate = v as string
-            })
-          }
-        />
-        <SelectField
-          label="Sex (for life tables)"
-          tip={TIPS['household.sex']}
-          value={s.sex}
-          options={sexes}
-          onChange={(v) =>
-            updateFile((f) => {
-              f.household.people.spouse.sex = v
-            })
-          }
-        />
-      </FieldRow>
+      <h3 className="font-medium text-xs">{personName(file, 'person1')}</h3>
+      {person('person1')}
+      {h.people.person2 ? (
+        <>
+          <div className="flex items-center gap-2">
+            <h3 className="font-medium text-xs">{personName(file, 'person2')}</h3>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 text-xs"
+              disabled={uses.length > 0}
+              title={
+                uses.length > 0
+                  ? `Move Person 2’s ${uses.join(', ')} to Person 1 first.`
+                  : 'Make this a one-adult household.'
+              }
+              onClick={() =>
+                updateFile((f) => {
+                  delete f.household.people.person2
+                })
+              }
+            >
+              Remove
+            </Button>
+          </div>
+          {person('person2')}
+        </>
+      ) : (
+        <div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              updateFile((f) => {
+                const p1 = f.household.people.person1
+                f.household.people.person2 = {
+                  name: 'Person 2',
+                  birthDate: p1.birthDate,
+                  sex: p1.sex === 'male' ? 'female' : 'male',
+                  ss: { status: 'not_claiming' },
+                  earningsRecord: [],
+                  earnings: [],
+                }
+              })
+            }
+          >
+            Add Person 2 (spouse)
+          </Button>
+        </div>
+      )}
       <h3 className="font-medium text-xs">IRMAA lookback (actual MAGI before the model starts)</h3>
       <FieldRow>
         {[0, 1].map((k) => {

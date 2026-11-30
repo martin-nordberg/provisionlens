@@ -17,8 +17,8 @@ const typeOptions = [
   { value: 'cash', label: 'Cash reserve' },
 ]
 const ownerOptions = [
-  { value: 'primary', label: 'Primary' },
-  { value: 'spouse', label: 'Spouse' },
+  { value: 'person1', label: 'Person 1' },
+  { value: 'person2', label: 'Person 2' },
   { value: 'joint', label: 'Joint' },
 ]
 const presetOptions = [
@@ -33,7 +33,7 @@ const has = <K extends string>(r: object, k: K): r is Record<K, unknown> => k in
 /** Rebuild an account as a new type, keeping the fields they share. */
 function retype(r: Regular, type: string): Regular {
   const jointOk = type === 'taxable' || type === 'cash'
-  const owner = r.owner === 'joint' && !jointOk ? 'primary' : r.owner
+  const owner = r.owner === 'joint' && !jointOk ? 'person1' : r.owner
   const base: Record<string, unknown> = { type, owner, balance: r.balance, label: r.label }
   if (type !== 'cash' && has(r, 'return')) base.return = r.return
   return Account.parse(base) as Regular
@@ -230,7 +230,7 @@ const inheritedColumns: GridColumn<Inherited>[] = [
     width: 90,
     options: ownerOptions.slice(0, 2),
     get: (r) => r.beneficiary,
-    set: (r, v) => ({ ...r, beneficiary: v as 'primary' | 'spouse' }),
+    set: (r, v) => ({ ...r, beneficiary: v as 'person1' | 'person2' }),
   },
   {
     id: 'balance',
@@ -329,7 +329,7 @@ export function AccountsPanel() {
         label="Accounts"
         rows={regular}
         columns={regularColumns}
-        newRow={() => Account.parse({ type: 'traditional_ira', owner: 'primary' }) as Regular}
+        newRow={() => Account.parse({ type: 'traditional_ira', owner: 'person1' }) as Regular}
         onChange={(rows) => save(rows, inherited)}
       />
       <h3 className="font-medium text-xs">Inherited IRAs</h3>
@@ -343,7 +343,7 @@ export function AccountsPanel() {
         newRow={() =>
           Account.parse({
             type: 'inherited_ira',
-            beneficiary: 'primary',
+            beneficiary: 'person1',
             decedentBirthDate: '1940-01-01',
             decedentDeathDate: '2025-01-01',
           }) as Inherited

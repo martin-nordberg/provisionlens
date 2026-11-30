@@ -38,6 +38,13 @@ describe('deterministic path', () => {
     await golden('full-fra', { summary: r.summary, rows: r.rows })
   })
 
+  test('the schema version 3 fixture migrates to the same results [NFR-TEST-8]', async () => {
+    const old = prepare(await load('v3/full.yaml'))
+    for (const claim of [old.candidates[0]!, old.people[0].age.fraMonth, old.candidates.at(-1)!]) {
+      expect(runDeterministic(old, claim)).toEqual(runDeterministic(full, claim))
+    }
+  })
+
   test('golden: minimal fixture', async () => {
     const min = prepare(await load('minimal.yaml'))
     const r = runDeterministic(min, min.candidates[0]!)
@@ -88,7 +95,7 @@ describe('deterministic path', () => {
 
   test('earnings test withholds benefits when working before FRA', async () => {
     const f = structuredClone(await load('full.yaml'))
-    f.household.people.primary.earnings = [{ year: 2027, wages: 80000, selfEmployment: 0 }]
+    f.household.people.person1.earnings = [{ year: 2027, wages: 80000, selfEmployment: 0 }]
     const p = prepare(f)
     const r = runDeterministic(p, parseYM('2027-02'))
     const row = r.rows!.find((x) => x.year === 2027)!

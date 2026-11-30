@@ -13,7 +13,7 @@ test('CSV export has one line per year and converts to real dollars on request',
   const nominal = toCsv(res.rows!, cols, false).trim().split('\n')
   const real = toCsv(res.rows!, cols, true).trim().split('\n')
   expect(nominal.length).toBe(res.rows!.length + 1)
-  expect(nominal[0]).toStartWith('Year,Ages,SS primary')
+  expect(nominal[0]).toStartWith('Year,Ages,SS Person 1')
   const liquidIdx = cols.findIndex((c) => c.id === 'liquid')
   const last = res.rows!.at(-1)!
   expect(Number(nominal.at(-1)!.split(',')[liquidIdx])).toBe(Math.round(last.liquid))

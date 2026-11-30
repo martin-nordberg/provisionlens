@@ -4,7 +4,7 @@ import { parseYM } from '@/engine/core/dates.ts'
 
 const base = {
   label: 'SPIA',
-  owner: 'primary' as const,
+  owner: 'person1' as const,
   monthly: 1000,
   start: '2030-07',
   colaPercent: 0.02,

@@ -21,8 +21,11 @@ export function collectWarnings(
       text: `Computed PIA (${Math.round(c.computed)}) differs from the SSA statement estimate (${Math.round(c.statement)}) by ${(c.diffPct * 100).toFixed(1)}%. Check the earnings record.`,
     })
   }
-  if (!c && prep.scenario && prep.primaryPia.basePia(prep.baseYear - 1) === 0) {
-    w.push({ level: 'warn', text: 'No earnings record: the Primary’s benefit is computed as zero.' })
+  for (const person of prep.people) {
+    if (!person.present || person.ss.kind !== 'not_claiming' || !prep.scenario) continue
+    if (person.ss.pia.basePia(prep.baseYear - 1) === 0) {
+      w.push({ level: 'warn', text: `No earnings record: ${person.name}’s benefit is computed as zero.` })
+    }
   }
   // Projected rule tables [FR-DATA-2].
   const tables: [string, number][] = [

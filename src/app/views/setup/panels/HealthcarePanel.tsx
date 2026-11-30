@@ -1,6 +1,7 @@
 import { Field, FieldRow, Panel } from '@/app/components/fields.tsx'
 import { TIPS } from '@/app/tips.ts'
 import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
+import { personName, presentPeople } from '../people.ts'
 
 export function HealthcarePanel() {
   const s = useActiveScenario()
@@ -28,9 +29,9 @@ export function HealthcarePanel() {
           }
         />
       </FieldRow>
-      {(['primary', 'spouse'] as const).map((who) => (
+      {presentPeople(file).map((who) => (
         <div key={who} className="grid gap-2">
-          <h3 className="font-medium text-xs">Before Medicare — {file.household.people[who].name}</h3>
+          <h3 className="font-medium text-xs">Before Medicare — {personName(file, who)}</h3>
           <FieldRow>
             <Field
               label="COBRA premium (monthly)"

@@ -3,7 +3,7 @@ import { z } from 'zod'
 // Input model for a household file (requirements §9). Facts live under `household`; plan and levers live per
 // scenario. Every nested object uses `.prefault({})` so minimal files parse with defaults filled in.
 
-export const CURRENT_SCHEMA_VERSION = 3
+export const CURRENT_SCHEMA_VERSION = 4
 
 export const YearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM')
 export const DateStr = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'expected YYYY-MM-DD')
@@ -11,8 +11,9 @@ const NonNegMoney = z.number().finite().min(0)
 const Rate = z.number().finite().min(-1).max(1)
 const Fraction = z.number().finite().min(0).max(1)
 
-export const Person = z.enum(['primary', 'spouse'])
-export const OwnerJ = z.enum(['primary', 'spouse', 'joint'])
+/** The household's adults [FR-HH-1]: Person 1, and optionally Person 2. */
+export const Person = z.enum(['person1', 'person2'])
+export const OwnerJ = z.enum(['person1', 'person2', 'joint'])
 export const Sex = z.enum(['male', 'female'])
 
 export const ReturnPreset = z.enum(['conservative', 'moderate', 'aggressive', 'cash'])
@@ -35,42 +36,50 @@ export const ProjectedEarningsRow = z.object({
   selfEmployment: NonNegMoney.default(0),
 })
 
-export const PrimaryPerson = z.object({
-  name: z.string().default('Primary'),
-  birthDate: DateStr,
-  sex: Sex.default('male'),
-  ss: z
-    .object({
-      /** FRA estimate from the SSA statement, in statement (today's) dollars. */
-      fraEstimateMonthly: NonNegMoney.optional(),
-      estimateAsOf: YearMonth.optional(),
-    })
-    .prefault({}),
-  /** Taxed Social Security earnings by year, pasted from the SSA statement [FR-SS-2]. */
-  earningsRecord: z.array(EarningsRecordRow).default([]),
-  /** Projected earnings by calendar year [FR-INC-1]. */
-  earnings: z.array(ProjectedEarningsRow).default([]),
+/** Social Security status [FR-HH-3]: not yet claiming (an earnings record), or claiming (the current benefit). */
+export const SsNotClaiming = z.object({
+  status: z.literal('not_claiming'),
+  /** FRA estimate from the SSA statement, in statement (today's) dollars; a cross-check on the record. */
+  fraEstimateMonthly: NonNegMoney.optional(),
+  estimateAsOf: YearMonth.optional(),
+  /**
+   * The claiming month to assume when it isn't searched (FR-RET-3: more than 10 years before 62); full retirement
+   * age when not given.
+   */
+  plannedClaim: YearMonth.optional(),
 })
+export const SsClaiming = z.object({
+  status: z.literal('claiming'),
+  /** Current monthly benefit on the person's own record, including COLAs to date. */
+  currentMonthly: NonNegMoney,
+  /** Month the own benefit started; with the birth date this yields the PIA [FR-SS-3]. */
+  claimedDate: YearMonth,
+})
+export const SsStatus = z.discriminatedUnion('status', [SsNotClaiming, SsClaiming])
 
-export const SpousePerson = z.object({
-  name: z.string().default('Spouse'),
-  birthDate: DateStr,
-  sex: Sex.default('female'),
-  ss: z.object({
-    /** Current monthly benefit on her own record, including COLAs to date. */
-    currentMonthly: NonNegMoney,
-    /** Month her own benefit started; with birth date this yields her PIA [FR-SS-3]. */
-    claimedDate: YearMonth,
-  }),
-  earnings: z.array(ProjectedEarningsRow).default([]),
-})
+const adult = (defaultName: string) =>
+  z.object({
+    name: z.string().default(defaultName),
+    birthDate: DateStr,
+    /** For life-expectancy tables only [FR-HH-1, D: OQ-HH-6]. */
+    sex: Sex,
+    ss: SsStatus,
+    /** Taxed Social Security earnings by year, pasted from the SSA statement [FR-SS-2]. */
+    earningsRecord: z.array(EarningsRecordRow).default([]),
+    /** Projected earnings by calendar year [FR-INC-1]. */
+    earnings: z.array(ProjectedEarningsRow).default([]),
+  })
+
+export const Person1 = adult('Person 1')
+export const Person2 = adult('Person 2')
 
 export const Household = z.object({
   baseDate: YearMonth.default('2027-01').refine((s) => s >= '2027-01', 'base date cannot be before 2027-01'),
   state: z.literal('SC').default('SC'),
   /** Actual MAGI for the two years before the model starts, for the IRMAA lookback [FR-TAX-5]. */
   priorMagi: z.record(z.string().regex(/^\d{4}$/), NonNegMoney).default({}),
-  people: z.object({ primary: PrimaryPerson, spouse: SpousePerson }),
+  /** Two adults are married [FR-HH-2]; one adult files single (or head of household) [FR-HH-5]. */
+  people: z.object({ person1: Person1, person2: Person2.optional() }),
 })
 
 // ---------- scenario: accounts ----------
@@ -277,7 +286,7 @@ export const Pre65 = z.object({
 export const Healthcare = z
   .object({
     medicalInflationSpread: z.number().finite().min(-0.05).max(0.1).default(0.015),
-    pre65: z.object({ primary: Pre65.prefault({}), spouse: Pre65.prefault({}) }).prefault({}),
+    pre65: z.object({ person1: Pre65.prefault({}), person2: Pre65.prefault({}) }).prefault({}),
     medicare: z
       .object({
         medigapAnnual: NonNegMoney.default(0),
@@ -351,8 +360,8 @@ export const Assumptions = z
     mortality: z
       .object({
         mode: z.enum(['stochastic', 'fixed']).default('stochastic'),
-        deathAge: z.object({ primary: z.number().default(90), spouse: z.number().default(92) }).prefault({}),
-        ageOffset: z.object({ primary: z.number().default(0), spouse: z.number().default(0) }).prefault({}),
+        deathAge: z.object({ person1: z.number().default(90), person2: z.number().default(92) }).prefault({}),
+        ageOffset: z.object({ person1: z.number().default(0), person2: z.number().default(0) }).prefault({}),
       })
       .prefault({}),
     heirTaxRate: Fraction.default(0.22),
@@ -429,11 +438,30 @@ export const Scenario = z.object({
   consoleLevers: z.array(ConsoleLever).default([]),
 })
 
-export const HouseholdFile = z.object({
-  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
-  household: Household,
-  scenarios: z.array(Scenario).min(1),
-})
+export const HouseholdFile = z
+  .object({
+    schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+    household: Household,
+    scenarios: z.array(Scenario).min(1),
+  })
+  .superRefine((f, ctx) => {
+    // With one adult, nothing may belong to Person 2.
+    if (f.household.people.person2) return
+    const bad = (path: (string | number)[]) =>
+      ctx.addIssue({ code: 'custom', path, message: 'there is no Person 2 in this household' })
+    for (const [i, s] of f.scenarios.entries()) {
+      for (const [j, a] of s.accounts.entries()) {
+        if ('owner' in a && a.owner === 'person2') bad(['scenarios', i, 'accounts', j, 'owner'])
+        if ('beneficiary' in a && a.beneficiary === 'person2') bad(['scenarios', i, 'accounts', j, 'beneficiary'])
+      }
+      for (const [j, h] of s.inheritances.entries())
+        if (h.heir === 'person2') bad(['scenarios', i, 'inheritances', j, 'heir'])
+      for (const [j, a] of s.income.annuities.entries())
+        if (a.owner === 'person2') bad(['scenarios', i, 'income', 'annuities', j, 'owner'])
+      for (const [j, a] of s.income.streams.entries())
+        if (a.owner === 'person2') bad(['scenarios', i, 'income', 'streams', j, 'owner'])
+    }
+  })
 
 export type HouseholdFile = z.output<typeof HouseholdFile>
 export type HouseholdFileInput = z.input<typeof HouseholdFile>
@@ -448,6 +476,8 @@ export type HomeT = z.output<typeof Home>
 export type ReturnSpecT = z.output<typeof ReturnSpec>
 export type IndexingT = z.output<typeof Indexing>
 export type PersonT = z.output<typeof Person>
+export type AdultT = z.output<typeof Person1>
+export type SsStatusT = z.output<typeof SsStatus>
 export type OwnerT = z.output<typeof OwnerJ>
 export type AccountTypeT = z.output<typeof AccountType>
 export type BracketT = z.output<typeof Bracket>

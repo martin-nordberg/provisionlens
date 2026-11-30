@@ -104,6 +104,8 @@ export type PathSummary = {
   bequestMet: boolean
 }
 
+type PiaState = { last: number; base: number; year: number }
+
 export type PathResult = { summary: PathSummary; rows: YearRow[] | null }
 
 /** Values that depend only on the path (prices, deaths), shared across claiming candidates. */
@@ -129,6 +131,8 @@ export type RunOptions = {
 }
 
 const REAL_DISCOUNT = 0.02
+const BOTH = [0, 1] as const
+const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0)
 
 function cloneAccounts(a: EngineAccount[]): EngineAccount[] {
   return a.map((x) => ({ ...x }))
@@ -145,7 +149,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   const rows: YearRow[] | null = opts.recordRows ? [] : null
   const magiHistory = new Map<number, number>(prep.priorMagi)
   const [deathP, deathS] = draws.deathMonth
-  const firstDeath = Math.min(deathP, deathS)
+  // The first death that leaves a survivor (a one-adult household has none).
+  const firstDeath = prep.people[1].present ? Math.min(deathP, deathS) : Number.POSITIVE_INFINITY
   const meanInfl = asm.inflation.mean
   const fedPolicy = asm.futureTax
   const spread = sc.healthcare.medicalInflationSpread
@@ -157,18 +162,22 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   }
   const colaFn = (payYear: number) => ssaRules.cola(payYear) ?? Math.max(0, inflAt(payYear - 1))
   const cache = opts.cache
-  const monthlyP = new Float64Array(12)
-  const monthlyS = new Float64Array(12)
-  const excessS = new Float64Array(12)
+  // Per person: monthly own benefit (with any survivor benefit), and the spousal excess on the other's record.
+  const monthly = [new Float64Array(12), new Float64Array(12)] as const
+  const excess = [new Float64Array(12), new Float64Array(12)] as const
   const required = new Float64Array(nAcc)
-  const eligYear = prep.primaryPia.eligibilityYear
-  let lastPia = 0
-  let lastPiaBase = Number.NaN
-  let lastPiaYear = Number.NaN
+  // Each person's claiming month: the searched claim for the claimant, otherwise the one claimed or planned.
+  const claims: [YM, YM] = BOTH.map((i) => {
+    const pe = prep.people[i]
+    if (pe.ss.kind === 'claiming') return pe.ss.claimed
+    return i === prep.claimant ? claim : pe.ss.plannedClaim
+  }) as [YM, YM]
+  // PIA from an earnings record, updated incrementally while the earnings base is unchanged.
+  const piaCache = BOTH.map(() => ({ last: 0, base: Number.NaN, year: Number.NaN })) as [PiaState, PiaState]
+  const withheld: [number, number] = [0, 0]
 
   let price = 1
   let colaIndex = 1 // COLAs payable after the base year
-  let withheldP = 0
   let depletedYear: number | null = null
   let totalShortfallReal = 0
   let minLiquidReal = Number.POSITIVE_INFINITY
@@ -177,8 +186,6 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   let lifetimeTaxReal = 0
   let irmaaReal = 0
   let lastYear = prep.baseYear
-  const fraYearP = ymYear(ageP.fraMonth)
-  const fraYearS = ymYear(ageS.fraMonth)
 
   // Property state (home and inherited real estate).
   const props = prep.properties
@@ -311,126 +318,121 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
 
     // ---- Social Security ----
-    // PIA: earnings through y-1, COLAs from eligibility; updated incrementally while the base is unchanged.
-    const piaBase = prep.primaryPia.basePia(y - 1)
-    let piaP: number
-    if (piaBase === lastPiaBase && lastPiaYear === y - 1 && y > eligYear) piaP = truncDime(lastPia * (1 + colaFn(y)))
-    else piaP = prep.primaryPia.piaInYear(y, colaFn)
-    lastPia = piaP
-    lastPiaBase = piaBase
-    lastPiaYear = y
-    const piaS = prep.spouse.pia * colaIndex
-    const ownSMonthly = Math.floor(prep.spouse.currentMonthly * colaIndex)
-    const preFraFactor = ownBenefitFactor(claim, ageP)
-    const excessMonthly = spousalExcess(piaP, piaS, claim, ageS)
-    const primaryClaimedBeforeDeath = claim <= deathP
-    const survivorOfP =
-      deathP < m11 + 1
-        ? survivorBenefit({
-            deceasedPia: piaP,
-            deceasedAge: ageP,
-            deceasedClaim: primaryClaimedBeforeDeath ? claim : null,
-            deceasedDeath: deathP,
-            survivorAge: ageS,
-            start: deathP + 1,
-          })
-        : 0
-    const survivorOfS =
-      deathS < m11 + 1
-        ? survivorBenefit({
-            deceasedPia: piaS,
-            deceasedAge: ageS,
-            deceasedClaim: prep.spouse.claimed,
-            deceasedDeath: deathS,
-            survivorAge: ageP,
-            start: Math.max(deathS + 1, claim),
-          })
-        : 0
-    monthlyP.fill(0)
-    monthlyS.fill(0)
-    excessS.fill(0)
-    const postFraFactor = ownBenefitFactor(claim, ageP, withheldP)
+    // PIA: from the earnings record through y-1 with COLAs from eligibility, or the claimed benefit's PIA with COLAs.
+    const pia: [number, number] = [0, 0]
+    for (const i of BOTH) {
+      const ss = prep.people[i].ss
+      if (ss.kind === 'claiming') {
+        pia[i] = ss.pia * colaIndex
+        continue
+      }
+      const c = piaCache[i]
+      const base = ss.pia.basePia(y - 1)
+      if (base === c.base && c.year === y - 1 && y > ss.pia.eligibilityYear)
+        pia[i] = truncDime(c.last * (1 + colaFn(y)))
+      else pia[i] = ss.pia.piaInYear(y, colaFn)
+      c.last = pia[i]
+      c.base = base
+      c.year = y
+    }
+    const deaths: [YM, YM] = [deathP, deathS]
+    const ages = [ageP, ageS] as const
+    const ownMonthly: [number, number] = [0, 0]
+    const preFra: [number, number] = [0, 0]
+    const postFra: [number, number] = [0, 0]
+    const excessMonthly: [number, number] = [0, 0]
+    const survivorOf: [number, number] = [0, 0]
+    for (const i of BOTH) {
+      const j = other(i)
+      const ss = prep.people[i].ss
+      if (ss.kind === 'claiming') ownMonthly[i] = Math.floor(ss.currentMonthly * colaIndex)
+      else {
+        preFra[i] = ownBenefitFactor(claims[i], ages[i])
+        postFra[i] = ownBenefitFactor(claims[i], ages[i], withheld[i])
+      }
+      // Spousal: half the other's PIA above one's own, from when both have filed (deemed filing).
+      excessMonthly[i] = spousalExcess(pia[j], pia[i], Math.max(claims[i], claims[j]), ages[i])
+      // Survivor of j, paid to i from the month after j's death (or i's claim, if later).
+      if (deaths[j] < m11 + 1) {
+        survivorOf[j] = survivorBenefit({
+          deceasedPia: pia[j],
+          deceasedAge: ages[j],
+          deceasedClaim: claims[j] <= deaths[j] ? claims[j] : null,
+          deceasedDeath: deaths[j],
+          survivorAge: ages[i],
+          start: Math.max(deaths[j] + 1, claims[i]),
+        })
+      }
+    }
+    for (const i of BOTH) {
+      monthly[i].fill(0)
+      excess[i].fill(0)
+    }
     for (let k = 0; k < 12; k++) {
       const m = m0 + k
-      const pAlive = m <= deathP
-      const sAlive = m <= deathS
-      if (pAlive && m >= claim) {
-        const factor = m >= ageP.fraMonth ? postFraFactor : preFraFactor
-        let amt = monthlyBenefit(piaP, factor)
-        if (!sAlive) amt = Math.max(amt, Math.floor(survivorOfS))
-        monthlyP[k] = amt
-      }
-      if (sAlive && m >= prep.spouse.claimed) {
-        let amt = ownSMonthly
-        if (pAlive && m >= claim) excessS[k] = Math.floor(excessMonthly)
-        if (!pAlive) amt = Math.max(amt, Math.floor(survivorOfP))
-        monthlyS[k] = amt
+      for (const i of BOTH) {
+        const j = other(i)
+        if (m > deaths[i] || m < claims[i]) continue
+        const otherAlive = m <= deaths[j]
+        let amt =
+          prep.people[i].ss.kind === 'claiming'
+            ? ownMonthly[i]
+            : monthlyBenefit(pia[i], m >= ages[i].fraMonth ? postFra[i] : preFra[i])
+        if (otherAlive && m >= claims[j]) excess[i][k] = Math.floor(excessMonthly[i])
+        if (!otherAlive) amt = Math.max(amt, Math.floor(survivorOf[j]))
+        monthly[i][k] = amt
       }
     }
 
     // ---- earnings ----
     const eP = earningsForYear(P.earnings, y, deathP < m11 ? deathP : null)
     const eS = earningsForYear(S.earnings, y, deathS < m11 ? deathS : null)
+    const earned = [eP, eS] as const
     const seFactor = federalRules.payroll.seNetFactor
     const etLimits = ssaRules.earningsTest(
       y,
       price * (1 + meanInfl) ** (prep.baseYear - ssaRules.latestEarningsTestYear),
     ).value
 
-    // Earnings test on the Primary's record (withholds his benefit and her spousal excess).
+    // Earnings test on each person's record: withholds their benefit and the other's spousal excess on it.
     let monthsWithheld = 0
-    if (y <= fraYearP && eP.wages + eP.selfEmployment > 0) {
+    for (const i of BOTH) {
+      const j = other(i)
+      const fraMonth = ages[i].fraMonth
+      if (y > ymYear(fraMonth) || earned[i].wages + earned[i].selfEmployment <= 0) continue
       const entitled: number[] = []
-      for (let k = 0; k < 12; k++) if (monthlyP[k]! > 0 && m0 + k < ageP.fraMonth) entitled.push(k)
-      if (entitled.length > 0) {
-        const avg = entitled.reduce((s, k) => s + monthlyP[k]! + excessS[k]!, 0) / entitled.length
-        const r = earningsTest({
-          annualEarnings: eP.wages + eP.selfEmployment * seFactor,
-          entitledMonthsBeforeFra: entitled.length,
-          fraYear: y === fraYearP,
-          monthsBeforeFra: Math.max(0, Math.min(12, ageP.fraMonth - m0)),
-          limits: etLimits,
-          monthlyOnRecord: avg,
-        })
-        for (let j = 0; j < r.monthsWithheld; j++) {
-          const k = entitled[j]!
-          monthlyP[k] = 0
-          excessS[k] = 0
-        }
-        monthsWithheld = r.monthsWithheld
-        withheldP += r.monthsWithheld
+      for (let k = 0; k < 12; k++) if (monthly[i][k]! > 0 && m0 + k < fraMonth) entitled.push(k)
+      if (entitled.length === 0) continue
+      const avg = entitled.reduce((s, k) => s + monthly[i][k]! + excess[j][k]!, 0) / entitled.length
+      const r = earningsTest({
+        annualEarnings: earned[i].wages + earned[i].selfEmployment * seFactor,
+        entitledMonthsBeforeFra: entitled.length,
+        fraYear: y === ymYear(fraMonth),
+        monthsBeforeFra: Math.max(0, Math.min(12, fraMonth - m0)),
+        limits: etLimits,
+        monthlyOnRecord: avg,
+      })
+      for (let n = 0; n < r.monthsWithheld; n++) {
+        const k = entitled[n]!
+        monthly[i][k] = 0
+        excess[j][k] = 0
       }
-    }
-    // Earnings test on the Spouse's own benefit.
-    if (y <= fraYearS && eS.wages + eS.selfEmployment > 0) {
-      const entitled: number[] = []
-      for (let k = 0; k < 12; k++) if (monthlyS[k]! > 0 && m0 + k < ageS.fraMonth) entitled.push(k)
-      if (entitled.length > 0) {
-        const avg = entitled.reduce((s, k) => s + monthlyS[k]!, 0) / entitled.length
-        const r = earningsTest({
-          annualEarnings: eS.wages + eS.selfEmployment * seFactor,
-          entitledMonthsBeforeFra: entitled.length,
-          fraYear: y === fraYearS,
-          monthsBeforeFra: Math.max(0, Math.min(12, ageS.fraMonth - m0)),
-          limits: etLimits,
-          monthlyOnRecord: avg,
-        })
-        for (let j = 0; j < r.monthsWithheld; j++) monthlyS[entitled[j]!] = 0
-      }
+      monthsWithheld += r.monthsWithheld
+      withheld[i] += r.monthsWithheld
     }
     let ssP = 0
     let ssS = 0
     for (let k = 0; k < 12; k++) {
       const hc = prep.haircutByMonth[m0 + k - ym(prep.baseYear, 1)] ?? 1
-      ssP += monthlyP[k]! * hc
-      ssS += (monthlyS[k]! + excessS[k]!) * hc
+      ssP += (monthly[0][k]! + excess[0][k]!) * hc
+      ssS += (monthly[1][k]! + excess[1][k]!) * hc
     }
     if (td) {
       const haircut = Array.from({ length: 12 }, (_, k) => prep.haircutByMonth[m0 + k - ym(prep.baseYear, 1)] ?? 1)
       td.ss = {
         people: [
-          { pia: piaP, monthly: Array.from(monthlyP), excess: new Array(12).fill(0), claim },
-          { pia: piaS, monthly: Array.from(monthlyS), excess: Array.from(excessS), claim: prep.spouse.claimed },
+          { pia: pia[0], monthly: Array.from(monthly[0]), excess: Array.from(excess[0]), claim: claims[0] },
+          { pia: pia[1], monthly: Array.from(monthly[1]), excess: Array.from(excess[1]), claim: claims[1] },
         ],
         haircut,
         monthsWithheld,
@@ -450,7 +452,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       otherOrdinary = 0
       otherTaxFree = 0
       for (const s of prep.incomes) {
-        const ownerDeath = s.owner === 'primary' ? deathP : s.owner === 'spouse' ? deathS : null
+        const ownerDeath = s.owner === 'person1' ? deathP : s.owner === 'person2' ? deathS : null
         const amt = incomeForYear(s, y, ictx, ownerDeath !== null && ownerDeath <= m11 ? ownerDeath : null)
         if (s.tax === 'ordinary') otherOrdinary += amt
         else otherTaxFree += amt

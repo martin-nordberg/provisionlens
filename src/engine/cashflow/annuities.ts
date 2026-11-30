@@ -17,7 +17,7 @@ export type EngineAnnuity = {
 
 export function toEngineAnnuity(a: {
   label: string
-  owner: 'primary' | 'spouse'
+  owner: 'person1' | 'person2'
   monthly: number
   start: string
   colaPercent: number
@@ -28,7 +28,7 @@ export function toEngineAnnuity(a: {
 }): EngineAnnuity {
   return {
     label: a.label,
-    owner: a.owner === 'spouse' ? 1 : 0,
+    owner: a.owner === 'person2' ? 1 : 0,
     monthly: a.monthly,
     start: parseYM(a.start),
     cola: a.colaPercent,

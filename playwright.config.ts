@@ -15,6 +15,15 @@ export default defineConfig({
       name: 'chromium',
       testDir: './test/e2e',
       testMatch: '**/*.e2e.ts',
+      testIgnore: '**/reportSpeed.e2e.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, baseURL: 'http://localhost:4173' },
+    },
+    {
+      // Timings [NFR-RPT-1]: run after the other projects, alone, so other tests don't compete for the CPU.
+      name: 'speed',
+      testDir: './test/e2e',
+      testMatch: '**/reportSpeed.e2e.ts',
+      dependencies: ['chromium', 'browser'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, baseURL: 'http://localhost:4173' },
     },
     {

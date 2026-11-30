@@ -1,12 +1,17 @@
 # Minimal synthetic household: only required facts, one empty scenario.
-schemaVersion: 3
+schemaVersion: 4
 household:
   people:
-    primary:
+    person1:
       birthDate: 1961-05-14
-    spouse:
-      birthDate: 1963-02-02
+      sex: male
       ss:
+        status: not_claiming
+    person2:
+      birthDate: 1963-02-02
+      sex: female
+      ss:
+        status: claiming
         currentMonthly: 1400
         claimedDate: 2025-03
 scenarios:

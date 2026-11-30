@@ -72,7 +72,7 @@ export function expenseForYear(item: ExpenseItem, year: number, ctx: ExpenseCont
 
 export type IncomeStream = {
   label: string
-  owner: 'primary' | 'spouse' | 'joint'
+  owner: 'person1' | 'person2' | 'joint'
   annual: number
   start: string
   end?: string

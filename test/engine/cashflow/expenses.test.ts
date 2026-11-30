@@ -79,7 +79,7 @@ describe('income and earnings', () => {
   test('owner income stops at death; joint continues', () => {
     const s = {
       label: 'Rent',
-      owner: 'primary' as const,
+      owner: 'person1' as const,
       annual: 12000,
       start: '2027-01',
       indexing: 'none' as const,

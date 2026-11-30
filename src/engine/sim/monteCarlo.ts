@@ -55,10 +55,13 @@ export function drawPath(ctx: DrawContext, seed: number, path: number): PathDraw
   if (asm.mortality.mode === 'fixed') {
     deathMonth = [fixedDeathMonth(prep.people[0]), fixedDeathMonth(prep.people[1])]
   } else {
-    const uP = createRng(seed, path, Stream.mortalityPrimary).next()
-    const uS = createRng(seed, path, Stream.mortalitySpouse).next()
+    const uP = createRng(seed, path, Stream.mortalityPerson1).next()
+    const uS = createRng(seed, path, Stream.mortalityPerson2).next()
     deathMonth = [stochasticDeath(prep.people[0], prep.baseYM, uP), stochasticDeath(prep.people[1], prep.baseYM, uS)]
   }
+  // A one-adult household's placeholder Person 2 is gone before the plan starts (its draw is still taken above, so
+  // the other draws line up with a two-adult household's).
+  if (!prep.people[1].present) deathMonth[1] = prep.baseYM - 1
   const propertyReturns = prep.properties.map((pr, k) => {
     const out = new Float64Array(years)
     if (!market) return out.fill(pr.mean)

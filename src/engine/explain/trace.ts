@@ -13,7 +13,7 @@ export type SsPersonTrace = {
   pia: number
   /** Monthly benefit actually paid in each month (after the earnings test), before the haircut. */
   monthly: number[]
-  /** Spousal excess per month (Spouse only). */
+  /** Spousal excess per month, on the other person's record. */
   excess: number[]
   claim: YM
 }

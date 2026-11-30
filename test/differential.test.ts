@@ -95,17 +95,20 @@ describe('production vs reference engine', () => {
         schemaVersion: CURRENT_SCHEMA_VERSION,
         household: {
           people: {
-            primary: {
+            person1: {
               birthDate: h.pBirth,
+              sex: 'male',
+              ss: { status: 'not_claiming' },
               earningsRecord: Array.from({ length: 30 }, (_, i) => ({
                 year: 1990 + i,
                 amount: h.earnLevel * 500 * 1.03 ** i,
               })),
               earnings: Array.from({ length: h.workYears }, (_, i) => ({ year: 2027 + i, wages: h.wages })),
             },
-            spouse: {
+            person2: {
               birthDate: h.sBirth,
-              ss: { currentMonthly: h.sMonthly, claimedDate: `${claimY}-${h.sBirth.slice(5, 7)}` },
+              sex: 'female',
+              ss: { status: 'claiming', currentMonthly: h.sMonthly, claimedDate: `${claimY}-${h.sBirth.slice(5, 7)}` },
             },
           },
         },
@@ -115,13 +118,13 @@ describe('production vs reference engine', () => {
             name: 'random',
             trustFund: { preset: h.haircut },
             accounts: [
-              { type: 'traditional_ira', owner: 'primary', balance: h.trad },
-              { type: 'roth_ira', owner: 'spouse', balance: h.roth, return: { preset: 'aggressive' } },
+              { type: 'traditional_ira', owner: 'person1', balance: h.trad },
+              { type: 'roth_ira', owner: 'person2', balance: h.roth, return: { preset: 'aggressive' } },
               { type: 'taxable', balance: h.taxable, costBasis: h.taxable * h.basisFrac },
               { type: 'cash', balance: h.cash, targetMonths: 6 },
               {
                 type: 'inherited_ira',
-                beneficiary: 'spouse',
+                beneficiary: 'person2',
                 balance: h.inherited,
                 decedentBirthDate: '1940-03-03',
                 decedentDeathDate: '2024-08-01',
@@ -152,12 +155,12 @@ describe('production vs reference engine', () => {
                   : [],
             },
             healthcare: {
-              pre65: { spouse: { cobraMonthly: 900 } },
+              pre65: { person2: { cobraMonthly: 900 } },
               medicare: { medigapAnnual: 2000, outOfPocket: 1000 },
             },
             strategy: { withdrawal: h.strategy, targetBracket: h.bracket, irmaaCapTier: h.irmaaCap },
             assumptions: {
-              mortality: { mode: 'fixed', deathAge: { primary: h.deathP, spouse: h.deathS } },
+              mortality: { mode: 'fixed', deathAge: { person1: h.deathP, person2: h.deathS } },
               expenseScale: h.needScale,
               discretionaryScale: h.wantScale,
               futureTax: { rateIncrease: h.rateIncrease, fromYear: h.taxFrom, indexingGap: h.indexingGap },

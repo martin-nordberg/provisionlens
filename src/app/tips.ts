@@ -34,10 +34,14 @@ export const TIPS = {
     "Modified AGI (AGI plus tax-exempt interest) from that year's tax return. Medicare's IRMAA surcharges use income from two years earlier, so the first two model years need these actual figures.",
 
   // ---------- Social Security ----------
-  'ss.spouse.currentMonthly':
-    "The Spouse's monthly benefit today on their own record, before any Medicare premium is withheld, including cost-of-living raises so far. With the start month it gives their PIA.",
-  'ss.spouse.claimedDate':
-    "Month the Spouse's own benefit began. With the birth date it gives the early-claiming reduction, which the model reverses to find the full-retirement-age benefit (PIA).",
+  'ss.status':
+    'Whether this person already receives Social Security on their own record, or not yet. Not yet claiming uses the earnings record; claiming uses the current benefit.',
+  'ss.currentMonthly':
+    'The monthly benefit today on their own record, before any Medicare premium is withheld, including cost-of-living raises so far. With the start month it gives their PIA.',
+  'ss.claimedDate':
+    'Month their own benefit began. With the birth date it gives the early-claiming reduction, which the model reverses to find the full-retirement-age benefit (PIA).',
+  'ss.plannedClaim':
+    'The month to assume they start benefits when the recommendation is not choosing it. Leave blank for full retirement age.',
   'trustFund.preset':
     "How benefits are cut if the Social Security trust fund runs out. Trustees presets use the 2026 report's projected cut; Custom uses your steps; No cut assumes full benefits.",
   'trustFund.steps.effective':
@@ -46,9 +50,9 @@ export const TIPS = {
     'Share of scheduled benefits actually paid from this month on: 78 means a 22% cut. Enter 100 to restore full benefits.',
 
   // ---------- earnings ----------
-  'ss.primary.fraEstimateMonthly':
+  'ss.fraEstimateMonthly':
     'The monthly benefit at full retirement age shown on your my Social Security statement. Used only to cross-check the PIA computed from your earnings record, not in projections.',
-  'ss.primary.estimateAsOf':
+  'ss.estimateAsOf':
     "Month of the statement showing that estimate. The statement quotes dollars of its own year, so the cross-check adds the cost-of-living raises through then. Blank assumes last year's statement.",
   'earningsRecord.year': 'Calendar year, as listed on your Social Security statement.',
   'earningsRecord.amount':
@@ -329,13 +333,16 @@ export const TIPS = {
     'Which inheritance the real estate table below belongs to. Each property arrives with that inheritance.',
 
   // ---------- New household dialog ----------
-  'new.primaryBirth':
-    'Exact birth date of the person whose claiming date is being decided. It sets full retirement age and the claiming window.',
-  'new.spouseBirth': 'Exact birth date of the Spouse, who is already collecting Social Security.',
-  'new.spouseMonthly':
-    "The Spouse's current monthly Social Security benefit on their own record, before any Medicare premium is withheld.",
-  'new.spouseClaimed':
-    "Month the Spouse's benefit started. With the birth date, it gives their full-retirement-age benefit (PIA).",
+  'new.person1Birth':
+    'Exact birth date of the first adult. It sets full retirement age, the claiming window and Medicare at 65.',
+  'new.person1Sex':
+    'Picks the male or female SSA life table for the chance of dying each year. It has no other effect.',
+  'new.person2Birth': 'Exact birth date of a spouse, if there is one. Leave it blank for a household of one adult.',
+  'new.person2Sex': 'Picks the male or female SSA life table for the spouse. It has no other effect.',
+  'new.person2Monthly':
+    'If the spouse already collects Social Security: the current monthly benefit on their own record, before any Medicare premium. Blank if not claiming yet.',
+  'new.person2Claimed':
+    'If the spouse already collects Social Security: the month it started. With the birth date, it gives their full-retirement-age benefit (PIA).',
 } as const
 
 export type TipKey = keyof typeof TIPS

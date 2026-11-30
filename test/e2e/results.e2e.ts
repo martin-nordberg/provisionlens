@@ -28,9 +28,9 @@ test('results table, dollars toggle and CSV export', async ({ page }) => {
   const d = await download
   expect(d.suggestedFilename()).toMatch(/^Base-case-2028-05-real\.csv$/)
   const text = readFileSync((await d.path())!, 'utf8')
-  expect(text.split('\n')[0]).toMatch(/^Year,Ages,SS primary/)
+  expect(text.split('\n')[0]).toMatch(/^Year,Ages,SS Person 1/)
 
-  await page.getByLabel('Claiming date (Primary)').selectOption({ label: '2031-05 — age 70y0m' })
+  await page.getByLabel('Claiming date').selectOption({ label: '2031-05 — age 70y0m' })
   await expect(grid).toContainText('2031')
   await page.screenshot({ path: 'test-results/results.png' })
 })

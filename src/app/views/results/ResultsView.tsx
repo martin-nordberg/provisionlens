@@ -68,9 +68,7 @@ export function ResultsView() {
 
   if (!prep) return <p className="p-4 text-muted-foreground">The household could not be prepared; check Setup.</p>
   if (prep.candidates.length === 0 || claim === undefined || claim === null) {
-    return (
-      <p className="p-4 text-muted-foreground">No claiming dates remain (the Primary is past 70 on the base date).</p>
-    )
+    return <p className="p-4 text-muted-foreground">No claiming dates remain (nobody has a claim to choose).</p>
   }
   const rows = result?.rows ?? []
   const gridCols: GridColumn<YearRow>[] = cols.map((c) => ({
@@ -98,7 +96,7 @@ export function ResultsView() {
     <div className="grid gap-3 p-4">
       <div className="flex flex-wrap items-end gap-3">
         <SelectField
-          label="Claiming date (Primary)"
+          label="Claiming date"
           tip={TIPS['view.resultsClaim']}
           value={claim}
           options={prep.candidates.map((c) => ({

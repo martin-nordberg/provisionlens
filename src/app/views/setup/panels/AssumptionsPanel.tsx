@@ -1,10 +1,12 @@
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
 import { TIPS } from '@/app/tips.ts'
-import { updateScenario, useActiveScenario } from '@/state/scenario.ts'
+import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
+import { personName, presentPeople } from '../people.ts'
 
 export function AssumptionsPanel() {
   const s = useActiveScenario()
-  if (!s) return null
+  const file = useFile()
+  if (!s || !file) return null
   const a = s.assumptions
   return (
     <Panel title="Assumptions" description="Uncertain inputs. The Console's sliders override these temporarily.">
@@ -171,10 +173,10 @@ export function AssumptionsPanel() {
             })
           }
         />
-        {(['primary', 'spouse'] as const).map((who) => (
+        {presentPeople(file).map((who) => (
           <Field
             key={`d-${who}`}
-            label={`Death age (${who}, fixed mode)`}
+            label={`Death age (${personName(file, who)}, fixed mode)`}
             tip={TIPS['assumptions.mortality.deathAge']}
             type="number"
             min={60}
@@ -187,10 +189,10 @@ export function AssumptionsPanel() {
             }
           />
         ))}
-        {(['primary', 'spouse'] as const).map((who) => (
+        {presentPeople(file).map((who) => (
           <Field
             key={`o-${who}`}
-            label={`Health age offset (${who})`}
+            label={`Health age offset (${personName(file, who)})`}
             tip={TIPS['assumptions.mortality.ageOffset']}
             type="number"
             min={-15}
@@ -329,7 +331,7 @@ export function AssumptionsPanel() {
         />
         <Field
           leverPath="simulation.maxAge"
-          label="Maximum age (younger spouse)"
+          label="Maximum age (the younger adult)"
           tip={TIPS['simulation.maxAge']}
           type="integer"
           min={85}

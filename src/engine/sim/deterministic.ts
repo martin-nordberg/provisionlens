@@ -17,7 +17,10 @@ export function deterministicDraws(prep: Prepared): PathDraws {
   return {
     inflation: new Float64Array(n).fill(asm.inflation.mean),
     returns: prep.accounts.map((a) => new Float64Array(n).fill(a.mean + (a.kind === 'cash' ? 0 : shift))),
-    deathMonth: [fixedDeathMonth(prep.people[0]), fixedDeathMonth(prep.people[1])],
+    deathMonth: [
+      fixedDeathMonth(prep.people[0]),
+      prep.people[1].present ? fixedDeathMonth(prep.people[1]) : prep.baseYM - 1,
+    ],
     inheritances: drawInheritances(prep.inheritances, prep.baseYM, 0, null),
     propertyReturns: prep.properties.map((pr) => new Float64Array(n).fill(pr.mean)),
   }

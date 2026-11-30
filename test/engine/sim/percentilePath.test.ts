@@ -43,13 +43,13 @@ test('the story matches the rows it describes', () => {
 test('fixed mortality: death ages are the fixed ages; deterministic returns give the account real return', () => {
   const f = structuredClone(base)
   const s = f.scenarios[0]!
-  s.assumptions.mortality = { ...s.assumptions.mortality, mode: 'fixed', deathAge: { primary: 85, spouse: 90 } }
+  s.assumptions.mortality = { ...s.assumptions.mortality, mode: 'fixed', deathAge: { person1: 85, person2: 90 } }
   s.assumptions.returns.model = 'deterministic'
   s.inheritances = []
   s.home = undefined
   // One investment account, so the weighted return is that account's mean less its fee.
   s.accounts = [
-    { type: 'traditional_ira', owner: 'primary', balance: 900_000, return: { mean: 0.06, sd: 0.1 } },
+    { type: 'traditional_ira', owner: 'person1', balance: 900_000, return: { mean: 0.06, sd: 0.1 } },
   ] as never
   s.strategy.rothConversions.enabled = false
   const prep = prepare(HouseholdFile.parse(f))

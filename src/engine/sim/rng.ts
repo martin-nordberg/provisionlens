@@ -12,8 +12,8 @@ export interface Rng {
 export const Stream = {
   inflation: 1,
   returns: 2,
-  mortalityPrimary: 3,
-  mortalitySpouse: 4,
+  mortalityPerson1: 3,
+  mortalityPerson2: 4,
   inheritance: 5,
   home: 6,
   bootstrap: 7,

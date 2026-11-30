@@ -17,21 +17,19 @@ export type CheckItem = { label: string; done: boolean; section: SectionId }
 
 /** Minimum facts before the Console is enabled [§8.1]. */
 export function completeness(file: HouseholdFile, s: ScenarioT): CheckItem[] {
-  const p = file.household.people.primary
+  const people = [file.household.people.person1, file.household.people.person2].filter((p) => p !== undefined)
   return [
+    { label: 'Birth dates', done: people.every((p) => !!p.birthDate), section: 'household' },
     {
-      label: 'Birth dates for both spouses',
-      done: !!p.birthDate && !!file.household.people.spouse.birthDate,
-      section: 'household',
-    },
-    {
-      label: 'Earnings record or SSA FRA estimate',
-      done: p.earningsRecord.length > 0 || (p.ss.fraEstimateMonthly ?? 0) > 0,
+      label: 'Earnings record or SSA FRA estimate for each adult not yet claiming',
+      done: people.every(
+        (p) => p.ss.status !== 'not_claiming' || p.earningsRecord.length > 0 || (p.ss.fraEstimateMonthly ?? 0) > 0,
+      ),
       section: 'earnings',
     },
     {
-      label: "Spouse's current benefit",
-      done: file.household.people.spouse.ss.currentMonthly > 0,
+      label: 'Current benefit for each adult already claiming',
+      done: people.every((p) => p.ss.status !== 'claiming' || p.ss.currentMonthly > 0),
       section: 'socialSecurity',
     },
     { label: 'At least one account', done: s.accounts.length > 0, section: 'accounts' },
