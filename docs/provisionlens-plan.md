@@ -878,3 +878,26 @@ Goal: the first release to family and friends [FR-PRD-8].
   - P4.7: the speed check builds the household's file with bun (`scripts/samples/bigLedgerFile.ts`) and opens it in
     the app, since entering 30,000 transactions through the app takes many minutes. Right after a file opens, the
     store worker is still writing the working copy, and a report asked for in that second waits about 1 s for it.
+- **P5 done** (P5.1–P5.9). The engine runs for one or two adults, each claiming or not yet claiming, filing jointly,
+  single or as head of household, before and after a death; the full fixture's golden results are unchanged (and the
+  schema version 3 fixture migrates to identical results). Where the build differs from the plan:
+  - P5.1: schema version 4 (Person 1 and an optional Person 2, each with a Social Security status). A one-adult
+    household has a placeholder Person 2 who dies before the base date, so its random draws match a two-adult
+    household's. The minimal fixture's golden results changed: its Person 1 has no earnings record and now gets a
+    spousal benefit on Person 2's record, which the old model left out (the reference engine has the same rule).
+  - P5.2: qualifying surviving spouse status is not modeled: a survivor with a dependent child files as head of
+    household after the year of death. SC has no verified head-of-household SCIAD yet; single amounts are used.
+  - P5.3: SC's dependent exemption is not modeled (unverified under Act 110).
+  - P5.4: states without income tax (AK, FL, NV, NH, SD, TN, TX, WY) are supported alongside SC; others are refused by
+    the schema with an explanation. Rows report `stateTax` and the year's `state` (renamed from `scTax`).
+  - P5.5: the working-years items (401(k) and Section 125 deductions, student loan interest, SE health insurance,
+    QBI, SC's 529 deduction) are inputs to the tax functions that the engine doesn't fill yet: they come with Building
+    Years' wages, businesses and accounts (P8). The student loan phase-out is verified for 2025 and projected after.
+  - P5.6: personal property tax is entered in the household YAML file; Setup has no grid for it yet.
+  - P5.7: a claim key is a claiming month for one searched person and encodes both months for two, so results with
+    one searched person are unchanged. Two searched people: all quarterly pairs run on the deterministic path, the
+    best 20 (plus both at FRA) go to Monte Carlo; the claim-age curve shows the best pair for each of the first
+    person's months.
+  - P5.8: only the premium tax credit was new; the Trustees cut default, several inheritances and annuity-model
+    pensions were already in place.
+  - P5.9: the long-horizon targets are met on one thread (`docs/benchmarks.md`).
