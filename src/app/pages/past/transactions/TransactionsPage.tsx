@@ -1,5 +1,5 @@
 import { Link, useRouterState, useSearch } from '@tanstack/react-router'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { TransactionsSearch } from '@/app/components/report/DrillLink.tsx'
 import { ReportActions } from '@/app/components/report/ReportActions.tsx'
 import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
@@ -9,6 +9,7 @@ import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories, useVendors } from '@/app/ledger/ledgerData.ts'
 import type { Crumb } from '@/app/shell/Breadcrumbs.tsx'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
@@ -28,6 +29,8 @@ import { AmountField } from '../register/registerFields.tsx'
 
 const NONE: never[] = []
 const LIMIT = 10_000
+/** Rows drawn at first; the total always covers every match [NFR-RPT-1]. */
+const SHOWN = 500
 
 /** The store filter for the page's search params. */
 export function filterOf(search: TransactionsSearch): TransactionFilter {
@@ -55,7 +58,7 @@ export function TransactionsPage() {
         description="Find transactions by date, account, vendor, amount or words. With an account chosen, amounts are its entries."
         trail={search.trail}
       />
-      {file ? <TransactionList search={search} /> : <NoPlensFile />}
+      {file ? <TransactionList key={JSON.stringify(filterOf(search))} search={search} /> : <NoPlensFile />}
     </div>
   )
 }
@@ -85,6 +88,7 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
     [txns, drilled, typeOf],
   )
   const total = rows.reduce((s, r) => s + r.amount, 0)
+  const [shown, setShown] = useState(SHOWN)
   const title = search.label ?? 'Transaction search'
   const trail: Crumb[] = [...(search.trail ?? []), { label: title, href }]
   const names = (entries: { acctId: string }[]) =>
@@ -124,7 +128,7 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ t, amount, acctId, inFilter, others }) => (
+            {rows.slice(0, shown).map(({ t, amount, acctId, inFilter, others }) => (
               <tr key={t.id} className="border-t" data-testid="transaction-row">
                 <td className="px-2 py-0.5 whitespace-nowrap">
                   {acctId ? (
@@ -159,6 +163,11 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
             {rows.length === 1 ? '1 transaction' : `${rows.length.toLocaleString()} transactions`}
             {rows.length >= LIMIT && ' (the first 10,000; narrow the filters to see the rest)'}
           </span>
+          {rows.length > shown && (
+            <Button size="sm" variant="outline" className="h-6" onClick={() => setShown(rows.length)}>
+              Show all {rows.length.toLocaleString()}
+            </Button>
+          )}
           <span>
             Total <span data-testid="transactions-total">{formatCents(total)}</span>
           </span>

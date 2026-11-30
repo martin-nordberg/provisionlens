@@ -94,6 +94,32 @@ describe('totals and grouping', () => {
   })
 })
 
+describe('balances as of several dates', () => {
+  test('are the same as asking for each date alone, mixed with other ranges in any order', async () => {
+    const key = (t: { acctId: string; vndrId: string | null; adjustment: boolean; debit: number; credit: number }) =>
+      `${t.acctId}|${t.vndrId}|${t.adjustment}|${t.debit}|${t.credit}`
+    const one = async (r: { start: string; end: string }, options = {}) =>
+      (await f.svcs.reports.rangeTotals([r], options)).map(key).sort()
+    const ranges = [
+      { start: '', end: '2026-04-30' },
+      { start: '2026-01-01', end: '2026-12-31' },
+      { start: '', end: '2025-06-30' },
+      { start: '', end: '2026-02-28' },
+    ]
+    for (const options of [{}, { byVendor: true, splitAdjustments: true }]) {
+      const all = await f.svcs.reports.rangeTotals(ranges, options)
+      for (const [i, r] of ranges.entries()) {
+        expect(
+          all
+            .filter((t) => t.col === i)
+            .map(key)
+            .sort(),
+        ).toEqual(await one(r, options))
+      }
+    }
+  })
+})
+
 describe('drill-down', () => {
   test('every row’s transactions add up to its amount', async () => {
     const typeOf = new Map(f.ledger.accounts.map((a) => [a.id as string, a.acctType]))

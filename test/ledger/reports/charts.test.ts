@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
   accountBalanceSeries,
-  assertionMarks,
   childRows,
   incomeVsSpending,
   netWorthRanges,
@@ -12,7 +11,6 @@ import {
 import type { LabeledRange } from '@/ledger/reports/columns.ts'
 import { buildSection, columnAmounts } from '@/ledger/reports/grouping.ts'
 import { recentMonths, trailingMonths } from '@/ledger/reports/multiPeriod.ts'
-import { buildRegisterLines } from '@/ledger/transactions/register.ts'
 import { acct, reportFixture } from './reportFixture.ts'
 
 // NFR-TEST-16, RPT-LED-3 to RPT-LED-7: the charts' series (which their tables show) on the fixture ledger
@@ -49,22 +47,12 @@ describe('net worth over time', () => {
 })
 
 describe('account balance history', () => {
-  test('month-end balances and balance checks', async () => {
+  test('month-end balances (balance checks are in lists.test.ts)', async () => {
     const checking = f.ledger.accounts.find((a) => a.id === acct('checking'))!
     const totals = await f.svcs.reports.rangeTotals(netWorthRanges(jan2026toApr))
     expect(accountBalanceSeries(totals, checking, jan2026toApr).map((p) => p.balance)).toEqual([
       600000, 688000, 553000, 405000,
     ])
-    const marks = async (key: string) => {
-      const a = f.ledger.accounts.find((x) => x.id === acct(key))!
-      const txns = await f.svcs.transactions.findTransactionsByAccount(a.id)
-      const lines = buildRegisterLines(txns, f.ledger.accounts, f.ledger.vendors, a.id, a.acctType)
-      const assertions = await f.svcs.balanceAssertions.findBalanceAssertionsByAccount(a.id)
-      return assertionMarks(lines, assertions, '2026-01-01', '2026-04-30')
-    }
-    expect(await marks('checking')).toEqual([{ date: '2026-02-28', stated: 688000, balance: 688000, matches: true }])
-    // Visa on Feb 28: 120 + 45 − 120 = 45, not the 50 stated.
-    expect(await marks('visa')).toEqual([{ date: '2026-02-28', stated: 5000, balance: 4500, matches: false }])
   })
 })
 

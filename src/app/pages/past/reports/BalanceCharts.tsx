@@ -23,11 +23,9 @@ import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
-import type { AcctId } from '@/ledger/accounts/AcctId.ts'
-import { accountBalanceSeries, assertionMarks, netWorthRanges, netWorthSeries } from '@/ledger/reports/charts.ts'
+import { accountBalanceSeries, netWorthRanges, netWorthSeries } from '@/ledger/reports/charts.ts'
 import { csvCents } from '@/ledger/reports/csv.ts'
 import { recentMonths } from '@/ledger/reports/multiPeriod.ts'
-import { buildRegisterLines } from '@/ledger/transactions/register.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
@@ -192,22 +190,20 @@ function BalanceHistory() {
   )
   const account = options.find((o) => o.a.id === raw.acct)?.a ?? options.find((o) => o.a.isPrimary)?.a ?? options[0]?.a
   const months = useMemo(() => recentMonths(years * 12, todayIso()), [years])
-  const client = getStoreClient()
   const totals = useRangeTotalsOrEmpty(netWorthRanges(months))
-  const txns =
-    useStoreQuery(client, 'transactions', 'findTransactionsByAccount', (account?.id ?? '') as AcctId).data ?? NONE
-  const assertions =
-    useStoreQuery(client, 'balanceAssertions', 'findBalanceAssertionsByAccount', (account?.id ?? '') as AcctId).data ??
-    NONE
+  const statuses = useStoreQuery(getStoreClient(), 'reports', 'assertionStatuses').data ?? NONE
   const points = useMemo(
     () => (account ? accountBalanceSeries(totals, account, months) : []),
     [totals, account, months],
   )
-  const marks = useMemo(() => {
-    if (!account) return []
-    const lines = buildRegisterLines(txns, ledger.accounts, ledger.vendors, account.id, account.acctType)
-    return assertionMarks(lines, assertions, months[0]!.start, months.at(-1)!.end)
-  }, [txns, assertions, ledger, account, months])
+  // Each balance check against the register's balance at its date (by transaction date, as the register compares).
+  const marks = useMemo(
+    () =>
+      statuses
+        .filter((s) => s.acctId === account?.id && s.date >= months[0]!.start && s.date <= months.at(-1)!.end)
+        .map((s) => ({ date: s.date, stated: s.stated, balance: s.balance, matches: s.stated === s.balance })),
+    [statuses, account, months],
+  )
   const name = account ? accountCategoryPath(account, ledger.categories) : ''
   const title = `Balance History ${name}`
   const trail = useReportTrail(title)
@@ -315,8 +311,9 @@ function BalanceHistory() {
             caption="Month-end balances"
             className="max-w-sm"
             columns={['Month end', 'Balance']}
-            rows={[...points].reverse().map((p) => ({
+            rows={[...points].reverse().map((p, i) => ({
               key: p.end,
+              testId: i === 0 ? 'history-latest' : undefined,
               cells: [
                 formatDate(p.end),
                 <DrillLink

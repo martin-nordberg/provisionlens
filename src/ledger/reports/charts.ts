@@ -1,10 +1,8 @@
 import type { Account } from '@/ledger/accounts/Account.ts'
-import type { BalanceAssertion } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
 import type { LabeledRange } from '@/ledger/reports/columns.ts'
 import { columnAmounts, type ReportRow, type ReportSection } from '@/ledger/reports/grouping.ts'
 import { addDays } from '@/ledger/reports/periods.ts'
 import type { DateRange, RangeTotal } from '@/ledger/services/reports/IReportQrySvc.ts'
-import type { RegisterLine } from '@/ledger/transactions/register.ts'
 
 // The ledger's charts [RPT-LED-3 to RPT-LED-7]: series built from the same totals as the tables beneath them, so
 // chart and table always agree [FR-RPT-1, FR-RPT-6]. Amounts are cents.
@@ -74,42 +72,6 @@ export function accountBalanceSeries(
     balance += values[i + 1] ?? 0
     return { label: m.label, end: m.end, balance }
   })
-}
-
-export interface AssertionMark {
-  date: string
-  /** The statement's balance. */
-  stated: number
-  /** The register's balance at the end of that date. */
-  balance: number
-  matches: boolean
-}
-
-/**
- * The account's balance checks between two dates, each compared with the register's balance at the end of its date
- * (by transaction date, as the register and the Balance checks page compare them).
- */
-export function assertionMarks(
-  lines: readonly RegisterLine[],
-  assertions: readonly BalanceAssertion[],
-  first: string,
-  last: string,
-): AssertionMark[] {
-  const ascending = [...lines].reverse() // lines are newest first
-  const at = (date: string) => {
-    let balance = 0
-    for (const l of ascending) {
-      if (l.date > date) break
-      balance = l.balance
-    }
-    return balance
-  }
-  return assertions
-    .filter((a) => a.assertionDate >= first && a.assertionDate <= last)
-    .map((a) => {
-      const balance = at(a.assertionDate)
-      return { date: a.assertionDate, stated: a.balance, balance, matches: a.balance === balance }
-    })
 }
 
 // ---- Spending by category [RPT-LED-5] ----

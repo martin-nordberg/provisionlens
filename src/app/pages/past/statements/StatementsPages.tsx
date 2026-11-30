@@ -143,9 +143,11 @@ function IncomeStatement() {
   // Details list each account's entries under it, so only with one column and accounts as rows.
   const details = raw.view === 'details' && !byVendor && mode === 'one'
   const { start, end } = ranges[0]!
+  // Only the details view lists entries; otherwise ask for an empty range.
+  const [from, to] = details ? [start, end] : ['2000-01-01', '1999-12-31']
   const transactions =
-    useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsForPeriod', start as IsoDate, end as IsoDate)
-      .data ?? NONE
+    useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsForPeriod', from as IsoDate, to as IsoDate).data ??
+    NONE
   const entries = useMemo(
     () => (details ? incomeStatementEntries(ledger.accounts, transactions, ledger.vendors) : new Map()),
     [details, ledger, transactions],

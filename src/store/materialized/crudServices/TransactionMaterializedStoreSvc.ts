@@ -190,6 +190,25 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     return rowToTransaction(row, entryRows)
   }
 
+  /** Many transactions' entries in one query, rather than one query each [NFR-RPT-1]. */
+  private hydrateAll(rows: readonly TransactionRow[]): Transaction[] {
+    if (rows.length === 0) return []
+    if (rows.length === 1) return [this.hydrate(rows[0]!)]
+    const entries = this.db.all(
+      `SELECT transaction_id, acct_id, debit_cents, credit_cents FROM entries
+       WHERE transaction_id IN (SELECT value FROM json_each(?))
+       ORDER BY transaction_id, ordinal`,
+      [JSON.stringify(rows.map((r) => r.id))],
+    ) as (EntryRow & { transaction_id: string })[]
+    const byTxn = new Map<string, EntryRow[]>()
+    for (const e of entries) {
+      const list = byTxn.get(e.transaction_id)
+      if (list) list.push(e)
+      else byTxn.set(e.transaction_id, [e])
+    }
+    return rows.map((row) => rowToTransaction(row, byTxn.get(row.id) ?? []))
+  }
+
   async findTransactionById(transactionId: TxnId): Promise<Transaction | null> {
     const row = this.db.get(`SELECT * FROM transactions WHERE id = ?`, [transactionId]) as TransactionRow | null
     if (!row) return null
@@ -217,7 +236,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
              ORDER BY COALESCE(t.cleared_date, t.post_date), t.rowid`,
       [accountId],
     ) as TransactionRow[]
-    return rows.map((row) => this.hydrate(row))
+    return this.hydrateAll(rows)
   }
 
   /** The most recent non-deleted transaction with an entry against this account whose vndr_id matches. */
@@ -287,7 +306,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
              ORDER BY t.post_date, t.rowid`,
       [startDate, endDate],
     ) as TransactionRow[]
-    return rows.map((row) => this.hydrate(row))
+    return this.hydrateAll(rows)
   }
 
   /** See ITransactionQrySvc.searchTransactions [FR-UI-26]. */
@@ -306,6 +325,6 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
        LIMIT ?`,
       [hasText ? 1 : 0, pattern, pattern, pattern, cents, cents, cents, limit],
     ) as TransactionRow[]
-    return rows.map((row) => this.hydrate(row))
+    return this.hydrateAll(rows)
   }
 }

@@ -372,8 +372,9 @@ function ReviewQueue() {
   const pathOf = new Map(ledger.accounts.map((a) => [a.id as string, accountCategoryPath(a, ledger.categories)]))
   const vendorName = new Map(ledger.vendors.map((v) => [v.id as string, v.name as string]))
   const trail = useReportTrail('Review queue')
+  // At most 500 of each are listed; the headings give the counts [NFR-RPT-1].
   const txnRows = (txns: typeof review, kind: string) =>
-    txns.map((t) => {
+    txns.slice(0, 500).map((t) => {
       const acctId =
         t.entries.find((e) =>
           ledger.accounts.some((a) => a.id === e.acctId && (a.acctType === 'ASSET' || a.acctType === 'LIABILITY')),

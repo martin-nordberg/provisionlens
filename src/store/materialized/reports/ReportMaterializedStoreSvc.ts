@@ -1,4 +1,5 @@
 import { acctIdNetWorth } from '@/ledger/accounts/NetWorthAccount.ts'
+import { addDays } from '@/ledger/reports/periods.ts'
 import type {
   AssertionStatus,
   DateRange,
@@ -29,20 +30,56 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
   }
 
   async rangeTotals(ranges: DateRange[], options: RangeTotalsOptions = {}): Promise<RangeTotal[]> {
+    // Several balances "as of" dates (ranges from the beginning) would each read everything before their date.
+    // Instead, read the intervals between the dates once each, and add them up [NFR-RPT-1].
+    const asOf = ranges.map((r, i) => ({ r, i })).filter(({ r }) => !r.start)
+    if (asOf.length < 2) return this.queryRanges(ranges, options)
+    const sorted = [...asOf].sort((x, y) => x.r.end.localeCompare(y.r.end))
+    const pieces = sorted.map(({ r }, k) => ({ start: k === 0 ? '' : addDays(sorted[k - 1]!.r.end, 1), end: r.end }))
+    const others = ranges.map((r, i) => ({ r, i })).filter(({ r }) => r.start)
+    const rows = await this.queryRanges([...pieces, ...others.map(({ r }) => r)], options)
+    const byCol = new Map<number, RangeTotal[]>()
+    for (const row of rows) byCol.set(row.col, [...(byCol.get(row.col) ?? []), row])
+    const out: RangeTotal[] = []
+    const running = new Map<string, RangeTotal>()
+    sorted.forEach(({ i }, k) => {
+      for (const row of byCol.get(k) ?? []) {
+        const key = `${row.acctId}|${row.vndrId}|${row.adjustment}`
+        const sum = running.get(key)
+        if (sum) {
+          sum.debit += row.debit
+          sum.credit += row.credit
+        } else running.set(key, { ...row })
+      }
+      for (const sum of running.values()) out.push({ ...sum, col: i })
+    })
+    others.forEach(({ i }, j) => {
+      for (const row of byCol.get(pieces.length + j) ?? []) out.push({ ...row, col: i })
+    })
+    return out.sort((x, y) => x.col - y.col)
+  }
+
+  private queryRanges(ranges: DateRange[], options: RangeTotalsOptions): RangeTotal[] {
     if (ranges.length === 0) return []
     const values = ranges.map(() => '(?, ?, ?)').join(', ')
     const params: SqlValue[] = ranges.flatMap((r, i) => [i, r.start || '0000-01-01', r.end])
     const vendor = options.byVendor ? 't.vndr_id' : 'NULL'
-    const adjustment = options.splitAdjustments
-      ? `EXISTS (SELECT 1 FROM entries n WHERE n.transaction_id = t.id AND n.acct_id = '${acctIdNetWorth}')`
-      : '0'
+    // Transactions with an entry against Net Worth are few, so they're found once rather than per entry.
+    const adjustment = options.splitAdjustments ? 'adj.transaction_id IS NOT NULL' : '0'
+    const adjustments = options.splitAdjustments
+      ? `LEFT JOIN (SELECT DISTINCT transaction_id FROM entries WHERE acct_id = '${acctIdNetWorth}') adj
+           ON adj.transaction_id = t.id`
+      : ''
+    // CROSS JOIN keeps the ranges as the outer loop, so each range reads only its dates through the post_date index.
     const rows = this.db.all(
       `WITH r(col, s, e) AS (VALUES ${values})
        SELECT r.col AS col, en.acct_id AS acct_id, ${vendor} AS vndr_id, ${adjustment} AS adjustment,
               SUM(en.debit_cents) AS debit_cents, SUM(en.credit_cents) AS credit_cents
        FROM r
-       JOIN transactions t ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
+       CROSS JOIN transactions t INDEXED BY transactions_post_date_idx
+         ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
        JOIN entries en ON en.transaction_id = t.id
+       ${adjustments}
        GROUP BY 1, 2, 3, 4
        ORDER BY 1`,
       params,
@@ -141,7 +178,8 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
       `WITH r(col, s, e) AS (VALUES ${values})
        SELECT r.col AS col, SUM(en.debit_cents) AS cents
        FROM r
-       JOIN transactions t ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
+       CROSS JOIN transactions t INDEXED BY transactions_post_date_idx
+         ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
        JOIN entries en ON en.transaction_id = t.id
        WHERE NOT EXISTS (SELECT 1 FROM entries x JOIN accounts a ON a.id = x.acct_id
                          WHERE x.transaction_id = t.id AND a.acct_type <> 'ASSET')

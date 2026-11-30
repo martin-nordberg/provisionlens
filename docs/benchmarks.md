@@ -105,3 +105,39 @@ read -rs SPIKE_CHECQUERY_PASSWORD && export SPIKE_CHECQUERY_PASSWORD && bun run 
   its data from the writer window over the BroadcastChannel (or work from an in-memory copy), not open the working
   copy itself. Verify when building P1.8.
 - The spike code stays under `spike/`, outside the app build, the unit tests and CI.
+
+## ProvisionLens P4.7 — Report speed (2026-11-30)
+
+NFR-RPT-1 (every ledger report renders in under 500 ms on 10 years of a household, about 30,000 transactions),
+checked by `test/e2e/reportSpeed.e2e.ts` in Chromium on the generated household (`scripts/samples/bigLedger.ts`:
+30,147 transactions, 47 accounts, 152 vendors, 120 balance checks; `bun scripts/samples/bigLedgerFile.ts out.plens`
+writes it as a file). Time runs from changing the address to the first frame showing the report's key figure. One
+run on the development machine:
+
+| Report | ms | Report | ms |
+|---|---|---|---|
+| Balance Sheet | 139 | Cash Flow | 98 |
+| Balance Sheet, 10 year-ends | 122 | Savings Rate | 190 |
+| Income Statement | 42 | Debt (10 years) | 164 |
+| Income Statement by month | 105 | Tax Summary (3 years) | 300 |
+| Income Statement by vendor | 82 | Investment Change | 99 |
+| Year over Year (6 years) | 92 | Money Flow | 97 |
+| Monthly Averages (36 months) | 70 | Vendors | 54 |
+| Net Worth (120 months) | 248 | Giving (5 years) | 102 |
+| Balance History (120 months) | 159 | Review queue | 21 |
+| Spending | 42 | Transaction search (10,000 rows, 500 drawn) | 371 |
+| Category Trend (36 months) | 94 | Income vs. Spending (36 months) | 99 |
+
+Opening the file (replaying 30,483 changes) takes about 5 s. Right after opening, the store worker is still
+writing the working copy, and a report asked for in that second waits for it (about 1 s for the first report).
+
+What it took (`bun scripts/samples/benchReports.ts` times the store's report queries under bun:sqlite):
+- Reports get totals grouped by account over date ranges in one query; rows are built in TypeScript.
+- The range query keeps the ranges as the outer loop and names the `post_date` index: SQLite otherwise built a
+  temporary index on `is_deleted` for every query (120 monthly ranges went from 312 ms to 59 ms under bun).
+- Balances as of several dates are read as the intervals between the dates, then added up (a 10-year balance
+  sheet went from 1.5 s to 0.12 s in the browser).
+- Transactions with an entry against Net Worth (revaluations, opening balances) are found once per query rather
+  than per entry (a year of cash flow went from 223 ms to 40 ms under bun).
+- Transactions' entries are fetched in one query for all of them, not one query each (registers benefit too).
+- Transaction search draws 500 rows at first ("Show all" draws the rest); its total covers every match.
