@@ -901,3 +901,20 @@ Goal: the first release to family and friends [FR-PRD-8].
   - P5.8: only the premium tax credit was new; the Trustees cut default, several inheritances and annuity-model
     pensions were already in place.
   - P5.9: the long-horizon targets are met on one thread (`docs/benchmarks.md`).
+- **P6 done** (P6.1–P6.4), except the exit step that needs you: import the household's YAML into its `.plens` file
+  (File › Import household YAML into this file…) and confirm the account matches; the Console then gives the same
+  recommendation as the YAML file (checked in `test/e2e/planInFile.e2e.ts` on the full fixture). Where the build
+  differs from the plan:
+  - P6.1: the plan document is the household schema's JSON (schema version 4), encrypted with the file's codec and
+    re-encoded when encryption is turned on or off. Plan edits aren't in the ledger's undo history; Retiring Years
+    keeps its own undo, as before.
+  - P6.2: plan accounts and expense lines carry optional `ledgerAcctId` links; balances stay as entered, so results
+    are unchanged. One-time expenses stay expense lines until goals exist (P9, FR-GOAL-40).
+  - P6.3: a linked account takes the ledger's balance only with `balanceFrom: 'ledger'`; otherwise the entered balance
+    is an override. A scenario's `ledgerAccounts` is 'all' (every account in a modeled role, the default) or 'linked'
+    (only the accounts it lists, as an imported plan does). Balances are computed balances at the end of the day
+    before the base date. Real property roles stay with each scenario's home model; inherited IRAs need their
+    original owner's dates in the account's facts to be modeled.
+  - P6.4: a household YAML file can still be opened, and Retiring Years edits it while it's open (for examples and
+    fixtures). Setup's Accounts panel lists the plan's own entries (assumptions, overrides, planned accounts); the
+    ledger's accounts joined in show in the results.
