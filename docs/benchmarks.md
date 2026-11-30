@@ -141,3 +141,19 @@ What it took (`bun scripts/samples/benchReports.ts` times the store's report que
   than per entry (a year of cash flow went from 223 ms to 40 ms under bun).
 - Transactions' entries are fetched in one query for all of them, not one query each (registers benefit too).
 - Transaction search draws 500 rows at first ("Show all" draws the rest); its total covers every match.
+
+## ProvisionLens P5.9 — Long horizons (2026-11-30)
+
+NFR-SIM-3 on a 25-year-old couple's plan to age 100 (76 simulated years, two earners with 40 years of projected
+wages, a planned child, four accounts): `bun bench/longHorizon.bench.ts`. Both adults are more than 10 years from 62,
+so their claims are assumptions (FR-RET-3) and there is one candidate.
+
+| Measure | Single thread | On the 7-worker pool | Target |
+|---|---|---|---|
+| Deterministic recompute | 3.1 ms | — | ≤ 100 ms |
+| Preview Monte Carlo, 500 paths | 0.78 s | 0.11 s | ≤ 2 s |
+| Full Monte Carlo, 5,000 paths | 7.6 s | 1.1 s | ≤ 10 s |
+
+All three targets are met with room to spare, even on one thread, so the Rust/WASM port (NFR-ARCH-6) isn't needed for
+long horizons. A household where both adults' claims are searched runs the deterministic path once per quarterly pair
+(about 1,000 pairs, a few seconds on one worker) before Monte Carlo on the short list of 20 (NFR-SIM-4).
