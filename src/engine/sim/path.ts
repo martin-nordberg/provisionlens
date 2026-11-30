@@ -21,6 +21,7 @@ import { bracketTop, type FederalTaxInput, federalEvaluator, type federalTax } f
 import { filingStatus } from '../tax/filingStatus.ts'
 import { irmaaTier } from '../tax/irmaa.ts'
 import { deductibleInterestShare, type ItemizedInput } from '../tax/itemized.ts'
+import { personalPropertyTax } from '../tax/property.ts'
 import type { StateTaxResult } from '../tax/state/parameterized.ts'
 import { type FundingSources, fundConversionTax, fundingCapacity } from '../withdraw/conversionFunding.ts'
 import {
@@ -595,7 +596,13 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       if (item.deductible === 'charity') itemizable.charity += amt
       else itemizable.medical += amt
     }
-    expenses += housing + saleShortfall
+    // Personal property tax, where the year's state levies it: paid, and itemizable as SALT [FR-TAX-13].
+    const personalProperty =
+      prep.personalPropertyTaxes.length > 0
+        ? personalPropertyTax(prep.personalPropertyTaxes, y, ictx, prep.stateByYear[yi]!.leviesPersonalProperty)
+        : 0
+    itemizable.propertyTax += personalProperty
+    expenses += housing + saleShortfall + personalProperty
     // HSA contributions before Medicare: deductible, paid from cash flow, deposited to the HSA [FR-ACC-6].
     let hsaContrib = 0
     const hsaDeposits: [EngineAccount, number][] = []
@@ -722,6 +729,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
             label: item.discretionary ? `${item.label} (discretionary)` : item.label,
             amount: expenseForYear(item, y, ectx),
           }))
+          .concat(personalProperty > 0 ? [{ label: 'Personal property tax', amount: personalProperty }] : [])
           .filter((x) => x.amount !== 0),
         housing: props.flatMap((pr, k) => {
           if (!owned[k]) return []

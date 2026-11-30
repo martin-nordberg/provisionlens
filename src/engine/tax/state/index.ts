@@ -8,7 +8,9 @@ import { southCarolina } from './sc.ts'
 
 const models = new Map<string, StateTaxModel>([
   [southCarolina.code, southCarolina],
-  ...Object.entries(noTaxJson.states).map(([code, s]) => [code, noIncomeTax(code, s.name)] as const),
+  ...Object.entries(noTaxJson.states).map(
+    ([code, s]) => [code, noIncomeTax(code, s.name, s.leviesPersonalProperty)] as const,
+  ),
 ])
 
 /** States whose taxes the engine computes, by code. */

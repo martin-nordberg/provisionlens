@@ -88,6 +88,8 @@ export type StateTaxModel = {
   name: string
   /** Latest rule table year (null for a state without income tax). */
   latestYear: number | null
+  /** Whether individuals pay personal property tax on vehicles and other property here [FR-TAX-13]. */
+  leviesPersonalProperty: boolean
   /** The year's evaluator; `priceFactor` projects indexed amounts past the latest table. */
   evaluator(
     year: number,
@@ -110,6 +112,6 @@ const ZERO: StateEvaluator = (_agi, _tss, _ltcg, _ret, out) => {
 }
 
 /** A state that taxes none of the income the engine models. */
-export function noIncomeTax(code: string, name: string): StateTaxModel {
-  return { code, name, latestYear: null, evaluator: () => ZERO, params: () => null }
+export function noIncomeTax(code: string, name: string, leviesPersonalProperty: boolean): StateTaxModel {
+  return { code, name, latestYear: null, leviesPersonalProperty, evaluator: () => ZERO, params: () => null }
 }

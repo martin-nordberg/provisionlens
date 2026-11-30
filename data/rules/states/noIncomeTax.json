@@ -5,36 +5,45 @@
   "states": {
     "AK": {
       "name": "Alaska",
-      "sourceUrl": "https://tax.alaska.gov/programs/programs/index.aspx"
+      "sourceUrl": "https://tax.alaska.gov/programs/programs/index.aspx",
+      "leviesPersonalProperty": false
     },
     "FL": {
       "name": "Florida",
-      "sourceUrl": "https://floridarevenue.com/taxes/taxesfees/Pages/default.aspx (Fla. Const. art. VII sec. 5)"
+      "sourceUrl": "https://floridarevenue.com/taxes/taxesfees/Pages/default.aspx (Fla. Const. art. VII sec. 5)",
+      "leviesPersonalProperty": false
     },
     "NV": {
       "name": "Nevada",
-      "sourceUrl": "https://tax.nv.gov/ (Nev. Const. art. 10 sec. 1)"
+      "sourceUrl": "https://tax.nv.gov/ (Nev. Const. art. 10 sec. 1)",
+      "leviesPersonalProperty": true
     },
     "NH": {
       "name": "New Hampshire",
-      "sourceUrl": "https://www.revenue.nh.gov/taxes/interest-dividends-tax (repealed for periods after Dec 31, 2024, HB 2 of 2023)"
+      "sourceUrl": "https://www.revenue.nh.gov/taxes/interest-dividends-tax (repealed for periods after Dec 31, 2024, HB 2 of 2023)",
+      "leviesPersonalProperty": false
     },
     "SD": {
       "name": "South Dakota",
-      "sourceUrl": "https://dor.sd.gov/individuals/taxes/"
+      "sourceUrl": "https://dor.sd.gov/individuals/taxes/",
+      "leviesPersonalProperty": false
     },
     "TN": {
       "name": "Tennessee",
-      "sourceUrl": "https://www.tn.gov/revenue/taxes/hall-income-tax.html (Hall tax repealed from 2021)"
+      "sourceUrl": "https://www.tn.gov/revenue/taxes/hall-income-tax.html (Hall tax repealed from 2021)",
+      "leviesPersonalProperty": false
     },
     "TX": {
       "name": "Texas",
-      "sourceUrl": "https://comptroller.texas.gov/taxes/ (Tex. Const. art. 8 sec. 24-a)"
+      "sourceUrl": "https://comptroller.texas.gov/taxes/ (Tex. Const. art. 8 sec. 24-a)",
+      "leviesPersonalProperty": false
     },
     "WY": {
       "name": "Wyoming",
-      "sourceUrl": "https://revenue.wyo.gov/"
+      "sourceUrl": "https://revenue.wyo.gov/",
+      "leviesPersonalProperty": false
     }
   },
-  "planned": ["NC", "GA", "NY", "VA", "PA"]
+  "planned": ["NC", "GA", "NY", "VA", "PA"],
+  "personalPropertyNote": "Whether individuals pay an annual ad valorem tax on vehicles or other personal property [FR-TAX-13, D: OQ-TAX-5]. Nevada's governmental services tax is ad valorem; the other states listed levy none on individuals' vehicles."
 }

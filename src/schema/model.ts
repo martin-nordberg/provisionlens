@@ -302,6 +302,20 @@ export const ExpenseItem = z.object({
   included: z.boolean().default(true),
 })
 
+/**
+ * Personal property tax from the bill, on a vehicle or other property, in base-date dollars and indexed [FR-TAX-13,
+ * D: OQ-TAX-6]. It is paid only in years the state of residence levies it, and is deductible as SALT when itemizing.
+ */
+export const PersonalPropertyTax = z.object({
+  label: z.string(),
+  annual: NonNegMoney,
+  start: YearMonth,
+  end: YearMonth.optional(),
+  indexing: Indexing.default('inflation'),
+  /** Off leaves the row in place but out of the model, as if it were not there. */
+  included: z.boolean().default(true),
+})
+
 export const Pre65 = z.object({
   cobraMonthly: NonNegMoney.default(0),
   start: YearMonth.optional(),
@@ -456,6 +470,7 @@ export const Scenario = z.object({
     })
     .prefault({}),
   healthcare: Healthcare,
+  personalPropertyTaxes: z.array(PersonalPropertyTax).default([]),
   strategy: Strategy,
   assumptions: Assumptions,
   simulation: Simulation,
@@ -495,6 +510,7 @@ export type ScenarioT = z.output<typeof Scenario>
 export type AccountT = z.output<typeof Account>
 export type InheritanceT = z.output<typeof Inheritance>
 export type ExpenseItemT = z.output<typeof ExpenseItem>
+export type PersonalPropertyTaxT = z.output<typeof PersonalPropertyTax>
 export type IncomeStreamT = z.output<typeof IncomeStream>
 export type AnnuityT = z.output<typeof Annuity>
 export type HomeT = z.output<typeof Home>

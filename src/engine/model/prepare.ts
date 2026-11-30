@@ -14,6 +14,7 @@ import { resolveReturn } from '../sim/returnPresets.ts'
 import { type Haircut, haircutSchedule } from '../ss/haircut.ts'
 import { PiaCalculator, projectedAwi, type StatementCheck, statementCrossCheck, taxableMax } from '../ss/pia.ts'
 import { piaFromCurrentBenefit } from '../ss/spouse.ts'
+import type { PersonalPropertyItem } from '../tax/property.ts'
 import { residenceInYear, stateModel } from '../tax/state/index.ts'
 import type { StateTaxModel } from '../tax/state/parameterized.ts'
 import type { PersonIndex, SolverKind } from '../withdraw/solver.ts'
@@ -97,6 +98,8 @@ export type Prepared = {
   people: [EnginePerson, EnginePerson]
   /** The state tax model for each simulated year (index = year - baseYear) [FR-HH-6, FR-TAX-11]. */
   stateByYear: StateTaxModel[]
+  /** Personal property taxes from the bill [FR-TAX-13]. */
+  personalPropertyTaxes: PersonalPropertyItem[]
   /** Children and other dependents [FR-HH-4]. */
   dependents: EngineDependent[]
   /** The person whose claiming month is searched (the first not yet claiming), or null when both are claiming. */
@@ -467,6 +470,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       stateModel(residenceInYear(hh.state, hh.moves, baseYear + i)),
     ),
     dependents: prepareDependents(hh.dependents),
+    personalPropertyTaxes: scenario.personalPropertyTaxes.filter((t) => t.included),
     claimant,
     candidates: claimant === null ? [baseYM] : claimCandidates(people[claimant].age, baseYM),
     accounts,

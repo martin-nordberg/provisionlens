@@ -75,6 +75,7 @@ export const southCarolina: StateTaxModel = {
   code: 'SC',
   name: 'South Carolina',
   latestYear: scRules.latestYear,
+  leviesPersonalProperty: scRules.leviesPersonalProperty,
   evaluator: (year, status, is65, priceFactor, extras) =>
     scEvaluator(status, is65, scParams(year, priceFactor), extras),
   params: (year, priceFactor) => scParams(year, priceFactor),

@@ -236,6 +236,7 @@ const scTable = numKeyed(scJson.years as Record<string, ScYear>)
 
 export const scRules = {
   latestYear: Math.max(...scTable.keys()),
+  leviesPersonalProperty: scJson.leviesPersonalProperty,
   /** Bracket and SCIAD amounts are indexed (S.C. Code 12-6-520); deduction amounts are fixed in statute. */
   params(year: number, priceFactor = 1): Projected<ScYear> {
     const [tableYear, v] = latestAtOrBefore(scTable, year)

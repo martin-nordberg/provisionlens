@@ -8,7 +8,8 @@
     "retirement": "S.C. Code 12-6-1170",
     "socialSecurity": "S.C. Code 12-6-1120",
     "capitalGains": "S.C. Code 12-6-1150",
-    "plan529": "S.C. Code 12-6-1140(11): contributions to the Future Scholar 529 plan are deducted in full. https://dor.sc.gov/individual-income-tax/deductions-and-credits (529 college savings)"
+    "plan529": "S.C. Code 12-6-1140(11): contributions to the Future Scholar 529 plan are deducted in full. https://dor.sc.gov/individual-income-tax/deductions-and-credits (529 college savings)",
+    "personalProperty": "S.C. Code 12-37-2610 et seq.: counties levy property tax on vehicles (personal property tax, paid with the registration). https://dor.sc.gov/property"
   },
   "verification": "Rates and SCIAD verified against the ratified Act 110 text on 2026-11-04. Section 12-6-1170 amounts are unchanged law; confirm against the 2026 SC1040 instructions when published. Head of household uses the single SCIAD amounts, unverified: confirm against the 2026 SC1040 instructions.",
   "years": {
@@ -46,5 +47,6 @@
       "age65ReducedByRetirement": true,
       "plan529Deduction": "full"
     }
-  }
+  },
+  "leviesPersonalProperty": true
 }
