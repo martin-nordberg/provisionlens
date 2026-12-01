@@ -998,3 +998,21 @@ Goal: the first release to family and friends [FR-PRD-8].
     deterministic and Monte Carlo goldens match exactly (besides the goals' own outcomes).
   - P9.13: the whole-life charts draw recorded amounts as recorded (nominal); projections follow the real/nominal
     setting. Recorded spending is the ledger's expense total, not split by planning group.
+- **P10 done** (P10.1–P10.6). Someone new can try a sample, set up a file with the guided setup, and find help on
+  every page (F1). Where the build differs from the plan:
+  - P10.1: the samples are generated in the browser from their seeds for today's date (src/samples), so "this year"
+    is always current without shipping files; `scripts/samples/samples.ts` writes them as .plens files. Each sample
+    has about three years of history (not two to three). Ledger amounts use approximate withholding rates. The
+    sample tests allow IRMAA warnings decades out (an outcome, not a data problem). Their e2e coverage of the main
+    pages came with P10.2.
+  - P10.2: a sample lives only in this browser's working copy (no file, no autosave); "Save a copy…" makes it the
+    open file.
+  - P10.3: the wizard starts the budget for the plan's first year (next year), which is the one the plan reads.
+  - P10.4: the goals tile uses the last goals run, or the plan's mean path before one; retirement readiness uses the
+    last Console run. Empty states cover the ledger reports, Goals and the planning pages; other pages already
+    explained themselves (Next Year's start-a-budget, This Year's, registers' new row).
+  - P10.5: help pages are Markdown rendered by a small built-in renderer; the reference pages (glossary, goal kinds,
+    roles, reports, rule tables) are generated from the app's catalogs. Glossary terms are marked throughout help
+    and in a few places in the app. The axe accessibility half of NFR-TEST-18 is left for P11.
+  - P10.6: diagnostics scrub error messages of names, file names, amounts, dates and numbers; there's no support
+    address in the app yet (the About page says to email the developer).
