@@ -339,7 +339,8 @@ export function prepareGoals(
   const left = accounts.map((a) => a.balance)
   for (const g of fundingOrder(goals)) {
     if (g.fund < 0) continue
-    const total = g.needs.reduce((s, x) => s + x, 0)
+    // A reserve to hold sets aside up to its amount; other goals up to their needs.
+    const total = g.target ? g.target.amount : g.needs.reduce((s, x) => s + x, 0)
     const take = Math.min(left[g.fund]!, total)
     g.startReserve = take
     left[g.fund]! -= take

@@ -1,0 +1,26 @@
+{
+ "id": "S5",
+ "accounts": 30,
+ "transactions": 1268,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 22,
+ "netWorth": 4820303,
+ "people": [
+  "Sam",
+  "Riley"
+ ],
+ "dependents": 0,
+ "goals": [
+  "Independent at 60",
+  "Building campaign",
+  "Yearly giving",
+  "Lake cabin"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 11937000
+}

@@ -1,0 +1,24 @@
+{
+ "id": "S6",
+ "accounts": 27,
+ "transactions": 1164,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 22,
+ "netWorth": 2089974,
+ "people": [
+  "Chris",
+  "Pat"
+ ],
+ "dependents": 0,
+ "goals": [
+  "Retirement trip",
+  "Cars"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 4750000
+}

@@ -1,0 +1,25 @@
+{
+ "id": "S2",
+ "accounts": 26,
+ "transactions": 1029,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 20,
+ "netWorth": 154024,
+ "people": [
+  "Jordan",
+  "Casey"
+ ],
+ "dependents": 2,
+ "goals": [
+  "First home",
+  "Second child",
+  "Mia’s college"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 5735000
+}

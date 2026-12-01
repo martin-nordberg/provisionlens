@@ -1,0 +1,24 @@
+{
+ "id": "S1",
+ "accounts": 22,
+ "transactions": 1039,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 18,
+ "netWorth": 5089,
+ "people": [
+  "Alex"
+ ],
+ "dependents": 0,
+ "goals": [
+  "Emergency fund",
+  "Student loan paid off",
+  "Next car"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 2040000
+}

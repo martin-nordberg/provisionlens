@@ -1,0 +1,24 @@
+{
+ "id": "S3",
+ "accounts": 22,
+ "transactions": 845,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 18,
+ "netWorth": 152409,
+ "people": [
+  "Dana"
+ ],
+ "dependents": 2,
+ "goals": [
+  "Emergency fund",
+  "New roof",
+  "Replace the car"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 2913000
+}

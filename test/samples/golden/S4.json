@@ -1,0 +1,25 @@
+{
+ "id": "S4",
+ "accounts": 29,
+ "transactions": 1245,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 22,
+ "netWorth": 1035752,
+ "people": [
+  "Morgan",
+  "Taylor"
+ ],
+ "dependents": 2,
+ "goals": [
+  "Ava’s college",
+  "Noah’s college",
+  "Mortgage paid off by 60"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 8058000
+}

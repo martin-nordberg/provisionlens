@@ -1,0 +1,24 @@
+{
+ "id": "S8",
+ "accounts": 22,
+ "transactions": 975,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 22,
+ "netWorth": 1200343,
+ "people": [
+  "Walt",
+  "June"
+ ],
+ "dependents": 0,
+ "goals": [
+  "Travel while we can",
+  "Leave to the grandchildren"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 1828000
+}

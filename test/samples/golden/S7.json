@@ -1,0 +1,23 @@
+{
+ "id": "S7",
+ "accounts": 18,
+ "transactions": 698,
+ "budgets": [
+  2026,
+  2027
+ ],
+ "budgetLines": 18,
+ "netWorth": 502871,
+ "people": [
+  "Margaret"
+ ],
+ "dependents": 0,
+ "goals": [
+  "Walk-in shower",
+  "Care reserve"
+ ],
+ "baseDate": "2027-01",
+ "success": true,
+ "mustHavesMet": true,
+ "estate": 658000
+}
