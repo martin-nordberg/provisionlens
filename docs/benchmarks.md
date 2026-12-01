@@ -157,3 +157,19 @@ so their claims are assumptions (FR-RET-3) and there is one candidate.
 All three targets are met with room to spare, even on one thread, so the Rust/WASM port (NFR-ARCH-6) isn't needed for
 long horizons. A household where both adults' claims are searched runs the deterministic path once per quarterly pair
 (about 1,000 pairs, a few seconds on one worker) before Monte Carlo on the short list of 20 (NFR-SIM-4).
+
+## ProvisionLens P8.7 — Long horizons with the working years (2026-11-30)
+
+NFR-SIM-3 re-measured on the same 25-year-old couple, now with their working years from the work model: wages with
+growth until each retires (2066–2067), saving from pay with an employer match and a Roth IRA, a student loan, and the
+allocation waterfall each working year: `bun bench/longHorizon.bench.ts`.
+
+| Measure | Single thread | On the 7-worker pool | Target | P5.9 (pool) |
+|---|---|---|---|---|
+| Deterministic recompute | 5.2 ms | — | ≤ 100 ms | 3.1 ms |
+| Preview Monte Carlo, 500 paths | 1.34 s | 0.19 s | ≤ 2 s | 0.11 s |
+| Full Monte Carlo, 5,000 paths | 9.8 s | 1.4 s | ≤ 10 s | 1.1 s |
+
+The working years cost about 30% more per path (saving from pay, the debt book and the waterfall, whose deductible
+steps search the year's tax function). All targets are still met on the pool; on one thread the full run is just
+under its target, so the Rust/WASM port (NFR-ARCH-6) still isn't needed.

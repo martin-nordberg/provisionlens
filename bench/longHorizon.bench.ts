@@ -1,5 +1,6 @@
-// P5.9: long-horizon timing [NFR-SIM-3]. A 25-year-old couple's plan runs from the base date to age 100: 75 simulated
-// years. Targets: a deterministic recompute ≤ 100 ms, a 500-path preview ≤ 2 s, a 5,000-path run ≤ 10 s.
+// P5.9, re-measured in P8.7: long-horizon timing [NFR-SIM-3]. A 25-year-old couple's plan runs from the base date to
+// age 100: 75 simulated years, with the working years from the work model (wages, saving from pay with a match, an
+// IRA, a student loan, and the allocation waterfall) until each retires. Targets: a deterministic recompute ≤ 100 ms, a 500-path preview ≤ 2 s, a 5,000-path run ≤ 10 s.
 // Monte Carlo runs on the worker pool (7 workers on the 8-core development PC), so the pool times are the
 // single-thread times divided by 7, as in bench/monteCarlo.bench.ts.
 // Usage: bun bench/longHorizon.bench.ts
@@ -19,14 +20,12 @@ const file = HouseholdFile.parse({
         sex: 'female',
         ss: { status: 'not_claiming' },
         earningsRecord: [2022, 2023, 2024, 2025].map((year, i) => ({ year, amount: 38_000 + 4_000 * i })),
-        earnings: Array.from({ length: 40 }, (_, i) => ({ year: 2027 + i, wages: 55_000 * 1.01 ** i })),
       },
       person2: {
         birthDate: '2001-11-02',
         sex: 'male',
         ss: { status: 'not_claiming' },
         earningsRecord: [2022, 2023, 2024, 2025].map((year, i) => ({ year, amount: 45_000 + 3_000 * i })),
-        earnings: Array.from({ length: 40 }, (_, i) => ({ year: 2027 + i, wages: 62_000 * 1.01 ** i })),
       },
     },
     dependents: [{ name: 'Planned', birthDate: '2030-06-01' }],
@@ -35,9 +34,24 @@ const file = HouseholdFile.parse({
     {
       id: 'base',
       name: 'Base',
+      work: {
+        person1: {
+          salary: 55_000,
+          retireAt: '2067-04',
+          contributions: [{ account: 'k401', percent: 0.05, match: [{ rate: 1, upTo: 0.04 }] }],
+        },
+        person2: {
+          salary: 62_000,
+          retireAt: '2066-12',
+          contributions: [{ account: 'roth', amount: 4_000 }],
+        },
+      },
+      debts: [
+        { label: 'Student loan', kind: 'federal-student', balance: 28_000, asOf: '2026-12', rate: 0.055, payment: 310 },
+      ],
       accounts: [
-        { type: 'traditional_401k', owner: 'person1', balance: 15_000 },
-        { type: 'roth_ira', owner: 'person2', balance: 8_000 },
+        { id: 'k401', type: 'traditional_401k', owner: 'person1', balance: 15_000, currentEmployer: true },
+        { id: 'roth', type: 'roth_ira', owner: 'person2', balance: 8_000 },
         { type: 'taxable', balance: 5_000 },
         { type: 'cash', balance: 12_000, targetMonths: 3 },
       ],
