@@ -41,7 +41,7 @@ export function travelNeeds(g: GoalT, start: YM, end: YM | null, stepDown: YM | 
  */
 export function applyDownsizing(s: ScenarioT, hh: HouseholdT): { scenario: ScenarioT; moves: HouseholdT['moves'] } {
   const g = s.goals.find((x) => x.included && x.kind === 'downsizing' && x.downsize && x.date)
-  if (!g || !s.home) return { scenario: s, moves: hh.moves }
+  if (!g || !s.home || g.downsize!.useSalePlan) return { scenario: s, moves: hh.moves }
   const d = g.downsize!
   const home = {
     ...s.home,

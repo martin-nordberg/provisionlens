@@ -81,11 +81,25 @@ describe('household YAML import', () => {
     expect([trad.role, trad.roleAttrs]).toEqual(['traditional-ira', { owner: 'person1' }])
     expect(imp.created.categories).toBe(2) // Imported plan, for assets and for expenses
 
-    // Golden results unchanged: the imported plan runs exactly like the YAML file.
+    // The one-time expense comes in as a goal [FR-GOAL-40].
+    expect(s.goals.map((g) => g.name)).toEqual(['Roof + kitchen'])
+    expect(s.expenses.items.some((e) => e.oneTime)).toBe(false)
+
+    // Golden results unchanged: the imported plan runs exactly like the YAML file (besides the goal's own outcomes).
+    const noGoals = (x: unknown): unknown =>
+      Array.isArray(x)
+        ? x.map(noGoals)
+        : x && typeof x === 'object'
+          ? Object.fromEntries(
+              Object.entries(x)
+                .filter(([k]) => k !== 'goals')
+                .map(([k, v]) => [k, noGoals(v)]),
+            )
+          : x
     const a = prepare(yaml)
     const b = prepare(imp.plan)
     for (const claim of [a.candidates[0]!, a.people[0].age.fraMonth, a.candidates.at(-1)!]) {
-      expect(runDeterministic(b, claim)).toEqual(runDeterministic(a, claim))
+      expect(noGoals(runDeterministic(b, claim))).toEqual(noGoals(runDeterministic(a, claim)))
     }
 
     // It stores in the file, and exports back to YAML.

@@ -719,6 +719,8 @@ export const Goal = z.object({
       carryingCut: Fraction.default(0.3),
       rentAfter: NonNegMoney.default(0),
       state: StateCode.optional(),
+      /** The goal presents the home's own sale plan (Setup › Home) as it is, instead of setting one. */
+      useSalePlan: z.boolean().default(false),
     })
     .optional(),
   /**

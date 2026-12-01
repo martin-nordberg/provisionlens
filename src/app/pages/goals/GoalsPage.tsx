@@ -5,6 +5,7 @@ import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
+import { convertible, convertToGoals } from '@/engine/goals/convert.ts'
 import { debtGoalMet } from '@/engine/goals/debtFree.ts'
 import { fiAnalysis } from '@/engine/goals/independence.ts'
 import {
@@ -126,9 +127,44 @@ export function GoalsPage() {
       ) : (
         <p className="text-muted-foreground text-sm">No goals yet. Add one below.</p>
       )}
+      <ConvertOffer />
       {goals.length > 0 && <GoalTable goals={goals} stats={stats} />}
       <AddGoal accounts={s.accounts.map((a) => a.id ?? a.label ?? '').filter(Boolean)} />
     </div>
+  )
+}
+
+/**
+ * ssmodel's one-time expenses and home sale plan, offered as goals [FR-GOAL-40, D: OQ-BLD-32]: the plan's results
+ * don't change, and each becomes a goal with its own outlook. One undo step.
+ */
+function ConvertOffer() {
+  const s = useActiveScenario()
+  const items = s ? convertible(s) : []
+  if (items.length === 0) return null
+  return (
+    <section
+      aria-label="Convert to goals"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-sm"
+    >
+      <span>
+        This plan has {items.length === 1 ? 'an item' : `${items.length} items`} that can become goals:{' '}
+        {items.join(', ')}. Its results stay the same.
+      </span>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() =>
+          updateScenario((sc) => {
+            const c = convertToGoals(JSON.parse(JSON.stringify(sc)))
+            sc.goals = c.scenario.goals
+            sc.expenses = c.scenario.expenses
+          }, 'convert to goals')
+        }
+      >
+        Convert to goals
+      </Button>
+    </section>
   )
 }
 

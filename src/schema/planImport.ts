@@ -5,6 +5,7 @@
 // results are the same as the YAML file's (NFR-TEST-8). One-time expenses stay expense lines until goals exist (P9,
 // FR-GOAL-40).
 
+import { convertToGoals } from '../engine/goals/convert.ts'
 import type { AccountCategory } from '../ledger/accountCategories/AccountCategory.ts'
 import { genAcctCtgId } from '../ledger/accountCategories/AcctCtgId.ts'
 import { acctCtgRootId } from '../ledger/accountCategories/AcctCtgRoot.ts'
@@ -100,6 +101,7 @@ const typeLabel: Record<AccountT['type'], string> = {
  * The import: `choices[i]` is the ledger account for scenario accounts[i] (null to create one). The same choices
  * apply to every scenario whose account list has the same length and types; other scenarios get their own matches.
  * New accounts go in "Imported plan" categories; expense lines are matched by name to expense accounts, else created.
+ * One-time expenses and a planned home sale become goals first.
  */
 export function buildPlanImport(file: HouseholdFile, ledger: ImportLedger, choices: (string | null)[]): PlanImport {
   const commands: Command[] = []
@@ -173,7 +175,9 @@ export function buildPlanImport(file: HouseholdFile, ledger: ImportLedger, choic
     return id
   }
 
-  const scenarios = file.scenarios.map((s, si) => {
+  // ssmodel's one-time expenses and home sale plan come in as goals [FR-GOAL-40, D: OQ-BLD-32].
+  const scenarios = file.scenarios.map((s0, si) => {
+    const s = convertToGoals(s0).scenario
     const picks = si === 0 || sameShape(s) ? choices : suggestMatches(file, si, { accounts, categories })
     const createdFor = new Map<number, string>()
     const linked = s.accounts.map((a, i) => {

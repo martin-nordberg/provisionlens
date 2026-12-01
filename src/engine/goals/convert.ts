@@ -1,0 +1,102 @@
+import type { ExpenseItemT, GoalT, ScenarioT } from '../../schema/model.ts'
+
+// ssmodel's one-time expenses and home sale plan as goals [FR-GOAL-40, D: OQ-BLD-32, NFR-TEST-8]: each one-time
+// expense line becomes a goal paid when it falls due (a home project when its words say so, otherwise a major purchase),
+// with the same amount, date, growth, survivor scaling, deduction and spending lever, so the plan's results are
+// unchanged; a planned sale of the home becomes a downsizing goal that presents the sale plan as it is. ssmodel has no
+// inheritance-funded items of its own (inheritances flow into accounts), so there is nothing else to map.
+
+const HOME_WORDS = /\b(roof|repair|kitchen|bath|remodel|renovat|addition|hvac|siding|deck)/i
+
+const goalId = (label: string, i: number) =>
+  `g-${
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 24) || 'item'
+  }-${i}`
+
+/** The goal for one one-time expense line. */
+export function goalFromExpense(e: ExpenseItemT, discretionary: boolean, i: number): GoalT {
+  return {
+    id: goalId(e.label, i),
+    kind: HOME_WORDS.test(e.label) ? 'home-project' : 'major-purchase',
+    name: e.label,
+    amount: e.annual,
+    dollars: 'today',
+    date: e.start,
+    index: e.indexing,
+    priority: 5,
+    importance: discretionary ? 'nice' : 'must',
+    funding: [],
+    contribution: { plan: 'none', period: 'month' },
+    ...(e.deductible ? { deductible: e.deductible } : {}),
+    perPerson: e.perPerson,
+    spending: discretionary ? 'want' : 'need',
+    included: e.included,
+    ...(e.ledgerAcctId ? { notes: `From the expense line linked to ledger account ${e.ledgerAcctId}.` } : {}),
+  }
+}
+
+export interface Conversion {
+  scenario: ScenarioT
+  /** What became goals, in words. */
+  converted: string[]
+}
+
+/** What `convertToGoals` would turn into goals (for offering it). */
+export function convertible(s: ScenarioT): string[] {
+  const out = [...s.expenses.items, ...s.expenses.discretionary].filter((e) => e.oneTime).map((e) => e.label)
+  const sale = s.home?.sale
+  const hasSaleGoal = s.goals.some((g) => g.kind === 'downsizing' && g.downsize?.useSalePlan)
+  if (sale?.mode === 'planned' && sale.date && !hasSaleGoal) out.push('the home sale plan')
+  return out
+}
+
+export function convertToGoals(s: ScenarioT): Conversion {
+  const converted: string[] = []
+  const goals: GoalT[] = []
+  let n = s.goals.length
+  const keep = (list: readonly ExpenseItemT[], discretionary: boolean) =>
+    list.filter((e) => {
+      if (!e.oneTime) return true
+      goals.push(goalFromExpense(e, discretionary, n++))
+      converted.push(e.label)
+      return false
+    })
+  const items = keep(s.expenses.items, false)
+  const discretionaryItems = keep(s.expenses.discretionary, true)
+  const sale = s.home?.sale
+  if (
+    sale?.mode === 'planned' &&
+    sale.date &&
+    !s.goals.some((g) => g.kind === 'downsizing' && g.downsize?.useSalePlan)
+  ) {
+    goals.push({
+      id: goalId('home-sale', n++),
+      kind: 'downsizing',
+      name: sale.replacementCost > 0 ? 'Downsize' : 'Sell the home',
+      amount: 0,
+      dollars: 'today',
+      date: sale.date,
+      index: 'inflation',
+      priority: 5,
+      importance: 'must',
+      funding: [],
+      contribution: { plan: 'none', period: 'month' },
+      perPerson: false,
+      included: true,
+      downsize: { replacementCost: sale.replacementCost, carryingCut: 0, rentAfter: 0, useSalePlan: true },
+    })
+    converted.push('the home sale plan')
+  }
+  return {
+    scenario: {
+      ...s,
+      goals: [...s.goals, ...goals],
+      expenses: { ...s.expenses, items, discretionary: discretionaryItems },
+    },
+    converted,
+  }
+}

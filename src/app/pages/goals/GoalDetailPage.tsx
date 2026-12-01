@@ -1129,6 +1129,16 @@ function KindSettings({
       </Panel>
     )
   }
+  if (goal.downsize?.useSalePlan) {
+    return (
+      <Panel
+        title="Selling the home"
+        description="This goal presents the home’s sale plan as it is: change the sale date or the next home’s cost in Retiring Years › Setup › Home."
+      >
+        <DownsizeReport goal={goal} />
+      </Panel>
+    )
+  }
   if (goal.downsize) {
     const d = goal.downsize
     const set = (patch: Partial<typeof d>) =>

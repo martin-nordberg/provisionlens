@@ -140,7 +140,7 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
   downsizing: {
     label: 'Downsizing or relocating',
     usually: 'retirement',
-    defaults: { amount: 0, downsize: { replacementCost: 0, carryingCut: 0.3, rentAfter: 0 } },
+    defaults: { amount: 0, downsize: { replacementCost: 0, carryingCut: 0.3, rentAfter: 0, useSalePlan: false } },
   },
   'service-years': {
     label: 'Service years',

@@ -661,6 +661,32 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     let propertyIncome = 0
     let housing = 0
     const itemizable: ItemizedInput = { propertyTax: 0, mortgageInterest: 0, medical: 0, charity: 0 }
+    // Goals due this year: each reserve pays first; the rest is spending, deductible where the goal is [FR-GOAL-37].
+    // Added before housing, in the order an expense line's cost would be (so converted lines give the same sums).
+    let goalSpend = 0
+    if (goals) {
+      const d = goals.due(
+        {
+          y,
+          yi,
+          price,
+          medical,
+          skipNice: skipNiceBelow !== undefined && liquidStart / price < skipNiceBelow,
+          survivorFrom,
+          survivorFraction: sc.expenses.survivorFraction,
+          needScale: asm.expenseScale,
+          wantScale: asm.discretionaryScale,
+          // Windfalls: bonuses, inheritances and home-sale gains this year [FR-GOAL-25].
+          windfall: inheritedThisYear + realizedGain + (prep.bonusByYear[yi] ?? 0),
+        },
+        accounts,
+      )
+      expenses += d.spending
+      goalSpend = d.spending
+      itemizable.charity += d.charity
+      itemizable.medical += d.medical
+      realizedGain += d.gain
+    }
     for (const [k, pr] of props.entries()) {
       if (!owned[k]) continue
       const downsized = soldOnce.has(k)
@@ -694,31 +720,6 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         : 0
     itemizable.propertyTax += personalProperty
     expenses += housing + saleShortfall + personalProperty
-    // Goals due this year: each reserve pays first; the rest is spending, deductible where the goal is [FR-GOAL-37].
-    let goalSpend = 0
-    if (goals) {
-      const d = goals.due(
-        {
-          y,
-          yi,
-          price,
-          medical,
-          skipNice: skipNiceBelow !== undefined && liquidStart / price < skipNiceBelow,
-          survivorFrom,
-          survivorFraction: sc.expenses.survivorFraction,
-          needScale: asm.expenseScale,
-          wantScale: asm.discretionaryScale,
-          // Windfalls: bonuses, inheritances and home-sale gains this year [FR-GOAL-25].
-          windfall: inheritedThisYear + realizedGain + (prep.bonusByYear[yi] ?? 0),
-        },
-        accounts,
-      )
-      expenses += d.spending
-      goalSpend = d.spending
-      itemizable.charity += d.charity
-      itemizable.medical += d.medical
-      realizedGain += d.gain
-    }
     // HSA contributions before Medicare: deductible, paid from cash flow, deposited to the HSA [FR-ACC-6].
     let hsaContrib = 0
     const hsaDeposits: [EngineAccount, number][] = []
