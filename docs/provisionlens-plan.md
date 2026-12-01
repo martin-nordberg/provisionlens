@@ -918,3 +918,27 @@ Goal: the first release to family and friends [FR-PRD-8].
   - P6.4: a household YAML file can still be opened, and Retiring Years edits it while it's open (for examples and
     fixtures). Setup's Accounts panel lists the plan's own entries (assumptions, overrides, planned accounts); the
     ledger's accounts joined in show in the results.
+- **P7 done** (P7.1–P7.9), except the exit steps that need you: start this year's budget (This Year, from the last
+  12 months' actuals or a template), make it active, and start next year's draft from its forecast (Next Year). To
+  feed the plan, turn on Setup › Expenses › "Take expenses from the budget" in a scenario. Help pages for the
+  budget pages come with the help system in P10; every input has a tooltip. Where the build differs from the plan:
+  - P7.1: two entities, budgets and budget lines. A budget holds its original version (a snapshot of its lines when
+    it became active), its own seasonal profiles and the cash-flow settings, so profiles belong to a budget and are
+    carried forward with it rather than shared across years. Migration 0006 rebuilds the actions table to widen its
+    action-type CHECK constraint. A payload migration now counts as applied on an empty log (a new file). A budget
+    with lines can't be deleted, and a closed budget's lines can't change.
+  - P7.2: weekend shifting moves an occurrence by its posted date, so a January 1 payment made early counts in the
+    year before, as its actual will.
+  - P7.3: interest goes to the expense account whose role links to the loan; a loan without one budgets principal
+    only. Percentage lines count only account lines toward their base (a category line's accounts may have
+    different roles).
+  - P7.4: rows follow the category tree; a category rollup is below the grid (the full summary is P7.8's report).
+  - P7.5: "from actuals" uses the last 12 complete months, not the calendar year, so next year can start before
+    this year ends. Asset and liability accounts are left out of it (their movements are mostly transfers).
+  - P7.6: plain lines on one account share its entries by their budgets; unbudgeted accounts are income and expense
+    accounts only. The year to date counts budgeted amounts through today.
+  - P7.7: earmarks and rollover run within the budget year; overspending isn't rolled over.
+  - P7.8: spending pace is by month through the year (not by day within a month).
+  - P7.9: only spending feeds the plan; the plan keeps modeling taxes, healthcare, personal property taxes and the
+    home's costs, and income stays with its own model until Building Years (P8). Goal-linked saving lines
+    (FR-BUD-24) wait for goals (P9).
