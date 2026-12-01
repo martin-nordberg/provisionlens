@@ -55,6 +55,12 @@ export interface EngineGoal {
   reserveCap: Float64Array | null
   /** A reserve to hold rather than spend: its amount (base-date dollars) and the year to reach it [FR-GOAL-33]. */
   target: { amount: number; year: number } | null
+  /** A legacy goal: its after-tax amount at the end (base-date dollars), and whether it's a hard floor [FR-GOAL-24]. */
+  legacy: { amount: number; hardFloor: boolean } | null
+  /** Windfall giving: the share of a year's windfalls given [FR-GOAL-25]. */
+  windfallShare: number
+  /** Gift bunching: the years each deduction covers (1: none) [FR-GOAL-26]. */
+  bunchYears: number
 }
 
 export interface GoalPeople {
@@ -102,6 +108,23 @@ export function resolveKind(g: GoalT, people: GoalPeople, baseYM: YM): GoalT {
   }
   // A repair reserve's needs are its components' (its own amount isn't used) [FR-GOAL-18].
   if (g.repairs) return { ...g, amount: 0 }
+  if (g.pledge) {
+    // A total spread over the years, or the amount each year [FR-GOAL-23].
+    const start = g.date ? parseYM(g.date) : null
+    if (start === null) return g
+    const years = g.pledge.years
+    return {
+      ...g,
+      amount: g.pledge.total !== undefined ? g.pledge.total / years : g.amount,
+      every: 1,
+      end: formatYM(start + (years - 1) * 12),
+    }
+  }
+  // Gift bunching is about yearly gifts: ten years of them unless the goal says otherwise [FR-GOAL-26].
+  if (g.bunching && g.date && !g.end && g.every === undefined)
+    return { ...g, end: formatYM(parseYM(g.date) + 9 * 12 + 11) }
+  // Legacy and windfall giving have no dated needs of their own.
+  if (g.legacy || g.windfall) return { ...g, amount: 0 }
   if (g.homeProject && g.homeProject.loanShare > 0) {
     // The home equity loan pays the rest [FR-GOAL-17].
     return { ...g, amount: g.amount * (1 - g.homeProject.loanShare) }
@@ -303,6 +326,9 @@ export function prepareGoals(
         })(),
         reserveCap,
         target: reserveTarget(g, goalDate(g, people)),
+        legacy: raw.legacy ? { amount: raw.amount, hardFloor: raw.legacy.hardFloor } : null,
+        windfallShare: g.windfall?.share ?? 0,
+        bunchYears: g.bunching?.years ?? 1,
       }
     })
   // A funding account's balance is the starting point of the goals it funds, in funding order, each up to its total

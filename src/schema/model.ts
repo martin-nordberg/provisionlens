@@ -721,6 +721,29 @@ export const Goal = z.object({
       state: StateCode.optional(),
     })
     .optional(),
+  /**
+   * Giving pledge [FR-GOAL-23, D: OQ-BLD-27]: to a named recipient, the goal's amount each year for a number of years,
+   * or a total spread over them. Pledges are saved for at the waterfall's pledge step.
+   */
+  pledge: z
+    .object({
+      recipient: z.string().optional(),
+      total: NonNegMoney.optional(),
+      years: z.int().min(1).max(50).default(1),
+    })
+    .optional(),
+  /**
+   * Legacy [FR-GOAL-24, D: OQ-BLD-28]: leave the goal's amount (today's dollars, after tax) at the end. A soft target
+   * by default, reported as the chance of meeting it; as a hard floor, paths that end below it fail.
+   */
+  legacy: z.object({ hardFloor: z.boolean().default(false) }).optional(),
+  /** Windfall giving [FR-GOAL-25]: a share of bonuses, inheritances and home-sale gains, given when they come. */
+  windfall: z.object({ share: Fraction.default(0.1) }).optional(),
+  /**
+   * Gift bunching [FR-GOAL-26, D: OQ-BLD-29]: the goal's yearly gifts deducted N years at a time (to a donor-advised
+   * fund), so itemizing beats the standard deduction in those years. Only the deduction's timing changes.
+   */
+  bunching: z.object({ years: z.int().min(1).max(10).default(3) }).optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })

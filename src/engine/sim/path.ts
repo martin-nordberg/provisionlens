@@ -131,6 +131,8 @@ export type PathSummary = {
   bequestMet: boolean
   /** Goal outcomes on this path [FR-BLD-5, FR-GOAL-10]; absent without goals. */
   goals?: GoalOutcomes
+  /** A legacy goal's hard floor wasn't met: the path counts as a failure [FR-GOAL-24]. */
+  legacyFloorMissed?: boolean
 }
 
 type PiaState = { last: number; base: number; year: number }
@@ -704,6 +706,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           survivorFraction: sc.expenses.survivorFraction,
           needScale: asm.expenseScale,
           wantScale: asm.discretionaryScale,
+          // Windfalls: bonuses, inheritances and home-sale gains this year [FR-GOAL-25].
+          windfall: inheritedThisYear + realizedGain + (prep.bonusByYear[yi] ?? 0),
         },
         accounts,
       )
@@ -1367,6 +1371,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     afterTax += net
   }
   const terminalRealAfterTax = afterTax / lastPrice
+  // A legacy goal set as a hard floor fails a path that ends below it [FR-GOAL-24, D: OQ-BLD-28].
+  const legacyFloorMissed = goals ? goals.settleLegacy(terminalRealAfterTax) : false
   return {
     summary: {
       claim,
@@ -1383,6 +1389,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       irmaaReal,
       bequestMet: terminalRealAfterTax >= sc.expenses.bequestTarget,
       ...(goals ? { goals: goals.outcomes() } : {}),
+      ...(legacyFloorMissed ? { legacyFloorMissed } : {}),
     },
     rows,
   }

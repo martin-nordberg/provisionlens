@@ -58,10 +58,22 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
   vehicle: { label: 'Vehicle', usually: 'either', defaults: { every: 8, vehicle: VEHICLE_DEFAULTS } },
   'major-purchase': { label: 'Major purchase or event', usually: 'either' },
   giving: { label: 'Giving goal', usually: 'either', defaults: { deductible: 'charity' } },
-  'giving-pledge': { label: 'Giving pledge', usually: 'either', defaults: { deductible: 'charity' } },
-  legacy: { label: 'Legacy', usually: 'retirement' },
-  'windfall-giving': { label: 'Windfall giving', usually: 'either', defaults: { deductible: 'charity' } },
-  'gift-bunching': { label: 'Gift bunching', usually: 'either', defaults: { deductible: 'charity' } },
+  'giving-pledge': {
+    label: 'Giving pledge',
+    usually: 'either',
+    defaults: { deductible: 'charity', pledge: { years: 3 } },
+  },
+  legacy: { label: 'Legacy', usually: 'retirement', defaults: { importance: 'nice', legacy: { hardFloor: false } } },
+  'windfall-giving': {
+    label: 'Windfall giving',
+    usually: 'either',
+    defaults: { deductible: 'charity', amount: 0, windfall: { share: 0.1 } },
+  },
+  'gift-bunching': {
+    label: 'Gift bunching',
+    usually: 'either',
+    defaults: { deductible: 'charity', bunching: { years: 3 } },
+  },
   'new-child': {
     label: 'New child or adoption',
     usually: 'working',

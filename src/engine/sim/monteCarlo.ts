@@ -122,7 +122,7 @@ function record(s: CandidateSamples, i: number, r: PathSummary) {
   s.lifetimeTax[i] = r.lifetimeTaxReal
   s.irmaa[i] = r.irmaaReal
   s.shortfall[i] = r.totalShortfallReal
-  s.depleted[i] = r.depletedYear === null ? 0 : 1
+  s.depleted[i] = r.depletedYear === null && !r.legacyFloorMissed ? 0 : 1
   s.bequestMet[i] = r.bequestMet ? 1 : 0
   s.lastYear[i] = r.lastYear
   s.mustHaves[i] = r.goals && !r.goals.mustHavesMet ? 0 : 1

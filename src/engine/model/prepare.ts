@@ -173,6 +173,8 @@ export type Prepared = {
    * months of essential spending or a fixed amount (base-date dollars); null without one.
    */
   emergency: { account: number; months: number; fixed: number | null } | null
+  /** Projected bonuses by year (both adults, nominal), the windfalls windfall giving shares [FR-GOAL-25]. */
+  bonusByYear: Float64Array
   /** The year retirement begins for the spending decline: the hand-off year, or the base year without a work model. */
   retireYear: number
   /** Value home projects add to the home: the month and nominal amount [FR-GOAL-17, D: OQ-BLD-25]. */
@@ -653,6 +655,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       baseYM,
     ),
     homeValueAdds: projectValueAdds(scenario, baseYM),
+    bonusByYear: bonusesByYear(scenario, baseYM, baseYear, endYear),
     retireYear: (() => {
       const h = handOffMonth(scenario)
       return h === null ? baseYear : ymYear(h)
@@ -695,4 +698,19 @@ function emergencySettings(s: ScenarioT): Prepared['emergency'] {
   if (i < 0 || s.accounts[i]!.type !== 'cash') return null
   const e = g.emergency ?? { basis: 'months', months: 6 }
   return { account: i, months: e.months, fixed: e.basis === 'fixed' ? g.amount : null }
+}
+
+/** Both adults' projected bonuses by year (nominal), grown like their pay [FR-BLD-1, FR-GOAL-25]. */
+function bonusesByYear(s: ScenarioT, baseYM: YM, baseYear: number, endYear: number): Float64Array {
+  const out = new Float64Array(endYear - baseYear + 1)
+  if (!s.goals.some((g) => g.included && g.windfall)) return out
+  for (const key of ['person1', 'person2'] as const) {
+    const w = s.work[key]
+    if (w.bonuses.length === 0) continue
+    const a = s.assumptions
+    const growth = (1 + a.inflation.mean) * (1 + (w.realGrowth ?? a.realWageGrowth)) - 1
+    const only = projectWages({ ...w, salary: 0, changes: [] }, baseYM, endYear, growth, wagePauses(s, key))
+    for (const y of only) if (y.year >= baseYear && y.year <= endYear) out[y.year - baseYear]! += y.wages
+  }
+  return out
 }

@@ -36,6 +36,8 @@ export interface DueContext {
   /** The spending levers: needs and wants. */
   needScale: number
   wantScale: number
+  /** This year's windfalls (bonuses, inheritances, home-sale gains), nominal, for windfall giving [FR-GOAL-25]. */
+  windfall?: number
 }
 
 export interface DueResult {
@@ -104,6 +106,7 @@ export class GoalTracker {
   private readonly reserveAtDate: Float32Array
   private readonly skipped: Uint16Array
   private readonly before: Map<number, number> = new Map()
+  private readonly legacyMet: Map<number, boolean> = new Map()
 
   constructor(goals: readonly EngineGoal[]) {
     const n = goals.length
@@ -140,7 +143,10 @@ export class GoalTracker {
     for (const g of this.goals) {
       // A reserve to hold is measured in its target year [FR-GOAL-33].
       if (g.target && c.y === g.target.year) this.reserveAtDate[g.index] = this.reserve[g.index]! / c.price
-      const base = g.needs[c.yi] ?? 0
+      // Windfall giving: a share of the year's windfalls, given as they come (in today's dollars, so it grows with the
+      // price level below).
+      const gift = g.windfallShare > 0 ? (g.windfallShare * (c.windfall ?? 0)) / c.price : 0
+      const base = (g.needs[c.yi] ?? 0) + gift
       if (base <= 0) continue
       if (c.y === g.firstNeedYear) this.reserveAtDate[g.index] = this.reserve[g.index]! / c.price
       let nominal = base * growthFactor(g.growth, c.yi, c.price, c.medical)
@@ -176,10 +182,36 @@ export class GoalTracker {
       const rest = nominal - fromReserve
       this.spendPart[g.index] = rest
       out.spending += rest
-      if (g.deductible === 'charity') out.charity += nominal
+      if (g.deductible === 'charity') out.charity += this.deduction(g, c, nominal)
       else if (g.deductible === 'medical') out.medical += nominal
     }
     return out
+  }
+
+  /**
+   * The charitable deduction for this year's gifts [FR-GOAL-26, D: OQ-BLD-29]: the year's own, or with bunching, the
+   * next N years' gifts in the first year of each block and none in the others.
+   */
+  private deduction(g: EngineGoal, c: DueContext, nominal: number): number {
+    if (g.bunchYears <= 1 || g.firstNeedYear === null) return nominal
+    const k = c.y - g.firstNeedYear
+    if (k % g.bunchYears !== 0) return 0
+    const f = nominal / (g.needs[c.yi] ?? 1)
+    let total = 0
+    for (let i = c.yi; i < Math.min(g.needs.length, c.yi + g.bunchYears); i++) total += g.needs[i]! * f
+    return total
+  }
+
+  /** Legacy goals are met when the path ends with at least their amount, after tax (base-date dollars) [FR-GOAL-24]. */
+  settleLegacy(terminalReal: number): boolean {
+    let floorMissed = false
+    for (const g of this.goals) {
+      if (!g.legacy) continue
+      const met = terminalReal >= g.legacy.amount
+      this.legacyMet.set(g.index, met)
+      if (!met && g.legacy.hardFloor) floorMissed = true
+    }
+    return floorMissed
   }
 
   /** Keeps every account's reserves within its balance (withdrawals or losses may have taken some). */
@@ -305,6 +337,14 @@ export class GoalTracker {
       const i = g.index
       let full = this.unpaidReal[i]! <= TOLERANCE && this.skipped[i] === 0
       fromReserve[i] = this.needReal[i]! > 0 ? Math.min(1, this.fromReserveReal[i]! / this.needReal[i]!) : 1
+      if (g.legacy) {
+        // A legacy is met or not at the end; a soft target doesn't count toward the must-haves [D: OQ-BLD-28].
+        full = this.legacyMet.get(i) ?? false
+        fromReserve[i] = full ? 1 : 0
+        paidInFull[i] = full ? 1 : 0
+        if (g.legacy.hardFloor && !full) mustHavesMet = false
+        continue
+      }
       if (g.target) {
         // Reached when the reserve at its year is (within 1%) its amount.
         const at = this.reserveAtDate[i]!

@@ -256,3 +256,19 @@ test('financial independence and the earliest retirement date', async ({ page })
   await expect(sam).toContainText('95%', { timeout: 120_000 })
   await expect(sam).toContainText(/20\d\d-04|not by 70/)
 })
+
+test('gift bunching compared with giving yearly', async ({ page }) => {
+  test.setTimeout(120_000)
+  const give = yaml.replace(
+    '    goals:\n',
+    '    goals:\n      - { id: tithe, kind: gift-bunching, name: Church, amount: 12000, date: 2027-01, end: 2032-12, deductible: charity, bunching: { years: 3 } }\n',
+  )
+  await installFsaMock(page, { 'goals.yaml': give })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  await page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'Church', exact: true }).click()
+  const table = page.getByRole('table', { name: 'Bunching compared' })
+  await expect(table).toContainText('3 years')
+  await expect(table.getByRole('row').filter({ hasText: '3 years' })).toContainText('2027, 2030')
+})

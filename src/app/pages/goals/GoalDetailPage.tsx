@@ -20,6 +20,7 @@ import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
+import { bunchingComparison } from '@/engine/goals/giving.ts'
 import { fiAnalysis } from '@/engine/goals/independence.ts'
 import { giftFlags } from '@/engine/goals/kinds/family.ts'
 import { repairFunding } from '@/engine/goals/kinds/home.ts'
@@ -826,6 +827,94 @@ function KindSettings({
     )
   }
   if (goal.kind === 'financial-independence') return <IndependencePanel goal={goal} />
+  if (goal.pledge) {
+    const pl = goal.pledge
+    const set = (patch: Partial<typeof pl>) =>
+      update((g) => {
+        g.pledge = { ...pl, ...patch }
+      })
+    return (
+      <Panel
+        title="Giving pledge"
+        description="A yearly gift for a number of years from the goal’s date, or a total spread over them. Pledges are saved for right after the employer match."
+      >
+        <FieldRow>
+          <Field
+            label="Recipient"
+            tip="Who the pledge is to, for example a church building campaign."
+            type="text"
+            value={pl.recipient}
+            optional
+            onCommit={(x) => set({ recipient: x ? String(x) : undefined })}
+          />
+          <Field
+            label="Total pledged"
+            tip="The total, spread evenly over the years; leave empty to give the goal’s amount each year."
+            type="currency"
+            value={pl.total}
+            optional
+            min={0}
+            onCommit={(x) => set({ total: x === undefined ? undefined : Number(x) })}
+          />
+          <Field
+            label="Years"
+            tip="How many years the pledge runs."
+            type="integer"
+            value={pl.years}
+            min={1}
+            max={50}
+            onCommit={(x) => set({ years: Number(x) })}
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.legacy) {
+    return (
+      <Panel
+        title="Legacy"
+        description="Leave the goal’s amount, in today’s dollars and after the heirs’ tax, at the end of the plan. As a soft target it’s reported as the chance of meeting it; as a hard floor, outcomes that end below it count as failures."
+      >
+        <FieldRow>
+          <SwitchField
+            label="Hard floor"
+            tip="Count outcomes that leave less than the amount as failures of the plan."
+            checked={goal.legacy.hardFloor}
+            onChange={(v) =>
+              update((g) => {
+                g.legacy = { hardFloor: v }
+              })
+            }
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.windfall) {
+    return (
+      <Panel
+        title="Windfall giving"
+        description="A share of each windfall (bonuses, inheritances, gains on selling a home) is given in the year it comes."
+      >
+        <FieldRow>
+          <Field
+            label="Share given"
+            tip="The share of each windfall set aside for giving."
+            type="percent"
+            value={goal.windfall.share}
+            min={0}
+            max={1}
+            onCommit={(x) =>
+              update((g) => {
+                g.windfall = { share: Number(x) }
+              })
+            }
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.bunching) return <BunchingPanel goal={goal} update={update} />
   if (goal.travel) {
     const t = goal.travel
     return (
@@ -1579,6 +1668,62 @@ function IndependencePanel({ goal }: { goal: GoalT }) {
         </Link>{' '}
         searches each adult’s retirement year.
       </p>
+    </Panel>
+  )
+}
+
+/** Gift bunching compared with giving yearly, through the itemized deduction (FR-TAX-6) [FR-GOAL-26]. */
+function BunchingPanel({
+  goal,
+  update,
+}: {
+  goal: GoalT
+  update: (recipe: (g: GoalT) => void, label?: string) => void
+}) {
+  const file = useEffectiveFile()
+  const scenarioId = useDocument((x) => x.activeScenarioId)
+  const rows = file && scenarioId ? bunchingComparison(file, scenarioId, goal.id) : []
+  return (
+    <Panel
+      title="Gift bunching"
+      description="Give the same each year, but deduct several years’ gifts at once (to a donor-advised fund), so itemizing beats the standard deduction in those years. Only the deduction’s timing changes."
+    >
+      <FieldRow>
+        <Field
+          label="Bunch every (years)"
+          tip="How many years’ gifts each deduction covers (1 deducts every year)."
+          type="integer"
+          value={goal.bunching!.years}
+          min={1}
+          max={10}
+          onCommit={(x) =>
+            update((g) => {
+              g.bunching = { years: Number(x) }
+            })
+          }
+        />
+      </FieldRow>
+      <table className="w-fit text-xs" aria-label="Bunching compared">
+        <thead className="text-left text-muted-foreground">
+          <tr>
+            <th className="pr-4">Deduct every</th>
+            <th className="pr-4 text-right">Income tax over the gifts’ years</th>
+            <th className="pr-4 text-right">Saved</th>
+            <th>Itemizing in</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.years} className={r.years === goal.bunching!.years ? 'font-semibold' : undefined}>
+              <td className="pr-4">{r.years === 1 ? 'year' : `${r.years} years`}</td>
+              <td className="pr-4 text-right font-mono">{money(r.tax)}</td>
+              <td className="pr-4 text-right font-mono">{money(r.saved)}</td>
+              <td>{r.itemizingYears.length ? r.itemizingYears.join(', ') : 'never'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-muted-foreground text-xs">Today’s dollars, on the plan’s mean path.</p>
     </Panel>
   )
 }
