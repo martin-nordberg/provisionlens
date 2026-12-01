@@ -1,5 +1,5 @@
 import type { ContributionLimits, FilingStatus } from '../rules/tables.ts'
-import { hsaLimit, iraContribution, planContribution } from './contributions.ts'
+import { deferralLimit, hsaLimit, iraContribution, planContribution } from './contributions.ts'
 import type { EngineContribution } from './prepareBuilding.ts'
 
 // One year's saving from pay [FR-BLD-2, FR-BLD-3]: each adult's contributions in list order, employer plans first so
@@ -35,6 +35,29 @@ export interface SavingResult {
   /** Deductible IRA and HSA contributions (off ordinary income). */
   deductible: number
   warnings: string[]
+  /** What's left under each limit after this saving, for the waterfall [FR-BLD-4]. */
+  room: SavingRoom
+}
+
+export interface PlanRoom {
+  person: 0 | 1
+  account: number
+  rothAccount: number
+  rothShare: number
+  pay: number
+  deferral: number
+  match: readonly { rate: number; upTo: number }[]
+}
+
+export interface SavingRoom {
+  plans: PlanRoom[]
+  /** Elective deferral room left per person (402(g) with catch-up), shared by their plans. */
+  deferral: [number, number]
+  /** IRA accounts the person saves to, and the room left in the year's IRA limit (shared by their IRAs). */
+  iras: { person: 0 | 1; account: number; kind: 'traditional' | 'roth'; room: number }[]
+  hsas: { person: 0 | 1; account: number; room: number }[]
+  /** Each person's own saving into retirement plans and IRAs this year (for the savings target). */
+  own: [number, number]
 }
 
 export function savingFromPay(i: SavingInput): SavingResult {
@@ -45,6 +68,7 @@ export function savingFromPay(i: SavingInput): SavingResult {
     preTax: [0, 0],
     deductible: 0,
     warnings: [],
+    room: { plans: [], deferral: [0, 0], iras: [], hsas: [], own: [0, 0] },
   }
   const deposit = (account: number, amount: number) => {
     if (amount > 0) out.deposits.set(account, (out.deposits.get(account) ?? 0) + amount)
@@ -74,6 +98,16 @@ export function savingFromPay(i: SavingInput): SavingResult {
       limits: i.limits,
     })
     deferred[p] += r.traditional + r.roth
+    out.room.own[p] += r.traditional + r.roth
+    out.room.plans.push({
+      person: p,
+      account: c.account,
+      rothAccount: c.rothAccount,
+      rothShare: c.rothShare,
+      pay,
+      deferral: r.traditional + r.roth,
+      match: c.match,
+    })
     covered[p] = true
     deposit(c.account, r.traditional + r.employer)
     deposit(c.rothAccount, r.roth)
@@ -102,6 +136,7 @@ export function savingFromPay(i: SavingInput): SavingResult {
         limits: i.limits,
       })
       iraUsed[p] += r.contributed
+      out.room.own[p] += r.contributed
       deposit(c.account, r.contributed)
       out.employee += r.contributed
       out.deductible += r.deductible
@@ -112,6 +147,7 @@ export function savingFromPay(i: SavingInput): SavingResult {
       if (want - amt > 0.5)
         out.warnings.push('The HSA contribution is above this year’s limit; the excess isn’t contributed.')
       hsaUsed[p] += amt
+      out.room.hsas.push({ person: p, account: c.account, room: 0 })
       deposit(c.account, amt)
       out.employee += amt
       out.deductible += amt
@@ -119,6 +155,35 @@ export function savingFromPay(i: SavingInput): SavingResult {
       deposit(c.account, want)
       out.employee += want
     }
+  }
+  // The room left under each limit.
+  for (const p of [0, 1] as const) {
+    if (out.room.plans.some((x) => x.person === p)) {
+      const lim = deferralLimit(i.ages[p], i.limits)
+      out.room.deferral[p] = Math.max(0, Math.min(lim.base + lim.catchUp, i.wages[p]) - deferred[p])
+    }
+  }
+  for (const c of i.contributions) {
+    const p = c.person
+    const compensation = i.wages[p] + Math.max(0, i.selfEmployment[p])
+    if (c.kind === 'ira' && compensation > 0) {
+      const r = iraContribution({
+        elected: Number.MAX_SAFE_INTEGER,
+        kind: c.iraKind,
+        age: i.ages[p],
+        compensation,
+        magi: i.magiEstimate,
+        status: i.status,
+        covered: covered[p],
+        spouseCovered: covered[p === 0 ? 1 : 0],
+        otherIra: iraUsed[p],
+        limits: i.limits,
+      })
+      out.room.iras.push({ person: p, account: c.account, kind: c.iraKind, room: r.contributed })
+    }
+  }
+  for (const h of out.room.hsas) {
+    h.room = Math.max(0, hsaLimit(i.family, i.ages[h.person], i.hsaMonths[h.person], i.limits) - hsaUsed[h.person])
   }
   return out
 }

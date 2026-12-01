@@ -403,6 +403,41 @@ export const DebtStrategy = z
   })
   .prefault({})
 
+/** The waterfall's steps [FR-BLD-4, D: OQ-BLD-2]. */
+export const WaterfallStep = z.enum([
+  'match',
+  'pledges',
+  'emergency-month',
+  'high-rate-debt',
+  'emergency-full',
+  'hsa',
+  'retirement',
+  'must-have-goals',
+  'nice-to-have-goals',
+  'extra-mortgage',
+  'taxable',
+])
+
+/**
+ * Where a working year's surplus goes, and where a shortfall comes from [FR-BLD-4, D: OQ-BLD-2, D: OQ-BLD-27]: the
+ * priority order (the default order unless changed), the emergency fund (months of spending, in a cash account), the
+ * rate above which debt is paid down early, the retirement savings target (a share of pay), and the order savings are
+ * drawn in a short year.
+ */
+export const Saving = z
+  .object({
+    order: z.array(WaterfallStep).default([...WaterfallStep.options]),
+    emergencyMonths: z.number().finite().min(0).max(24).default(6),
+    /** The cash account holding the emergency fund (its id); the first cash account if not set. */
+    emergencyAccount: z.string().optional(),
+    debtRate: z.number().finite().min(0).max(0.5).default(0.06),
+    retirementTarget: Fraction.default(0.15),
+    shortfallOrder: z
+      .array(z.enum(['cash', 'taxable', 'traditional', 'inherited_traditional', 'roth', 'inherited_roth', 'hsa']))
+      .default(['cash', 'taxable', 'roth', 'traditional', 'inherited_traditional', 'inherited_roth', 'hsa']),
+  })
+  .prefault({})
+
 export const ExpenseItem = z.object({
   label: z.string(),
   /** The ledger expense account this line plans for [FR-MIG-2]. */
@@ -595,6 +630,7 @@ export const Scenario = z.object({
   /** Student loans, auto loans, cards and other debts, and how extra money pays them down [FR-GOAL-5, FR-GOAL-7]. */
   debts: z.array(Debt).default([]),
   debtStrategy: DebtStrategy,
+  saving: Saving,
   home: Home.optional(),
   inheritances: z.array(Inheritance).default([]),
   income: z

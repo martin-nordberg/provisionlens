@@ -1,10 +1,13 @@
 // One simulated path for one claiming date [FR-SIM-1..4]. Annual steps with monthly precision for benefits,
 // earnings test, deaths and dated items. Order within a year follows FR-SIM-3.
 import { inheritedRules, inheritedScheduled } from '../accounts/inheritedIra.ts'
-import { mortgageBalance, mortgageInterestInYear, mortgagePaidInYear } from '../accounts/mortgage.ts'
+import { makeMortgage, mortgageBalance, mortgageInterestInYear, mortgagePaidInYear } from '../accounts/mortgage.ts'
 import { sellProperty } from '../accounts/property.ts'
 import { lifetimeRmd, rmdStartYear } from '../accounts/rmd.ts'
 import { addToTaxable, sellTaxable } from '../accounts/taxable.ts'
+import { waterfallDestinations } from '../building/destinations.ts'
+import { hasWork } from '../building/wages.ts'
+import { runWaterfall } from '../building/waterfall.ts'
 import { type SavingResult, savingFromPay } from '../building/yearSaving.ts'
 import { annuityForYear } from '../cashflow/annuities.ts'
 import { earningsForYear, expenseForYear, incomeForYear } from '../cashflow/expenses.ts'
@@ -97,6 +100,8 @@ export type YearRow = {
   /** Saving from pay: the household's own contributions and the employer's [FR-BLD-2]. */
   contributions?: number
   employerContributions?: number
+  /** In a year with wages, what was drawn from savings to cover a shortfall (flagged when above zero) [FR-BLD-4]. */
+  savingsDrawn?: number
   /** Payments on debts other than the mortgage (included in expenses), and what's owed at the year's end. */
   debtPayments?: number
   debtBalance?: number
@@ -214,24 +219,28 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   // Mortgage paid off at a sale (no new mortgage on a replacement home).
   const loanClosed = new Uint8Array(props.length)
   const deductibleExpenses = prep.expenses.filter((e) => e.deductible)
+  // Each path's own mortgages: the waterfall's extra principal re-anchors one (P8.4).
+  const pathMortgage = props.map((pr) => pr.mortgage)
   const loanBalance = (k: number, m: YM): number => {
     const pr = props[k]!
-    if (!pr.mortgage || loanClosed[k]) return 0
+    const mg = pathMortgage[k]
+    if (!mg || loanClosed[k]) return 0
     // A mortgage with extra principal or a refinance runs on its own schedule (balances at each year's end).
     if (pr.mortgageYears) return pr.mortgageYears.get(ymYear(m))?.balance ?? 0
-    return mortgageBalance(pr.mortgage, m)
+    return mortgageBalance(mg, m)
   }
   /** Payments (with closing costs) and interest on property k's mortgage in year y. */
   const mortgageYear = (k: number, y: number): { paid: number; interest: number } => {
     const pr = props[k]!
-    if (!pr.mortgage || loanClosed[k]) return { paid: 0, interest: 0 }
+    const mg = pathMortgage[k]
+    if (!mg || loanClosed[k]) return { paid: 0, interest: 0 }
     if (pr.mortgageYears) {
       const b = pr.mortgageYears.get(y)
       return b ? { paid: b.paid + b.closingCosts, interest: b.interest } : { paid: 0, interest: 0 }
     }
     return {
-      paid: mortgagePaidInYear(pr.mortgage, y, prep.baseYM),
-      interest: mortgageInterestInYear(pr.mortgage, y, prep.baseYM),
+      paid: mortgagePaidInYear(mg, y, prep.baseYM),
+      interest: mortgageInterestInYear(mg, y, prep.baseYM),
     }
   }
   // Debts other than the mortgage run month by month on this path's own copy [FR-GOAL-5, FR-GOAL-7].
@@ -615,7 +624,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       const downsized = soldOnce.has(k)
       housing += (downsized ? pr.carryingReplacement : pr.carrying) * price
       itemizable.propertyTax += (downsized ? pr.propertyTaxReplacement : pr.propertyTax) * price
-      if (pr.mortgage && !loanClosed[k]) {
+      if (pathMortgage[k] && !loanClosed[k]) {
         const mg = mortgageYear(k, y)
         housing += mg.paid
         itemizable.mortgageInterest += mg.interest * deductibleInterestShare(loanBalance(k, m0 - 1))
@@ -749,8 +758,14 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
 
     // ---- strategy ----
     const st = sc.strategy
+    // In a year with wages, a shortfall draws savings in the household's order and the surplus goes down the waterfall
+    // [FR-BLD-4]; without wages, ssmodel's withdrawal strategy applies.
+    // Only wages from a work model count: projected earnings entered as rows keep ssmodel's behavior.
+    const working = (eP.wages > 0 && hasWork(P.work)) || (eS.wages > 0 && hasWork(S.work))
     let strategy: Strategy
-    if (st.withdrawal === 'bracket_fill') {
+    if (working) {
+      strategy = { kind: 'custom', order: sc.saving.shortfallOrder }
+    } else if (st.withdrawal === 'bracket_fill') {
       const nearMedicare = [P, S].some((p, i) => (i === 0 ? deathP : deathS) >= m0 && y - p.birthYear >= 63)
       const capTier = st.irmaaCapTier
       const magiCap = nearMedicare && capTier < 5 ? medicare.thresholds[status][capTier]! : Number.POSITIVE_INFINITY
@@ -810,7 +825,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           const out: Amount[] = []
           const carrying = (soldOnce.has(k) ? pr.carryingReplacement : pr.carrying) * price
           if (carrying > 0) out.push({ label: `${pr.label}: carrying costs`, amount: carrying })
-          if (pr.mortgage && !loanClosed[k]) {
+          if (pathMortgage[k] && !loanClosed[k]) {
             const pay = mortgageYear(k, y).paid
             if (pay > 0) out.push({ label: `${pr.label}: mortgage principal + interest`, amount: pay })
           }
@@ -855,7 +870,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       if (a.kind === 'taxable') sellTaxable(a, w)
       else a.balance -= w
     }
-    if (solved.surplus > 0) {
+    if (solved.surplus > 0 && !working) {
       let left = solved.surplus
       const cash = accounts.find((a) => a.kind === 'cash')
       if (cash) {
@@ -884,6 +899,72 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     let extraTax = 0
     let extraSurplus = 0
     let conversions = 0
+    // ---- the allocation waterfall [FR-BLD-4, D: OQ-BLD-2] ----
+    let waterfallOwn = 0
+    let waterfallEmployer = 0
+    if (working && solved.surplus > 0) {
+      const sv = sc.saving
+      const efIdx = sv.emergencyAccount
+        ? sc.accounts.findIndex((a) => a.id === sv.emergencyAccount || a.label === sv.emergencyAccount)
+        : accounts.findIndex((a) => a.kind === 'cash')
+      const ef = efIdx >= 0 && accounts[efIdx]?.kind === 'cash' ? accounts[efIdx]! : null
+      const taxableIdx = accounts.findIndex((a) => a.kind === 'taxable')
+      const mortgageIdx = props.findIndex((pr, k) => pathMortgage[k] && !pr.mortgageYears && !loanClosed[k] && owned[k])
+      const baseTax = tax(finalDelta).total
+      const result = runWaterfall({
+        surplus: solved.surplus,
+        order: sv.order,
+        steps: waterfallDestinations({
+          room: saving?.room ?? null,
+          wages: [eP.wages, eS.wages],
+          target: sv.retirementTarget,
+          emergency: ef
+            ? {
+                account: ef.index,
+                balance: ef.balance,
+                monthly: (expenses + healthTotal - hsaMedical) / 12,
+                months: sv.emergencyMonths,
+              }
+            : null,
+          highRateDebt: prep.scenario.debts.length > 0 ? debtBook.balanceAbove(sv.debtRate) : 0,
+          mortgage: mortgageIdx >= 0 ? loanBalance(mortgageIdx, m11) : null,
+          taxableAccount: taxableIdx >= 0 ? taxableIdx : ef ? ef.index : null,
+        }),
+        taxSaved: (d) => {
+          const o0 = finalDelta.ordinaryByPerson[0]
+          const o1 = finalDelta.ordinaryByPerson[1]
+          finalDelta.ordinaryByPerson[0] = o0 - d[0]
+          finalDelta.ordinaryByPerson[1] = o1 - d[1]
+          const t = tax(finalDelta).total
+          finalDelta.ordinaryByPerson[0] = o0
+          finalDelta.ordinaryByPerson[1] = o1
+          return baseTax - t
+        },
+      })
+      for (const al of result.allocations) {
+        if (al.target === 'debts') debtBook.prepay(al.amount, sv.debtRate)
+        else if (al.target === 'mortgage') {
+          const mg = pathMortgage[mortgageIdx]!
+          const left = Math.max(0, mortgageBalance(mg, m11) - al.amount)
+          pathMortgage[mortgageIdx] = makeMortgage(left, mg.i * 12, m11, mg.payment)
+        } else {
+          const a = accounts[al.target]!
+          if (a.kind === 'taxable') addToTaxable(a, al.amount)
+          else a.balance += al.amount
+          if (al.step !== 'taxable' && al.step !== 'emergency-month' && al.step !== 'emergency-full')
+            waterfallOwn += al.amount
+        }
+        if (al.employer > 0 && al.employerTarget !== undefined) {
+          accounts[al.employerTarget]!.balance += al.employer
+          waterfallEmployer += al.employer
+        }
+      }
+      if (result.leftover > 0 && ef) ef.balance += result.leftover
+      // The deductible steps lower the year's tax.
+      finalDelta.ordinaryByPerson[0] -= result.deductions[0]
+      finalDelta.ordinaryByPerson[1] -= result.deductions[1]
+      extraTax -= result.taxSaved
+    }
     const nearMed = [P, S].some((p, i) => (i === 0 ? deathP : deathS) >= m0 && y - p.birthYear >= 63)
     const capFor = (tier: number) =>
       nearMed && tier < 5 ? medicare.thresholds[status][tier]! : Number.POSITIVE_INFINITY
@@ -1097,7 +1178,13 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         homeEquity,
         housing,
         conversions,
-        ...(saving ? { contributions: saving.employee, employerContributions: saving.employer } : {}),
+        ...(saving || waterfallOwn > 0
+          ? {
+              contributions: (saving?.employee ?? 0) + waterfallOwn,
+              employerContributions: (saving?.employer ?? 0) + waterfallEmployer,
+            }
+          : {}),
+        ...(working ? { savingsDrawn: withdrawalsRow.reduce((t, w) => t + w, 0) } : {}),
         ...(prep.scenario.debts.length > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
       })
     }

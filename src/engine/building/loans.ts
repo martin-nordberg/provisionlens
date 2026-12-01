@@ -155,6 +155,40 @@ export class DebtBook {
     return this.loans.reduce((s, l) => s + l.balance, 0)
   }
 
+  /** What's owed on loans whose rate is above `rate`. */
+  balanceAbove(rate: number): number {
+    return this.loans.reduce((s, l) => (l.rate > rate ? s + l.balance : s), 0)
+  }
+
+  /**
+   * Pays `amount` toward loans whose rate is above `rate`, highest rate first, now (the waterfall's debt step at the
+   * year's end); returns what was paid. A loan paid off this way frees its payment for the strategy.
+   */
+  prepay(amount: number, rate: number): number {
+    let left = amount
+    const order = this.loans.filter((l) => !l.paidOff && l.rate > rate).sort((a, b) => b.rate - a.rate)
+    for (const l of order) {
+      if (left <= EPS) break
+      const pay = Math.min(left, l.balance)
+      l.balance -= pay
+      left -= pay
+      l.out.totalPaid += pay
+      const b = this.years.get(Math.floor(this.month / 12))?.get(l.s.id)
+      if (b) {
+        b.paid += pay
+        b.principal += pay
+        b.balance = l.balance
+      }
+      if (l.balance <= EPS) {
+        l.balance = 0
+        l.paidOff = true
+        l.out.payoff = this.month
+        if (this.plan.kind !== 'minimum') this.freed += l.payment
+      }
+    }
+    return amount - left
+  }
+
   /** Runs every month through `through`, adding `extraPerMonth` to the strategy's extra. */
   runThrough(through: number, extraPerMonth = 0): void {
     for (let m = this.month + 1; m <= through; m++) this.runMonth(m, extraPerMonth)
