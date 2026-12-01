@@ -113,6 +113,8 @@ export type YearRow = {
   debtBalance?: number
   /** Each goal's need, what was paid, its reserve at the year's end and what was saved toward it (nominal). */
   goals?: GoalYear[]
+  /** Children's own accounts at the year's end: in net worth, not in liquid savings [FR-GOAL-29]. */
+  childAccounts?: number
 }
 
 export type PathSummary = {
@@ -1264,6 +1266,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
 
     goals?.afterReturns(accounts)
+    goals?.growPots()
     for (const [a, amt] of hsaDeposits) a.balance += amt
     if (td && opts.trace) {
       td.balances = { start: Array.from(startBal), beforeReturns: beforeReturns!, end: accounts.map((a) => a.balance) }
@@ -1349,6 +1352,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           : {}),
         ...(prep.debts.labels.size > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
         ...(goals ? { goals: goals.yearRows() } : {}),
+        ...(prep.goals.some((g) => g.childPot) ? { childAccounts: goals!.potTotal() } : {}),
       })
     }
     price *= 1 + inflAt(y)

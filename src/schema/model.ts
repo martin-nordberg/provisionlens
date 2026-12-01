@@ -744,6 +744,30 @@ export const Goal = z.object({
    * fund), so itemizing beats the standard deduction in those years. Only the deduction's timing changes.
    */
   bunching: z.object({ years: z.int().min(1).max(10).default(3) }).optional(),
+  /**
+   * Adult education [FR-GOAL-27]: the goal's amount each year from its date to its end, with one adult's pay cut by a
+   * share meanwhile and raised by a share afterwards. A 529 with the adult as beneficiary can fund it.
+   */
+  education: z
+    .object({
+      person: Person.default('person1'),
+      cut: Fraction.default(0),
+      raiseAfter: z.number().finite().min(0).max(2).default(0),
+    })
+    .optional(),
+  /**
+   * A child's own account [FR-GOAL-29, D: OQ-BLD-30]: a custodial (UTMA/UGMA) account or a Roth IRA for a child with
+   * earned income, owned by the child. Its balance now, its expected return, and the goal's amount added each year from
+   * its date to its end. It counts in the household's net worth but not in the money for the parents' goals and
+   * retirement. Kiddie tax and financial aid effects aren't modeled.
+   */
+  childAccount: z
+    .object({
+      type: z.enum(['custodial', 'roth']).default('custodial'),
+      balance: NonNegMoney.default(0),
+      return: z.number().finite().min(-0.5).max(0.5).default(0.06),
+    })
+    .optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })

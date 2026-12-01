@@ -70,6 +70,12 @@ export function wagePauses(s: ScenarioT, person: 'person1' | 'person2'): WagePau
     if (g.careerBreak?.person === person) out.push({ ...span, factor: 1 - g.careerBreak.cut })
     // Phased retirement: part-time pay before full retirement [FR-GOAL-21].
     if (g.phased?.person === person) out.push({ ...span, factor: g.phased.share })
+    // Adult education: a pay cut during it and a raise after [FR-GOAL-27].
+    if (g.education?.person === person) {
+      if (g.education.cut > 0) out.push({ ...span, factor: 1 - g.education.cut })
+      if (g.education.raiseAfter > 0 && Number.isFinite(span.to))
+        out.push({ from: span.to + 1, to: Number.POSITIVE_INFINITY, factor: 1 + g.education.raiseAfter })
+    }
   }
   return out
 }

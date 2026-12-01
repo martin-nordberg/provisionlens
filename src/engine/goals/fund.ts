@@ -107,6 +107,8 @@ export class GoalTracker {
   private readonly skipped: Uint16Array
   private readonly before: Map<number, number> = new Map()
   private readonly legacyMet: Map<number, boolean> = new Map()
+  /** Children's own accounts by goal (nominal): in net worth, not in the household's money [FR-GOAL-29]. */
+  readonly pots: Float64Array
 
   constructor(goals: readonly EngineGoal[]) {
     const n = goals.length
@@ -123,6 +125,23 @@ export class GoalTracker {
     this.fromReserveReal = new Float64Array(n)
     this.reserveAtDate = new Float32Array(n).fill(Number.NaN)
     this.skipped = new Uint16Array(n)
+    this.pots = Float64Array.from(goals.map((g) => g.childPot?.balance ?? 0))
+  }
+
+  /** Deposits what was paid into children's accounts this year, then grows them a year [FR-GOAL-29]. */
+  growPots(): void {
+    for (const g of this.goals) {
+      if (!g.childPot) continue
+      const paid = this.need[g.index]! - this.unpaid[g.index]!
+      this.pots[g.index] = this.pots[g.index]! * (1 + g.childPot.rate) + paid * Math.sqrt(1 + g.childPot.rate)
+    }
+  }
+
+  /** Children's own accounts in total (nominal). */
+  potTotal(): number {
+    let t = 0
+    for (let i = 0; i < this.pots.length; i++) t += this.pots[i]!
+    return t
   }
 
   /** Money reserved for goals in account `i`. */

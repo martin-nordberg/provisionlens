@@ -4,7 +4,8 @@ import type { YearRow } from '../sim/path.ts'
 // path's year rows. Net worth is liquid savings plus home equity, less debts other than the mortgage (the mortgage is
 // already out of home equity). Dollars, nominal unless divided by the row's price.
 
-export const netWorthOf = (r: YearRow): number => r.liquid + (r.homeEquity ?? 0) - (r.debtBalance ?? 0)
+export const netWorthOf = (r: YearRow): number =>
+  r.liquid + (r.homeEquity ?? 0) + (r.childAccounts ?? 0) - (r.debtBalance ?? 0)
 
 export interface HouseholdOutputs {
   /** The first year's savings rate: everything saved over wages and self-employment income. */

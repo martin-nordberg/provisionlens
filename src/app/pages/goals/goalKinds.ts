@@ -114,9 +114,17 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
     usually: 'working',
     defaults: { phased: { person: 'person1', share: 0.5 }, amount: 0 },
   },
-  'adult-education': { label: 'Adult education', usually: 'working' },
+  'adult-education': {
+    label: 'Adult education',
+    usually: 'working',
+    defaults: { education: { person: 'person1', cut: 0, raiseAfter: 0 } },
+  },
   trip: { label: 'Trip or sabbatical', usually: 'either', defaults: { importance: 'nice' } },
-  'child-account': { label: 'Child’s own account', usually: 'working' },
+  'child-account': {
+    label: 'Child’s own account',
+    usually: 'working',
+    defaults: { importance: 'nice', childAccount: { type: 'custodial', balance: 0, return: 0.06 } },
+  },
   'travel-phase': {
     label: 'Retirement travel',
     usually: 'retirement',

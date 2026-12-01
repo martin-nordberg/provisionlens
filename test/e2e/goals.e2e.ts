@@ -272,3 +272,26 @@ test('gift bunching compared with giving yearly', async ({ page }) => {
   await expect(table).toContainText('3 years')
   await expect(table.getByRole('row').filter({ hasText: '3 years' })).toContainText('2027, 2030')
 })
+
+test('a child’s own account and a sabbatical trip', async ({ page }) => {
+  test.setTimeout(120_000)
+  await installFsaMock(page, {
+    'goals.yaml': yaml.replace('  people:\n', '  dependents:\n    - { name: Ava, birthDate: 2016-04-01 }\n  people:\n'),
+  })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  const add = page.getByRole('region', { name: 'Add a goal' })
+  await add.getByLabel('Kind').selectOption({ label: 'Child’s own account' })
+  await add.getByRole('button', { name: 'Add goal' }).click()
+  const timeline = page.getByRole('region', { name: 'Goal timeline' })
+  await timeline.getByRole('link', { name: 'Child’s own account', exact: true }).click()
+  await expect(page.getByText('not in the money for your goals and retirement')).toBeVisible()
+
+  await openPage(page, 'Goals')
+  await add.getByLabel('Kind').selectOption({ label: 'Trip or sabbatical' })
+  await add.getByRole('button', { name: 'Add goal' }).click()
+  await timeline.getByRole('link', { name: 'Trip or sabbatical', exact: true }).click()
+  await page.getByLabel('Sabbatical (time off work)').click()
+  await expect(page.getByRole('heading', { name: 'Career break', exact: true })).toBeVisible()
+})

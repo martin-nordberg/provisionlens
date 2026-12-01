@@ -61,6 +61,8 @@ export interface EngineGoal {
   windfallShare: number
   /** Gift bunching: the years each deduction covers (1: none) [FR-GOAL-26]. */
   bunchYears: number
+  /** A child's own account: its balance now (base-date dollars) and expected return; the needs are its deposits. */
+  childPot: { balance: number; rate: number } | null
 }
 
 export interface GoalPeople {
@@ -329,6 +331,7 @@ export function prepareGoals(
         legacy: raw.legacy ? { amount: raw.amount, hardFloor: raw.legacy.hardFloor } : null,
         windfallShare: g.windfall?.share ?? 0,
         bunchYears: g.bunching?.years ?? 1,
+        childPot: g.childAccount ? { balance: g.childAccount.balance, rate: g.childAccount.return } : null,
       }
     })
   // A funding account's balance is the starting point of the goals it funds, in funding order, each up to its total

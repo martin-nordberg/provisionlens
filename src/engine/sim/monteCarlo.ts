@@ -1,5 +1,7 @@
 // Monte Carlo [FR-MC-1, FR-MC-4, FR-SIM-5]. Each path's draws depend only on (seed, path index), so every claiming
 // candidate sees the same paths (common random numbers) and results do not depend on how paths are sharded.
+
+import { netWorthOf } from '../building/outputs.ts'
 import { type YM, ym } from '../core/dates.ts'
 import type { YearTrace } from '../explain/trace.ts'
 import type { EnginePerson, Prepared } from '../model/prepare.ts'
@@ -251,7 +253,7 @@ export function runDetailShard(
     for (const row of r.rows!) {
       const yi = row.year - prep.baseYear
       liquid[i * years + yi] = row.liquid / row.price
-      netWorth[i * years + yi] = (row.liquid + (row.homeEquity ?? 0) - (row.debtBalance ?? 0)) / row.price
+      netWorth[i * years + yi] = netWorthOf(row) / row.price
       for (let a = 0; a < nAcc; a++) byAccount[(i * years + yi) * nAcc + a] = row.endBalances[a]! / row.price
       for (const [g, gy] of (row.goals ?? []).entries()) {
         goals.reserve[(i * years + yi) * G + g] = gy.reserve / row.price

@@ -827,6 +827,112 @@ function KindSettings({
     )
   }
   if (goal.kind === 'financial-independence') return <IndependencePanel goal={goal} />
+  if (goal.education) {
+    const e = goal.education
+    const set = (patch: Partial<typeof e>) =>
+      update((g) => {
+        g.education = { ...e, ...patch }
+      })
+    return (
+      <Panel
+        title="Adult education"
+        description="The goal’s amount each year from its date to its “Until” date. Pay can fall meanwhile and rise afterwards; a 529 with the adult as beneficiary can fund it."
+      >
+        <FieldRow>
+          <SelectField
+            label="Who"
+            tip="The adult in school."
+            value={e.person}
+            options={[
+              { value: 'person1', label: file?.household.people.person1.name ?? 'Person 1' },
+              { value: 'person2', label: file?.household.people.person2?.name ?? 'Person 2' },
+            ]}
+            onChange={(x) => set({ person: x })}
+          />
+          <Field
+            label="Pay cut during"
+            tip="How much of the pay stops while in school (100% for none)."
+            type="percent"
+            value={e.cut}
+            min={0}
+            max={1}
+            onCommit={(x) => set({ cut: Number(x) })}
+          />
+          <Field
+            label="Raise after"
+            tip="How much pay rises after finishing."
+            type="percent"
+            value={e.raiseAfter}
+            min={0}
+            max={2}
+            onCommit={(x) => set({ raiseAfter: Number(x) })}
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.childAccount) {
+    const c = goal.childAccount
+    const set = (patch: Partial<typeof c>) =>
+      update((g) => {
+        g.childAccount = { ...c, ...patch }
+      })
+    return (
+      <Panel
+        title="Child’s own account"
+        description="Owned by the child: counted in the household’s net worth, but not in the money for your goals and retirement. The goal’s amount is added each year from its date to its “Until” date. Kiddie tax and financial aid effects aren’t modeled."
+      >
+        <FieldRow>
+          {childField}
+          <SelectField
+            label="Kind"
+            tip="A custodial (UTMA/UGMA) account, or a Roth IRA for a child with earned income."
+            value={c.type}
+            options={[
+              { value: 'custodial', label: 'Custodial (UTMA/UGMA)' },
+              { value: 'roth', label: 'Child’s Roth IRA' },
+            ]}
+            onChange={(x) => set({ type: x })}
+          />
+          <Field
+            label="Balance now"
+            tip="The account’s balance at the start of the plan."
+            type="currency"
+            value={c.balance}
+            min={0}
+            onCommit={(x) => set({ balance: Number(x) })}
+          />
+          <Field
+            label="Expected return"
+            tip="The account’s expected yearly return."
+            type="percent"
+            value={c.return}
+            min={-0.5}
+            max={0.5}
+            onCommit={(x) => set({ return: Number(x) })}
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.kind === 'trip' && !goal.careerBreak) {
+    return (
+      <Panel title="Trip or sabbatical" description="Once, or every few years (set “Every” in Settings).">
+        <FieldRow>
+          <SwitchField
+            label="Sabbatical (time off work)"
+            tip="Pair the trip with a career break: pay stops from the goal’s date to its “Until” date."
+            checked={false}
+            onChange={(v) =>
+              update((g) => {
+                if (v) g.careerBreak = { person: 'person1', cut: 1 }
+              })
+            }
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
   if (goal.pledge) {
     const pl = goal.pledge
     const set = (patch: Partial<typeof pl>) =>
