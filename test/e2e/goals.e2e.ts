@@ -212,3 +212,23 @@ test('family goals: a new child from the form, a career break’s report, gifts 
   await timeline.getByRole('link', { name: 'Help the kids', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'gift tax return' })).toContainText('2031: gifts to Ava')
 })
+
+test('a home repair reserve from the form, with its components and steady funding', async ({ page }) => {
+  test.setTimeout(120_000)
+  await installFsaMock(page, { 'goals.yaml': yaml })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  const add = page.getByRole('region', { name: 'Add a goal' })
+  await add.getByLabel('Kind').selectOption({ label: 'Home repair reserve' })
+  await add.getByLabel('Funded from').selectOption('fund')
+  await add.getByRole('button', { name: 'Add goal' }).click()
+  // The roof falls due in 2040, the water heater and appliances in 2032.
+  const timeline = page.getByRole('region', { name: 'Goal timeline' })
+  await expect(timeline.getByRole('link', { name: /^Home repair reserve: 2032–20\d\d, / })).toBeVisible({
+    timeout: 60_000,
+  })
+  await timeline.getByRole('link', { name: 'Home repair reserve', exact: true }).click()
+  await expect(page.getByRole('grid', { name: 'Components' })).toContainText('Roof')
+  await expect(page.getByTestId('repair-funding')).toContainText('$2,187 a year')
+})

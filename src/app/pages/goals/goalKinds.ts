@@ -3,6 +3,8 @@ import type { GoalKindT, GoalT } from '@/schema/model.ts'
 // Goal kinds for the Goals page [FR-GOAL-1, FR-GOAL-36]: each kind's label, the phase it usually falls in, and the
 // defaults a new goal of that kind starts with. Every kind uses the same goal model; the presets only fill it in.
 
+const PROJECT_DEFAULTS = { loanShare: 0, rate: 0.08, termMonths: 120, valueIncrease: 0 }
+
 const VEHICLE_DEFAULTS = { loanShare: 0, rate: 0.07, termMonths: 60, propertyTax: 0 }
 
 const HOUSE_DEFAULTS = {
@@ -81,15 +83,26 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
   },
   'adult-children': { label: 'Helping adult children', usually: 'either', defaults: { importance: 'nice', gifts: [] } },
   'aging-parents': { label: 'Caring for parents', usually: 'either', defaults: { index: 'medical' } },
-  'home-project': { label: 'Home project', usually: 'either' },
-  'repair-reserve': { label: 'Home repair reserve', usually: 'either' },
+  'home-project': { label: 'Home project', usually: 'either', defaults: { homeProject: PROJECT_DEFAULTS } },
+  'repair-reserve': {
+    label: 'Home repair reserve',
+    usually: 'either',
+    defaults: {
+      repairs: [
+        { name: 'Roof', cost: 18_000, life: 25, lastReplaced: 2015 },
+        { name: 'HVAC', cost: 12_000, life: 15, lastReplaced: 2018 },
+        { name: 'Water heater', cost: 2_000, life: 12, lastReplaced: 2020 },
+        { name: 'Appliances', cost: 6_000, life: 12, lastReplaced: 2020 },
+      ],
+    },
+  },
   'financial-independence': { label: 'Financial independence', usually: 'working' },
   'phased-retirement': { label: 'Phased retirement', usually: 'working' },
   'adult-education': { label: 'Adult education', usually: 'working' },
   trip: { label: 'Trip or sabbatical', usually: 'either', defaults: { importance: 'nice' } },
   'child-account': { label: 'Child’s own account', usually: 'working' },
   'travel-phase': { label: 'Retirement travel', usually: 'retirement', defaults: { importance: 'nice' } },
-  'aging-in-place': { label: 'Aging in place', usually: 'retirement' },
+  'aging-in-place': { label: 'Aging in place', usually: 'retirement', defaults: { homeProject: PROJECT_DEFAULTS } },
   'last-vehicles': {
     label: 'Last vehicle purchases',
     usually: 'retirement',

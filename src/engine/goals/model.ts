@@ -3,6 +3,7 @@ import { monthsActive } from '../cashflow/expenses.ts'
 import { formatYM, parseYM, type YM, ym, ymYear } from '../core/dates.ts'
 import { type CollegePreset, collegeRules, education529Rules } from '../rules/tables.ts'
 import { childNeeds, giftNeeds } from './kinds/family.ts'
+import { repairFunding, repairNeeds } from './kinds/home.ts'
 
 // The goal model [FR-GOAL-1, FR-GOAL-36]: each goal resolved once per scenario into what the simulation needs: its
 // cash need by year (in base-date dollars, or nominal, grown at run time by its index), the account that funds it and
@@ -93,6 +94,12 @@ export function resolveKind(g: GoalT, people: GoalPeople, baseYM: YM): GoalT {
       index: g.dollars === 'nominal' ? 'none' : 'home',
       ...(g.house.appreciation ? { index: g.house.appreciation.mean } : {}),
     }
+  }
+  // A repair reserve's needs are its components' (its own amount isn't used) [FR-GOAL-18].
+  if (g.repairs) return { ...g, amount: 0 }
+  if (g.homeProject && g.homeProject.loanShare > 0) {
+    // The home equity loan pays the rest [FR-GOAL-17].
+    return { ...g, amount: g.amount * (1 - g.homeProject.loanShare) }
   }
   if (g.vehicle && g.vehicle.loanShare > 0) {
     // The loan pays the rest of each purchase [FR-GOAL-8, D: OQ-BLD-16].
@@ -225,6 +232,7 @@ export function prepareGoals(
       for (const extra of [
         g.newChild ? childNeeds(g, baseYM, endYear) : null,
         g.gifts ? giftNeeds(g, baseYM, endYear) : null,
+        g.repairs ? repairNeeds(g, scenario, baseYM, endYear) : null,
       ])
         if (extra) for (let i = 0; i < needs.length; i++) needs[i]! += extra[i] ?? 0
       let first: number | null = null
@@ -256,11 +264,15 @@ export function prepareGoals(
         firstNeedYear: first,
         lastNeedYear: last,
         growth: growthOf(g, homeRate),
-        contribution: {
-          plan: fund < 0 ? 'none' : c.plan,
-          yearly: (c.amount ?? 0) * (c.period === 'month' ? 12 : 1),
-          percent: c.percent ?? 0,
-        },
+        // A repair reserve saved for as it goes is funded steadily: each component's cost over its life [FR-GOAL-18].
+        contribution:
+          g.repairs && fund >= 0 && c.plan === 'required'
+            ? { plan: 'fixed', yearly: repairFunding(g), percent: 0 }
+            : {
+                plan: fund < 0 ? 'none' : c.plan,
+                yearly: (c.amount ?? 0) * (c.period === 'month' ? 12 : 1),
+                percent: c.percent ?? 0,
+              },
         expectedReturn: fund >= 0 ? accounts[fund]!.mean - accounts[fund]!.fee : 0,
         deductible: g.deductible ?? null,
         perPerson: g.perPerson,

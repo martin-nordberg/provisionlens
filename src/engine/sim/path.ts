@@ -323,6 +323,16 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       if (b.loan > 0) pathMortgage[k] = makeMortgage(b.loan, b.rate, b.month, b.payment)
     }
 
+    // ---- home projects add their share of the cost to the home's value [FR-GOAL-17, D: OQ-BLD-25] ----
+    for (const add of prep.homeValueAdds) {
+      if (ymYear(add.month) !== y) continue
+      const k = props.findIndex((pr, j) => owned[j] && pr.primaryResidence)
+      if (k >= 0) {
+        propValue[k]! += add.amount
+        propBasis[k]! += add.cost
+      }
+    }
+
     // ---- inheritances received this year (a mid-year inflow) [FR-INH-1..4] ----
     let inheritedThisYear = 0
     for (const h of prep.inheritances) {

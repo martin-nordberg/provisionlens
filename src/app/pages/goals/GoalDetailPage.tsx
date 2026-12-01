@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import { giftFlags } from '@/engine/goals/kinds/family.ts'
+import { repairFunding } from '@/engine/goals/kinds/home.ts'
 import { expectedFactor } from '@/engine/goals/model.ts'
 import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
@@ -811,6 +812,89 @@ function KindSettings({
       </Panel>
     )
   }
+  if (goal.homeProject) {
+    const h = goal.homeProject
+    const set = (patch: Partial<typeof h>) =>
+      update((g) => {
+        g.homeProject = { ...h, ...patch }
+      })
+    return (
+      <Panel
+        title={goal.kind === 'aging-in-place' ? 'Aging in place' : 'Home project'}
+        description="Paid from savings (in retirement, through withdrawals), optionally partly with a home equity loan that joins the debts. A share of the cost can be added to the home’s value."
+      >
+        <FieldRow>
+          <Field
+            label="Home equity loan share"
+            tip="The share of the cost borrowed against the home (0 pays it all from savings)."
+            type="percent"
+            value={h.loanShare}
+            min={0}
+            max={1}
+            onCommit={(x) => set({ loanShare: Number(x) })}
+          />
+          <Field
+            label="Loan rate"
+            tip="The home equity loan’s annual interest rate."
+            type="percent"
+            value={h.rate}
+            min={0}
+            max={0.3}
+            onCommit={(x) => set({ rate: Number(x) })}
+          />
+          <Field
+            label="Loan term (months)"
+            tip="How many monthly payments the loan takes."
+            type="integer"
+            value={h.termMonths}
+            min={1}
+            max={360}
+            onCommit={(x) => set({ termMonths: Number(x) })}
+          />
+          <Field
+            label="Added to home value"
+            tip="The share of the cost the home’s value rises by (0 by default: most projects don’t pay for themselves)."
+            type="percent"
+            value={h.valueIncrease}
+            min={0}
+            max={1}
+            onCommit={(x) => set({ valueIncrease: Number(x) })}
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.repairs) {
+    const sc = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
+    const due = sc
+      ? goal.repairs
+          .flatMap((c) => [1, 2, 3].map((k) => ({ year: c.lastReplaced + k * c.life, name: c.name })))
+          .sort((x, y) => x.year - y.year)
+          .map((d) => `${d.name} ${d.year}`)
+      : []
+    return (
+      <Panel
+        title="Repair reserve"
+        description="Each component falls due every life after it was last replaced, while the home is owned (until a planned sale or the goal’s end). Saving “what it takes” funds it steadily: each component’s cost over its life, each working year."
+      >
+        <DataGrid
+          label="Components"
+          rows={goal.repairs}
+          columns={repairColumns}
+          newRow={() => ({ name: 'Component', cost: 5_000, life: 15, lastReplaced: new Date().getFullYear() })}
+          onChange={(rows) =>
+            update((g) => {
+              g.repairs = rows
+            })
+          }
+        />
+        <p className="text-xs" data-testid="repair-funding">
+          Steady funding: {money(repairFunding(goal))} a year (today’s dollars). Next due: {due.slice(0, 6).join(', ')}
+          {due.length > 6 ? '…' : ''}
+        </p>
+      </Panel>
+    )
+  }
   if (goal.vehicle) {
     const v = goal.vehicle
     const set = (patch: Partial<typeof v>) =>
@@ -1199,6 +1283,51 @@ function KindSettings({
   }
   return null
 }
+
+type Repair = NonNullable<GoalT['repairs']>[number]
+const repairColumns: GridColumn<Repair>[] = [
+  {
+    id: 'name',
+    header: 'Component',
+    tip: 'What wears out: the roof, the HVAC, the water heater, appliances.',
+    type: 'text',
+    width: 140,
+    get: (r) => r.name,
+    set: (r, v) => ({ ...r, name: String(v) }),
+  },
+  {
+    id: 'cost',
+    header: 'Replacement cost',
+    tip: 'What replacing it costs, in today’s dollars.',
+    type: 'currency',
+    width: 120,
+    min: 0,
+    get: (r) => r.cost,
+    set: (r, v) => ({ ...r, cost: Number(v) }),
+  },
+  {
+    id: 'life',
+    header: 'Life (years)',
+    tip: 'How many years it lasts.',
+    type: 'integer',
+    width: 90,
+    min: 1,
+    max: 100,
+    get: (r) => r.life,
+    set: (r, v) => ({ ...r, life: Number(v) }),
+  },
+  {
+    id: 'last',
+    header: 'Last replaced',
+    tip: 'The year it was last replaced (or installed); it falls due a life later.',
+    type: 'integer',
+    width: 100,
+    min: 1900,
+    max: 2100,
+    get: (r) => r.lastReplaced,
+    set: (r, v) => ({ ...r, lastReplaced: Number(v) }),
+  },
+]
 
 type Gift = NonNullable<GoalT['gifts']>[number]
 const giftColumns: GridColumn<Gift>[] = [

@@ -17,6 +17,7 @@ import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
 import { goalDependents, vehicleLoans, vehiclePropertyTaxes, wagePauses } from '../goals/kinds/family.ts'
+import { projectLoans, projectValueAdds } from '../goals/kinds/home.ts'
 import { goalProperties } from '../goals/kinds/house.ts'
 import { type EngineGoal, prepareGoals } from '../goals/model.ts'
 import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
@@ -171,6 +172,8 @@ export type Prepared = {
    * months of essential spending or a fixed amount (base-date dollars); null without one.
    */
   emergency: { account: number; months: number; fixed: number | null } | null
+  /** Value home projects add to the home: the month and nominal amount [FR-GOAL-17, D: OQ-BLD-25]. */
+  homeValueAdds: { month: YM; amount: number; cost: number }[]
 }
 
 export function accountKind(a: ScenarioT['accounts'][number]): SolverKind {
@@ -641,7 +644,11 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     contributions: prepareContributions(scenario),
     seHealth: seHealthPremiums(scenario),
     // Vehicle goals' loans join the debts at each purchase [D: OQ-BLD-16].
-    debts: prepareDebts({ ...scenario, debts: [...scenario.debts, ...vehicleLoans(scenario, baseYM)] }, baseYM),
+    debts: prepareDebts(
+      { ...scenario, debts: [...scenario.debts, ...vehicleLoans(scenario, baseYM), ...projectLoans(scenario, baseYM)] },
+      baseYM,
+    ),
+    homeValueAdds: projectValueAdds(scenario, baseYM),
     goals: prepareGoals(
       scenario,
       {

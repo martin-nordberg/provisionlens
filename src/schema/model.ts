@@ -668,6 +668,33 @@ export const Goal = z.object({
   gifts: z
     .array(z.object({ child: z.string(), date: YearMonth, amount: NonNegMoney, note: z.string().optional() }))
     .optional(),
+  /**
+   * Home project or aging in place [FR-GOAL-17, FR-GOAL-31, D: OQ-BLD-25]: the share paid with a home equity loan (it
+   * joins the debts at the project's date), and the share of the cost added to the home's value (none by default).
+   */
+  homeProject: z
+    .object({
+      loanShare: Fraction.default(0),
+      rate: z.number().finite().min(0).max(0.3).default(0.08),
+      termMonths: z.int().min(1).max(360).default(120),
+      valueIncrease: Fraction.default(0),
+    })
+    .optional(),
+  /**
+   * Home repair reserve [FR-GOAL-18]: components with a replacement cost (today's dollars), a life in years and the
+   * year last replaced. Each falls due every life after; the reserve is funded steadily (each component's cost over its
+   * life, each year) and spent while the home is owned: until its planned sale, or the goal's end.
+   */
+  repairs: z
+    .array(
+      z.object({
+        name: z.string(),
+        cost: NonNegMoney,
+        life: z.int().min(1).max(100),
+        lastReplaced: z.int().min(1900).max(2100),
+      }),
+    )
+    .optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })
