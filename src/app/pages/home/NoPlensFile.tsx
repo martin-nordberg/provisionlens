@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { newPlens, openPlens, openSample } from '@/app/files/plensFile.ts'
 import { Button } from '@/components/ui/button'
@@ -12,8 +13,13 @@ export function NoPlensFile() {
       <p className="text-muted-foreground text-sm">
         Open your ProvisionLens file to see this page, or start a new one. Your file stays on this computer.
       </p>
-      <div className="flex gap-2">
-        <Button onClick={() => void newPlens()}>New ProvisionLens file…</Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to="/onboarding">Set up a new household</Link>
+        </Button>
+        <Button variant="outline" onClick={() => void newPlens()}>
+          New ProvisionLens file…
+        </Button>
         <Button variant="outline" onClick={() => void openPlens()}>
           Open ProvisionLens file…
         </Button>

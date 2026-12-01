@@ -105,7 +105,9 @@ function useYamlNavigation() {
   const navigate = useNavigate()
   const had = useRef(hasFile)
   useEffect(() => {
-    if (hasFile && !had.current && !pathname.startsWith('/retiring')) void navigate({ to: '/retiring/setup' })
+    // The onboarding wizard writes the plan itself and stays where it is.
+    const stay = pathname.startsWith('/retiring') || pathname.startsWith('/onboarding')
+    if (hasFile && !had.current && !stay) void navigate({ to: '/retiring/setup' })
     had.current = hasFile
   }, [hasFile, pathname, navigate])
 }

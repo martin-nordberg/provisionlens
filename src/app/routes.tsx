@@ -18,6 +18,7 @@ import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
 import { NextYearPage, type NextYearSearch, nextYears } from './pages/nextYear/NextYearPage.tsx'
 import { BudgetSummaryPage, DraftVsLastYearPage } from './pages/nextYear/NextYearReports.tsx'
+import { OnboardingPage } from './pages/onboarding/OnboardingPage.tsx'
 import { ImportPage } from './pages/past/import/ImportPage.tsx'
 import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
@@ -441,6 +442,7 @@ const nextYearRoute = createRoute({
   },
 })
 
+const onboardingRoute = createRoute({ getParentRoute: () => rootRoute, path: 'onboarding', component: OnboardingPage })
 const goalsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'goals', component: GoalsLayout })
 const goalsIndex = createRoute({ getParentRoute: () => goalsRoute, path: '/', component: GoalsPage })
 const wholeLifeRoute = createRoute({ getParentRoute: () => goalsRoute, path: 'life', component: WholeLifePage })
@@ -563,6 +565,7 @@ const routeTree = rootRoute.addChildren([
   nextYearRoute,
   summaryRoute,
   compareRoute,
+  onboardingRoute,
   goalsRoute.addChildren([goalsIndex, wholeLifeRoute, goalDetailRoute]),
   buildingRoute.addChildren([
     buildingIndex,
