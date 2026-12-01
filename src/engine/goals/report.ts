@@ -128,3 +128,23 @@ export function timeline(prep: Prepared): TimelineItem[] {
     return { goal: g, start, end, phase }
   })
 }
+
+/** The share of paths whose value in year index `yi` is at least `need` (null when no path is alive then). */
+export function shareAtLeast(
+  series: Float32Array,
+  paths: number,
+  years: number,
+  yi: number,
+  need: number,
+): number | null {
+  if (yi < 0 || yi >= years) return null
+  let n = 0
+  let ok = 0
+  for (let p = 0; p < paths; p++) {
+    const v = series[p * years + yi]!
+    if (Number.isNaN(v)) continue
+    n++
+    if (v >= need) ok++
+  }
+  return n ? ok / n : null
+}

@@ -178,6 +178,11 @@ export const sections: SectionDef[] = [
       { label: 'Setup', to: '/building/setup', description: 'Pay, saving from it, debts and where a surplus goes.' },
       { label: 'Debt payoff', to: '/building/debts', description: 'Debts and the mortgage, paid off by strategy.' },
       { label: 'Rent vs. buy', to: '/building/rent-vs-buy', description: 'A house purchase against renting instead.' },
+      {
+        label: 'Earliest retirement',
+        to: '/building/retirement-date',
+        description: 'The earliest year each adult can stop working at each level of success.',
+      },
       { label: 'Results', to: '/building/results', description: 'Year-by-year results through both phases.' },
     ],
   },

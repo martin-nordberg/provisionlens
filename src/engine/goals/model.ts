@@ -4,6 +4,7 @@ import { formatYM, parseYM, type YM, ym, ymYear } from '../core/dates.ts'
 import { type CollegePreset, collegeRules, education529Rules } from '../rules/tables.ts'
 import { childNeeds, giftNeeds } from './kinds/family.ts'
 import { repairFunding, repairNeeds } from './kinds/home.ts'
+import { reserveTarget, travelNeeds } from './kinds/retirement.ts'
 
 // The goal model [FR-GOAL-1, FR-GOAL-36]: each goal resolved once per scenario into what the simulation needs: its
 // cash need by year (in base-date dollars, or nominal, grown at run time by its index), the account that funds it and
@@ -52,6 +53,8 @@ export interface EngineGoal {
   occurrenceMonth: number | null
   /** The most its reserve may pay in each year (index = year − baseYear), nominal: K–12 tuition from a 529. */
   reserveCap: Float64Array | null
+  /** A reserve to hold rather than spend: its amount (base-date dollars) and the year to reach it [FR-GOAL-33]. */
+  target: { amount: number; year: number } | null
 }
 
 export interface GoalPeople {
@@ -60,6 +63,8 @@ export interface GoalPeople {
   dependents?: readonly { name: string; year: number; month: number }[]
   /** Mean inflation, for bringing published costs to the base date. */
   meanInflation?: number
+  /** The hand-off to retirement (the later adult's retirement month), for goals that start then. */
+  handOff?: YM | null
 }
 
 /**
@@ -227,7 +232,21 @@ export function prepareGoals(
     .filter((g) => g.included)
     .map((raw, index): EngineGoal => {
       const g = resolveKind(raw, people, baseYM)
-      const needs = goalNeeds(g, people, baseYM, endYear)
+      let needs = goalNeeds(g, people, baseYM, endYear)
+      // A travel phase starts at the hand-off unless dated, and steps down at an age [FR-GOAL-30].
+      if (g.travel) {
+        const start = goalDate(g, people) ?? people.handOff ?? null
+        const step =
+          g.travel.stepDownAge !== undefined
+            ? ageMonth(people, g.atAge?.person ?? 'person1', g.travel.stepDownAge)
+            : null
+        needs =
+          start === null
+            ? new Float64Array(needs.length)
+            : travelNeeds(g, start, goalEnd(g, people), step, baseYM, endYear)
+      }
+      // A reserve to hold has no needs.
+      if (g.reserveTarget) needs = new Float64Array(needs.length)
       // A new child's yearly costs and gifts to adult children add to the goal's needs [FR-GOAL-9, FR-GOAL-15].
       for (const extra of [
         g.newChild ? childNeeds(g, baseYM, endYear) : null,
@@ -283,6 +302,7 @@ export function prepareGoals(
           return d === null || (goalEnd(g, people) !== null && g.every === undefined) ? null : d % 12
         })(),
         reserveCap,
+        target: reserveTarget(g, goalDate(g, people)),
       }
     })
   // A funding account's balance is the starting point of the goals it funds, in funding order, each up to its total

@@ -4,20 +4,24 @@ import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
+import { parseYM } from '@/engine/core/dates.ts'
 import { debtGoalMet } from '@/engine/goals/debtFree.ts'
+import { fiAnalysis } from '@/engine/goals/independence.ts'
 import {
   type GoalStats,
   goalStats,
   handOffYear,
   mustHavesFunded,
   STATUS_LABEL,
+  shareAtLeast,
+  statusOf,
   timeline,
 } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
 import { cn } from '@/lib/utils'
 import type { GoalKindT, GoalT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
-import { updateScenario, useActiveScenario, useEffectivePrepared } from '@/state/scenario.ts'
+import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
 import { PageHeader } from '../PageHeader.tsx'
 import { GoalTimeline, STATUS_CLASS } from './GoalTimeline.tsx'
 import { GOAL_KINDS, kindOptions, newGoalId, whenText } from './goalKinds.ts'
@@ -42,6 +46,8 @@ export function GoalsLayout() {
 /** Each goal's stats from the goals run, when it matches the plan's goals. */
 export function useGoalStats(prep: Prepared | null): { stats: (GoalStats | null)[]; mustHaves: number | null } {
   const detail = useGoalResults((s) => s.detail)
+  const file = useEffectiveFile()
+  const scenarioId = useDocument((s) => s.activeScenarioId)
   return useMemo(() => {
     if (!prep || !detail || detail.goals.count !== prep.goals.length)
       return { stats: prep?.goals.map(() => null) ?? [], mustHaves: null }
@@ -51,11 +57,24 @@ export function useGoalStats(prep: Prepared | null): { stats: (GoalStats | null)
         const goal = prep.scenario.goals.find((x) => x.id === g.id)
         const debt = goal ? debtGoalMet(prep.scenario, goal, prep.baseYM) : null
         const st = goalStats(detail.goals, detail.paths, detail.years, prep.baseYear, g)
-        return debt ? { ...st, probability: debt.met ? 1 : 0, status: debt.met ? 'on-track' : 'off-track' } : st
+        if (debt) return { ...st, probability: debt.met ? 1 : 0, status: debt.met ? 'on-track' : 'off-track' }
+        // Financial independence: the chance of having the savings it needs by its date [FR-GOAL-20].
+        if (g.kind === 'financial-independence' && goal?.date && file && scenarioId) {
+          const need = fiAnalysis(file, scenarioId, parseYM(goal.date)).required
+          const chance = shareAtLeast(
+            detail.liquid,
+            detail.paths,
+            detail.years,
+            Number(goal.date.slice(0, 4)) - 1 - prep.baseYear,
+            need,
+          )
+          return chance === null ? st : { ...st, probability: chance, status: statusOf(chance) }
+        }
+        return st
       }),
       mustHaves: prep.goals.some((g) => g.must) ? mustHavesFunded(detail.goals, detail.paths) : null,
     }
-  }, [prep, detail])
+  }, [prep, detail, file, scenarioId])
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -206,7 +225,7 @@ function AddGoal({ accounts }: { accounts: string[] }) {
         amount,
         dollars: 'today',
         // College and K–12 start from the child's birth date unless a date is set on the goal's page.
-        ...(kind === 'college' || kind === 'k12' ? {} : { date }),
+        ...(kind === 'college' || kind === 'k12' || kind === 'travel-phase' ? {} : { date }),
         index: 'inflation',
         priority: 5,
         importance,

@@ -7,6 +7,7 @@ import { periodParam, reportSearch, thisYear, trailParam } from './components/re
 import { BuildingLayout, BuildingView } from './pages/building/BuildingLayout.tsx'
 import { DebtPayoffPage } from './pages/building/DebtPayoffPage.tsx'
 import { RentVsBuyPage } from './pages/building/RentVsBuyPage.tsx'
+import { RetirementDatePage } from './pages/building/RetirementDatePage.tsx'
 import { GoalDetailPage } from './pages/goals/GoalDetailPage.tsx'
 import { GoalsLayout, GoalsPage } from './pages/goals/GoalsPage.tsx'
 import { AboutPage } from './pages/help/AboutPage.tsx'
@@ -460,6 +461,11 @@ const buildingPage = (view: 'console' | 'setup' | 'results') =>
   createRoute({ getParentRoute: () => buildingRoute, path: view, component: () => <BuildingView view={view} /> })
 
 const debtPayoffRoute = createRoute({ getParentRoute: () => buildingRoute, path: 'debts', component: DebtPayoffPage })
+const retirementDateRoute = createRoute({
+  getParentRoute: () => buildingRoute,
+  path: 'retirement-date',
+  component: RetirementDatePage,
+})
 const rentVsBuyRoute = createRoute({
   getParentRoute: () => buildingRoute,
   path: 'rent-vs-buy',
@@ -557,6 +563,7 @@ const routeTree = rootRoute.addChildren([
     buildingPage('results'),
     debtPayoffRoute,
     rentVsBuyRoute,
+    retirementDateRoute,
   ]),
   retiringRoute.addChildren([
     retiringIndex,

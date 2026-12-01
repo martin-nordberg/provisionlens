@@ -695,6 +695,32 @@ export const Goal = z.object({
       }),
     )
     .optional(),
+  /** Phased retirement [FR-GOAL-21]: one adult works part time (a share of pay) from the goal's date to its end. */
+  phased: z.object({ person: Person.default('person1'), share: Fraction.default(0.5) }).optional(),
+  /**
+   * Retirement travel phase [FR-GOAL-30, D: OQ-BLD-33]: the goal's yearly amount from its date (the hand-off to
+   * retirement by default) through its end, stepping down to a share of it from an age.
+   */
+  travel: z
+    .object({ stepDownAge: z.number().finite().min(0).max(120).optional(), stepDownTo: Fraction.default(0.5) })
+    .optional(),
+  /**
+   * A reserve to hold, not spend [FR-GOAL-33]: the goal's amount (today's dollars) set aside by its date or age, kept
+   * invested in its funding account; it's spent only if a care cost is planned as an expense.
+   */
+  reserveTarget: z.boolean().optional(),
+  /**
+   * Downsizing or relocating [FR-GOAL-34]: sell the home at the goal's date and buy a smaller one (its cost, today's
+   * dollars; carrying costs cut by a share), or move to rent; optionally to another state.
+   */
+  downsize: z
+    .object({
+      replacementCost: NonNegMoney.default(0),
+      carryingCut: Fraction.default(0.3),
+      rentAfter: NonNegMoney.default(0),
+      state: StateCode.optional(),
+    })
+    .optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })
@@ -857,6 +883,8 @@ export const Assumptions = z
       })
       .prefault({}),
     realWageGrowth: z.number().finite().min(-0.05).max(0.05).default(0.011),
+    /** Real decline in spending per year of retirement (0.01 = 1% a year), from the hand-off [D: OQ-BLD-33]. */
+    retirementSpendingDecline: z.number().finite().min(0).max(0.05).default(0),
     /** Scale on nondiscretionary expenses (expenses.items); healthcare and home costs are not scaled. */
     expenseScale: z.number().finite().min(0).max(3).default(1),
     /** Scale on discretionary expenses (expenses.discretionary). */

@@ -63,13 +63,15 @@ export interface WagePause {
 }
 
 export function wagePauses(s: ScenarioT, person: 'person1' | 'person2'): WagePause[] {
-  return s.goals
-    .filter((g) => g.included && g.careerBreak && g.careerBreak.person === person && g.date)
-    .map((g) => ({
-      from: parseYM(g.date!),
-      to: g.end ? parseYM(g.end) : Number.POSITIVE_INFINITY,
-      factor: 1 - g.careerBreak!.cut,
-    }))
+  const out: WagePause[] = []
+  for (const g of s.goals) {
+    if (!g.included || !g.date) continue
+    const span = { from: parseYM(g.date), to: g.end ? parseYM(g.end) : Number.POSITIVE_INFINITY }
+    if (g.careerBreak?.person === person) out.push({ ...span, factor: 1 - g.careerBreak.cut })
+    // Phased retirement: part-time pay before full retirement [FR-GOAL-21].
+    if (g.phased?.person === person) out.push({ ...span, factor: g.phased.share })
+  }
+  return out
 }
 
 /** The loan for one purchase of a vehicle goal, as a debt starting at its month. */

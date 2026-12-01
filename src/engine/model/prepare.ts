@@ -19,6 +19,7 @@ import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/d
 import { goalDependents, vehicleLoans, vehiclePropertyTaxes, wagePauses } from '../goals/kinds/family.ts'
 import { projectLoans, projectValueAdds } from '../goals/kinds/home.ts'
 import { goalProperties } from '../goals/kinds/house.ts'
+import { applyDownsizing, handOffMonth } from '../goals/kinds/retirement.ts'
 import { type EngineGoal, prepareGoals } from '../goals/model.ts'
 import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
 import { encodePair } from '../recommend/claims.ts'
@@ -172,6 +173,8 @@ export type Prepared = {
    * months of essential spending or a fixed amount (base-date dollars); null without one.
    */
   emergency: { account: number; months: number; fixed: number | null } | null
+  /** The year retirement begins for the spending decline: the hand-off year, or the base year without a work model. */
+  retireYear: number
   /** Value home projects add to the home: the month and nominal amount [FR-GOAL-17, D: OQ-BLD-25]. */
   homeValueAdds: { month: YM; amount: number; cost: number }[]
 }
@@ -252,8 +255,9 @@ function projectedEarnings(
 }
 
 export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
-  const scenario = file.scenarios.find((s) => s.id === scenarioId) ?? file.scenarios[0]!
   const hh = file.household
+  // A downsizing goal plans the home's sale and any move [FR-GOAL-34].
+  const { scenario, moves } = applyDownsizing(file.scenarios.find((s) => s.id === scenarioId) ?? file.scenarios[0]!, hh)
   const baseYM = parseYM(hh.baseDate)
   const baseYear = ymYear(baseYM)
   const a = scenario.assumptions
@@ -604,7 +608,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     endYear,
     people,
     stateByYear: Array.from({ length: endYear - baseYear + 1 }, (_, i) =>
-      stateModel(residenceInYear(hh.state, hh.moves, baseYear + i)),
+      stateModel(residenceInYear(hh.state, moves, baseYear + i)),
     ),
     // New-child goals add dependents; vehicle goals add their property tax [FR-GOAL-13, FR-GOAL-8].
     dependents: prepareDependents([...hh.dependents, ...goalDependents(scenario)]),
@@ -649,6 +653,10 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       baseYM,
     ),
     homeValueAdds: projectValueAdds(scenario, baseYM),
+    retireYear: (() => {
+      const h = handOffMonth(scenario)
+      return h === null ? baseYear : ymYear(h)
+    })(),
     goals: prepareGoals(
       scenario,
       {
@@ -659,6 +667,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
           month: Number(d.birthDate.slice(5, 7)),
         })),
         meanInflation: a.inflation.mean,
+        handOff: handOffMonth(scenario),
       },
       baseYM,
       endYear,

@@ -232,3 +232,27 @@ test('a home repair reserve from the form, with its components and steady fundin
   await expect(page.getByRole('grid', { name: 'Components' })).toContainText('Roof')
   await expect(page.getByTestId('repair-funding')).toContainText('$2,187 a year')
 })
+
+test('financial independence and the earliest retirement date', async ({ page }) => {
+  test.setTimeout(180_000)
+  const fi = yaml.replace(
+    '    goals:\n',
+    '    goals:\n      - { id: fi, kind: financial-independence, name: Independence, date: 2045-01 }\n',
+  )
+  await installFsaMock(page, { 'goals.yaml': fi })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  await page
+    .getByRole('region', { name: 'Goal timeline' })
+    .getByRole('link', { name: 'Independence', exact: true })
+    .click()
+  await expect(page.getByTestId('fi-required')).toContainText('25 × spending')
+  await expect(page.getByTestId('fi-bridge')).toContainText(/Covered|Short/)
+  await expect(page.getByTestId('fi-chance')).toContainText('%', { timeout: 60_000 })
+
+  await openPage(page, 'Building Years', 'Earliest retirement')
+  const sam = page.getByRole('table', { name: 'Earliest dates for Sam' })
+  await expect(sam).toContainText('95%', { timeout: 120_000 })
+  await expect(sam).toContainText(/20\d\d-04|not by 70/)
+})

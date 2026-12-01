@@ -138,6 +138,8 @@ export class GoalTracker {
     this.skippedNow.fill(0)
     const out: DueResult = { spending: 0, charity: 0, medical: 0, gain: 0 }
     for (const g of this.goals) {
+      // A reserve to hold is measured in its target year [FR-GOAL-33].
+      if (g.target && c.y === g.target.year) this.reserveAtDate[g.index] = this.reserve[g.index]! / c.price
       const base = g.needs[c.yi] ?? 0
       if (base <= 0) continue
       if (c.y === g.firstNeedYear) this.reserveAtDate[g.index] = this.reserve[g.index]! / c.price
@@ -234,14 +236,17 @@ export class GoalTracker {
   rooms(c: RoomContext): GoalRoom[] {
     const out: GoalRoom[] = []
     for (const g of this.order) {
-      if (g.fund < 0 || g.contribution.plan === 'none' || g.lastNeedYear === null || g.lastNeedYear <= c.y) continue
-      const gap = Math.max(0, this.futureNeed(g, c) - this.reserve[g.index]!)
+      if (g.fund < 0 || g.contribution.plan === 'none') continue
+      if (!g.target && (g.lastNeedYear === null || g.lastNeedYear <= c.y)) continue
+      // A reserve to hold aims at its amount, grown with its index; it's topped up while anyone works.
+      const aim = g.target ? g.target.amount * growthFactor(g.growth, c.yi, c.price, c.price) : this.futureNeed(g, c)
+      const gap = Math.max(0, aim - this.reserve[g.index]!)
       if (gap <= 0) continue
       let room = 0
       const p = g.contribution
       if (p.plan === 'fixed') room = p.yearly * c.price
       else if (p.plan === 'percent') room = p.percent * c.pay
-      else room = this.required(g, c, gap)
+      else room = g.target ? gap / Math.max(1, g.target.year - c.y) : this.required(g, c, gap)
       room = Math.min(room, gap)
       if (room <= 0) continue
       out.push({
@@ -298,9 +303,15 @@ export class GoalTracker {
     let mustHavesMet = true
     for (const g of this.goals) {
       const i = g.index
-      const full = this.unpaidReal[i]! <= TOLERANCE && this.skipped[i] === 0
-      paidInFull[i] = full ? 1 : 0
+      let full = this.unpaidReal[i]! <= TOLERANCE && this.skipped[i] === 0
       fromReserve[i] = this.needReal[i]! > 0 ? Math.min(1, this.fromReserveReal[i]! / this.needReal[i]!) : 1
+      if (g.target) {
+        // Reached when the reserve at its year is (within 1%) its amount.
+        const at = this.reserveAtDate[i]!
+        fromReserve[i] = Number.isNaN(at) || g.target.amount <= 0 ? 0 : Math.min(1, at / g.target.amount)
+        full = fromReserve[i]! >= 0.99
+      }
+      paidInFull[i] = full ? 1 : 0
       if (g.must && !full) mustHavesMet = false
     }
     return { paidInFull, fromReserve, reserveAtDate: this.reserveAtDate, skipped: this.skipped, mustHavesMet }

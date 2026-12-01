@@ -1,6 +1,7 @@
 // Messages between the UI thread and engine workers [NFR-ARCH-2]. Cancellation terminates the worker, so there
 // is no cancel message: long synchronous engine loops could not receive one anyway.
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
+import type { RetirementSearch } from '@/engine/goals/independence.ts'
 import type { CandidateSamples, DetailShard, StoryPath } from '@/engine/sim/monteCarlo.ts'
 import type { HouseholdFile } from '@/schema/model.ts'
 
@@ -22,6 +23,11 @@ export interface TaskMap {
   jointPrefilter: { req: ScenarioRef & { top: number }; res: number[] }
   /** A flexible goal's earliest affordable date [FR-GOAL-11]. */
   earliestDate: { req: ScenarioRef & { goalId: string; paths: number; seed: number }; res: FlexResult }
+  /** The earliest retirement date for one adult at each success threshold [FR-RET-8]. */
+  earliestRetirement: {
+    req: ScenarioRef & { person: 'person1' | 'person2'; thresholds: number[]; paths: number; seed: number }
+    res: RetirementSearch
+  }
 }
 
 export type ToWorker = { id: number; kind: TaskKind; payload: unknown }

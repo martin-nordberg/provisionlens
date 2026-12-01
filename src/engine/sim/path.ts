@@ -649,6 +649,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       for (const item of prep.expenses) expenses += expenseForYear(item, y, ectx)
       if (cache) cache.expenses[yi] = expenses
     }
+    // An optional real decline in spending per year of retirement [D: OQ-BLD-33].
+    const decline = asm.retirementSpendingDecline
+    if (decline > 0 && y > prep.retireYear) expenses *= (1 - decline) ** (y - prep.retireYear)
     // Housing while owned: mortgage principal and interest (nominal) and carrying costs; rent received.
     // Property tax and mortgage interest are also itemizable [FR-TAX-6].
     let propertyIncome = 0

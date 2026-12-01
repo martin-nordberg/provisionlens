@@ -1,6 +1,17 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
@@ -9,12 +20,14 @@ import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
+import { fiAnalysis } from '@/engine/goals/independence.ts'
 import { giftFlags } from '@/engine/goals/kinds/family.ts'
 import { repairFunding } from '@/engine/goals/kinds/home.ts'
 import { expectedFactor } from '@/engine/goals/model.ts'
 import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
+import { fanSummary } from '@/engine/recommend/fan.ts'
 import { percentiles } from '@/engine/recommend/metrics.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { cn } from '@/lib/utils'
@@ -812,6 +825,165 @@ function KindSettings({
       </Panel>
     )
   }
+  if (goal.kind === 'financial-independence') return <IndependencePanel goal={goal} />
+  if (goal.travel) {
+    const t = goal.travel
+    return (
+      <Panel
+        title="Retirement travel"
+        description="The goal’s amount each year from its date (the hand-off to retirement when it has none) through its end age, stepping down to a share from an age."
+      >
+        <FieldRow>
+          <Field
+            label="Ends at age"
+            tip="The age the travel spending ends (Person 1’s age unless the goal is dated by Person 2’s)."
+            type="number"
+            value={goal.endAge}
+            optional
+            min={0}
+            max={120}
+            onCommit={(x) =>
+              update((g) => {
+                if (x === undefined) delete g.endAge
+                else g.endAge = Number(x)
+              })
+            }
+          />
+          <Field
+            label="Steps down at age"
+            tip="From this age the yearly amount falls to the share below."
+            type="number"
+            value={t.stepDownAge}
+            optional
+            min={0}
+            max={120}
+            onCommit={(x) =>
+              update((g) => {
+                g.travel = { ...t, stepDownAge: x === undefined ? undefined : Number(x) }
+              })
+            }
+          />
+          <Field
+            label="Steps down to"
+            tip="The share of the yearly amount after the step-down."
+            type="percent"
+            value={t.stepDownTo}
+            min={0}
+            max={1}
+            onCommit={(x) =>
+              update((g) => {
+                g.travel = { ...t, stepDownTo: Number(x) }
+              })
+            }
+          />
+        </FieldRow>
+        <p className="text-muted-foreground text-xs">
+          Retiring Years › Setup › Assumptions also offers a real decline in spending per year of retirement.
+        </p>
+      </Panel>
+    )
+  }
+  if (goal.phased) {
+    const ph = goal.phased
+    return (
+      <Panel
+        title="Phased retirement"
+        description="One adult works part time from the goal’s date to its “Until” date, before retiring fully. Saving from pay continues at the same rates, on the lower pay."
+      >
+        <FieldRow>
+          <SelectField
+            label="Who"
+            tip="The adult who works part time."
+            value={ph.person}
+            options={[
+              { value: 'person1', label: file?.household.people.person1.name ?? 'Person 1' },
+              { value: 'person2', label: file?.household.people.person2?.name ?? 'Person 2' },
+            ]}
+            onChange={(x) =>
+              update((g) => {
+                g.phased = { ...ph, person: x }
+              })
+            }
+          />
+          <Field
+            label="Share of pay"
+            tip="The part-time pay as a share of full pay."
+            type="percent"
+            value={ph.share}
+            min={0}
+            max={1}
+            onCommit={(x) =>
+              update((g) => {
+                g.phased = { ...ph, share: Number(x) }
+              })
+            }
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.reserveTarget) {
+    return (
+      <Panel
+        title="Reserve"
+        description="The goal’s amount, in today’s dollars, set aside in its funding account by its date and then held: it’s spent only if you plan a care cost as an expense."
+      >
+        {goal.funding.length === 0 && (
+          <p className="text-destructive text-xs">Choose a funding account in Settings to hold the reserve.</p>
+        )}
+      </Panel>
+    )
+  }
+  if (goal.downsize) {
+    const d = goal.downsize
+    const set = (patch: Partial<typeof d>) =>
+      update((g) => {
+        g.downsize = { ...d, ...patch }
+      })
+    return (
+      <Panel
+        title="Downsizing or relocating"
+        description="Sell the home at the goal’s date: buy a smaller one (its cost, with carrying costs cut by a share), or move to rent. A move to another state changes residence the next January."
+      >
+        <FieldRow>
+          <Field
+            label="Next home’s cost"
+            tip="What the smaller home costs, in today’s dollars (0 to rent instead)."
+            type="currency"
+            value={d.replacementCost}
+            min={0}
+            onCommit={(x) => set({ replacementCost: Number(x) })}
+          />
+          <Field
+            label="Carrying costs cut"
+            tip="How much lower the next home’s property tax, insurance and maintenance are."
+            type="percent"
+            value={d.carryingCut}
+            min={0}
+            max={1}
+            onCommit={(x) => set({ carryingCut: Number(x) })}
+          />
+          <Field
+            label="Rent per year"
+            tip="Rent after moving, in today’s dollars (for a move to rent or a retirement community)."
+            type="currency"
+            value={d.rentAfter}
+            min={0}
+            onCommit={(x) => set({ rentAfter: Number(x) })}
+          />
+          <Field
+            label="Moving to (state)"
+            tip="A two-letter state code for a move to another state; leave empty to stay."
+            type="text"
+            value={d.state}
+            optional
+            onCommit={(x) => set({ state: x ? String(x).toUpperCase() : undefined })}
+          />
+        </FieldRow>
+        <DownsizeReport goal={goal} />
+      </Panel>
+    )
+  }
   if (goal.homeProject) {
     const h = goal.homeProject
     const set = (patch: Partial<typeof h>) =>
@@ -1282,6 +1454,133 @@ function KindSettings({
     )
   }
   return null
+}
+
+/** Net proceeds and the change in carrying costs at a downsizing, on the mean path [FR-GOAL-34]. */
+function DownsizeReport({ goal }: { goal: GoalT }) {
+  const prep = useEffectivePrepared()
+  if (!prep || !goal.date || !prep.properties[0]) return null
+  const y = Number(goal.date.slice(0, 4))
+  const rows = runDeterministic(prep, fraKey(prep)).rows!
+  const before = rows.find((r) => r.year === y - 1)
+  const after = rows.find((r) => r.year === y + 1)
+  if (!before || !after) return null
+  const proceeds = (before.homeEquity ?? 0) / before.price
+  const carrying = (after.housing ?? 0) / after.price - (before.housing ?? 0) / before.price
+  return (
+    <p className="text-sm" data-testid="downsize-report">
+      Net proceeds about {money(proceeds)} (today’s dollars, before buying the next home); housing costs change by{' '}
+      {carrying < 0 ? '−' : '+'}
+      {money(Math.abs(carrying))} a year.
+    </p>
+  )
+}
+
+/**
+ * Financial independence [FR-GOAL-20, D: OQ-BLD-26, RPT-BLD-9]: the assets needed at the goal's date from the plan's
+ * spending after it, the chance of reaching them, the bridge check, and investable savings over time against the need.
+ */
+function IndependencePanel({ goal }: { goal: GoalT }) {
+  const file = useEffectiveFile()
+  const scenarioId = useDocument((x) => x.activeScenarioId)
+  const prep = useEffectivePrepared()
+  const detail = useGoalResults((x) => x.detail)
+  if (!file || !scenarioId || !prep || !goal.date)
+    return (
+      <Panel
+        title="Financial independence"
+        description="Set the goal’s date: when savings should support the household without wages."
+      >
+        {null}
+      </Panel>
+    )
+  const fi = fiAnalysis(file, scenarioId, parseYM(goal.date))
+  const dy = Number(goal.date.slice(0, 4))
+  let chance: number | null = null
+  let fan: ReturnType<typeof fanSummary> = []
+  if (detail) {
+    fan = fanSummary(detail.liquid, detail.paths, detail.years, prep.baseYear)
+    const yi = dy - 1 - prep.baseYear
+    if (yi >= 0 && yi < detail.years) {
+      let n = 0
+      let ok = 0
+      for (let p = 0; p < detail.paths; p++) {
+        const v = detail.liquid[p * detail.years + yi]!
+        if (Number.isNaN(v)) continue
+        n++
+        if (v >= fi.required) ok++
+      }
+      chance = n ? ok / n : null
+    }
+  }
+  const data = fan.filter((p) => p.year <= dy + 5).map((p) => ({ ...p, outer: [p.p10, p.p90], inner: [p.p25, p.p75] }))
+  return (
+    <Panel
+      title="Financial independence"
+      description={`Savings that support the household without wages from ${goal.date}: the plan’s spending and taxes after then, less Social Security and other income, discounted at the savings’ expected real return (${(fi.realRate * 100).toFixed(1)}%).`}
+    >
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2 text-sm">
+        <div className="rounded-md border p-2" data-testid="fi-required">
+          <dt className="text-[11px] text-muted-foreground">Needed at {goal.date} (today’s $)</dt>
+          <dd className="font-mono font-semibold">{money(fi.required)}</dd>
+          <dd className="text-[11px] text-muted-foreground">25 × spending: {money(fi.ruleOfThumb)}</dd>
+        </div>
+        <div className="rounded-md border p-2" data-testid="fi-chance">
+          <dt className="text-[11px] text-muted-foreground">Chance of having it</dt>
+          <dd className="font-mono font-semibold">{chance === null ? '…' : `${Math.round(chance * 100)}%`}</dd>
+          <dd className="text-[11px] text-muted-foreground">mean path: {money(fi.assetsAtDate)}</dd>
+        </div>
+        <div className="rounded-md border p-2" data-testid="fi-bridge">
+          <dt className="text-[11px] text-muted-foreground">Bridge to {fi.bridge.endYear} (59½ and Social Security)</dt>
+          <dd className={cn('font-mono font-semibold', !fi.bridge.ok && 'text-destructive')}>
+            {fi.bridge.ok ? 'Covered' : 'Short'}
+          </dd>
+          <dd className="text-[11px] text-muted-foreground">
+            reachable {money(fi.bridge.accessible)} of {money(fi.bridge.need)} needed
+          </dd>
+        </div>
+      </dl>
+      {data.length > 0 && (
+        <ChartFrame
+          title="Investable savings against the need (today’s $)"
+          legend={[
+            { label: 'Median', color: 'var(--band-line)' },
+            { label: '25th–75th', color: 'var(--band-inner)', band: true },
+            { label: '10th–90th', color: 'var(--band-outer)', band: true },
+            { label: 'Needed', color: 'var(--chart-2)', dashed: true },
+          ]}
+          table={{
+            columns: ['Year', 'p10', 'Median', 'p90'],
+            rows: data.map((d) => [d.year, money(d.p10), money(d.p50), money(d.p90)]),
+          }}
+        >
+          <ResponsiveContainer width="100%" height={220}>
+            <ComposedChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 4 }}>
+              <CartesianGrid vertical={false} stroke="var(--grid-line)" />
+              <XAxis dataKey="year" tick={AXIS} stroke="var(--grid-line)" />
+              <YAxis tick={AXIS} tickFormatter={compactMoney} width={56} stroke="var(--grid-line)" />
+              <Tooltip
+                formatter={(v) =>
+                  Array.isArray(v) ? v.map((x) => fullMoney(Number(x))).join(' – ') : fullMoney(Number(v))
+                }
+                contentStyle={{ fontSize: 11 }}
+              />
+              <Area dataKey="outer" stroke="none" fill="var(--band-outer)" isAnimationActive={false} />
+              <Area dataKey="inner" stroke="none" fill="var(--band-inner)" isAnimationActive={false} />
+              <Line dataKey="p50" stroke="var(--band-line)" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <ReferenceLine y={fi.required} stroke="var(--chart-2)" strokeDasharray="4 3" />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </ChartFrame>
+      )}
+      <p className="text-xs">
+        <Link to="/building/retirement-date" className="text-brand hover:underline">
+          Earliest retirement
+        </Link>{' '}
+        searches each adult’s retirement year.
+      </p>
+    </Panel>
+  )
 }
 
 type Repair = NonNullable<GoalT['repairs']>[number]
