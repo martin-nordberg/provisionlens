@@ -159,3 +159,27 @@ test('rent vs. buy: the full plan as a pair of scenarios, and the quick comparis
   )
   await expect(page.getByRole('figure', { name: 'Net worth, buy vs. rent (today’s $)' })).toBeVisible()
 })
+
+test('a debt-free goal reports the extra payment needed; Debt payoff compares strategies', async ({ page }) => {
+  test.setTimeout(120_000)
+  const owing = yaml.replace(
+    '    goals:\n',
+    '    debts:\n      - { label: Car, kind: auto, balance: 18000, asOf: 2026-12, rate: 0.07, payment: 450 }\n      - { label: Card, kind: credit-card, balance: 6000, asOf: 2026-12, rate: 0.22, payment: 180 }\n    goals:\n      - { id: free, kind: debt-free, name: Debt-free, date: 2029-12, debtFree: { includeMortgage: false } }\n',
+  )
+  await installFsaMock(page, { 'goals.yaml': owing })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  await page
+    .getByRole('region', { name: 'Goal timeline' })
+    .getByRole('link', { name: 'Debt-free', exact: true })
+    .click()
+  await expect(page.getByTestId('extra-needed')).toContainText(
+    /An extra \$[\d,]+ a month, highest rate first, pays these off by 2029-12/,
+  )
+  await expect(page.getByRole('table', { name: 'Payoff strategies' })).toContainText('Smallest balance first')
+
+  await openPage(page, 'Building Years', 'Debt payoff')
+  await expect(page.getByRole('figure', { name: 'Balance per loan (nominal)' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mortgage' })).toContainText('no mortgage')
+})

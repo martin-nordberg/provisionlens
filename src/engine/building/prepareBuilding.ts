@@ -109,9 +109,9 @@ export interface PreparedDebts {
   labels: Map<string, string>
 }
 
-/** The scenario's debts and payoff strategy as a book, run to the base date. */
-export function prepareDebts(scenario: ScenarioT, baseYM: YM): PreparedDebts {
-  const specs: LoanSpec[] = scenario.debts.map((d) => ({
+/** The scenario's debts as loans for the loan engine. */
+export function debtSpecs(scenario: ScenarioT): LoanSpec[] {
+  return scenario.debts.map((d) => ({
     id: d.id ?? d.label,
     balance: d.balance,
     asOf: parseYM(d.asOf),
@@ -133,6 +133,11 @@ export function prepareDebts(scenario: ScenarioT, baseYM: YM): PreparedDebts {
         }
       : {}),
   }))
+}
+
+/** The scenario's debts and payoff strategy as a book, run to the base date. */
+export function prepareDebts(scenario: ScenarioT, baseYM: YM): PreparedDebts {
+  const specs = debtSpecs(scenario)
   const st = scenario.debtStrategy
   const target = st.target ? scenario.debts.find((d) => d.id === st.target || d.label === st.target) : undefined
   const book = new DebtBook(specs, {
@@ -165,27 +170,7 @@ export function mortgageSchedule(
 ): Map<number, LoanYear> | null {
   const extras = (m.extraMonthly ?? 0) > 0 || (m.lumpSums?.length ?? 0) > 0 || (m.refinances?.length ?? 0) > 0
   if (!extras) return null
-  const book = new DebtBook(
-    [
-      {
-        id: 'mortgage',
-        balance: m.balance,
-        asOf: parseYM(m.asOf),
-        annualRate: m.rate,
-        payment: m.payment,
-        extraMonthly: m.extraMonthly ?? 0,
-        lumpSums: (m.lumpSums ?? []).map((l) => ({ month: parseYM(l.date), amount: l.amount })),
-        refinances: (m.refinances ?? []).map((r) => ({
-          month: parseYM(r.date),
-          rate: r.rate,
-          ...(r.termMonths !== undefined ? { termMonths: r.termMonths } : {}),
-          ...(r.payment !== undefined ? { payment: r.payment } : {}),
-          closingCosts: r.closingCosts,
-        })),
-      },
-    ],
-    { kind: 'minimum', extraMonthly: 0 },
-  )
+  const book = new DebtBook([mortgageSpec(m)], { kind: 'minimum', extraMonthly: 0 })
   book.runThrough(baseYM - 1)
   book.years.clear()
   const before = book.totalBalance()
@@ -199,4 +184,24 @@ export function mortgageSchedule(
   // The balance at the base date, for the year before the first simulated one.
   out.set(ymYear(baseYM) - 1, { interest: 0, principal: 0, paid: 0, closingCosts: 0, forgiven: 0, balance: before })
   return out
+}
+
+/** The home's mortgage as a loan for the loan engine, with its extra principal, lump sums and refinances. */
+export function mortgageSpec(m: NonNullable<NonNullable<ScenarioT['home']>['mortgage']>, id = 'mortgage'): LoanSpec {
+  return {
+    id,
+    balance: m.balance,
+    asOf: parseYM(m.asOf),
+    annualRate: m.rate,
+    payment: m.payment,
+    extraMonthly: m.extraMonthly ?? 0,
+    lumpSums: (m.lumpSums ?? []).map((l) => ({ month: parseYM(l.date), amount: l.amount })),
+    refinances: (m.refinances ?? []).map((r) => ({
+      month: parseYM(r.date),
+      rate: r.rate,
+      ...(r.termMonths !== undefined ? { termMonths: r.termMonths } : {}),
+      ...(r.payment !== undefined ? { payment: r.payment } : {}),
+      closingCosts: r.closingCosts,
+    })),
+  }
 }

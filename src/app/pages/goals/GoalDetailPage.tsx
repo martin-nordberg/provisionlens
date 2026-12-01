@@ -6,6 +6,7 @@ import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
+import { parseYM } from '@/engine/core/dates.ts'
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import { expectedFactor } from '@/engine/goals/model.ts'
 import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
@@ -16,6 +17,7 @@ import type { GoalT, ScenarioT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared, useFile } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
+import { DebtPayoffReport, MortgagePaydownReport } from '../building/DebtReports.tsx'
 import { PageHeader } from '../PageHeader.tsx'
 import { useGoalStats } from './GoalsPage.tsx'
 import { STATUS_CLASS } from './GoalTimeline.tsx'
@@ -802,6 +804,100 @@ function KindSettings({
           Fund it from a 529 plan: it grows tax-free, and SC deducts contributions in full. Money left over stays in the
           529.
         </p>
+      </Panel>
+    )
+  }
+  if (goal.kind === 'debt-free' || goal.kind === 'debt-payoff') {
+    const d = goal.debtFree ?? { debts: [], includeMortgage: goal.kind === 'debt-free', strategy: 'avalanche' as const }
+    const sc = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
+    if (!sc || !file) return null
+    const set = (patch: Partial<typeof d>) =>
+      update((g) => {
+        g.debtFree = { ...d, ...patch }
+      })
+    return (
+      <Panel
+        title={goal.kind === 'debt-free' ? 'Debt-free date' : 'Debt payoff'}
+        description="When the chosen debts are paid off under the plan’s payoff strategy (Building Years › Setup › Debts), and the extra monthly payment that meets the goal’s date."
+      >
+        <FieldRow>
+          {sc.debts.map((debt) => {
+            const id = debt.id ?? debt.label
+            const on = d.debts.length === 0 || d.debts.includes(id)
+            return (
+              <SwitchField
+                key={id}
+                label={debt.label}
+                tip="Whether this debt counts toward the goal. With none chosen, every debt counts."
+                checked={on}
+                onChange={(v) => {
+                  const all = sc.debts.map((x) => x.id ?? x.label)
+                  const cur = d.debts.length === 0 ? all : d.debts
+                  const next = v ? [...new Set([...cur, id])] : cur.filter((x) => x !== id)
+                  set({ debts: next.length === all.length ? [] : next })
+                }}
+              />
+            )
+          })}
+          <SwitchField
+            label="Include the mortgage"
+            tip="Whether the home’s mortgage counts toward being debt-free."
+            checked={d.includeMortgage}
+            onChange={(v) => set({ includeMortgage: v })}
+          />
+          <SelectField
+            label="Extra goes to"
+            tip="The strategy the extra payment needed is figured for."
+            value={d.strategy}
+            options={[
+              { value: 'avalanche', label: 'Highest rate first' },
+              { value: 'snowball', label: 'Smallest balance first' },
+              { value: 'targeted', label: 'Chosen loan first' },
+            ]}
+            onChange={(v) => set({ strategy: v })}
+          />
+        </FieldRow>
+        <DebtPayoffReport
+          scenario={sc}
+          baseYM={parseYM(file.household.baseDate)}
+          settings={d}
+          {...(goal.date ? { target: { date: goal.date, strategy: d.strategy } } : {})}
+        />
+        <p className="text-xs">
+          <Link to="/building/debts" className="text-brand hover:underline">
+            Debt payoff
+          </Link>{' '}
+          shows every debt and the mortgage.
+        </p>
+      </Panel>
+    )
+  }
+  if (goal.kind === 'mortgage-paydown') {
+    const sc = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
+    const m = sc?.home?.mortgage
+    if (!sc || !file) return null
+    return (
+      <Panel
+        title="Mortgage paydown"
+        description="Extra principal each month on the home’s mortgage: the payoff date, the interest saved, and investing the same money instead."
+      >
+        {m && (
+          <FieldRow>
+            <Field
+              label="Extra principal per month"
+              tip="Paid with each mortgage payment, all toward principal; it’s part of the plan’s spending."
+              type="currency"
+              value={m.extraMonthly ?? 0}
+              min={0}
+              onCommit={(v) =>
+                updateScenario((x) => {
+                  if (x.home?.mortgage) x.home.mortgage.extraMonthly = Number(v)
+                }, 'mortgage extra principal')
+              }
+            />
+          </FieldRow>
+        )}
+        <MortgagePaydownReport scenario={sc} baseYM={parseYM(file.household.baseDate)} investReturn={0.06} />
       </Panel>
     )
   }

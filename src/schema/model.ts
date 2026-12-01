@@ -621,6 +621,17 @@ export const Goal = z.object({
       sellAt: YearMonth.optional(),
     })
     .optional(),
+  /**
+   * Debt-free date [FR-GOAL-22]: the debts it covers (ids or labels; none means all), whether the mortgage counts, and
+   * the strategy for the extra payment it reports. The goal's date is the target. Debt payoff goals use it for one debt.
+   */
+  debtFree: z
+    .object({
+      debts: z.array(z.string()).default([]),
+      includeMortgage: z.boolean().default(true),
+      strategy: z.enum(['avalanche', 'snowball', 'targeted']).default('avalanche'),
+    })
+    .optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })

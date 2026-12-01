@@ -5,6 +5,7 @@ import { type ColumnsMode, columnsModes } from '@/ledger/reports/multiPeriod.ts'
 import type { TransactionsSearch } from './components/report/DrillLink.tsx'
 import { periodParam, reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
 import { BuildingLayout, BuildingView } from './pages/building/BuildingLayout.tsx'
+import { DebtPayoffPage } from './pages/building/DebtPayoffPage.tsx'
 import { RentVsBuyPage } from './pages/building/RentVsBuyPage.tsx'
 import { GoalDetailPage } from './pages/goals/GoalDetailPage.tsx'
 import { GoalsLayout, GoalsPage } from './pages/goals/GoalsPage.tsx'
@@ -458,6 +459,7 @@ const buildingIndex = createRoute({
 const buildingPage = (view: 'console' | 'setup' | 'results') =>
   createRoute({ getParentRoute: () => buildingRoute, path: view, component: () => <BuildingView view={view} /> })
 
+const debtPayoffRoute = createRoute({ getParentRoute: () => buildingRoute, path: 'debts', component: DebtPayoffPage })
 const rentVsBuyRoute = createRoute({
   getParentRoute: () => buildingRoute,
   path: 'rent-vs-buy',
@@ -553,6 +555,7 @@ const routeTree = rootRoute.addChildren([
     buildingPage('console'),
     buildingPage('setup'),
     buildingPage('results'),
+    debtPayoffRoute,
     rentVsBuyRoute,
   ]),
   retiringRoute.addChildren([

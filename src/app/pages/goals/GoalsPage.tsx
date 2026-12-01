@@ -4,6 +4,7 @@ import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
+import { debtGoalMet } from '@/engine/goals/debtFree.ts'
 import {
   type GoalStats,
   goalStats,
@@ -45,7 +46,13 @@ export function useGoalStats(prep: Prepared | null): { stats: (GoalStats | null)
     if (!prep || !detail || detail.goals.count !== prep.goals.length)
       return { stats: prep?.goals.map(() => null) ?? [], mustHaves: null }
     return {
-      stats: prep.goals.map((g) => goalStats(detail.goals, detail.paths, detail.years, prep.baseYear, g)),
+      stats: prep.goals.map((g) => {
+        // Debt goals are met or not on the plan's payoff schedule (loans are deterministic) [FR-GOAL-22].
+        const goal = prep.scenario.goals.find((x) => x.id === g.id)
+        const debt = goal ? debtGoalMet(prep.scenario, goal, prep.baseYM) : null
+        const st = goalStats(detail.goals, detail.paths, detail.years, prep.baseYear, g)
+        return debt ? { ...st, probability: debt.met ? 1 : 0, status: debt.met ? 'on-track' : 'off-track' } : st
+      }),
       mustHaves: prep.goals.some((g) => g.must) ? mustHavesFunded(detail.goals, detail.paths) : null,
     }
   }, [prep, detail])

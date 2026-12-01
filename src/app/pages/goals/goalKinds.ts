@@ -39,8 +39,16 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
     usually: 'either',
     defaults: { index: 'home', importance: 'nice', house: HOUSE_DEFAULTS },
   },
-  'debt-payoff': { label: 'Debt payoff', usually: 'working' },
-  'debt-free': { label: 'Debt-free date', usually: 'either' },
+  'debt-payoff': {
+    label: 'Debt payoff',
+    usually: 'working',
+    defaults: { debtFree: { debts: [], includeMortgage: false, strategy: 'avalanche' } },
+  },
+  'debt-free': {
+    label: 'Debt-free date',
+    usually: 'either',
+    defaults: { debtFree: { debts: [], includeMortgage: true, strategy: 'avalanche' } },
+  },
   'mortgage-paydown': { label: 'Mortgage paydown', usually: 'either' },
   'retirement-savings': { label: 'Retirement savings', usually: 'working' },
   vehicle: { label: 'Vehicle', usually: 'either', defaults: { every: 8 } },
