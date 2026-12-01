@@ -2,9 +2,12 @@ import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
 
 export type SectionId =
   | 'household'
+  | 'work'
   | 'earnings'
   | 'socialSecurity'
   | 'accounts'
+  | 'saving'
+  | 'debts'
   | 'home'
   | 'inheritances'
   | 'income'

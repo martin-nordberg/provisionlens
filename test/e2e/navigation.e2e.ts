@@ -61,6 +61,6 @@ test('a page opens directly from its address, and the palette lists every page',
   await page.keyboard.press('Control+k')
   const dialog = page.getByRole('dialog', { name: 'Command palette' })
   await dialog.getByRole('combobox').fill('Building')
-  await dialog.getByRole('option', { name: 'Building Years' }).click()
-  await expect(page).toHaveURL(/#\/building$/)
+  await dialog.getByRole('option', { name: 'Building Years: Console' }).click()
+  await expect(page).toHaveURL(/#\/building\/console$/)
 })

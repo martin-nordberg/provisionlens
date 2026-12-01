@@ -1,4 +1,5 @@
 import { Outlet } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { useFileCommands } from '@/app/files/useFileCommands.ts'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { CompareView } from '@/app/views/compare/CompareView.tsx'
@@ -6,6 +7,7 @@ import { ConsoleView } from '@/app/views/console/ConsoleView.tsx'
 import { ResultsView } from '@/app/views/results/ResultsView.tsx'
 import { SetupView } from '@/app/views/setup/SetupView.tsx'
 import { Button } from '@/components/ui/button'
+import { useConsole } from '@/state/consoleStore.ts'
 import { useDocument } from '@/state/documentStore.ts'
 
 // Retiring Years [FR-UI-19, FR-UI-21]: ssmodel's Console, Setup, Results and Compare, with the scenario tabs (only
@@ -23,6 +25,11 @@ export function RetiringLayout() {
 }
 
 export function RetiringView({ view }: { view: 'console' | 'setup' | 'results' | 'compare' }) {
+  // The shared Console opens on retirement here (on the working years in Building Years) [D: OQ-UI-4].
+  const set = useConsole((s) => s.set)
+  useEffect(() => {
+    if (view === 'console') set({ phase: 'retirement' })
+  }, [view, set])
   switch (view) {
     case 'console':
       return <ConsoleView />

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 // Console panel visibility and order [FR-UI-17], stored in the browser (not the household file).
 export type TileId = 'success' | 'median' | 'p10' | 'pvSs' | 'tax' | 'depleted'
-export type ChartId = 'claimCurve' | 'fan' | 'income' | 'taxes'
+export type ChartId = 'claimCurve' | 'fan' | 'netWorth' | 'income' | 'taxes'
 
 export const TILE_LABELS: Record<TileId, string> = {
   success: 'Success probability',
@@ -15,6 +15,7 @@ export const TILE_LABELS: Record<TileId, string> = {
 export const CHART_LABELS: Record<ChartId, string> = {
   claimCurve: 'Claim-age curve',
   fan: 'Balance fan',
+  netWorth: 'Net worth',
   income: 'Income stack',
   taxes: 'Taxes',
 }

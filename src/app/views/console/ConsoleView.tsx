@@ -17,10 +17,12 @@ import { useDocument, withOverrides } from '@/state/documentStore.ts'
 import { useActiveScenario, useEffectiveFile, useEffectivePrepared, useFile } from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { completeness, isComplete } from '../setup/completeness.ts'
+import { BuildingOutputs, PhaseSelector } from './BuildingOutputs.tsx'
 import { ChartArea } from './ChartArea.tsx'
 import { DetailStrip, pathLabel } from './DetailStrip.tsx'
 import { KpiTiles, money } from './KpiTiles.tsx'
 import { LeverRail } from './LeverRail.tsx'
+import { hasWorkingYears } from './phase.ts'
 import { useConsoleRunner } from './useConsoleRunner.ts'
 
 /** Console view [§8.2, FR-OUT-1]: levers, recommendation, charts and the year-by-year strip. */
@@ -100,14 +102,27 @@ function ConsoleBody() {
       : null
   if (inhNote) lines.push(inhNote)
   const dim = c.stale || c.draft !== null
+  const working = hasWorkingYears(prep)
+  const showRetirement = !working || c.phase !== 'working'
+  const showWorking = working && c.phase !== 'retirement'
+  const previewRows = sel ? sel.rows : (preview?.result.rows ?? [])
 
   return (
     <div className="flex h-full min-h-0">
       <LeverRail saved={saved} effective={effective} prep={prep} />
       <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-auto p-3 [&>*]:shrink-0">
         <RunStatus />
+        {working && (
+          <div className="flex items-center gap-2">
+            <PhaseSelector prep={prep} />
+            {/* The baseline also covers the working years [FR-BLD-6]; with the recommendation hidden, pin it here. */}
+            {!showRetirement && <BaselineControls scenarioName={saved.name} />}
+          </div>
+        )}
+        {showWorking && <BuildingOutputs prep={prep} rows={preview?.result.rows ?? previewRows} dim={dim} />}
         <section
           aria-label="Recommendation"
+          hidden={!showRetirement}
           className={cn('grid gap-2 rounded-lg border p-3 transition-opacity', dim && 'opacity-60')}
         >
           {rec ? (

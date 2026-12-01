@@ -64,7 +64,66 @@ const customTrust = (p: number, y: number): [string, unknown][] => [
   ['trustFund', { preset: 'custom', steps: p >= 100 ? [] : [{ effective: `${y}-01`, payablePercent: p }] }],
 ]
 
+/** A scenario with working years: an adult with pay or a business in the work model [FR-BLD-6]. */
+const working = (s: ScenarioT) =>
+  [s.work.person1, s.work.person2].some((w) => w.salary > 0 || w.businesses.some((b) => b.netProfit > 0))
+
+/** A retirement-date lever for one adult (the year; the month stays) [FR-BLD-6, D: OQ-BLD-20]. */
+const retireLever = (key: 'person1' | 'person2', label: string): SliderLever => ({
+  kind: 'slider',
+  id: `retire-${key}`,
+  label,
+  tip: 'The year this adult stops working: wages and saving from pay stop then, and retirement begins.',
+  min: 2027,
+  max: 2080,
+  step: 1,
+  get: (s) => Number((s.work[key].retireAt ?? '2060-01').slice(0, 4)),
+  set: (v, s) => [[`work.${key}.retireAt`, `${v}-${(s.work[key].retireAt ?? '2060-01').slice(5, 7)}`]],
+  format: (v) => String(v),
+  parse: (t) => {
+    const n = Number(t.trim())
+    return Number.isInteger(n) ? n : null
+  },
+  show: (s) =>
+    working(s) && s.work[key].retireAt !== undefined && s.work[key].salary + s.work[key].businesses.length > 0,
+})
+
+/** Building Years levers [FR-BLD-6]: the savings rate, retirement dates and wage growth. */
+export const BUILDING_LEVERS: LeverDef[] = [
+  {
+    kind: 'slider',
+    id: 'savingsRate',
+    label: 'Retirement savings rate',
+    tip: 'The share of pay saved for retirement each working year, through payroll and IRAs, as the surplus allows.',
+    min: 0,
+    max: 0.5,
+    step: 0.01,
+    get: (s) => s.saving.retirementTarget,
+    set: (v) => [['saving.retirementTarget', v]],
+    format: pct(0),
+    parse: parsePct,
+    show: working,
+  },
+  retireLever('person1', 'Retirement year (Person 1)'),
+  retireLever('person2', 'Retirement year (Person 2)'),
+  {
+    kind: 'slider',
+    id: 'wageGrowth',
+    label: 'Real wage growth',
+    tip: 'How fast pay grows above inflation each year, for adults without their own growth rate.',
+    min: -0.02,
+    max: 0.04,
+    step: 0.0025,
+    get: (s) => s.assumptions.realWageGrowth,
+    set: (v) => [['assumptions.realWageGrowth', v]],
+    format: pct(2),
+    parse: parsePct,
+    show: working,
+  },
+]
+
 export const DEFAULT_LEVERS: LeverDef[] = [
+  ...BUILDING_LEVERS,
   {
     kind: 'slider',
     id: 'inflation',

@@ -186,6 +186,8 @@ export type DetailShard = {
   years: number
   /** Real liquid balance by [path * years + yearIndex]; NaN after both deaths. */
   liquid: Float32Array
+  /** Real net worth (liquid, home equity, less debts) by [path * years + yearIndex] (FR-BLD-5). */
+  netWorth: Float32Array
   /** Real balance per account by [(path * years + yearIndex) * nAcc + account]. */
   byAccount: Float32Array
   /** Real after-tax terminal wealth per path (to pick the median path). */
@@ -202,6 +204,7 @@ export function runDetailShard(
   const years = ctx.years
   const nAcc = prep.accounts.length
   const liquid = new Float32Array(n * years).fill(Number.NaN)
+  const netWorth = new Float32Array(n * years).fill(Number.NaN)
   const byAccount = new Float32Array(n * years * nAcc).fill(Number.NaN)
   const terminal = new Float64Array(n)
   for (let i = 0; i < n; i++) {
@@ -210,11 +213,12 @@ export function runDetailShard(
     for (const row of r.rows!) {
       const yi = row.year - prep.baseYear
       liquid[i * years + yi] = row.liquid / row.price
+      netWorth[i * years + yi] = (row.liquid + (row.homeEquity ?? 0) - (row.debtBalance ?? 0)) / row.price
       for (let a = 0; a < nAcc; a++) byAccount[(i * years + yi) * nAcc + a] = row.endBalances[a]! / row.price
     }
     progress?.(i + 1, n)
   }
-  return { years, liquid, byAccount, terminal }
+  return { years, liquid, netWorth, byAccount, terminal }
 }
 
 /** Full rows for one path (e.g. the median-terminal path). */

@@ -103,6 +103,10 @@ export type YearRow = {
   employerContributions?: number
   /** In a year with wages, what was drawn from savings to cover a shortfall (flagged when above zero) [FR-BLD-4]. */
   savingsDrawn?: number
+  /** In a year with wages, everything saved: contributions, the employer's and the waterfall's (FR-BLD-5). */
+  saved?: number
+  /** What's owed on the mortgage at the year's end. */
+  mortgageBalance?: number
   /** Payments on debts other than the mortgage (included in expenses), and what's owed at the year's end. */
   debtPayments?: number
   debtBalance?: number
@@ -928,6 +932,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // ---- the allocation waterfall [FR-BLD-4, D: OQ-BLD-2] ----
     let waterfallOwn = 0
     let waterfallEmployer = 0
+    // Everything saved this year: contributions from pay, the employer's, and the waterfall's money into accounts.
+    let saved = (saving?.employee ?? 0) + (saving?.employer ?? 0)
     if (working && solved.surplus > 0) {
       const sv = sc.saving
       const efIdx = sv.emergencyAccount
@@ -979,10 +985,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           else a.balance += al.amount
           if (al.step !== 'taxable' && al.step !== 'emergency-month' && al.step !== 'emergency-full')
             waterfallOwn += al.amount
+          saved += al.amount
         }
         if (al.employer > 0 && al.employerTarget !== undefined) {
           accounts[al.employerTarget]!.balance += al.employer
           waterfallEmployer += al.employer
+          saved += al.employer
         }
       }
       if (result.leftover > 0 && ef) ef.balance += result.leftover
@@ -1210,7 +1218,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
               employerContributions: (saving?.employer ?? 0) + waterfallEmployer,
             }
           : {}),
-        ...(working ? { savingsDrawn: withdrawalsRow.reduce((t, w) => t + w, 0) } : {}),
+        ...(working ? { savingsDrawn: withdrawalsRow.reduce((t, w) => t + w, 0), saved } : {}),
+        // Reported for plans with working years (the debt-free date, FR-BLD-5); ssmodel's rows stay as they were.
+        ...((hasWork(P.work) || hasWork(S.work)) && props.some((_, k) => pathMortgage[k] && !loanClosed[k])
+          ? { mortgageBalance: props.reduce((t, _, k) => t + (owned[k] ? loanBalance(k, m11) : 0), 0) }
+          : {}),
         ...(prep.scenario.debts.length > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
       })
     }

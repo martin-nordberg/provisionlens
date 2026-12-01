@@ -15,6 +15,8 @@ export type RunResult = {
   withoutInheritance?: Recommendation | null
 }
 
+export type Phase = 'working' | 'retirement' | 'all'
+
 export type Baseline = { label: string; result: RunResult; detail: Detail | null }
 
 /** A lever value being dragged: applied to the deterministic preview before it is committed [FR-UI-9]. */
@@ -35,6 +37,8 @@ type ConsoleState = {
   stale: boolean
   draft: Draft
   baseline: Baseline | null
+  /** The part of the timeline shown: the working years, retirement, or the whole life [FR-UI-21, D: OQ-UI-4]. */
+  phase: Phase
   /** Cancels the run in flight (set by the runner). */
   cancel: (() => void) | null
   set(patch: Partial<Omit<ConsoleState, 'set'>>): void
@@ -52,6 +56,7 @@ export const useConsole = create<ConsoleState>()((set) => ({
   stale: false,
   draft: null,
   baseline: null,
+  phase: 'all',
   cancel: null,
   set: (patch) => set(patch),
 }))

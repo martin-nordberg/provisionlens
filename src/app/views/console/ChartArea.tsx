@@ -27,6 +27,7 @@ import { CHART_LABELS, type ChartId, TILE_LABELS, useLayout } from '@/state/layo
 import { useSettings } from '@/state/settingsStore.ts'
 import { DollarsToggle } from '../results/ResultsView.tsx'
 import { pathLabel } from './DetailStrip.tsx'
+import { crop, inRange, phaseRange } from './phase.ts'
 
 /** Main chart area with tabs [FR-OUT-2, FR-OUT-3, FR-UI-17]. */
 export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | null; dim: boolean }) {
@@ -45,9 +46,30 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
   const pathPct = useConsole((s) => s.pathPct)
   const sel = detailOk ? detail.pctPaths[pathPct] : null
 
+  const phase = useConsole((s) => s.phase)
+  const range = useMemo(() => phaseRange(prep, phase), [prep, phase])
+  const keep = useMemo(() => inRange(range), [range])
+  const selRows = useMemo(() => (sel ? crop(sel.rows, range) : []), [sel, range])
   const fan = useMemo(
-    () => (detailOk ? fanSummary(detail.liquid, detail.paths, detail.years, prep.baseYear) : []),
-    [detailOk, detail, prep.baseYear],
+    () =>
+      detailOk ? fanSummary(detail.liquid, detail.paths, detail.years, prep.baseYear).filter((p) => keep(p.year)) : [],
+    [detailOk, detail, prep.baseYear, keep],
+  )
+  const worth = useMemo(
+    () =>
+      detailOk
+        ? fanSummary(detail.netWorth, detail.paths, detail.years, prep.baseYear).filter((p) => keep(p.year))
+        : [],
+    [detailOk, detail, prep.baseYear, keep],
+  )
+  const baseWorth = useMemo(
+    () =>
+      baseline?.detail?.netWorth
+        ? fanSummary(baseline.detail.netWorth, baseline.detail.paths, baseline.detail.years, prep.baseYear).filter(
+            (p) => keep(p.year),
+          )
+        : null,
+    [baseline, prep.baseYear, keep],
   )
   const accounts = useMemo(
     () =>
@@ -59,9 +81,11 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
   const baseFan = useMemo(
     () =>
       baseline?.detail
-        ? fanSummary(baseline.detail.liquid, baseline.detail.paths, baseline.detail.years, prep.baseYear)
+        ? fanSummary(baseline.detail.liquid, baseline.detail.paths, baseline.detail.years, prep.baseYear).filter((p) =>
+            keep(p.year),
+          )
         : null,
-    [baseline, prep.baseYear],
+    [baseline, prep.baseYear, keep],
   )
 
   return (
@@ -128,15 +152,17 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
             baseline={baseFan}
             stacked={accounts}
             accountLabels={prep.accounts.map((a) => a.label)}
-            path={sel && { label: pathLabel(sel.pct), rows: sel.rows }}
+            path={sel && { label: pathLabel(sel.pct), rows: selRows }}
           />
         ) : (
           <Pending />
         ))}
+      {current === 'netWorth' &&
+        (detailOk ? <FanChart fan={worth} baseline={baseWorth} stacked={null} accountLabels={[]} /> : <Pending />)}
       {current === 'income' &&
-        (sel ? <IncomeChart rows={sel.rows} real={real} pathName={pathLabel(sel.pct)} /> : <Pending />)}
+        (sel ? <IncomeChart rows={selRows} real={real} pathName={pathLabel(sel.pct)} /> : <Pending />)}
       {current === 'taxes' &&
-        (sel ? <TaxChart rows={sel.rows} real={real} pathName={pathLabel(sel.pct)} /> : <Pending />)}
+        (sel ? <TaxChart rows={selRows} real={real} pathName={pathLabel(sel.pct)} /> : <Pending />)}
     </section>
   )
 }

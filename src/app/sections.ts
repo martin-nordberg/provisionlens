@@ -172,8 +172,12 @@ export const sections: SectionDef[] = [
   {
     id: 'building',
     label: 'Building Years',
-    to: '/building',
-    pages: [{ label: 'Overview', to: '/building', description: 'Working years: wages, savings and debt.' }],
+    to: '/building/console',
+    pages: [
+      { label: 'Console', to: '/building/console', description: 'The working years: saving, debt and net worth.' },
+      { label: 'Setup', to: '/building/setup', description: 'Pay, saving from it, debts and where a surplus goes.' },
+      { label: 'Results', to: '/building/results', description: 'Year-by-year results through both phases.' },
+    ],
   },
   {
     id: 'retiring',

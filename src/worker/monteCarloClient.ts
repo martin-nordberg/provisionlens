@@ -64,6 +64,8 @@ export type Detail = {
   years: number
   paths: number
   liquid: Float32Array
+  /** Real net worth: liquid, home equity, less debts (FR-BLD-5). */
+  netWorth: Float32Array
   byAccount: Float32Array
   terminal: Float64Array
   /** Single paths at percentiles of after-tax estate (10th to 90th), with full year rows [FR-OUT-9]. */
@@ -96,11 +98,13 @@ export async function runDetail(
   const years = results[0]?.years ?? 0
   const nAcc = results[0] && years > 0 ? results[0].byAccount.length / results[0].liquid.length : 0
   const liquid = new Float32Array(o.paths * years)
+  const netWorth = new Float32Array(o.paths * years)
   const byAccount = new Float32Array(o.paths * years * nAcc)
   const terminal = new Float64Array(o.paths)
   let off = 0
   for (const r of results) {
     liquid.set(r.liquid, off * years)
+    netWorth.set(r.netWorth, off * years)
     byAccount.set(r.byAccount, off * years * nAcc)
     terminal.set(r.terminal, off)
     off += r.terminal.length
@@ -114,7 +118,7 @@ export async function runDetail(
     }),
   )
   const pctPaths = Object.fromEntries(picked.map((p) => [p.pct, p])) as Record<PathPercentile, PercentilePath>
-  return { years, paths: o.paths, liquid, byAccount, terminal, pctPaths }
+  return { years, paths: o.paths, liquid, netWorth, byAccount, terminal, pctPaths }
 }
 
 export type RecommendationRun = {

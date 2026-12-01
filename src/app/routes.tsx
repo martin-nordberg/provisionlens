@@ -4,6 +4,7 @@ import { AppShell } from '@/app/shell/AppShell.tsx'
 import { type ColumnsMode, columnsModes } from '@/ledger/reports/multiPeriod.ts'
 import type { TransactionsSearch } from './components/report/DrillLink.tsx'
 import { periodParam, reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
+import { BuildingLayout, BuildingView } from './pages/building/BuildingLayout.tsx'
 import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
@@ -437,6 +438,17 @@ const nextYearRoute = createRoute({
   },
 })
 
+const buildingRoute = createRoute({ getParentRoute: () => rootRoute, path: 'building', component: BuildingLayout })
+const buildingIndex = createRoute({
+  getParentRoute: () => buildingRoute,
+  path: '/',
+  beforeLoad: () => {
+    throw redirect({ to: '/building/console' })
+  },
+})
+const buildingPage = (view: 'console' | 'setup' | 'results') =>
+  createRoute({ getParentRoute: () => buildingRoute, path: view, component: () => <BuildingView view={view} /> })
+
 const retiringRoute = createRoute({ getParentRoute: () => rootRoute, path: 'retiring', component: RetiringLayout })
 const retiringIndex = createRoute({
   getParentRoute: () => retiringRoute,
@@ -521,7 +533,7 @@ const routeTree = rootRoute.addChildren([
   summaryRoute,
   compareRoute,
   placeholder('goals', 'goals'),
-  placeholder('building', 'building'),
+  buildingRoute.addChildren([buildingIndex, buildingPage('console'), buildingPage('setup'), buildingPage('results')]),
   retiringRoute.addChildren([
     retiringIndex,
     retiringPage('console'),
