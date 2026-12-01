@@ -81,6 +81,8 @@ import { PaychecksPage } from './pages/setup/paychecks/PaychecksPage.tsx'
 import { RoleMapPage } from './pages/setup/roleMap/RoleMapPage.tsx'
 import { SetupPage } from './pages/setup/SetupPage.tsx'
 import { VendorsPage } from './pages/setup/vendors/VendorsPage.tsx'
+import { BudgetVsActualPage, type BudgetVsActualSearch, periodChoices } from './pages/thisYear/BudgetVsActualPage.tsx'
+import { ForecastPage } from './pages/thisYear/ForecastPage.tsx'
 import type { Crumb } from './shell/Breadcrumbs.tsx'
 
 // Every page has a route [FR-UI-23, D: OQ-UI-6]: hash history, so back/forward, reload and a second window work on a
@@ -341,6 +343,31 @@ const registerRoute = createRoute({
 const placeholder = (path: string, id: Parameters<typeof SectionPlaceholder>[0]['section']) =>
   createRoute({ getParentRoute: () => rootRoute, path, component: () => <SectionPlaceholder section={id} /> })
 
+const thisYearRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'this-year',
+  component: function ThisYear() {
+    return <BudgetVsActualPage search={thisYearRoute.useSearch()} />
+  },
+  validateSearch: (search: Record<string, unknown>): BudgetVsActualSearch => {
+    const period =
+      typeof search.period === 'string' && periodChoices.some((c) => c.value === search.period)
+        ? search.period
+        : undefined
+    const level = Number(search.level)
+    return {
+      ...(period && period !== 'ytd' ? { period } : {}),
+      ...(search.version === 'original' ? { version: 'original' as const } : {}),
+      ...(level === 0 || level === 1 ? { level } : {}),
+    }
+  },
+})
+const forecastRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'this-year/forecast',
+  component: ForecastPage,
+})
+
 const nextYearRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'next-year',
@@ -426,7 +453,8 @@ const routeTree = rootRoute.addChildren([
   investmentsRoute,
   moneyFlowRoute,
   registerRoute,
-  placeholder('this-year', 'thisYear'),
+  thisYearRoute,
+  forecastRoute,
   nextYearRoute,
   placeholder('goals', 'goals'),
   placeholder('building', 'building'),

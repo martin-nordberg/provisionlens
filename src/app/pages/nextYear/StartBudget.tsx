@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useBudgetLines, useBudgets } from '@/app/budget/budgetData.ts'
+import { type BudgetTracking, useBudgetTracking } from '@/app/budget/budgetTracking.ts'
 import { type StartFrom, startCommands } from '@/app/budget/startBudget.ts'
 import { Field, SelectField } from '@/app/components/fields.tsx'
 import { useAccounts, useEditable } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
+import { yearEndForecast } from '@/engine/budget/forecast.ts'
 import { budgetTemplates } from '@/engine/budget/start.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { runLedgerBatch } from '@/state/ledgerUndo.ts'
@@ -13,7 +15,7 @@ import { runLedgerBatch } from '@/state/ledgerUndo.ts'
 // (next year's from this year's, the year after's from next year's draft), from the last twelve months' actuals, from
 // a template for the household's life stage, or blank. A budget started mid-year still covers the whole year.
 
-type Choice = 'roll' | 'average' | 'same-month' | 'template' | 'blank'
+type Choice = 'forecast' | 'roll' | 'average' | 'same-month' | 'template' | 'blank'
 
 export function StartBudget({ year }: { year: number }) {
   const editable = useEditable()
@@ -22,12 +24,23 @@ export function StartBudget({ year }: { year: number }) {
   const beforeLines = useBudgetLines(before?.id)
   const [picked, setChoice] = useState<Choice | null>(null)
   // Until the user picks, roll forward when there's a budget before this one (it may load after the first render).
-  const choice: Choice = picked ?? (before ? 'roll' : 'average')
+  const tracking = useBudgetTracking(before, beforeLines)
+  // This year's active budget has a forecast: next year starts from it (FR-BUD-1, FR-BUD-18).
+  const hasForecast = before?.status === 'active'
+  const choice: Choice = picked ?? (hasForecast ? 'forecast' : before ? 'roll' : 'average')
   const [inflation, setInflation] = useState(0.03)
   const [templateId, setTemplateId] = useState(budgetTemplates[0]!.id)
   const [busy, setBusy] = useState(false)
 
   const options: { value: Choice; label: string; disabled?: boolean }[] = [
+    ...(hasForecast
+      ? [
+          {
+            value: 'forecast' as const,
+            label: `From the ${year - 1} forecast (actuals so far plus what’s still budgeted)`,
+          },
+        ]
+      : []),
     {
       value: 'roll',
       label: before ? `From the ${year - 1} budget, rolled forward` : `From the ${year - 1} budget (there isn’t one)`,
@@ -43,13 +56,21 @@ export function StartBudget({ year }: { year: number }) {
     setBusy(true)
     try {
       const from: StartFrom =
-        choice === 'roll'
-          ? { kind: 'roll', lines: beforeLines, fromYear: year - 1, inflation }
-          : choice === 'average' || choice === 'same-month'
-            ? { kind: 'actuals', mode: choice }
-            : choice === 'template'
-              ? { kind: 'template', templateId }
-              : { kind: 'blank' }
+        choice === 'forecast'
+          ? {
+              kind: 'forecast',
+              lines: beforeLines,
+              ...forecastMaps(tracking),
+              fromYear: year - 1,
+              inflation,
+            }
+          : choice === 'roll'
+            ? { kind: 'roll', lines: beforeLines, fromYear: year - 1, inflation }
+            : choice === 'average' || choice === 'same-month'
+              ? { kind: 'actuals', mode: choice }
+              : choice === 'template'
+                ? { kind: 'template', templateId }
+                : { kind: 'blank' }
       const { commands, missing } = await startCommands(year, from, accounts, todayIso())
       if (await runLedgerBatch(commands, `Start the ${year} budget`)) {
         if (missing.length > 0) {
@@ -88,7 +109,7 @@ export function StartBudget({ year }: { year: number }) {
           </label>
         ))}
       </fieldset>
-      {choice === 'roll' && (
+      {(choice === 'roll' || choice === 'forecast') && (
         <Field
           label="Raise amounts by"
           tip="Inflation for the year: amounts grow by this much, except loan payments and percentages."
@@ -114,4 +135,18 @@ export function StartBudget({ year }: { year: number }) {
       </Button>
     </section>
   )
+}
+
+/** Each line's budget for the year and its forecast. */
+function forecastMaps(t: BudgetTracking): { budgeted: Map<string, number>; forecast: Map<string, number> } {
+  const rows = yearEndForecast(
+    t.occurrences,
+    (o) => (o.part === 'interest' ? undefined : o.lineId),
+    t.actuals.byLine,
+    t.today,
+  )
+  return {
+    budgeted: new Map([...rows].map(([k, r]) => [k, r.budget])),
+    forecast: new Map([...rows].map(([k, r]) => [k, r.forecast])),
+  }
 }

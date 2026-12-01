@@ -1,5 +1,5 @@
 import { monthlyByAccount } from '@/engine/budget/actuals.ts'
-import { budgetTemplates, fromActuals, fromTemplate, rollForward } from '@/engine/budget/start.ts'
+import { budgetTemplates, fromActuals, fromForecast, fromTemplate, rollForward } from '@/engine/budget/start.ts'
 import type { Account } from '@/ledger/accounts/Account.ts'
 import { genBdgtId } from '@/ledger/budget/BdgtId.ts'
 import { genBdlnId } from '@/ledger/budget/BdlnId.ts'
@@ -14,6 +14,14 @@ import { getStoreClient } from '@/state/storeClient.ts'
 export type StartFrom =
   | { kind: 'blank' }
   | { kind: 'roll'; lines: readonly BudgetLine[]; fromYear: number; inflation: number }
+  | {
+      kind: 'forecast'
+      lines: readonly BudgetLine[]
+      budgeted: ReadonlyMap<string, number>
+      forecast: ReadonlyMap<string, number>
+      fromYear: number
+      inflation: number
+    }
   | { kind: 'actuals'; mode: 'average' | 'same-month' }
   | { kind: 'template'; templateId: string }
 
@@ -47,6 +55,14 @@ export async function startCommands(
   let missing: string[] = []
   if (from.kind === 'roll') {
     bodies = rollForward(from.lines, from.fromYear, year, from.inflation)
+  } else if (from.kind === 'forecast') {
+    bodies = fromForecast(
+      from.lines.map((l) => ({ ...l, id: l.id as string })),
+      from.budgeted,
+      from.forecast,
+      from.fromYear,
+      from.inflation,
+    )
   } else if (from.kind === 'actuals') {
     const months = trailingMonths(today)
     const totals = await getStoreClient().query('reports', 'rangeTotals', months)

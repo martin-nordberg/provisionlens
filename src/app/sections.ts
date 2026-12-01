@@ -103,7 +103,18 @@ export const sections: SectionDef[] = [
     id: 'thisYear',
     label: 'This Year',
     to: '/this-year',
-    pages: [{ label: 'Overview', to: '/this-year', description: 'This year’s budget against what has happened.' }],
+    pages: [
+      {
+        label: 'Budget vs. actual',
+        to: '/this-year',
+        description: 'This year’s budget against what has happened, by category.',
+      },
+      {
+        label: 'Year-end forecast',
+        to: '/this-year/forecast',
+        description: 'Where the year is heading: actuals so far plus what’s still budgeted.',
+      },
+    ],
   },
   {
     id: 'nextYear',
