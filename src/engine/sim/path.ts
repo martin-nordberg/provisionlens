@@ -248,9 +248,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       const b = pr.mortgageYears.get(y)
       return b ? { paid: b.paid + b.closingCosts, interest: b.interest } : { paid: 0, interest: 0 }
     }
+    // A mortgage taken out at a purchase pays from the month after.
+    const from = pr.purchase ? mg.asOf + 1 : prep.baseYM
     return {
-      paid: mortgagePaidInYear(mg, y, prep.baseYM),
-      interest: mortgageInterestInYear(mg, y, prep.baseYM),
+      paid: mortgagePaidInYear(mg, y, from),
+      interest: mortgageInterestInYear(mg, y, from),
     }
   }
   // Debts other than the mortgage run month by month on this path's own copy [FR-GOAL-5, FR-GOAL-7].
@@ -309,6 +311,16 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       owned[k] = r.stillOwned ? 1 : 0
       // A downsized home is not resold.
       if (r.stillOwned) soldOnce.add(k)
+    }
+
+    // ---- homes bought this year by house goals: the home and its mortgage begin [FR-GOAL-4, FR-GOAL-19] ----
+    for (const [k, pr] of props.entries()) {
+      const b = pr.purchase
+      if (!b || ymYear(b.month) !== y || b.month < prep.baseYM) continue
+      owned[k] = 1
+      propValue[k] = b.price
+      propBasis[k] = b.price
+      if (b.loan > 0) pathMortgage[k] = makeMortgage(b.loan, b.rate, b.month, b.payment)
     }
 
     // ---- inheritances received this year (a mid-year inflow) [FR-INH-1..4] ----
@@ -635,8 +647,17 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     for (const [k, pr] of props.entries()) {
       if (!owned[k]) continue
       const downsized = soldOnce.has(k)
-      housing += (downsized ? pr.carryingReplacement : pr.carrying) * price
-      itemizable.propertyTax += (downsized ? pr.propertyTaxReplacement : pr.propertyTax) * price
+      // A home bought this year carries its costs from the purchase month.
+      const bought = pr.purchase && ymYear(pr.purchase.month) === y ? pr.purchase.month - m0 : 0
+      const share = (12 - bought) / 12
+      housing += (downsized ? pr.carryingReplacement : pr.carrying) * price * share
+      itemizable.propertyTax += (downsized ? pr.propertyTaxReplacement : pr.propertyTax) * price * share
+      // PMI while the balance is above 78% of the price (counted from the year's starting balance).
+      const pmi = pr.purchase?.pmiMonthly ?? 0
+      if (pmi > 0 && pathMortgage[k] && !loanClosed[k]) {
+        const start = bought > 0 ? pr.purchase!.loan : loanBalance(k, m0 - 1)
+        if (start > pr.purchase!.pmiUntil) housing += pmi * (12 - bought - (bought > 0 ? 1 : 0))
+      }
       if (pathMortgage[k] && !loanClosed[k]) {
         const mg = mortgageYear(k, y)
         housing += mg.paid

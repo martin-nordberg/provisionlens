@@ -84,6 +84,15 @@ export function resolveKind(g: GoalT, people: GoalPeople, baseYM: YM): GoalT {
       index: g.index === 'inflation' ? 'college' : g.index,
     }
   }
+  if ((g.kind === 'house' || g.kind === 'second-home') && g.house) {
+    // The need is the down payment and closing costs; the price grows with home prices [FR-GOAL-4].
+    return {
+      ...g,
+      amount: g.amount * (g.house.downPct + g.house.closingPct),
+      index: g.dollars === 'nominal' ? 'none' : 'home',
+      ...(g.house.appreciation ? { index: g.house.appreciation.mean } : {}),
+    }
+  }
   if (g.kind === 'k12' && g.k12) {
     const k = g.k12
     const startYM = g.date ? parseYM(g.date) : child ? ym(child.year + 5 + k.startGrade, 8) : null

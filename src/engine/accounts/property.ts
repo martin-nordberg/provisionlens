@@ -6,6 +6,7 @@
 // home, with no new mortgage and its own (reduced) carrying costs.
 
 import type { LoanYear } from '../building/loans.ts'
+import type { PurchasePlan } from '../goals/kinds/house.ts'
 import type { FilingStatus } from '../rules/tables.ts'
 import type { EngineMortgage } from './mortgage.ts'
 
@@ -40,6 +41,8 @@ export type EngineProperty = {
   /** Index of the inheritance that delivers it, or null for the home owned today. */
   inheritance: number | null
   sellOnReceipt: boolean
+  /** A home bought later, by a house goal: it begins (with its mortgage) at the purchase month [FR-GOAL-4]. */
+  purchase?: PurchasePlan
 }
 
 export function section121Exclusion(status: FilingStatus): number {

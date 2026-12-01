@@ -342,7 +342,7 @@ function GoalEditor({
           }
         />
         <Field
-          label={goal.end && !goal.every ? 'Amount per year' : 'Amount'}
+          label={goal.house ? 'Price' : goal.end && !goal.every ? 'Amount per year' : 'Amount'}
           tip="What it costs each time it falls due (each year, for a yearly goal)."
           type="currency"
           value={goal.amount}
@@ -802,6 +802,98 @@ function KindSettings({
           Fund it from a 529 plan: it grows tax-free, and SC deducts contributions in full. Money left over stays in the
           529.
         </p>
+      </Panel>
+    )
+  }
+  if ((goal.kind === 'house' || goal.kind === 'second-home') && goal.house) {
+    const h = goal.house
+    const set = (patch: Partial<typeof h>) =>
+      update((g) => {
+        g.house = { ...h, ...patch }
+      })
+    const lines = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))?.expenses.items.map((e) => e.label)
+    const pct = (
+      label: string,
+      tip: string,
+      key: 'downPct' | 'closingPct' | 'rate' | 'pmiRate' | 'propertyTaxRate' | 'maintenanceRate' | 'sellingCostPct',
+      max = 1,
+    ) => (
+      <Field
+        label={label}
+        tip={tip}
+        type="percent"
+        value={h[key]}
+        min={0}
+        max={max}
+        onCommit={(v) => set({ [key]: Number(v) })}
+      />
+    )
+    return (
+      <Panel
+        title={goal.kind === 'house' ? 'House purchase' : 'Second home'}
+        description="The goal’s amount is the price in today’s dollars, grown by home prices to the purchase date. The down payment and closing costs are what the goal saves for; the rest is the mortgage."
+      >
+        <FieldRow>
+          {pct('Down payment', 'The share of the price paid up front; below 20% the loan carries PMI.', 'downPct')}
+          {pct('Closing costs', 'Closing costs as a share of the price, paid at purchase.', 'closingPct')}
+          {pct('Mortgage rate', 'The loan’s annual interest rate at purchase.', 'rate', 0.2)}
+          <Field
+            label="Term (years)"
+            tip="The loan’s term in years."
+            type="integer"
+            value={h.termYears}
+            min={1}
+            max={40}
+            onCommit={(v) => set({ termYears: Number(v) })}
+          />
+          {pct(
+            'PMI',
+            'Private mortgage insurance, a yearly share of the loan, until the balance falls to 78% of the price.',
+            'pmiRate',
+          )}
+          {pct('Property tax', 'Yearly property tax as a share of the price.', 'propertyTaxRate')}
+          {pct('Maintenance', 'Yearly maintenance as a share of the price.', 'maintenanceRate')}
+          <Field
+            label="Insurance per year"
+            tip="Homeowner’s insurance per year, in today’s dollars."
+            type="currency"
+            value={h.insurance}
+            min={0}
+            onCommit={(v) => set({ insurance: Number(v) })}
+          />
+          {goal.kind === 'house' && (
+            <SelectField
+              label="Rent line"
+              tip="The expense line that stops at purchase: the rent."
+              value={h.rentLine ?? ''}
+              options={[{ value: '', label: '—' }, ...(lines ?? []).map((l) => ({ value: l, label: l }))]}
+              onChange={(v) => set({ rentLine: v || undefined })}
+            />
+          )}
+          {goal.kind === 'second-home' && (
+            <Field
+              label="Sell in"
+              tip="When the second home is sold, if ever; its net proceeds go to the taxable account."
+              type="yearMonth"
+              value={h.sellAt}
+              optional
+              onCommit={(v) => set({ sellAt: v ? String(v) : undefined })}
+            />
+          )}
+          {pct(
+            'Selling costs',
+            'Selling costs as a share of the value, when it’s sold and in its equity.',
+            'sellingCostPct',
+          )}
+        </FieldRow>
+        {goal.kind === 'house' && (
+          <p className="text-xs">
+            <Link to="/building/rent-vs-buy" className="text-brand hover:underline">
+              Rent vs. buy
+            </Link>{' '}
+            compares this purchase with renting.
+          </p>
+        )}
       </Panel>
     )
   }

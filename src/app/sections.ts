@@ -176,6 +176,7 @@ export const sections: SectionDef[] = [
     pages: [
       { label: 'Console', to: '/building/console', description: 'The working years: saving, debt and net worth.' },
       { label: 'Setup', to: '/building/setup', description: 'Pay, saving from it, debts and where a surplus goes.' },
+      { label: 'Rent vs. buy', to: '/building/rent-vs-buy', description: 'A house purchase against renting instead.' },
       { label: 'Results', to: '/building/results', description: 'Year-by-year results through both phases.' },
     ],
   },

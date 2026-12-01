@@ -16,6 +16,7 @@ import { hasWork, projectProfit, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
+import { goalProperties } from '../goals/kinds/house.ts'
 import { type EngineGoal, prepareGoals } from '../goals/model.ts'
 import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
 import { encodePair } from '../recommend/claims.ts'
@@ -479,8 +480,13 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     })
   }
 
+  // Planned homes from house goals [FR-GOAL-4, FR-GOAL-19].
+  const purchases = goalProperties(scenario, baseYM)
   // Non-IRA inheritances and sale proceeds need a taxable account to land in.
-  if ((scenario.inheritances.length > 0 || scenario.home) && !accounts.some((x) => x.kind === 'taxable')) {
+  if (
+    (scenario.inheritances.length > 0 || scenario.home || purchases.length > 0) &&
+    !accounts.some((x) => x.kind === 'taxable')
+  ) {
     const ret = resolveReturn({ preset: 'moderate' })
     accounts.push({
       index: accounts.length,
@@ -567,6 +573,9 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     }
   }
 
+  // After the inherited real estate, so the other properties' random draws are unchanged.
+  for (const p of purchases) properties.push(p.property)
+
   const younger = people[0].birthYear >= people[1].birthYear ? people[0] : people[1]
   const endYear = younger.birthYear + scenario.simulation.maxAge
   const haircut = haircutSchedule(scenario.trustFund)
@@ -597,11 +606,16 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       ...scenario.expenses.discretionary.map((e) => ({ ...e, discretionary: true })),
     ]
       .filter((e) => e.included)
-      .map((e) => ({
-        ...e,
-        startYM: parseYM(e.start),
-        endYM: e.end ? parseYM(e.end) : undefined,
-      })),
+      .map((e) => {
+        // A house purchase stops its rent line the month before [FR-GOAL-4].
+        const stop = purchases.find((p) => p.rentLine === e.label)?.property.purchase?.month
+        const end = e.end ? parseYM(e.end) : undefined
+        return {
+          ...e,
+          startYM: parseYM(e.start),
+          endYM: stop === undefined ? end : Math.min(end ?? Number.POSITIVE_INFINITY, stop - 1),
+        }
+      }),
     incomes: scenario.income.streams.filter((i) => i.included),
     haircut,
     priorMagi: new Map(Object.entries(hh.priorMagi).map(([y, v]) => [Number(y), v])),

@@ -3,6 +3,18 @@ import type { GoalKindT, GoalT } from '@/schema/model.ts'
 // Goal kinds for the Goals page [FR-GOAL-1, FR-GOAL-36]: each kind's label, the phase it usually falls in, and the
 // defaults a new goal of that kind starts with. Every kind uses the same goal model; the presets only fill it in.
 
+const HOUSE_DEFAULTS = {
+  downPct: 0.2,
+  closingPct: 0.03,
+  rate: 0.065,
+  termYears: 30,
+  pmiRate: 0.006,
+  propertyTaxRate: 0.006,
+  maintenanceRate: 0.01,
+  insurance: 1_800,
+  sellingCostPct: 0.07,
+}
+
 export interface KindDef {
   label: string
   usually: 'working' | 'retirement' | 'either'
@@ -21,8 +33,12 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
     defaults: { index: 'college', college: { preset: 'public-in-state', years: 4, share: 1, aid: 0 } },
   },
   k12: { label: 'K–12 tuition', usually: 'working', defaults: { k12: { startGrade: 0, endGrade: 12 } } },
-  house: { label: 'House purchase', usually: 'working', defaults: { index: 'home' } },
-  'second-home': { label: 'Second home', usually: 'either', defaults: { index: 'home', importance: 'nice' } },
+  house: { label: 'House purchase', usually: 'working', defaults: { index: 'home', house: HOUSE_DEFAULTS } },
+  'second-home': {
+    label: 'Second home',
+    usually: 'either',
+    defaults: { index: 'home', importance: 'nice', house: HOUSE_DEFAULTS },
+  },
   'debt-payoff': { label: 'Debt payoff', usually: 'working' },
   'debt-free': { label: 'Debt-free date', usually: 'either' },
   'mortgage-paydown': { label: 'Mortgage paydown', usually: 'either' },

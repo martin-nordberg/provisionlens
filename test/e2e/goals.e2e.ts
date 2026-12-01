@@ -131,3 +131,31 @@ test('a college goal from a preset, funded by a 529', async ({ page }) => {
     page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: /^College: 2034–2037, / }),
   ).toBeVisible({ timeout: 60_000 })
 })
+
+test('rent vs. buy: the full plan as a pair of scenarios, and the quick comparison', async ({ page }) => {
+  test.setTimeout(120_000)
+  const buyer = yaml
+    .replace(
+      '        - { label: Living, annual: 60000, start: 2027-01 }',
+      '        - { label: Living, annual: 40000, start: 2027-01 }\n        - { label: Rent, annual: 24000, start: 2027-01 }',
+    )
+    .replace(
+      '    simulation: { paths: 300 }',
+      '      - { id: home, kind: house, name: First home, amount: 380000, date: 2030-04, funding: [fund], house: { rentLine: Rent } }\n    simulation: { paths: 300 }',
+    )
+  await installFsaMock(page, { 'goals.yaml': buyer })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Building Years', 'Rent vs. buy')
+  await expect(page.getByTestId('rvb-quick-break-even')).toContainText(
+    /Buying (is ahead after \d+ years?|doesn’t catch up)/,
+  )
+  await expect(page.getByRole('table', { name: 'Sensitivity' })).toContainText('Home appreciation +1 point')
+  await expect(page.getByTestId('rvb-full-break-even')).toContainText(
+    /Buying (is ahead from 20\d\d|doesn’t catch up)/,
+    {
+      timeout: 60_000,
+    },
+  )
+  await expect(page.getByRole('figure', { name: 'Net worth, buy vs. rent (today’s $)' })).toBeVisible()
+})

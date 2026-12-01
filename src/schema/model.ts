@@ -593,6 +593,34 @@ export const Goal = z.object({
       aid: NonNegMoney.default(0),
     })
     .optional(),
+  /**
+   * House purchase or second home [FR-GOAL-4, FR-GOAL-19, D: OQ-BLD-8]: the goal's amount is the price (today's
+   * dollars, grown by home prices) and its date the purchase. The down payment and closing costs are the goal's need;
+   * the rest is a mortgage with PMI below 20% down. At purchase the home and the mortgage begin, carrying costs start,
+   * and a rent line stops. A second home keeps the rent line and may be sold later.
+   */
+  house: z
+    .object({
+      downPct: Fraction.default(0.2),
+      closingPct: Fraction.default(0.03),
+      rate: z.number().finite().min(0).max(0.2).default(0.065),
+      termYears: z.int().min(1).max(40).default(30),
+      /** PMI, a yearly share of the loan, while the balance is above 78% of the price. */
+      pmiRate: Fraction.default(0.006),
+      /** Property tax and maintenance as yearly shares of the price; insurance a yearly amount (today's dollars). */
+      propertyTaxRate: Fraction.default(0.006),
+      maintenanceRate: Fraction.default(0.01),
+      insurance: NonNegMoney.default(1_800),
+      /** The expense line (by label) that stops at purchase: the rent. */
+      rentLine: z.string().optional(),
+      /** Rent growth for rent vs. buy (the rent line's own indexing otherwise). */
+      rentGrowth: z.number().finite().min(-0.1).max(0.2).optional(),
+      appreciation: Volatile.optional(),
+      sellingCostPct: Fraction.default(0.07),
+      /** A second home's sale, optional. */
+      sellAt: YearMonth.optional(),
+    })
+    .optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })
