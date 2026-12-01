@@ -6,7 +6,7 @@ import { DebtBook, type LoanSpec, type LoanYear } from './loans.ts'
 // to the engine's accounts, the debts as a book already run to the base date, and the home mortgage's own schedule
 // when it has extra principal, lump sums or refinances.
 
-export type ContributionKind = 'plan' | 'ira' | 'hsa' | 'other'
+export type ContributionKind = 'plan' | 'ira' | 'hsa' | 'other' | 'sep' | 'solo'
 
 export interface EngineContribution {
   person: 0 | 1
@@ -72,8 +72,33 @@ export function prepareContributions(scenario: ScenarioT): EngineContribution[] 
         nonElective: c.nonElective,
       })
     }
+    // A business's SEP IRA or solo 401(k) [FR-BLD-10]: the employer rate rides in `nonElective`.
+    for (const b of scenario.work[key].businesses) {
+      if (!b.plan) continue
+      const i = find(b.plan.account)
+      if (i < 0) continue
+      const r = b.plan.rothAccount ? find(b.plan.rothAccount) : -1
+      out.push({
+        person,
+        kind: b.plan.kind === 'sep' ? 'sep' : 'solo',
+        account: i,
+        rothAccount: r >= 0 ? r : i,
+        iraKind: 'traditional',
+        ...(b.plan.deferralPercent !== undefined ? { percent: b.plan.deferralPercent } : {}),
+        ...(b.plan.deferralAmount !== undefined ? { amount: b.plan.deferralAmount } : {}),
+        rothShare: b.plan.rothShare,
+        match: [],
+        nonElective: b.plan.employerRate,
+      })
+    }
   }
   return out
+}
+
+/** Each adult's self-employed health insurance premiums (base-date dollars), for the deduction [FR-BLD-11]. */
+export function seHealthPremiums(scenario: ScenarioT): [number, number] {
+  const sum = (k: 'person1' | 'person2') => scenario.work[k].businesses.reduce((s, b) => s + b.healthInsurance, 0)
+  return [sum('person1'), sum('person2')]
 }
 
 export interface PreparedDebts {

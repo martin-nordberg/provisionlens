@@ -206,6 +206,8 @@ export interface ContributionLimits {
   catchUp: number
   catchUp6063: number
   annualAdditions: number
+  /** IRC 401(a)(17): the most compensation a contribution is figured on. */
+  compensation: number
   rothCatchUpWages: number
   ira: number
   iraCatchUp: number
@@ -232,6 +234,7 @@ export const limitRules = {
         catchUp: idx(v.catchUp, r.catchUp),
         catchUp6063: idx(v.catchUp6063, r.catchUp6063),
         annualAdditions: idx(v.annualAdditions, r.annualAdditions),
+        compensation: idx(v.compensation, r.compensation),
         rothCatchUpWages: idx(v.rothCatchUpWages, r.rothCatchUpWages),
         ira: idx(v.ira, r.ira),
         iraCatchUp: idx(v.iraCatchUp, r.iraCatchUp),

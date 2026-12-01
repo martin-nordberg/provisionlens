@@ -354,6 +354,36 @@ export const PlanContribution = z.object({
 })
 
 /**
+ * A sole proprietorship or single-member LLC owned by this adult [FR-BLD-8, D: OQ-BLD-13, D: OQ-BLD-35]: projected net
+ * profit (base-date dollars) with real growth and dated changes, like wages; an optional SEP IRA or solo 401(k)
+ * [FR-BLD-10]; and self-employed health insurance premiums, for the deduction (the premiums themselves are in the
+ * healthcare costs) [FR-BLD-11].
+ */
+export const Business = z.object({
+  label: z.string().default('Business'),
+  netProfit: NonNegMoney.default(0),
+  realGrowth: z.number().finite().min(-0.2).max(0.2).optional(),
+  changes: z.array(WageChange).default([]),
+  /** The business ends this month (by default with the owner's retirement). */
+  endAt: YearMonth.optional(),
+  plan: z
+    .object({
+      kind: z.enum(['sep', 'solo401k']),
+      /** The plan's traditional account (a SEP IRA is a traditional IRA), and a solo 401(k)'s Roth account. */
+      account: z.string(),
+      rothAccount: z.string().optional(),
+      /** Solo 401(k) employee deferral: a share of net earnings or a yearly amount (base-date dollars). */
+      deferralPercent: Fraction.optional(),
+      deferralAmount: NonNegMoney.optional(),
+      rothShare: Fraction.default(0),
+      /** The employer contribution as a share of net earnings, at most 20% (the self-employed rate for 25%). */
+      employerRate: z.number().finite().min(0).max(0.2).default(0.2),
+    })
+    .optional(),
+  healthInsurance: NonNegMoney.default(0),
+})
+
+/**
  * An adult's working years [FR-BLD-1, FR-BLD-3]: pay now (base-date dollars) with real growth (the scenario's wage
  * growth unless set), dated changes and bonuses, the planned retirement month (wages stop then), and saving from pay.
  * With pay entered, projected wages replace the household's projected earnings rows and extend the Social Security
@@ -367,6 +397,7 @@ export const Work = z
     bonuses: z.array(Bonus).default([]),
     retireAt: YearMonth.optional(),
     contributions: z.array(PlanContribution).default([]),
+    businesses: z.array(Business).default([]),
   })
   .prefault({})
 
@@ -688,6 +719,7 @@ export type AccountT = z.output<typeof Account>
 export type InheritanceT = z.output<typeof Inheritance>
 export type ExpenseItemT = z.output<typeof ExpenseItem>
 export type WorkT = z.output<typeof Work>
+export type BusinessT = z.output<typeof Business>
 export type DebtT = z.output<typeof Debt>
 export type DebtStrategyT = z.output<typeof DebtStrategy>
 export type RefinanceT = z.output<typeof Refinance>

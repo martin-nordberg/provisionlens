@@ -6,6 +6,7 @@ import { sellProperty } from '../accounts/property.ts'
 import { lifetimeRmd, rmdStartYear } from '../accounts/rmd.ts'
 import { addToTaxable, sellTaxable } from '../accounts/taxable.ts'
 import { waterfallDestinations } from '../building/destinations.ts'
+import { qualifiedBusinessIncome, selfEmploymentTax } from '../building/selfEmployment.ts'
 import { hasWork } from '../building/wages.ts'
 import { runWaterfall } from '../building/waterfall.ts'
 import { type SavingResult, savingFromPay } from '../building/yearSaving.ts'
@@ -680,6 +681,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         ages: [y - P.birthYear, y - S.birthYear],
         wages: [eP.wages, eS.wages],
         selfEmployment: [eP.selfEmployment * seFactor, eS.selfEmployment * seFactor],
+        seProfit: [eP.selfEmployment, eS.selfEmployment],
+        halfSe: [
+          selfEmploymentTax(eP.selfEmployment, eP.wages, prep.taxableMaxByYear[yi]!, status).halfSe,
+          selfEmploymentTax(eS.selfEmployment, eS.wages, prep.taxableMaxByYear[yi]!, status).halfSe,
+        ],
         priorWages: [earningsForYear(P.earnings, y - 1, null).wages, earningsForYear(S.earnings, y - 1, null).wages],
         hsaMonths,
         family: (deathP >= m0 && deathS >= m0 && prep.people[1].present) || deps.children + deps.others > 0,
@@ -693,6 +699,24 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // Medical costs paid out of pocket (the HSA's share is not deductible).
     itemizable.medical += healthTotal - hsaMedical
 
+    // Self-employed health insurance and qualified business income, from the work model's businesses [FR-BLD-11].
+    const selfEmployedItems = () => {
+      if (!hasWork(P.work) && !hasWork(S.work)) return {}
+      let health = 0
+      let qbi = 0
+      for (const i of BOTH) {
+        const profit = i === 0 ? eP.selfEmployment : eS.selfEmployment
+        if (profit <= 0 || !hasWork(prep.people[i].work)) continue
+        const prem = prep.seHealth[i] * price
+        const half = selfEmploymentTax(profit, i === 0 ? eP.wages : eS.wages, prep.taxableMaxByYear[yi]!, status).halfSe
+        health += prem
+        qbi += qualifiedBusinessIncome(profit, half, prem, saving?.seRetirement[i] ?? 0)
+      }
+      return {
+        ...(health > 0 ? { seHealthInsurance: health } : {}),
+        ...(qbi > 0 ? { qualifiedBusinessIncome: qbi } : {}),
+      }
+    }
     // ---- tax function ----
     const count65 = (deathP >= m0 && y - P.birthYear >= 65 ? 1 : 0) + (deathS >= m0 && y - S.birthYear >= 65 ? 1 : 0)
     const is65: [boolean, boolean] = [y - P.birthYear >= 65, y - S.birthYear >= 65]
@@ -711,6 +735,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         reqOrdinaryByPerson[0] + reqOrdinaryByPerson[1] + otherOrdinary - hsaContrib - (saving?.deductible ?? 0),
       ...(saving ? { preTax401kByPerson: saving.preTax } : {}),
       ...(studentInterest > 0 ? { studentLoanInterest: studentInterest } : {}),
+      ...selfEmployedItems(),
       investmentOrdinary: interest + propertyIncome,
       qualifiedDividends: dividends,
       ltcg: realizedGain,
@@ -761,7 +786,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // In a year with wages, a shortfall draws savings in the household's order and the surplus goes down the waterfall
     // [FR-BLD-4]; without wages, ssmodel's withdrawal strategy applies.
     // Only wages from a work model count: projected earnings entered as rows keep ssmodel's behavior.
-    const working = (eP.wages > 0 && hasWork(P.work)) || (eS.wages > 0 && hasWork(S.work))
+    const working =
+      (eP.wages + eP.selfEmployment > 0 && hasWork(P.work)) || (eS.wages + eS.selfEmployment > 0 && hasWork(S.work))
     let strategy: Strategy
     if (working) {
       strategy = { kind: 'custom', order: sc.saving.shortfallOrder }

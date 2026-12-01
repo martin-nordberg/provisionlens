@@ -4,10 +4,14 @@ import { DataTable } from '@/app/components/report/DataTable.tsx'
 import { useAccounts } from '@/app/ledger/ledgerData.ts'
 import { varianceClass } from '@/app/theme/tokens.ts'
 import { estimateBudgetTax, type TaxHousehold } from '@/engine/budget/estimatedTax.ts'
+import { safeHarbor } from '@/engine/building/selfEmployment.ts'
+import { centsToDollars, dollarsToCents } from '@/engine/money/index.ts'
 import { isSupportedState } from '@/engine/tax/state/index.ts'
 import type { Budget } from '@/ledger/budget/Budget.ts'
+import { type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 import { formatCents } from '@/lib/format.ts'
 import { useDocument } from '@/state/documentStore.ts'
+import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 
 // The estimated tax for the budget year [FR-BUD-25, FR-TAX-12, D: OQ-BUD-12]: the tax lines in the budget are yours,
 // usually from pay stubs; beside them, the tax engine's estimate from the budget's income and deductions, and the
@@ -42,6 +46,37 @@ export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetVie
     )
   }, [budget.year, view, accounts, plan])
 
+  // The safe harbor needs last year's federal tax: its withholding and estimated payments from the ledger.
+  const lastYear = useMemo(
+    () => [{ start: `${budget.year - 1}-01-01`, end: `${budget.year - 1}-12-31` }],
+    [budget.year],
+  )
+  const totals = useStoreQuery(getStoreClient(), 'reports', 'rangeTotals', lastYear).data
+  const harbor = useMemo(() => {
+    const byId = new Map(accounts.map((a) => [a.id as string, a]))
+    let prior = 0
+    for (const t of totals ?? []) {
+      const role = byId.get(t.acctId)?.role as RoleId | undefined
+      const meaning = role ? roleCatalog[role]?.tax : undefined
+      if (meaning === 'withheld-federal' || meaning === 'estimated-federal') prior += t.debit - t.credit
+    }
+    if (prior <= 0) return null
+    const withheld = view.expanded.occurrences
+      .filter((o) => o.acctId && roleCatalog[byId.get(o.acctId)?.role as RoleId]?.tax === 'withheld-federal')
+      .reduce((s, o) => s + o.amount, 0)
+    // Last year's AGI isn't known here; this year's estimate stands in for the 110% test.
+    const r = safeHarbor({
+      priorTax: centsToDollars(prior),
+      priorAgi: est.agi,
+      currentTax: centsToDollars(est.federalIncomeTax),
+      withholding: centsToDollars(withheld),
+      status: 'single',
+    })
+    return r.needed
+      ? { perQuarter: dollarsToCents(r.perQuarter), prior, share: est.agi > 150_000 ? '110%' : '100%' }
+      : null
+  }, [totals, accounts, view, est])
+
   const row = (label: string, paid: number, estimated: number, balance: number, testId: string) => ({
     key: label,
     testId,
@@ -75,6 +110,13 @@ export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetVie
           <p className="text-muted-foreground">
             Without a plan in this file, the estimate assumes a single filer with no state income tax. Add the household
             in Retiring Years › Setup for a better one.
+          </p>
+        )}
+        {harbor && (
+          <p data-testid="safe-harbor">
+            Estimated payments to avoid an underpayment penalty: {formatCents(harbor.perQuarter)} a quarter, the lesser
+            of 90% of this year’s estimate and {harbor.share} of last year’s federal tax ({formatCents(harbor.prior)}),
+            less withholding.
           </p>
         )}
         <DataTable

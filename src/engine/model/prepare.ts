@@ -10,8 +10,9 @@ import {
   type PreparedDebts,
   prepareContributions,
   prepareDebts,
+  seHealthPremiums,
 } from '../building/prepareBuilding.ts'
-import { hasWork, projectWages } from '../building/wages.ts'
+import { hasWork, projectProfit, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
@@ -154,6 +155,8 @@ export type Prepared = {
   annuities: EngineAnnuity[]
   /** Saving from pay, resolved to accounts [FR-BLD-2]. */
   contributions: EngineContribution[]
+  /** Self-employed health insurance premiums per adult, base-date dollars [FR-BLD-11]. */
+  seHealth: [number, number]
   /** Debts other than the mortgage, run to the base date [FR-GOAL-5, FR-GOAL-7]. */
   debts: PreparedDebts
 }
@@ -212,7 +215,11 @@ function projectedEarnings(
   const growth = (1 + a.inflation.mean) * (1 + (work.realGrowth ?? a.realWageGrowth)) - 1
   const baseYear = ymYear(baseYM)
   const projected = projectWages(work, baseYM, endYear, growth)
-  const se = new Map(rows.map((r) => [r.year, r.selfEmployment]))
+  // A business's projected profit replaces the entered self-employment rows [FR-BLD-8].
+  const se =
+    work.businesses.length > 0
+      ? new Map(projectProfit(work, baseYM, endYear, a.inflation.mean, a.realWageGrowth).map((p) => [p.year, p.wages]))
+      : new Map(rows.map((r) => [r.year, r.selfEmployment]))
   return [
     ...rows.filter((r) => r.year < baseYear),
     ...projected
@@ -591,6 +598,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     properties,
     annuities: scenario.income.annuities.filter((a) => a.included).map(toEngineAnnuity),
     contributions: prepareContributions(scenario),
+    seHealth: seHealthPremiums(scenario),
     debts: prepareDebts(scenario, baseYM),
   }
 }

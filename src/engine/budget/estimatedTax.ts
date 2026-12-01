@@ -35,6 +35,8 @@ export interface BudgetTaxEstimate {
   stateBalance: number
   payrollBalance: number
   itemizing: boolean
+  /** The estimate's AGI, in dollars. */
+  agi: number
 }
 
 /**
@@ -147,5 +149,6 @@ export function estimateBudgetTax(
     stateBalance: statePaid - stateIncomeTax,
     payrollBalance: payrollPaid - payrollTax,
     itemizing: r.itemizing,
+    agi: r.agi,
   }
 }

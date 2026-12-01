@@ -11,8 +11,35 @@ export interface WorkYear {
   wages: number
 }
 
-/** Whether an adult's work model has pay to project. */
-export const hasWork = (w: WorkT): boolean => w.salary > 0 || w.changes.length > 0 || w.bonuses.length > 0
+/** Whether an adult's work model has pay or a business to project. */
+export const hasWork = (w: WorkT): boolean =>
+  w.salary > 0 || w.changes.length > 0 || w.bonuses.length > 0 || w.businesses.some((b) => b.netProfit > 0)
+
+/**
+ * A business's projected net profit by year [FR-BLD-8]: like wages, with its own real growth and dated changes, until
+ * it ends (by default at the owner's retirement).
+ */
+export function projectProfit(
+  w: WorkT,
+  baseYM: YM,
+  endYear: number,
+  inflation: number,
+  defaultGrowth: number,
+): WorkYear[] {
+  const total = new Map<number, number>()
+  for (const b of w.businesses) {
+    const growth = (1 + inflation) * (1 + (b.realGrowth ?? defaultGrowth)) - 1
+    const asWork = {
+      ...w,
+      salary: b.netProfit,
+      changes: b.changes,
+      bonuses: [],
+      ...((b.endAt ?? w.retireAt) ? { retireAt: (b.endAt ?? w.retireAt)! } : {}),
+    }
+    for (const y of projectWages(asWork, baseYM, endYear, growth)) total.set(y.year, (total.get(y.year) ?? 0) + y.wages)
+  }
+  return [...total].map(([year, wages]) => ({ year, wages }))
+}
 
 /**
  * Projected wages by year from the base month through `endYear`, stopping at the retirement month (`retireAt`, the

@@ -1,6 +1,7 @@
 import type { ContributionLimits, FilingStatus } from '../rules/tables.ts'
 import { deferralLimit, hsaLimit, iraContribution, planContribution } from './contributions.ts'
 import type { EngineContribution } from './prepareBuilding.ts'
+import { employerLimit, soloContribution } from './selfEmployment.ts'
 
 // One year's saving from pay [FR-BLD-2, FR-BLD-3]: each adult's contributions in list order, employer plans first so
 // IRA deductibility knows who is covered, capped by the year's limits. Traditional deferrals leave income-tax wages
@@ -15,6 +16,9 @@ export interface SavingInput {
   wages: readonly [number, number]
   /** Net self-employment earnings, which count as compensation for an IRA. */
   selfEmployment: readonly [number, number]
+  /** Net profit and the deductible half of SE tax, for SEP IRAs and solo 401(k)s [FR-BLD-10]. */
+  seProfit: readonly [number, number]
+  halfSe: readonly [number, number]
   priorWages: readonly [number, number]
   /** Months each adult is alive and before Medicare this year (for the HSA limit). */
   hsaMonths: readonly [number, number]
@@ -34,6 +38,8 @@ export interface SavingResult {
   preTax: [number, number]
   /** Deductible IRA and HSA contributions (off ordinary income). */
   deductible: number
+  /** The owner's deductible SEP and solo 401(k) contributions, which reduce qualified business income. */
+  seRetirement: [number, number]
   warnings: string[]
   /** What's left under each limit after this saving, for the waterfall [FR-BLD-4]. */
   room: SavingRoom
@@ -67,6 +73,7 @@ export function savingFromPay(i: SavingInput): SavingResult {
     employer: 0,
     preTax: [0, 0],
     deductible: 0,
+    seRetirement: [0, 0],
     warnings: [],
     room: { plans: [], deferral: [0, 0], iras: [], hsas: [], own: [0, 0] },
   }
@@ -116,8 +123,45 @@ export function savingFromPay(i: SavingInput): SavingResult {
     out.preTax[p] += r.traditional
     out.warnings.push(...r.warnings)
   }
+  // Then a business's SEP IRA or solo 401(k): the solo deferral shares the 402(g) limit with the employer plans.
   for (const c of i.contributions) {
-    if (c.kind === 'plan') continue
+    if (c.kind !== 'sep' && c.kind !== 'solo') continue
+    const p = c.person
+    const profit = i.seProfit[p]
+    if (profit <= 0) continue
+    const net = Math.max(0, profit - i.halfSe[p])
+    if (c.kind === 'sep') {
+      const employer = Math.min(c.nonElective * net, employerLimit(profit, i.halfSe[p], 0.25, i.limits))
+      deposit(c.account, employer)
+      out.employee += employer
+      out.deductible += employer
+      out.seRetirement[p] += employer
+      out.room.own[p] += employer
+    } else {
+      const r = soloContribution({
+        netProfit: profit,
+        halfSe: i.halfSe[p],
+        age: i.ages[p],
+        otherDeferrals: deferred[p],
+        electedDeferral: c.percent !== undefined ? c.percent * net : (c.amount ?? 0) * i.price,
+        employerRate: c.nonElective,
+        limits: i.limits,
+      })
+      deferred[p] += r.deferral
+      const roth = r.deferral * c.rothShare
+      deposit(c.account, r.deferral - roth + r.employer)
+      deposit(c.rothAccount, roth)
+      out.employee += r.deferral + r.employer
+      out.deductible += r.deferral - roth + r.employer
+      out.seRetirement[p] += r.deferral - roth + r.employer
+      out.room.own[p] += r.deferral
+      if (r.capped > 0.5)
+        out.warnings.push('The solo 401(k) deferral is above this year’s limit; the excess isn’t contributed.')
+    }
+    covered[p] = true
+  }
+  for (const c of i.contributions) {
+    if (c.kind === 'plan' || c.kind === 'sep' || c.kind === 'solo') continue
     const p = c.person
     const compensation = i.wages[p] + Math.max(0, i.selfEmployment[p])
     if (compensation <= 0) continue
