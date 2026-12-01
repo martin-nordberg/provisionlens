@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
+import { EmptyState } from '@/app/components/templates/templates.tsx'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
@@ -38,7 +39,21 @@ export function GoalsLayout() {
     <div className="flex h-full min-h-0 flex-col">
       {hasFile && <ScenarioTabs />}
       <div className="min-h-0 flex-1 overflow-auto">
-        {hasFile ? <Outlet /> : <p className="p-4 text-muted-foreground text-sm">Open a file to plan its goals.</p>}
+        {hasFile ? (
+          <Outlet />
+        ) : (
+          <div className="p-4">
+            <EmptyState
+              title="No plan yet"
+              why="Goals belong to the plan: what you’re saving for, in either phase of life. Set up your household to start one, or try a sample to see goals at work."
+              actions={
+                <Button asChild size="sm">
+                  <Link to="/onboarding">Set up your household</Link>
+                </Button>
+              }
+            />
+          </div>
+        )}
       </div>
     </div>
   )
@@ -125,7 +140,11 @@ export function GoalsPage() {
           />
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">No goals yet. Add one below.</p>
+        <EmptyState
+          title="No goals yet"
+          why="Goals are what you’re saving or planning for: an emergency fund, college, a home, retirement travel. Each one shows its chance of being funded, and the plan funds it while you work and from savings later."
+          actions={<span className="text-sm">Add one below, or let the setup suggest some:</span>}
+        />
       )}
       <ConvertOffer />
       {goals.length > 0 && <GoalTable goals={goals} stats={stats} />}

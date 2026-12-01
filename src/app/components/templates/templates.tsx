@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 
 // The page templates [FR-UI-27]: every page uses one, so the app reads as one system. Each is a layout with named
 // slots; pages fill them. Regions are labeled for assistive technology and tests.
@@ -102,6 +103,24 @@ export function ReportTemplate({
   label: string
   printTitle?: string
 }) {
+  const count = useStoreQuery(getStoreClient(), 'transactions', 'countTransactionsAll').data
+  if (count === 0)
+    return (
+      <EmptyState
+        title="No transactions yet"
+        why="Reports are built from your transactions. Import a bank or card file, or enter starting balances, and this report fills in."
+        actions={
+          <>
+            <a href="#/past/import" className="text-brand text-sm hover:underline">
+              Import a file
+            </a>
+            <a href="#/onboarding" className="text-brand text-sm hover:underline">
+              Enter starting balances
+            </a>
+          </>
+        }
+      />
+    )
   return (
     <div data-template="report" className="flex flex-col gap-3">
       <div role="toolbar" aria-label="Report filters" className="no-print flex flex-wrap items-center gap-2">
@@ -205,5 +224,37 @@ export function Kpi({ label, value, className }: { label: string; value: ReactNo
       <p className="text-muted-foreground text-xs">{label}</p>
       <p className="font-semibold text-lg tabular-nums">{value}</p>
     </div>
+  )
+}
+
+/**
+ * An empty state [FR-HLP-5]: what belongs on the page and why it matters, the action that fills it, and its help.
+ */
+export function EmptyState({
+  title,
+  why,
+  actions,
+  help = '/help',
+}: {
+  title: string
+  why: string
+  actions?: ReactNode
+  help?: string
+}) {
+  return (
+    <section
+      aria-label="Nothing here yet"
+      data-testid="empty-state"
+      className="grid max-w-xl gap-2 rounded-lg border border-dashed p-4"
+    >
+      <h3 className="font-medium text-sm">{title}</h3>
+      <p className="text-muted-foreground text-sm">{why}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {actions}
+        <a href={`#${help}`} className="text-brand text-xs hover:underline">
+          Help with this page
+        </a>
+      </div>
+    </section>
   )
 }

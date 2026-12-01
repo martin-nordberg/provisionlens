@@ -220,6 +220,13 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     return row.n
   }
 
+  async countImportedTransactions(): Promise<number> {
+    const row = this.db.get(
+      `SELECT COUNT(*) as n FROM transactions WHERE is_deleted = 0 AND import_id IS NOT NULL`,
+    ) as { n: number }
+    return row.n
+  }
+
   /** Every non-deleted transaction with an entry against this account, ordered oldest-first by transaction
    *  date (clearedDate when present, otherwise postDate -- see Transaction.ts's transactionDate()), then
    *  rowid as an insertion-order tie-break (the transactions table has no explicit insert-order column, but

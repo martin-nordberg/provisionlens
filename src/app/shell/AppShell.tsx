@@ -100,7 +100,8 @@ export function AppShell() {
 
 /** Opening or creating a household YAML file goes to Retiring Years › Setup, where it is edited. */
 function useYamlNavigation() {
-  const hasFile = useDocument((s) => s.file !== null)
+  // Only a household YAML file: a .plens file's plan loads behind whatever page is open.
+  const hasFile = useDocument((s) => s.file !== null && s.source === 'yaml')
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const navigate = useNavigate()
   const had = useRef(hasFile)

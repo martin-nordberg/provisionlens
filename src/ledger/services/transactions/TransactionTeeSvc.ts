@@ -50,6 +50,11 @@ export class TransactionTeeSvc implements ITransactionSvc {
     return this.qrySvc.countTransactionsAll()
   }
 
+  /** Counts non-deleted imported transactions. */
+  async countImportedTransactions(): Promise<number> {
+    return this.qrySvc.countImportedTransactions()
+  }
+
   /** Every non-deleted transaction with an entry against this account. */
   async findTransactionsByAccount(accountId: AcctId): Promise<Transaction[]> {
     return this.qrySvc.findTransactionsByAccount(accountId)

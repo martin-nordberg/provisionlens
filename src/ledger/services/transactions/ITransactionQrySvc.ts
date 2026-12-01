@@ -12,6 +12,9 @@ export interface ITransactionQrySvc {
   /** Counts non-deleted transactions. */
   countTransactionsAll(): Promise<number>
 
+  /** Counts non-deleted transactions that came from an imported bank or card file (they carry an import id). */
+  countImportedTransactions(): Promise<number>
+
   /** Every non-deleted transaction with an entry against this account, ordered oldest-first (see
    *  TransactionMaterializedStoreSvc for the tie-break) -- the client computes running balance/reversal. */
   findTransactionsByAccount(accountId: AcctId): Promise<Transaction[]>

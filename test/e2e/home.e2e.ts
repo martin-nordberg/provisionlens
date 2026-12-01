@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test'
+import { installFsaMock } from './fsaMock.ts'
+import { openPage } from './nav.ts'
+import { createFile } from './plensHelpers.ts'
+
+// P10.4 [FR-UI-34, FR-HLP-4, FR-HLP-5]: the Home checklist tracks the setup tasks and hides when dismissed; tiles
+// can be hidden; pages with no data show an empty state.
+
+test('a new file: the checklist, and empty states', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  await openPage(page, 'Home')
+  const list = page.getByRole('region', { name: 'Getting started' })
+  await expect(list).toContainText('0 of 7 done')
+  await expect(list.getByRole('link', { name: 'Accounts with roles' })).toHaveAttribute('href', /#\/onboarding$/)
+
+  await openPage(page, 'Past', 'Balance Sheet')
+  await expect(page.getByTestId('empty-state')).toContainText('No transactions yet')
+  await openPage(page, 'Goals')
+  await expect(page.getByTestId('empty-state')).toContainText('No plan yet')
+  await openPage(page, 'Retiring Years', 'Setup')
+  await expect(page.getByTestId('empty-state')).toContainText('No plan yet')
+})
+
+test('a sample: most tasks done; dismissing hides the checklist; tiles can be hidden', async ({ page }) => {
+  test.setTimeout(90_000)
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
+  await openPage(page, 'Home')
+  const list = page.getByRole('region', { name: 'Getting started' })
+  await expect(list).toContainText('6 of 7 done', { timeout: 30_000 })
+  await expect(page.getByTestId('check-import')).toHaveAttribute('data-done', 'false')
+  await list.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(list).toBeHidden()
+
+  const dashboard = page.getByRole('region', { name: 'Dashboard' })
+  await expect(dashboard.getByRole('heading', { name: 'Net worth' })).toBeVisible()
+  await expect(dashboard.getByRole('heading', { name: 'Goals' })).toBeVisible()
+  await page.getByRole('button', { name: 'Customize tiles' }).click()
+  await page.getByRole('group', { name: 'Tiles shown' }).getByLabel('Net worth').uncheck()
+  await expect(dashboard.getByRole('heading', { name: 'Net worth' })).toBeHidden()
+  // The choice is kept in this browser: a reload (which closes the sample) and the sample again.
+  await page.reload()
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
+  await openPage(page, 'Home')
+  const again = page.getByRole('region', { name: 'Dashboard' })
+  await expect(again.getByRole('heading', { name: 'Goals' })).toBeVisible()
+  await expect(again.getByRole('heading', { name: 'Net worth' })).toHaveCount(0)
+})

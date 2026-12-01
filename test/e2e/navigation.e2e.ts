@@ -36,7 +36,7 @@ test('back, forward and reload keep the page', async ({ page }) => {
   await openPage(page, 'Past')
   await openPage(page, 'Setup', 'File settings')
   await openPage(page, 'Goals')
-  await expect(page.getByText('Open a file to plan its goals.')).toBeVisible()
+  await expect(page.getByTestId('empty-state')).toContainText('No plan yet')
 
   await page.goBack()
   await expect(page).toHaveURL(/#\/setup\/file$/)
