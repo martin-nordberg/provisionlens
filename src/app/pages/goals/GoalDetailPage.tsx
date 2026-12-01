@@ -1,16 +1,20 @@
 import { Link, useNavigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
+import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import { expectedFactor } from '@/engine/goals/model.ts'
 import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
 import { cn } from '@/lib/utils'
 import type { GoalT, ScenarioT } from '@/schema/model.ts'
-import { updateScenario, useActiveScenario, useEffectivePrepared } from '@/state/scenario.ts'
+import { useDocument } from '@/state/documentStore.ts'
+import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
+import { getPool } from '@/worker/browserPool.ts'
 import { PageHeader } from '../PageHeader.tsx'
 import { useGoalStats } from './GoalsPage.tsx'
 import { STATUS_CLASS } from './GoalTimeline.tsx'
@@ -69,6 +73,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         <p className="text-muted-foreground text-sm">This goal is turned off, so it isn’t in the plan.</p>
       )}
       {eg && st && <FundingChart prep={prep} goalIndex={eg.index} stats={st} />}
+      {goal.flexible && <FlexibleDate goal={goal} />}
       <Funding goal={goal} scenario={s} />
       <GoalEditor goal={goal} accounts={s.accounts} update={update} />
     </div>
@@ -359,6 +364,32 @@ function GoalEditor({
           }
         />
         <Field
+          label="Earliest (flexible)"
+          tip="A flexible goal’s earliest date; with a latest date, the page finds the earliest date it’s affordable."
+          type="yearMonth"
+          value={goal.flexible?.earliest}
+          optional
+          onCommit={(v) =>
+            update((g) => {
+              if (v) g.flexible = { earliest: String(v), latest: g.flexible?.latest ?? String(v) }
+              else delete g.flexible
+            })
+          }
+        />
+        <Field
+          label="Latest (flexible)"
+          tip="A flexible goal’s latest date: the search for an affordable date stops here."
+          type="yearMonth"
+          value={goal.flexible?.latest}
+          optional
+          onCommit={(v) =>
+            update((g) => {
+              if (v) g.flexible = { earliest: g.flexible?.earliest ?? String(v), latest: String(v) }
+              else delete g.flexible
+            })
+          }
+        />
+        <Field
           label="Every (years)"
           tip="Repeat every this many years, for example a car every 8 years. Leave empty for once or yearly."
           type="integer"
@@ -494,6 +525,112 @@ function GoalEditor({
           }
         />
       </FieldRow>
+    </Panel>
+  )
+}
+
+/**
+ * A flexible goal's earliest affordable date [FR-GOAL-11, D: OQ-BLD-22]: searched on the mean path, confirmed by Monte
+ * Carlo, with the goal and every must-have at the scenario's goal target. The plan uses the goal's date when it has
+ * one (and its earliest date otherwise); "Use this date" sets it.
+ */
+function FlexibleDate({ goal }: { goal: GoalT }) {
+  const file = useEffectiveFile()
+  const scenarioId = useDocument((s) => s.activeScenarioId)
+  const [result, setResult] = useState<FlexResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [running, setRunning] = useState(false)
+  useEffect(() => {
+    if (!file || !scenarioId || !goal.flexible) return
+    const ac = new AbortController()
+    const scenario = file.scenarios.find((x) => x.id === scenarioId)
+    const timer = setTimeout(async () => {
+      setRunning(true)
+      setError(null)
+      try {
+        const r = await getPool().run(
+          'earliestDate',
+          {
+            file,
+            scenarioId,
+            goalId: goal.id,
+            paths: Math.min(300, scenario?.simulation.paths ?? 300),
+            seed: scenario?.simulation.seed ?? 1,
+          },
+          { signal: ac.signal },
+        )
+        setResult(r)
+        setRunning(false)
+      } catch (e) {
+        if (!(e instanceof DOMException && e.name === 'AbortError')) {
+          setError(e instanceof Error ? e.message : String(e))
+          setRunning(false)
+        }
+      }
+    }, 500)
+    return () => {
+      clearTimeout(timer)
+      ac.abort()
+    }
+  }, [file, scenarioId, goal.id, goal.flexible])
+  const target = file?.scenarios.find((x) => x.id === scenarioId)?.goalSettings.targetProbability ?? 0.8
+  return (
+    <Panel
+      title="Earliest affordable date"
+      description={`The first date from ${goal.flexible!.earliest} to ${goal.flexible!.latest}, a year apart, when this goal and every must-have are funded in at least ${Math.round(target * 100)}% of outcomes.`}
+    >
+      <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="earliest-date" aria-live="polite">
+        {running && !result && <span className="text-muted-foreground">Searching…</span>}
+        {error && <span className="text-destructive">{error}</span>}
+        {result &&
+          (result.earliest ? (
+            <>
+              <span className="font-mono font-semibold">{result.earliest}</span>
+              <span className="text-muted-foreground text-xs">
+                funded in {Math.round((result.probability ?? 0) * 100)}% of outcomes
+              </span>
+              {goal.date !== result.earliest && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    updateScenario((sc) => {
+                      const g = sc.goals.find((x) => x.id === goal.id)
+                      if (g) g.date = result.earliest!
+                    }, 'use earliest date')
+                  }
+                >
+                  Use this date
+                </Button>
+              )}
+            </>
+          ) : (
+            <span>No date in the range is affordable at that level.</span>
+          ))}
+        {running && result && <span className="text-muted-foreground text-xs">Updating…</span>}
+      </div>
+      {result && (
+        <table className="w-fit text-xs" aria-label="Dates checked">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="pr-4">Date</th>
+              <th className="pr-4">Mean path</th>
+              <th>Chance (lowest)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.candidates.map((c) => (
+              <tr key={c.date}>
+                <td className="pr-4 font-mono">{c.date}</td>
+                <td className="pr-4">{c.deterministic ? 'Funded' : 'Short'}</td>
+                <td className="font-mono">
+                  {c.probability === undefined ? '—' : `${Math.round(c.probability * 100)}%`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </Panel>
   )
 }

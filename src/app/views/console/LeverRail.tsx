@@ -7,7 +7,7 @@ import type { Prepared } from '@/engine/model/prepare.ts'
 import type { ScenarioT } from '@/schema/model.ts'
 import { shownClaim, useConsole } from '@/state/consoleStore.ts'
 import { getPath, useDocument } from '@/state/documentStore.ts'
-import { DEFAULT_LEVERS, humanizePath, promotedFormat } from './levers.ts'
+import { DEFAULT_LEVERS, goalLevers, humanizePath, promotedFormat } from './levers.ts'
 
 /** Left rail of levers [FR-UI-6, FR-UI-7, FR-UI-7a, FR-UI-8]. */
 export function LeverRail({ saved, effective, prep }: { saved: ScenarioT; effective: ScenarioT; prep: Prepared }) {
@@ -73,39 +73,41 @@ export function LeverRail({ saved, effective, prep }: { saved: ScenarioT; effect
             : ' (recommended)'}
         </p>
       )}
-      {DEFAULT_LEVERS.filter((l) => !l.show || l.show(effective)).map((l) =>
-        l.kind === 'slider' ? (
-          <Lever
-            key={l.id}
-            label={l.label}
-            tip={l.tip}
-            value={l.get(effective)}
-            saved={l.get(saved)}
-            min={l.min}
-            max={l.max}
-            step={l.step}
-            format={l.format}
-            parse={l.parse}
-            onDrag={(v) => {
-              const [entry] = l.set(v, effective)
-              if (entry) setConsole({ draft: { path: entry[0], value: entry[1] } })
-            }}
-            onCommit={(v) => commit(l.set(v, effective))}
-            onReset={() => reset(l.set(l.get(saved), saved))}
-          />
-        ) : (
-          <SegmentedLever
-            key={l.id}
-            label={l.label}
-            tip={l.tip}
-            value={l.get(effective)}
-            saved={l.get(saved)}
-            options={l.options}
-            onChange={(v) => commit(l.set(v, effective))}
-            onReset={() => reset(l.set(l.get(saved), saved))}
-          />
-        ),
-      )}
+      {[...DEFAULT_LEVERS, ...goalLevers(saved)]
+        .filter((l) => !l.show || l.show(effective))
+        .map((l) =>
+          l.kind === 'slider' ? (
+            <Lever
+              key={l.id}
+              label={l.label}
+              tip={l.tip}
+              value={l.get(effective)}
+              saved={l.get(saved)}
+              min={l.min}
+              max={l.max}
+              step={l.step}
+              format={l.format}
+              parse={l.parse}
+              onDrag={(v) => {
+                const [entry] = l.set(v, effective)
+                if (entry) setConsole({ draft: { path: entry[0], value: entry[1] } })
+              }}
+              onCommit={(v) => commit(l.set(v, effective))}
+              onReset={() => reset(l.set(l.get(saved), saved))}
+            />
+          ) : (
+            <SegmentedLever
+              key={l.id}
+              label={l.label}
+              tip={l.tip}
+              value={l.get(effective)}
+              saved={l.get(saved)}
+              options={l.options}
+              onChange={(v) => commit(l.set(v, effective))}
+              onReset={() => reset(l.set(l.get(saved), saved))}
+            />
+          ),
+        )}
       {saved.consoleLevers.length > 0 && <h3 className="mt-1 font-medium text-[11px]">Added from Setup</h3>}
       {saved.consoleLevers.map((p) => {
         const f = promotedFormat(p.min, p.max)

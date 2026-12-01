@@ -572,6 +572,8 @@ export const GoalSettings = z
   .object({
     /** Skip nice-to-have goals on paths whose savings fall below this (today's dollars); off when not set. */
     skipNiceBelow: NonNegMoney.optional(),
+    /** The probability a goal must reach to count as affordable (a flexible goal's earliest date, FR-GOAL-11). */
+    targetProbability: Fraction.default(0.8),
   })
   .prefault({})
 

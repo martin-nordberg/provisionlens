@@ -1,3 +1,4 @@
+import { earliestAffordable } from '@/engine/goals/earliestDate.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { jointPrefilter } from '@/engine/recommend/joint.ts'
 import { pathWithStory, runDetailShard, runShard } from '@/engine/sim/monteCarlo.ts'
@@ -23,4 +24,5 @@ export const handlers: Handlers = {
   mcDetail: (req, ctx) => runDetailShard(prepare(req.file, req.scenarioId), req, ctx.progress),
   pathStory: (req) => pathWithStory(prepare(req.file, req.scenarioId), req.seed, req.path, req.claim),
   jointPrefilter: (req) => jointPrefilter(prepare(req.file, req.scenarioId), req.top),
+  earliestDate: (req) => earliestAffordable(req.file, req.scenarioId, req.goalId, { paths: req.paths, seed: req.seed }),
 }

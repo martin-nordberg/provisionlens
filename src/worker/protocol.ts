@@ -1,5 +1,6 @@
 // Messages between the UI thread and engine workers [NFR-ARCH-2]. Cancellation terminates the worker, so there
 // is no cancel message: long synchronous engine loops could not receive one anyway.
+import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import type { CandidateSamples, DetailShard, StoryPath } from '@/engine/sim/monteCarlo.ts'
 import type { HouseholdFile } from '@/schema/model.ts'
 
@@ -19,6 +20,8 @@ export interface TaskMap {
   pathStory: { req: ScenarioRef & { seed: number; path: number; claim: number }; res: StoryPath }
   /** The short list of claiming pairs for Monte Carlo [NFR-SIM-4]. */
   jointPrefilter: { req: ScenarioRef & { top: number }; res: number[] }
+  /** A flexible goal's earliest affordable date [FR-GOAL-11]. */
+  earliestDate: { req: ScenarioRef & { goalId: string; paths: number; seed: number }; res: FlexResult }
 }
 
 export type ToWorker = { id: number; kind: TaskKind; payload: unknown }

@@ -122,6 +122,68 @@ export const BUILDING_LEVERS: LeverDef[] = [
   },
 ]
 
+/**
+ * Each goal's levers [FR-BLD-6]: its amount, its year (the month stays), and a fixed contribution's amount. Built for
+ * the scenario's goals in order (what-ifs address a goal by its place in the list), the first eight goals only.
+ */
+export function goalLevers(s: ScenarioT): LeverDef[] {
+  const out: LeverDef[] = []
+  for (const [i, g] of s.goals.entries()) {
+    if (i >= 8 || !g.included) continue
+    const max = Math.max(1_000, Math.ceil((g.amount * 2) / 1_000) * 1_000)
+    out.push({
+      kind: 'slider',
+      id: `goal-${g.id}-amount`,
+      label: `${g.name}: amount`,
+      tip: 'What the goal costs each time it falls due, in today’s dollars unless the goal is nominal.',
+      min: 0,
+      max,
+      step: Math.max(50, Math.round(max / 40 / 50) * 50),
+      get: (x) => x.goals[i]?.amount ?? 0,
+      set: (v) => [[`goals.${i}.amount`, v]],
+      format: money,
+      parse: parseMoney,
+    })
+    if (g.date) {
+      const month = g.date.slice(5, 7)
+      out.push({
+        kind: 'slider',
+        id: `goal-${g.id}-year`,
+        label: `${g.name}: year`,
+        tip: 'The year the goal falls due (the first time, for a repeating or yearly goal); the month stays.',
+        min: 2027,
+        max: 2090,
+        step: 1,
+        get: (x) => Number((x.goals[i]?.date ?? g.date!).slice(0, 4)),
+        set: (v) => [[`goals.${i}.date`, `${v}-${month}`]],
+        format: (v) => String(v),
+        parse: (t) => {
+          const n = Number(t.trim())
+          return Number.isInteger(n) ? n : null
+        },
+      })
+    }
+    if (g.contribution.plan === 'fixed' && g.funding.length > 0) {
+      const per = g.contribution.period === 'month' ? 'month' : 'year'
+      const cmax = Math.max(500, Math.ceil(((g.contribution.amount ?? 0) * 2) / 100) * 100)
+      out.push({
+        kind: 'slider',
+        id: `goal-${g.id}-contribution`,
+        label: `${g.name}: saving per ${per}`,
+        tip: 'What’s set aside for the goal while anyone works, in today’s dollars.',
+        min: 0,
+        max: cmax,
+        step: Math.max(10, Math.round(cmax / 50 / 10) * 10),
+        get: (x) => x.goals[i]?.contribution.amount ?? 0,
+        set: (v) => [[`goals.${i}.contribution.amount`, v]],
+        format: money,
+        parse: parseMoney,
+      })
+    }
+  }
+  return out
+}
+
 export const DEFAULT_LEVERS: LeverDef[] = [
   ...BUILDING_LEVERS,
   {

@@ -15,6 +15,9 @@ household:
       birthDate: 1988-03-15
       sex: female
       ss: { status: not_claiming }
+      earningsRecord:
+        - { year: 2024, amount: 90000 }
+        - { year: 2025, amount: 95000 }
 scenarios:
   - id: base
     name: Base
@@ -30,7 +33,14 @@ scenarios:
       items:
         - { label: Living, annual: 60000, start: 2027-01 }
     goals:
-      - { id: car, kind: vehicle, name: Car, amount: 35000, date: 2029-06, funding: [fund] }
+      - { id: car, kind: vehicle, name: Car, amount: 35000, date: 2029-06 }
+      - id: boat
+        name: Boat
+        amount: 30000
+        importance: nice
+        flexible: { earliest: 2028-06, latest: 2036-06 }
+        funding: [brokerage]
+        contribution: { plan: fixed, amount: 500, period: month }
     simulation: { paths: 300 }
 `
 
@@ -74,4 +84,23 @@ test('add a goal, see it on the timeline and open its page', async ({ page }) =>
   await expect(page.getByTestId('goal-required')).toContainText('$')
   await expect(page.getByRole('figure', { name: 'Reserve and needs (today’s $)' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Funding accounts' })).toContainText('Goal fund')
+})
+
+test('a flexible goal finds its earliest affordable date; goal levers show in the Console', async ({ page }) => {
+  test.setTimeout(120_000)
+  await installFsaMock(page, { 'goals.yaml': yaml })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  await page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'Boat', exact: true }).click()
+  const found = page.getByTestId('earliest-date')
+  await expect(found).toContainText(/20(2[89]|3[0-6])-06/, { timeout: 60_000 })
+  await expect(found).toContainText('% of outcomes')
+  await found.getByRole('button', { name: 'Use this date' }).click()
+  await expect(found.getByRole('button', { name: 'Use this date' })).toBeHidden()
+
+  // [FR-BLD-6] Each goal has levers in the Console.
+  await openPage(page, 'Building Years', 'Console')
+  await expect(page.locator('[data-lever="Car: amount"]')).toBeVisible()
+  await expect(page.locator('[data-lever="Boat: saving per month"]')).toBeVisible()
 })
