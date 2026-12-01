@@ -167,7 +167,14 @@ export const sections: SectionDef[] = [
     id: 'goals',
     label: 'Goals',
     to: '/goals',
-    pages: [{ label: 'Overview', to: '/goals', description: 'Every goal on one timeline.' }],
+    pages: [
+      { label: 'Overview', to: '/goals', description: 'Every goal on one timeline.' },
+      {
+        label: 'Whole life',
+        to: '/goals/life',
+        description: 'Net worth, income, taxes, spending and giving, past and future.',
+      },
+    ],
   },
   {
     id: 'building',
@@ -176,6 +183,11 @@ export const sections: SectionDef[] = [
     pages: [
       { label: 'Console', to: '/building/console', description: 'The working years: saving, debt and net worth.' },
       { label: 'Setup', to: '/building/setup', description: 'Pay, saving from it, debts and where a surplus goes.' },
+      {
+        label: 'Saving and limits',
+        to: '/building/saving',
+        description: 'Where each year’s surplus goes, limits used, and self-employment.',
+      },
       { label: 'Debt payoff', to: '/building/debts', description: 'Debts and the mortgage, paid off by strategy.' },
       { label: 'Rent vs. buy', to: '/building/rent-vs-buy', description: 'A house purchase against renting instead.' },
       {

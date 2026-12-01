@@ -115,6 +115,58 @@ export type YearRow = {
   goals?: GoalYear[]
   /** Children's own accounts at the year's end: in net worth, not in liquid savings [FR-GOAL-29]. */
   childAccounts?: number
+  /** In a working year: the surplus by waterfall step, with the employer's match (RPT-BLD-3). */
+  allocations?: Partial<Record<string, number>>
+  /** In a working year: each adult's use of the deferral, IRA and HSA limits (RPT-BLD-8). */
+  limits?: LimitUse[]
+}
+
+export interface LimitUse {
+  person: 0 | 1
+  kind: 'deferral' | 'ira' | 'hsa'
+  used: number
+  limit: number
+}
+
+/**
+ * Each adult's use of the year's limits after saving from pay and the waterfall [RPT-BLD-8, FR-BLD-2]: elective
+ * deferrals against 402(g) with the catch-up for their age, IRA contributions against the IRA limit (with catch-up),
+ * and HSA contributions against what the HSA limit allowed.
+ */
+function limitUse(
+  saving: SavingResult,
+  L: ReturnType<typeof limitRules.params>['value'],
+  waterfallTo: ReadonlyMap<number, number>,
+  ages: readonly [number, number],
+): LimitUse[] {
+  const out: LimitUse[] = []
+  const r = saving.room
+  for (const p of [0, 1] as const) {
+    const plans = r.plans.filter((x) => x.person === p)
+    if (plans.length > 0) {
+      const age = ages[p]
+      const catchUp = age >= 60 && age <= 63 ? L.catchUp6063 : age >= 50 ? L.catchUp : 0
+      const limit = L.deferral + catchUp
+      const accounts = new Set(plans.flatMap((x) => [x.account, x.rothAccount]))
+      let extra = 0
+      for (const a of accounts) extra += waterfallTo.get(a) ?? 0
+      out.push({ person: p, kind: 'deferral', used: Math.min(limit, limit - r.deferral[p] + extra), limit })
+    }
+    const iras = r.iras.filter((x) => x.person === p)
+    if (iras.length > 0) {
+      const limit = L.ira + (ages[p] >= 50 ? L.iraCatchUp : 0)
+      const left = Math.max(...iras.map((x) => x.room))
+      let extra = 0
+      for (const x of iras) extra += waterfallTo.get(x.account) ?? 0
+      out.push({ person: p, kind: 'ira', used: Math.min(limit, limit - left + extra), limit })
+    }
+    for (const h of r.hsas.filter((x) => x.person === p)) {
+      const fromPay = saving.deposits.get(h.account) ?? 0
+      const extra = waterfallTo.get(h.account) ?? 0
+      out.push({ person: p, kind: 'hsa', used: fromPay + extra, limit: fromPay + h.room })
+    }
+  }
+  return out
 }
 
 export type PathSummary = {
@@ -744,8 +796,10 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
     expenses += debtPaid
     let saving: SavingResult | null = null
+    let yearLimits: ReturnType<typeof limitRules.params>['value'] | null = null
     if (prep.contributions.length > 0 && eP.wages + eS.wages + eP.selfEmployment + eS.selfEmployment > 0) {
       const limFactor = price * (1 + meanInfl) ** (prep.baseYear - limitRules.latestYear)
+      yearLimits = limitRules.params(y, limFactor).value
       const hsaMonths = BOTH.map((i) => {
         const death = i === 0 ? deathP : deathS
         return Math.max(0, Math.min(death, prep.people[i].age.medicareMonth - 1, m11) - m0 + 1)
@@ -767,7 +821,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         family: (deathP >= m0 && deathS >= m0 && prep.people[1].present) || deps.children + deps.others > 0,
         magiEstimate: magiHistory.get(y - 1) ?? eP.wages + eS.wages,
         status,
-        limits: limitRules.params(y, limFactor).value,
+        limits: yearLimits,
       })
     }
     // The household's own contributions come out of pay, like spending; employer contributions don't.
@@ -1015,6 +1069,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     let waterfallOwn = 0
     let waterfallEmployer = 0
     let contrib529 = 0
+    // Where the year's surplus went by step, and how much went to each account (RPT-BLD-3, RPT-BLD-8).
+    const allocByStep: Partial<Record<string, number>> = {}
+    const waterfallTo = new Map<number, number>()
     // Everything saved this year: contributions from pay, the employer's, and the waterfall's money into accounts.
     let saved = (saving?.employee ?? 0) + (saving?.employer ?? 0)
     if (working && solved.surplus > 0) {
@@ -1113,6 +1170,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         }
       }
       if (result.leftover > 0 && ef) ef.balance += result.leftover
+      for (const al of result.allocations) allocByStep[al.step] = (allocByStep[al.step] ?? 0) + al.amount + al.employer
+      for (const al of result.allocations)
+        if (typeof al.target === 'number') waterfallTo.set(al.target, (waterfallTo.get(al.target) ?? 0) + al.amount)
       // The deductible steps lower the year's tax.
       finalDelta.ordinaryByPerson[0] -= result.deductions[0]
       finalDelta.ordinaryByPerson[1] -= result.deductions[1]
@@ -1353,6 +1413,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           : {}),
         ...(prep.debts.labels.size > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
         ...(goals ? { goals: goals.yearRows() } : {}),
+        ...(working && saving && yearLimits
+          ? {
+              allocations: allocByStep,
+              limits: limitUse(saving, yearLimits, waterfallTo, [y - P.birthYear, y - S.birthYear]),
+            }
+          : {}),
         ...(prep.goals.some((g) => g.childPot) ? { childAccounts: goals!.potTotal() } : {}),
       })
     }

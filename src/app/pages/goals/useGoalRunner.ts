@@ -7,11 +7,12 @@ import { useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
 import { type Detail, runDetail } from '@/worker/monteCarloClient.ts'
 
-// Monte Carlo for the Goals pages [FR-BLD-5, RPT-BLD-1, RPT-BLD-2, RPT-BLD-7]: the per-path detail (goal outcomes
-// and reserves by year) at the claiming date the Console shows, or at full retirement age before the Console has run.
-// It reruns when the plan or a what-if changes, and cancels a run that's out of date.
+// Monte Carlo for the Goals pages [FR-BLD-5, RPT-BLD-1, RPT-BLD-2, RPT-BLD-7, RPT-LIFE-1]: the per-path detail (goal
+// outcomes, reserves and net worth by year) at the claiming date the Console shows, or at full retirement age before
+// the Console has run, on as many paths as the Console's detail (so the net worth fan is the Console's). It reruns when
+// the plan or a what-if changes, and cancels a run that's out of date.
 
-const GOAL_PATHS = 1000
+const GOAL_PATHS = 2000
 
 type GoalResults = {
   detail: Detail | null
@@ -34,7 +35,7 @@ export function useGoalRunner() {
   const consoleClaim = useConsole((s) => shownClaim(s))
   useEffect(() => {
     const set = useGoalResults.getState().set
-    if (!file || !prep || !scenarioId || prep.goals.length === 0) {
+    if (!file || !prep || !scenarioId) {
       set({ detail: null, status: 'idle' })
       return
     }

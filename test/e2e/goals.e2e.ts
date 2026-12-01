@@ -314,3 +314,36 @@ test('ssmodel’s one-time expenses become goals in one step', async ({ page }) 
     page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'Roof', exact: true }),
   ).toBeVisible()
 })
+
+test('whole-life reports, saving and limits, and Compare with goals', async ({ page }) => {
+  test.setTimeout(180_000)
+  const saver = yaml
+    .replace(
+      '        retireAt: 2053-04\n',
+      '        retireAt: 2053-04\n        contributions:\n          - { account: k401, percent: 0.05, match: [{ rate: 1, upTo: 0.04 }] }\n',
+    )
+    .replace(
+      '      - { id: cash, type: cash, balance: 20000 }',
+      '      - { id: k401, type: traditional_401k, owner: person1, balance: 30000, currentEmployer: true }\n      - { id: cash, type: cash, balance: 20000 }',
+    )
+  await installFsaMock(page, { 'goals.yaml': saver })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+
+  await openPage(page, 'Goals', 'Whole life')
+  await expect(page.getByRole('figure', { name: 'Net worth, past and future' })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^Income sources over life/ })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('figure', { name: /^Taxes over life/ })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^Spending over life/ })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^Giving over life/ })).toBeVisible()
+
+  await openPage(page, 'Building Years', 'Saving and limits')
+  await expect(page.getByRole('figure', { name: 'Allocation by year (where the surplus goes)' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Contributions and limits' })).toContainText('401(k) deferrals')
+
+  await openPage(page, 'Retiring Years', 'Compare')
+  await page.getByRole('button', { name: 'Compare scenarios' }).click()
+  const table = page.getByTestId('compare-table')
+  await expect(table).toContainText('Must-haves funded', { timeout: 90_000 })
+  await expect(table).toContainText('Savings rate (working years)')
+})

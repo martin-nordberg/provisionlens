@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { Button } from '@/components/ui/button'
+import { type HouseholdOutputs, householdOutputs } from '@/engine/building/outputs.ts'
 import { formatAge } from '@/engine/core/dates.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey, leadClaim } from '@/engine/recommend/claims.ts'
 import type { CandidateMetrics } from '@/engine/recommend/metrics.ts'
 import type { Recommendation } from '@/engine/recommend/recommend.ts'
+import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { useEffectiveFile } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
 import { runRecommendation } from '@/worker/monteCarloClient.ts'
@@ -28,6 +30,9 @@ type Row = {
   metrics: CandidateMetrics[]
   rec: Recommendation | null
   ageOf: (c: number) => number
+  /** The working years' outputs on the mean path, and the plan's goals [RPT-LIFE-4]. */
+  outputs: HouseholdOutputs
+  goals: number
 }
 
 /** Compare scenarios [FR-UI-2]: a metrics table (one column per scenario) and overlaid claim-age curves. */
@@ -61,6 +66,8 @@ export function CompareView() {
           metrics: r.metrics,
           rec: r.recommendation,
           ageOf: (c) => prep.people[prep.claimant ?? 0].age.ageAt(leadClaim(prep, c)),
+          outputs: householdOutputs(runDeterministic(prep, r.recommendation?.best.claim ?? fraKey(prep)).rows!),
+          goals: prep.goals.length,
         })
       }
       setRows(out)
@@ -81,6 +88,29 @@ export function CompareView() {
     ['Success probability', (r) => (r.rec ? `${Math.round(r.rec.best.successProb * 100)}%` : '—')],
     ['PV of Social Security', (r) => (r.rec ? fullMoney(r.rec.best.pvSs) : '—')],
     ['Lifetime tax + IRMAA', (r) => (r.rec ? fullMoney(r.rec.best.lifetimeTax) : '—')],
+    // Goals and the working years [RPT-LIFE-4].
+    ['Goals', (r) => String(r.goals)],
+    [
+      'Must-haves funded',
+      (r) => (r.goals === 0 ? '—' : r.rec ? `${Math.round(r.rec.best.mustHavesProb * 100)}%` : '—'),
+    ],
+    [
+      'Savings rate (working years)',
+      (r) => (r.outputs.averageSavingsRate === null ? '—' : `${Math.round(r.outputs.averageSavingsRate * 1000) / 10}%`),
+    ],
+    [
+      'Debt-free',
+      (r) =>
+        !r.outputs.hadDebt
+          ? 'No debt'
+          : r.outputs.debtFreeYear === null
+            ? 'Not within the plan'
+            : String(r.outputs.debtFreeYear),
+    ],
+    [
+      'Net worth at retirement (mean path)',
+      (r) => (r.outputs.netWorthAtRetirement === null ? '—' : fullMoney(r.outputs.netWorthAtRetirement)),
+    ],
   ]
 
   // Overlay on claim age in years.

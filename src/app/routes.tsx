@@ -8,8 +8,10 @@ import { BuildingLayout, BuildingView } from './pages/building/BuildingLayout.ts
 import { DebtPayoffPage } from './pages/building/DebtPayoffPage.tsx'
 import { RentVsBuyPage } from './pages/building/RentVsBuyPage.tsx'
 import { RetirementDatePage } from './pages/building/RetirementDatePage.tsx'
+import { SavingReportsPage } from './pages/building/SavingReportsPage.tsx'
 import { GoalDetailPage } from './pages/goals/GoalDetailPage.tsx'
 import { GoalsLayout, GoalsPage } from './pages/goals/GoalsPage.tsx'
+import { WholeLifePage } from './pages/goals/WholeLifePage.tsx'
 import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
@@ -441,6 +443,7 @@ const nextYearRoute = createRoute({
 
 const goalsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'goals', component: GoalsLayout })
 const goalsIndex = createRoute({ getParentRoute: () => goalsRoute, path: '/', component: GoalsPage })
+const wholeLifeRoute = createRoute({ getParentRoute: () => goalsRoute, path: 'life', component: WholeLifePage })
 const goalDetailRoute = createRoute({
   getParentRoute: () => goalsRoute,
   path: '$goalId',
@@ -465,6 +468,11 @@ const retirementDateRoute = createRoute({
   getParentRoute: () => buildingRoute,
   path: 'retirement-date',
   component: RetirementDatePage,
+})
+const savingReportsRoute = createRoute({
+  getParentRoute: () => buildingRoute,
+  path: 'saving',
+  component: SavingReportsPage,
 })
 const rentVsBuyRoute = createRoute({
   getParentRoute: () => buildingRoute,
@@ -555,7 +563,7 @@ const routeTree = rootRoute.addChildren([
   nextYearRoute,
   summaryRoute,
   compareRoute,
-  goalsRoute.addChildren([goalsIndex, goalDetailRoute]),
+  goalsRoute.addChildren([goalsIndex, wholeLifeRoute, goalDetailRoute]),
   buildingRoute.addChildren([
     buildingIndex,
     buildingPage('console'),
@@ -564,6 +572,7 @@ const routeTree = rootRoute.addChildren([
     debtPayoffRoute,
     rentVsBuyRoute,
     retirementDateRoute,
+    savingReportsRoute,
   ]),
   retiringRoute.addChildren([
     retiringIndex,
