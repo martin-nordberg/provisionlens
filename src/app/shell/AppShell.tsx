@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { CircleHelp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { toast } from 'sonner'
 import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
 import { PlanImportDialog } from '@/app/files/importYaml.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
@@ -29,6 +30,7 @@ import { useShortcuts } from './useShortcuts.ts'
 export function AppShell() {
   usePlanSync()
   useShortcuts()
+  useWhatsNew()
   usePwa()
   const { openHandle } = useFileCommands()
   useLaunchQueue(openHandle, openPlensHandle)
@@ -147,6 +149,24 @@ function LoadErrors() {
 }
 
 /** A sample open to try [FR-HLP-2]: its changes aren't saved until "Save a copy…" makes it a real file. */
+/** After an update, say what's new [FR-PRD-2]: once per version, with a link to the release notes. */
+function useWhatsNew() {
+  useEffect(() => {
+    let last: string | null = null
+    try {
+      last = localStorage.getItem('plens-last-version')
+      localStorage.setItem('plens-last-version', __APP_VERSION__)
+    } catch {
+      return
+    }
+    if (last && last !== __APP_VERSION__)
+      toast.info(`ProvisionLens was updated to ${__APP_VERSION__}.`, {
+        action: { label: 'What’s new', onClick: () => window.location.assign('#/help/release-notes') },
+        duration: 15_000,
+      })
+  }, [])
+}
+
 function SampleBanner() {
   const sample = usePlensFile((s) => s.file?.sample)
   if (!sample) return null

@@ -8,4 +8,4 @@
 
 **My state isn’t offered.** South Carolina and the states without an income tax are supported now; others are coming.
 
-**How do I get help?** Email the developer.
+**How do I get help?** Email the developer, with **Copy diagnostics** from Help › About pasted in. It contains no household data.
