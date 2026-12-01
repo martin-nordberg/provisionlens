@@ -966,3 +966,35 @@ Goal: the first release to family and friends [FR-PRD-8].
     later; the Console shows the outcome at the planned dates. Goal levers come with goals (P9).
   - P8.7: the working years are differential-tested piece by piece (wages, contributions, loans, the waterfall); the
     reference engine's yearly path still models retirement only.
+- **P9 done** (P9.1–P9.13), except the exit step that needs you: open Goals in the household's file and choose
+  "Convert to goals" if it offers the plan's one-time expenses (a YAML import now converts them itself), then add the
+  household's goals. Every goal kind is available, and the goals sit on one timeline with their probabilities. Help
+  pages for the Goals pages and the new Building Years pages (Debt payoff, Rent vs. buy, Earliest retirement, Saving
+  and limits) come with the help system (P10); every input has a tooltip. Where the build differs from the plan:
+  - P9.1: goals live in each scenario. A goal's reserve is money set aside in its funding account, kept out of the
+    withdrawal strategy and released only in a shortfall. While anyone works, the waterfall saves toward it at its
+    step. A need beyond the reserve is added to the year's spending, so in a working year it comes from pay (or
+    savings in a short year) rather than competing at a waterfall step. "What it takes" plans as if the fund only
+    keeps up with inflation, so it leaves most paths fully funded. Goal levers (amount, year, a fixed contribution)
+    are in the Console for the first eight goals.
+  - P9.2: a goal saved for in its own fund counts as fully funded when the reserve pays its needs (within 1%);
+    otherwise when the path pays it in full. On track is 80% or more, at risk 50% or more. The Goals pages run their
+    own Monte Carlo detail at the Console's claiming date (full retirement age before the Console runs).
+  - P9.4: the emergency fund goal sets the waterfall's emergency steps (at their place in the order, not the goal's
+    priority). Out-of-state tuition and room and board are unverified estimates, as is SC's conformity to the
+    $20,000 K–12 cap (see `docs/rule-data.md`). Ledger accounts in the 529 role now join the plan as 529 plans.
+  - P9.5: the quick rent vs. buy comparison has no taxes; the full comparison (the generated pair of scenarios)
+    does. A purchased home's carrying costs are shares of the price in today's dollars, indexed by inflation.
+  - P9.6: a debt-free goal's status uses the plan's payoff strategy over its loans with the mortgage in the same book,
+    so freed payments roll into the mortgage there, unlike the simulation's.
+  - P9.7: vehicle loans and home equity loans are generated debts that start at their purchase month.
+  - P9.9: the financial independence target discounts at the savings' balance-weighted expected real return. The
+    earliest retirement search keeps the other adult's planned date; success means no savings shortfall and every
+    must-have goal paid. Phased retirement scales pay; saving from pay continues at the same rates on the lower pay.
+  - P9.10: gift bunching moves only the deduction: the bunched year deducts the block's gifts at that year's prices.
+    A legacy goal's soft target doesn't count toward the must-haves; a hard floor counts as a failure.
+  - P9.11: a child's own account grows at a fixed expected return (no random draw).
+  - P9.12: converted goals add their cost where an expense line's would be, ahead of housing, so the full fixture's
+    deterministic and Monte Carlo goldens match exactly (besides the goals' own outcomes).
+  - P9.13: the whole-life charts draw recorded amounts as recorded (nominal); projections follow the real/nominal
+    setting. Recorded spending is the ledger's expense total, not split by planning group.
