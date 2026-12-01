@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { PlanImportDialog } from '@/app/files/importYaml.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { usePlanSync } from '@/app/files/planSync.ts'
-import { flushPlens, hasUnsavedPlens, openPlensHandle, usePlensFile } from '@/app/files/plensFile.ts'
+import { flushPlens, hasUnsavedPlens, openPlensHandle, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
 import { useFileCommands } from '@/app/files/useFileCommands.ts'
 import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
 import { usePwa } from '@/app/pwa/usePwa.ts'
@@ -70,6 +70,7 @@ export function AppShell() {
       <header className="no-print flex h-10 items-center gap-2 border-b px-2">
         <FileMenu />
         <SectionTabs />
+        <SampleBanner />
         <span className="ml-auto font-semibold text-sm">ProvisionLens</span>
         <Button
           variant="ghost"
@@ -130,5 +131,23 @@ function LoadErrors() {
         </Button>
       </AlertDescription>
     </Alert>
+  )
+}
+
+/** A sample open to try [FR-HLP-2]: its changes aren't saved until "Save a copy…" makes it a real file. */
+function SampleBanner() {
+  const sample = usePlensFile((s) => s.file?.sample)
+  if (!sample) return null
+  return (
+    <div
+      role="status"
+      data-testid="sample-banner"
+      className="flex items-center gap-3 border-b bg-amber-50 px-3 py-1 text-amber-900 text-xs dark:bg-amber-950 dark:text-amber-100"
+    >
+      <span>Sample: changes aren’t saved.</span>
+      <Button size="sm" variant="outline" className="h-6" onClick={() => void savePlensCopy()}>
+        Save a copy…
+      </Button>
+    </div>
   )
 }

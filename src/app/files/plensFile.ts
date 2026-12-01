@@ -1,5 +1,9 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
+import { todayIso } from '@/lib/dateShortcuts.ts'
+import { type SampleId, sampleById } from '@/samples/definitions.ts'
+import { buildSample } from '@/samples/generate.ts'
+import { useDocument } from '@/state/documentStore.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient, StoreError } from '@/state/storeClient.ts'
 import { Autosaver, type AutosaveStatus } from '@/store/file/autosave.ts'
@@ -43,7 +47,10 @@ export type Prompt = { id: number } & (
 
 export interface OpenPlens {
   name: string
-  handle: FileSystemFileHandle
+  /** Null for a sample, which lives only in this browser until "Save a copy…" [FR-HLP-2]. */
+  handle: FileSystemFileHandle | null
+  /** A sample household opened to try the app: changes aren't saved [FR-HLP-2]. */
+  sample?: SampleId
   fileId: string
   encrypted: boolean
   /** Open for editing in another tab or window: this one follows it and refuses edits. */
@@ -110,7 +117,7 @@ async function attachWriter(file: Omit<OpenPlens, 'readOnly'>, lock: FileLock, c
   const client = getStoreClient()
   const autosaver = new Autosaver({
     delayMs: autosaveDelay(),
-    save: async () => writeBytes(file.handle, await client.request('export', {})),
+    save: async () => writeBytes(file.handle!, await client.request('export', {})),
   })
   autosaver.subscribe((autosave) => usePlensFile.setState({ autosave }))
   const markOpen = () =>
@@ -134,7 +141,7 @@ async function attachWriter(file: Omit<OpenPlens, 'readOnly'>, lock: FileLock, c
   // The file is saved at once (below), so it shows as pending until then, never "Saved" before the first save.
   autosaver.noteChange()
   usePlensFile.setState({ file: { ...file, readOnly: false }, autosave: autosaver.current })
-  await rememberRecent(file.handle, 'plens')
+  await rememberRecent(file.handle!, 'plens')
   // Record this device in the file and save, with any new, recovered or migrated content [FR-STO-4].
   await markOpen()
   await autosaver.flush()
@@ -355,17 +362,67 @@ export async function openRecentPlens(recent: RecentFile): Promise<void> {
   await openPlensHandle(recent.handle)
 }
 
-/** File › Save a copy…: writes the current database to another file; the open file stays the same. */
+/**
+ * File › Save a copy…: writes the current database to another file; the open file stays the same. A sample's copy
+ * becomes the open file instead: a real file, saved as it changes [FR-HLP-2].
+ */
 export async function savePlensCopy(): Promise<void> {
   const { file } = usePlensFile.getState()
   if (!file) return
-  const handle = await pickPlensToSave(file.name.replace(/\.plens$/, ' copy.plens'))
+  const suggested = file.sample ? 'Household.plens' : file.name.replace(/\.plens$/, ' copy.plens')
+  const handle = await pickPlensToSave(suggested)
   if (!handle) return
   try {
+    // A plan edit still waiting to be written back goes into the copy too.
+    const doc = useDocument.getState()
+    if (doc.source === 'plens' && doc.dirty && doc.file) {
+      await getStoreClient().request('planPut', { doc: doc.file })
+      useDocument.setState({ dirty: false })
+    }
     await writeBytes(handle, await getStoreClient().request('export', {}))
+    if (file.sample) {
+      await openPlensHandle(handle)
+      return
+    }
     toast.success(`Saved a copy as ${handle.name}`)
   } catch (err) {
     toast.error(`Could not save a copy: ${errorText(err)}`)
+  }
+}
+
+/**
+ * Try a sample [FR-HLP-1, FR-HLP-2]: builds the sample household for today in a new, unencrypted working copy in
+ * this browser (no file on disk, no password). Changes aren't saved; "Save a copy…" makes it a real file.
+ */
+export async function openSample(id: SampleId): Promise<void> {
+  if (!(await closePlens())) return
+  const def = sampleById(id)
+  try {
+    const client = getStoreClient()
+    const opened = await client.request('create', { password: undefined, deviceName: deviceName() })
+    const lock = await tryLockFile(opened.fileId)
+    if (!lock) throw new Error('the sample is locked by another tab')
+    const built = buildSample(def, todayIso())
+    const CHUNK = 2_000
+    for (let i = 0; i < built.commands.length; i += CHUNK)
+      await client.request('commandBatch', { commands: built.commands.slice(i, i + CHUNK) as never })
+    await client.request('planPut', { doc: built.plan })
+    const channel = new FileChannel(opened.fileId)
+    session = { autosaver: null, lock, channel, cleanups: [] }
+    usePlensFile.setState({
+      file: {
+        name: `${def.id} ${def.title}`,
+        handle: null,
+        fileId: opened.fileId,
+        encrypted: false,
+        readOnly: false,
+        sample: id,
+      },
+      autosave: { state: 'saved', lastSavedAt: null, error: null },
+    })
+    toast.success(`Opened the sample “${def.title}”. Changes aren’t saved.`)
+  } catch (err) {
+    toast.error(`Could not open the sample: ${errorText(err)}`)
   }
 }
 

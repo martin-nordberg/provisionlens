@@ -29,7 +29,12 @@ function PlensStatus() {
   if (!file) return null
   return (
     <span data-testid="status-plens" title={autosave.error ?? undefined}>
-      {file.name} • {file.readOnly ? 'Read-only: open for editing in another window' : autosaveText[autosave.state]}
+      {file.name} •{' '}
+      {file.sample
+        ? 'Sample: changes aren’t saved'
+        : file.readOnly
+          ? 'Read-only: open for editing in another window'
+          : autosaveText[autosave.state]}
       {file.encrypted ? '' : ' • not encrypted'}
     </span>
   )
