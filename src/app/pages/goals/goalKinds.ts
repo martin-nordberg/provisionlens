@@ -1,0 +1,71 @@
+import type { GoalKindT, GoalT } from '@/schema/model.ts'
+
+// Goal kinds for the Goals page [FR-GOAL-1, FR-GOAL-36]: each kind's label, the phase it usually falls in, and the
+// defaults a new goal of that kind starts with. Every kind uses the same goal model; the presets only fill it in.
+
+export interface KindDef {
+  label: string
+  usually: 'working' | 'retirement' | 'either'
+  defaults?: Partial<GoalT>
+}
+
+export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
+  'emergency-fund': { label: 'Emergency fund', usually: 'either' },
+  college: { label: 'College', usually: 'working', defaults: { index: 'college' } },
+  k12: { label: 'K–12 tuition', usually: 'working' },
+  house: { label: 'House purchase', usually: 'working', defaults: { index: 'home' } },
+  'second-home': { label: 'Second home', usually: 'either', defaults: { index: 'home', importance: 'nice' } },
+  'debt-payoff': { label: 'Debt payoff', usually: 'working' },
+  'debt-free': { label: 'Debt-free date', usually: 'either' },
+  'mortgage-paydown': { label: 'Mortgage paydown', usually: 'either' },
+  'retirement-savings': { label: 'Retirement savings', usually: 'working' },
+  vehicle: { label: 'Vehicle', usually: 'either', defaults: { every: 8 } },
+  'major-purchase': { label: 'Major purchase or event', usually: 'either' },
+  giving: { label: 'Giving goal', usually: 'either', defaults: { deductible: 'charity' } },
+  'giving-pledge': { label: 'Giving pledge', usually: 'either', defaults: { deductible: 'charity' } },
+  legacy: { label: 'Legacy', usually: 'retirement' },
+  'windfall-giving': { label: 'Windfall giving', usually: 'either', defaults: { deductible: 'charity' } },
+  'gift-bunching': { label: 'Gift bunching', usually: 'either', defaults: { deductible: 'charity' } },
+  'new-child': { label: 'New child or adoption', usually: 'working' },
+  'career-break': { label: 'Career break', usually: 'working' },
+  'adult-children': { label: 'Helping adult children', usually: 'either', defaults: { importance: 'nice' } },
+  'aging-parents': { label: 'Caring for parents', usually: 'either', defaults: { index: 'medical' } },
+  'home-project': { label: 'Home project', usually: 'either' },
+  'repair-reserve': { label: 'Home repair reserve', usually: 'either' },
+  'financial-independence': { label: 'Financial independence', usually: 'working' },
+  'phased-retirement': { label: 'Phased retirement', usually: 'working' },
+  'adult-education': { label: 'Adult education', usually: 'working' },
+  trip: { label: 'Trip or sabbatical', usually: 'either', defaults: { importance: 'nice' } },
+  'child-account': { label: 'Child’s own account', usually: 'working' },
+  'travel-phase': { label: 'Retirement travel', usually: 'retirement', defaults: { importance: 'nice' } },
+  'aging-in-place': { label: 'Aging in place', usually: 'retirement' },
+  'last-vehicles': { label: 'Last vehicle purchases', usually: 'retirement', defaults: { every: 8 } },
+  'ltc-reserve': { label: 'Long-term care reserve', usually: 'retirement' },
+  downsizing: { label: 'Downsizing or relocating', usually: 'retirement' },
+  'service-years': { label: 'Service years', usually: 'retirement' },
+  custom: { label: 'Custom', usually: 'either' },
+}
+
+export const kindOptions = (Object.keys(GOAL_KINDS) as GoalKindT[])
+  .map((k) => ({ value: k, label: GOAL_KINDS[k].label }))
+  .sort((a, b) => (a.value === 'custom' ? 1 : b.value === 'custom' ? -1 : a.label.localeCompare(b.label)))
+
+export const indexOptions: { value: 'inflation' | 'college' | 'home' | 'medical' | 'none'; label: string }[] = [
+  { value: 'inflation', label: 'Inflation' },
+  { value: 'college', label: 'College costs' },
+  { value: 'home', label: 'Home prices' },
+  { value: 'medical', label: 'Medical costs' },
+  { value: 'none', label: 'None' },
+]
+
+/** When a goal falls, in words: "2031-06", "2035-09 to 2039-05", "every 8 years from 2028-03". */
+export function whenText(g: GoalT): string {
+  const start = g.date ?? g.flexible?.earliest ?? (g.atAge ? `age ${g.atAge.age}` : '—')
+  if (g.flexible) return `${g.flexible.earliest} to ${g.flexible.latest} (flexible)`
+  if (g.every) return `every ${g.every} years from ${start}${g.end ? ` to ${g.end}` : ''}`
+  if (g.end) return `${start} to ${g.end}`
+  return start
+}
+
+/** A short id for a new goal. */
+export const newGoalId = () => `g-${crypto.randomUUID().slice(0, 8)}`

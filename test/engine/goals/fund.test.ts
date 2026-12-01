@@ -133,9 +133,9 @@ describe('funding while working [FR-GOAL-38, FR-BLD-4]', () => {
     const p = prepare(f)
     const run = runDeterministic(p, p.people[0].age.fraMonth)
     const rr = run.rows!
-    const y51 = rr.find((x) => x.year === 2051)!.goals![0]!
+    const saved = rr.filter((x) => x.year < 2052).reduce((t, x) => t + x.goals![0]!.contributed, 0)
     const y53 = rr.find((x) => x.year === 2053)!.goals![0]!
-    expect(y51.contributed).toBeGreaterThan(0)
+    expect(saved).toBeGreaterThan(20_000)
     // Retired in mid-2052: no more allocations [FR-GOAL-37].
     expect(y53.contributed).toBe(0)
     expect(run.summary.goals!.fromReserve[0]).toBeGreaterThan(0.95)

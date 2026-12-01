@@ -1,0 +1,275 @@
+import { Link, Outlet } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
+import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
+import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
+import { money } from '@/app/views/console/KpiTiles.tsx'
+import { Button } from '@/components/ui/button'
+import {
+  type GoalStats,
+  goalStats,
+  handOffYear,
+  mustHavesFunded,
+  STATUS_LABEL,
+  timeline,
+} from '@/engine/goals/report.ts'
+import type { Prepared } from '@/engine/model/prepare.ts'
+import { cn } from '@/lib/utils'
+import type { GoalKindT, GoalT } from '@/schema/model.ts'
+import { useDocument } from '@/state/documentStore.ts'
+import { updateScenario, useActiveScenario, useEffectivePrepared } from '@/state/scenario.ts'
+import { PageHeader } from '../PageHeader.tsx'
+import { GoalTimeline, STATUS_CLASS } from './GoalTimeline.tsx'
+import { GOAL_KINDS, kindOptions, newGoalId, whenText } from './goalKinds.ts'
+import { useGoalResults, useGoalRunner } from './useGoalRunner.ts'
+
+// The Goals section [FR-UI-19, FR-GOAL-36, D8]: every goal on one timeline whatever phase it falls in, the chance all
+// must-haves are funded, and a page per goal. Scenario tabs show here (FR-UI-25).
+
+export function GoalsLayout() {
+  const hasFile = useDocument((s) => s.file !== null)
+  useGoalRunner()
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {hasFile && <ScenarioTabs />}
+      <div className="min-h-0 flex-1 overflow-auto">
+        {hasFile ? <Outlet /> : <p className="p-4 text-muted-foreground text-sm">Open a file to plan its goals.</p>}
+      </div>
+    </div>
+  )
+}
+
+/** Each goal's stats from the goals run, when it matches the plan's goals. */
+export function useGoalStats(prep: Prepared | null): { stats: (GoalStats | null)[]; mustHaves: number | null } {
+  const detail = useGoalResults((s) => s.detail)
+  return useMemo(() => {
+    if (!prep || !detail || detail.goals.count !== prep.goals.length)
+      return { stats: prep?.goals.map(() => null) ?? [], mustHaves: null }
+    return {
+      stats: prep.goals.map((g) => goalStats(detail.goals, detail.paths, detail.years, prep.baseYear, g)),
+      mustHaves: prep.goals.some((g) => g.must) ? mustHavesFunded(detail.goals, detail.paths) : null,
+    }
+  }, [prep, detail])
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`
+
+export function GoalsPage() {
+  const s = useActiveScenario()
+  const prep = useEffectivePrepared()
+  const running = useGoalResults((st) => st.status === 'running')
+  const { stats, mustHaves } = useGoalStats(prep)
+  if (!s || !prep) return null
+  const items = timeline(prep)
+  const hand = handOffYear(prep)
+  const last = Math.max(prep.baseYear + 10, ...items.map((i) => i.end))
+  const goals = s.goals.filter((g) => g.included)
+  const onTrack = stats.filter((x) => x?.status === 'on-track').length
+  return (
+    <div className="grid max-w-6xl gap-4 p-4">
+      <PageHeader
+        title="Goals"
+        description="Every goal on one timeline, whatever phase it falls in. Open a goal to change it and see its outlook."
+      />
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2" aria-label="Goal outlook">
+        <Tile
+          id="must-haves"
+          label="Must-haves funded"
+          tip="The chance every must-have goal is paid in full."
+          text={
+            mustHaves === null ? (goals.some((g) => g.importance === 'must') ? '…' : 'No must-haves') : pct(mustHaves)
+          }
+          note={mustHaves === null ? undefined : `in ${pct(mustHaves)} of outcomes`}
+        />
+        <Tile id="goal-count" label="Goals" text={String(goals.length)} />
+        <Tile
+          id="on-track"
+          label="On track"
+          text={stats.some((x) => x) ? `${onTrack} of ${goals.length}` : running ? '…' : '—'}
+        />
+      </dl>
+      {items.length > 0 ? (
+        <div className={cn('transition-opacity', running && 'opacity-70')}>
+          <GoalTimeline
+            items={items}
+            from={prep.baseYear}
+            to={last}
+            handOff={hand}
+            status={(i) => stats[i]?.status ?? null}
+          />
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">No goals yet. Add one below.</p>
+      )}
+      {goals.length > 0 && <GoalTable goals={goals} stats={stats} />}
+      <AddGoal accounts={s.accounts.map((a) => a.id ?? a.label ?? '').filter(Boolean)} />
+    </div>
+  )
+}
+
+function Tile({
+  id,
+  label,
+  text,
+  note,
+  tip,
+}: {
+  id: string
+  label: string
+  text: string
+  note?: string
+  tip?: string
+}) {
+  return (
+    <div className="rounded-md border p-2" data-testid={`tile-${id}`} title={tip}>
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
+      <dd className="font-mono font-semibold text-sm tabular-nums">{text}</dd>
+      {note && <dd className="text-[11px] text-muted-foreground">{note}</dd>}
+    </div>
+  )
+}
+
+function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)[] }) {
+  return (
+    <section aria-label="Goal list" className="overflow-auto rounded-lg border">
+      <table className="w-full text-xs">
+        <thead className="bg-muted/50 text-left text-muted-foreground">
+          <tr>
+            <th className="p-2">Goal</th>
+            <th className="p-2">Kind</th>
+            <th className="p-2">When</th>
+            <th className="p-2 text-right">Amount</th>
+            <th className="p-2">Importance</th>
+            <th className="p-2">Funded from</th>
+            <th className="p-2 text-right">Chance funded</th>
+            <th className="p-2">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {goals.map((g, i) => {
+            const st = stats[i]
+            return (
+              <tr key={g.id} className="border-t">
+                <td className="p-2">
+                  <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand hover:underline">
+                    {g.name}
+                  </Link>
+                </td>
+                <td className="p-2">{GOAL_KINDS[g.kind].label}</td>
+                <td className="p-2">{whenText(g)}</td>
+                <td className="p-2 text-right font-mono tabular-nums">
+                  {money(g.amount)}
+                  {g.end && !g.every ? '/yr' : ''}
+                </td>
+                <td className="p-2">{g.importance === 'must' ? 'Must-have' : 'Nice-to-have'}</td>
+                <td className="p-2">{g.funding.join(', ') || 'As it falls due'}</td>
+                <td className="p-2 text-right font-mono tabular-nums">{st ? pct(st.probability) : '…'}</td>
+                <td className="p-2">
+                  {st ? (
+                    <span className="flex items-center gap-1">
+                      <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[st.status])} />
+                      {STATUS_LABEL[st.status]}
+                    </span>
+                  ) : (
+                    '…'
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function AddGoal({ accounts }: { accounts: string[] }) {
+  const [kind, setKind] = useState<GoalKindT>('major-purchase')
+  const [name, setName] = useState('')
+  const [amount, setAmount] = useState<number>(10_000)
+  const [date, setDate] = useState<string>(`${new Date().getFullYear() + 3}-06`)
+  const [importance, setImportance] = useState<'must' | 'nice'>('must')
+  const [fund, setFund] = useState('')
+  const add = () => {
+    const d = GOAL_KINDS[kind]
+    updateScenario((s) => {
+      s.goals.push({
+        id: newGoalId(),
+        kind,
+        name: name.trim() || d.label,
+        amount,
+        dollars: 'today',
+        date,
+        index: 'inflation',
+        priority: 5,
+        importance,
+        funding: fund ? [fund] : [],
+        contribution: { plan: fund ? 'required' : 'none', period: 'month' },
+        perPerson: false,
+        included: true,
+        ...d.defaults,
+      })
+    }, 'add goal')
+    setName('')
+  }
+  return (
+    <section aria-label="Add a goal">
+      <Panel title="Add a goal" description="Start from a kind; open the goal afterwards for every setting.">
+        <FieldRow>
+          <SelectField
+            label="Kind"
+            tip="What the goal is for; each kind fills in sensible defaults."
+            value={kind}
+            options={kindOptions}
+            onChange={setKind}
+          />
+          <Field
+            label="Name"
+            tip="A name for the goal, shown on the timeline."
+            type="text"
+            value={name}
+            optional
+            placeholder={GOAL_KINDS[kind].label}
+            onCommit={(v) => setName(String(v ?? ''))}
+          />
+          <Field
+            label="Amount (today’s $)"
+            tip="What the goal costs, in today’s dollars; it grows with inflation until it falls due."
+            type="currency"
+            value={amount}
+            min={0}
+            onCommit={(v) => setAmount(Number(v))}
+          />
+          <Field
+            label="Date"
+            tip="The month the money is needed."
+            type="yearMonth"
+            value={date}
+            onCommit={(v) => setDate(String(v))}
+          />
+          <SelectField
+            label="Importance"
+            tip="Must-have goals count toward success and are funded before nice-to-have goals of the same priority."
+            value={importance}
+            options={[
+              { value: 'must', label: 'Must-have' },
+              { value: 'nice', label: 'Nice-to-have' },
+            ]}
+            onChange={setImportance}
+          />
+          <SelectField
+            label="Funded from"
+            tip="An account that saves for this goal; its balance is the starting point. None pays the goal when it falls due."
+            value={fund}
+            options={[{ value: '', label: 'None (pay when due)' }, ...accounts.map((a) => ({ value: a, label: a }))]}
+            onChange={setFund}
+          />
+        </FieldRow>
+        <div>
+          <Button size="sm" onClick={add}>
+            Add goal
+          </Button>
+        </div>
+      </Panel>
+    </section>
+  )
+}

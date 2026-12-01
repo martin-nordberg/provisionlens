@@ -1,0 +1,499 @@
+import { Link, useNavigate } from '@tanstack/react-router'
+import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
+import { AXIS } from '@/app/components/charts/reportCharts.tsx'
+import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
+import { money } from '@/app/views/console/KpiTiles.tsx'
+import { Button } from '@/components/ui/button'
+import { expectedFactor } from '@/engine/goals/model.ts'
+import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
+import type { Prepared } from '@/engine/model/prepare.ts'
+import { cn } from '@/lib/utils'
+import type { GoalT, ScenarioT } from '@/schema/model.ts'
+import { updateScenario, useActiveScenario, useEffectivePrepared } from '@/state/scenario.ts'
+import { PageHeader } from '../PageHeader.tsx'
+import { useGoalStats } from './GoalsPage.tsx'
+import { STATUS_CLASS } from './GoalTimeline.tsx'
+import { GOAL_KINDS, indexOptions, kindOptions } from './goalKinds.ts'
+
+// A goal's page [RPT-BLD-2, FR-BLD-5, FR-UI-24]: its settings, the chance it's fully funded and its status, the
+// reserve at its date and over time (median and bands) against its needs, the contribution that keeps it on track,
+// and links to the accounts that fund it.
+
+export function GoalDetailPage({ goalId }: { goalId: string }) {
+  const s = useActiveScenario()
+  const prep = useEffectivePrepared()
+  const { stats } = useGoalStats(prep)
+  const navigate = useNavigate()
+  const goal = s?.goals.find((g) => g.id === goalId)
+  if (!s || !prep) return null
+  if (!goal)
+    return (
+      <div className="p-4">
+        <PageHeader title="Goal not found" trail={[{ label: 'Goals', href: '/goals' }]} />
+        <p className="text-muted-foreground text-sm">This scenario has no such goal.</p>
+      </div>
+    )
+  const eg = prep.goals.find((g) => g.id === goalId) ?? null
+  const st = eg ? (stats[eg.index] ?? null) : null
+  const update = (recipe: (g: GoalT) => void, label = 'edit goal') =>
+    updateScenario((sc) => {
+      const g = sc.goals.find((x) => x.id === goalId)
+      if (g) recipe(g)
+    }, label)
+  const required = eg ? requiredContribution(prep, eg) : null
+  return (
+    <div className="grid max-w-6xl gap-4 p-4">
+      <PageHeader
+        title={goal.name}
+        description={`${GOAL_KINDS[goal.kind].label} · ${goal.importance === 'must' ? 'Must-have' : 'Nice-to-have'}`}
+        trail={[{ label: 'Goals', href: '/goals' }]}
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              updateScenario((sc) => {
+                sc.goals = sc.goals.filter((g) => g.id !== goalId)
+              }, 'delete goal')
+              void navigate({ to: '/goals' })
+            }}
+          >
+            Delete goal
+          </Button>
+        }
+      />
+      {eg ? (
+        <Outlook prep={prep} stats={st} required={required} goal={goal} />
+      ) : (
+        <p className="text-muted-foreground text-sm">This goal is turned off, so it isn’t in the plan.</p>
+      )}
+      {eg && st && <FundingChart prep={prep} goalIndex={eg.index} stats={st} />}
+      <Funding goal={goal} scenario={s} />
+      <GoalEditor goal={goal} accounts={s.accounts} update={update} />
+    </div>
+  )
+}
+
+function Outlook({
+  prep,
+  stats,
+  required,
+  goal,
+}: {
+  prep: Prepared
+  stats: GoalStats | null
+  required: number | null
+  goal: GoalT
+}) {
+  const eg = prep.goals.find((g) => g.id === goal.id)!
+  const tiles = [
+    {
+      id: 'probability',
+      label: savedFor(eg) ? 'Chance its fund pays it' : 'Chance it’s paid in full',
+      text: stats ? `${Math.round(stats.probability * 100)}%` : '…',
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      text: stats ? STATUS_LABEL[stats.status] : '…',
+      status: stats?.status,
+    },
+    ...(eg.fund >= 0
+      ? [
+          {
+            id: 'funded',
+            label: eg.firstNeedYear ? `Reserve at ${eg.firstNeedYear} (median, today’s $)` : 'Reserve',
+            text: stats?.reserveAtDate ? money(stats.reserveAtDate.p50) : '…',
+          },
+          {
+            id: 'required',
+            label: 'To be on track (per year, today’s $)',
+            text: required === null ? '—' : money(required),
+          },
+        ]
+      : []),
+    {
+      id: 'need',
+      label: 'Total needed (today’s $)',
+      text: money(eg.needs.reduce((t, x) => t + x, 0)),
+    },
+  ]
+  return (
+    <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2" aria-label="Goal outlook">
+      {tiles.map((t) => (
+        <div key={t.id} className="rounded-md border p-2" data-testid={`goal-${t.id}`}>
+          <dt className="text-[11px] text-muted-foreground">{t.label}</dt>
+          <dd className="flex items-center gap-1 font-mono font-semibold text-sm tabular-nums">
+            {'status' in t && t.status && (
+              <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[t.status])} />
+            )}
+            {t.text}
+          </dd>
+        </div>
+      ))}
+      {stats && stats.unpaid > 1 && (
+        <p className="col-span-full text-destructive text-xs" role="status">
+          On average {money(stats.unpaid)} of it goes unpaid ({Math.round((1 - stats.paidProb) * 100)}% of outcomes fall
+          short).
+        </p>
+      )}
+    </dl>
+  )
+}
+
+/** The reserve's bands by year against the goal's needs (today's dollars, inflation at its mean). */
+function FundingChart({ prep, goalIndex, stats }: { prep: Prepared; goalIndex: number; stats: GoalStats }) {
+  const g = prep.goals[goalIndex]!
+  const asm = prep.scenario.assumptions
+  const spread = prep.scenario.healthcare.medicalInflationSpread
+  const byYear = new Map(stats.reserve.map((p) => [p.year, p]))
+  const first = prep.baseYear
+  const last = Math.max((g.lastNeedYear ?? first) + 1, first + 5)
+  const data = []
+  for (let y = first; y <= last && y - first < g.needs.length; y++) {
+    const yi = y - first
+    const real =
+      (g.needs[yi]! * expectedFactor(g.growth, yi, asm.inflation.mean, spread)) / (1 + asm.inflation.mean) ** yi
+    const p = byYear.get(y)
+    data.push({
+      year: y,
+      need: real > 0 ? real : undefined,
+      outer: p ? [p.p10, p.p90] : undefined,
+      inner: p ? [p.p25, p.p75] : undefined,
+      p50: p?.p50,
+    })
+  }
+  const hasReserve = stats.reserve.length > 0
+  return (
+    <ChartFrame
+      title={hasReserve ? 'Reserve and needs (today’s $)' : 'Needs (today’s $)'}
+      legend={[
+        ...(hasReserve
+          ? [
+              { label: 'Reserve (median)', color: 'var(--band-line)' },
+              { label: '25th–75th', color: 'var(--band-inner)', band: true },
+              { label: '10th–90th', color: 'var(--band-outer)', band: true },
+            ]
+          : []),
+        { label: 'Need', color: 'var(--chart-2)', band: true },
+      ]}
+      table={{
+        columns: ['Year', 'Need', ...(hasReserve ? ['Reserve p10', 'Median', 'p90'] : [])],
+        rows: data.map((d) => [
+          d.year,
+          d.need === undefined ? '' : fullMoney(d.need),
+          ...(hasReserve
+            ? [
+                d.outer ? fullMoney(d.outer[0]!) : '',
+                d.p50 === undefined ? '' : fullMoney(d.p50),
+                d.outer ? fullMoney(d.outer[1]!) : '',
+              ]
+            : []),
+        ]),
+      }}
+    >
+      <ResponsiveContainer width="100%" height={240}>
+        <ComposedChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: 4 }}>
+          <CartesianGrid vertical={false} stroke="var(--grid-line)" />
+          <XAxis dataKey="year" tick={AXIS} stroke="var(--grid-line)" />
+          <YAxis tick={AXIS} tickFormatter={compactMoney} width={56} stroke="var(--grid-line)" />
+          <Tooltip
+            formatter={(v) =>
+              Array.isArray(v) ? v.map((x) => fullMoney(Number(x))).join(' – ') : fullMoney(Number(v))
+            }
+            contentStyle={{ fontSize: 11 }}
+          />
+          {hasReserve && (
+            <Area dataKey="outer" name="10th–90th" stroke="none" fill="var(--band-outer)" isAnimationActive={false} />
+          )}
+          {hasReserve && (
+            <Area dataKey="inner" name="25th–75th" stroke="none" fill="var(--band-inner)" isAnimationActive={false} />
+          )}
+          <Bar dataKey="need" name="Need" fill="var(--chart-2)" isAnimationActive={false} />
+          {hasReserve && (
+            <Line
+              dataKey="p50"
+              name="Median reserve"
+              stroke="var(--band-line)"
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+          )}
+        </ComposedChart>
+      </ResponsiveContainer>
+    </ChartFrame>
+  )
+}
+
+/** The accounts that fund the goal, linked to their registers [FR-UI-24]. */
+function Funding({ goal, scenario }: { goal: GoalT; scenario: ScenarioT }) {
+  const accounts = goal.funding.map((ref) => scenario.accounts.find((a) => a.id === ref || a.label === ref))
+  return (
+    <Panel
+      title="Funded from"
+      description={
+        goal.funding.length === 0
+          ? 'No account saves for this goal: it’s paid from the year’s money when it falls due (in retirement, through withdrawals).'
+          : 'The balance at the start of the plan is the goal’s starting point.'
+      }
+    >
+      {goal.funding.length > 0 && (
+        <ul className="grid gap-1 text-xs" aria-label="Funding accounts">
+          {accounts.map((a, i) => (
+            <li key={goal.funding[i]}>
+              {a?.ledgerAcctId ? (
+                <Link
+                  to="/past/register/$acctId"
+                  params={{ acctId: a.ledgerAcctId }}
+                  className="text-brand hover:underline"
+                >
+                  {a.label ?? goal.funding[i]}
+                </Link>
+              ) : (
+                <span>{a?.label ?? goal.funding[i]}</span>
+              )}
+              {a && <span className="text-muted-foreground"> · {money(a.balance)} now</span>}
+              {!a && <span className="text-destructive"> · no such account in this scenario</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs">
+        <Link to="/next-year" className="text-brand hover:underline">
+          Budget lines
+        </Link>{' '}
+        that pay into a funding account count toward the goal.
+      </p>
+    </Panel>
+  )
+}
+
+function GoalEditor({
+  goal,
+  accounts,
+  update,
+}: {
+  goal: GoalT
+  accounts: ScenarioT['accounts']
+  update: (recipe: (g: GoalT) => void, label?: string) => void
+}) {
+  const refs = accounts.map((a) => a.id ?? a.label ?? '').filter(Boolean)
+  const c = goal.contribution
+  return (
+    <Panel title="Settings" description="Changes apply to this scenario right away.">
+      <FieldRow>
+        <Field
+          label="Name"
+          tip="A name for the goal, shown on the timeline."
+          type="text"
+          value={goal.name}
+          onCommit={(v) =>
+            update((g) => {
+              g.name = String(v)
+            })
+          }
+        />
+        <SelectField
+          label="Kind"
+          tip="What the goal is for."
+          value={goal.kind}
+          options={kindOptions}
+          onChange={(v) =>
+            update((g) => {
+              g.kind = v
+            })
+          }
+        />
+        <Field
+          label={goal.end && !goal.every ? 'Amount per year' : 'Amount'}
+          tip="What it costs each time it falls due (each year, for a yearly goal)."
+          type="currency"
+          value={goal.amount}
+          min={0}
+          onCommit={(v) =>
+            update((g) => {
+              g.amount = Number(v)
+            })
+          }
+        />
+        <SelectField
+          label="Dollars"
+          tip="Today’s dollars grow with the goal’s index until it falls due; nominal amounts are used as entered."
+          value={goal.dollars}
+          options={[
+            { value: 'today', label: 'Today’s dollars' },
+            { value: 'nominal', label: 'Nominal' },
+          ]}
+          onChange={(v) =>
+            update((g) => {
+              g.dollars = v
+            })
+          }
+        />
+        <Field
+          label="Date"
+          tip="The month it falls due (the first time, for a repeating or yearly goal)."
+          type="yearMonth"
+          value={goal.date}
+          optional
+          onCommit={(v) =>
+            update((g) => {
+              if (v) g.date = String(v)
+              else delete g.date
+            })
+          }
+        />
+        <Field
+          label="Until"
+          tip="For a yearly goal, the last month; for a repeating one, the last month a repeat can fall in."
+          type="yearMonth"
+          value={goal.end}
+          optional
+          onCommit={(v) =>
+            update((g) => {
+              if (v) g.end = String(v)
+              else delete g.end
+            })
+          }
+        />
+        <Field
+          label="Every (years)"
+          tip="Repeat every this many years, for example a car every 8 years. Leave empty for once or yearly."
+          type="integer"
+          value={goal.every}
+          optional
+          min={1}
+          max={50}
+          onCommit={(v) =>
+            update((g) => {
+              if (v) g.every = Number(v)
+              else delete g.every
+            })
+          }
+        />
+        <SelectField
+          label="Grows with"
+          tip="How the cost grows until it falls due: inflation, college costs, home prices, medical costs, or not at all."
+          value={typeof goal.index === 'number' ? 'inflation' : goal.index}
+          options={indexOptions}
+          onChange={(v) =>
+            update((g) => {
+              g.index = v
+            })
+          }
+        />
+        <Field
+          label="Priority"
+          tip="1 is funded first. Within a priority, must-haves come before nice-to-haves, then earlier dates."
+          type="integer"
+          value={goal.priority}
+          min={1}
+          max={10}
+          onCommit={(v) =>
+            update((g) => {
+              g.priority = Number(v)
+            })
+          }
+        />
+        <SelectField
+          label="Importance"
+          tip="A must-have that can’t be paid fails the plan; nice-to-haves are reported on their own."
+          value={goal.importance}
+          options={[
+            { value: 'must', label: 'Must-have' },
+            { value: 'nice', label: 'Nice-to-have' },
+          ]}
+          onChange={(v) =>
+            update((g) => {
+              g.importance = v
+            })
+          }
+        />
+        <SelectField
+          label="Funded from"
+          tip="The account that saves for the goal; its balance now is the starting point."
+          value={goal.funding[0] ?? ''}
+          options={[{ value: '', label: 'None (pay when due)' }, ...refs.map((r) => ({ value: r, label: r }))]}
+          onChange={(v) =>
+            update((g) => {
+              g.funding = v ? [v] : []
+            })
+          }
+        />
+        <SelectField
+          label="Saving while working"
+          tip="How much to set aside each working year: what it takes to be on track, a fixed amount, a share of pay, or nothing."
+          value={c.plan}
+          options={[
+            { value: 'required', label: 'What it takes' },
+            { value: 'fixed', label: 'Fixed amount' },
+            { value: 'percent', label: 'Share of pay' },
+            { value: 'none', label: 'None' },
+          ]}
+          onChange={(v) =>
+            update((g) => {
+              g.contribution.plan = v
+            })
+          }
+        />
+        {c.plan === 'fixed' && (
+          <Field
+            label={c.period === 'month' ? 'Per month' : 'Per year'}
+            tip="The amount set aside, in today’s dollars, while anyone works."
+            type="currency"
+            value={c.amount ?? 0}
+            min={0}
+            onCommit={(v) =>
+              update((g) => {
+                g.contribution.amount = Number(v)
+              })
+            }
+          />
+        )}
+        {c.plan === 'percent' && (
+          <Field
+            label="Share of pay"
+            tip="The share of the household’s pay set aside while anyone works."
+            type="percent"
+            value={c.percent ?? 0}
+            min={0}
+            max={1}
+            onCommit={(v) =>
+              update((g) => {
+                g.contribution.percent = Number(v)
+              })
+            }
+          />
+        )}
+        <SelectField
+          label="Deductible"
+          tip="A charitable gift or medical cost counts as an itemized deduction in the year it’s paid."
+          value={goal.deductible ?? ''}
+          options={[
+            { value: '', label: 'No' },
+            { value: 'charity', label: 'Charity' },
+            { value: 'medical', label: 'Medical' },
+          ]}
+          onChange={(v) =>
+            update((g) => {
+              if (v) g.deductible = v
+              else delete g.deductible
+            })
+          }
+        />
+        <SwitchField
+          label="In the plan"
+          tip="Off leaves the goal here but out of the plan, to compare with and without it."
+          checked={goal.included}
+          onChange={(v) =>
+            update((g) => {
+              g.included = v
+            })
+          }
+        />
+      </FieldRow>
+    </Panel>
+  )
+}

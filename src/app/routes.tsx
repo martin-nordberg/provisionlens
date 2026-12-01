@@ -5,6 +5,8 @@ import { type ColumnsMode, columnsModes } from '@/ledger/reports/multiPeriod.ts'
 import type { TransactionsSearch } from './components/report/DrillLink.tsx'
 import { periodParam, reportSearch, thisYear, trailParam } from './components/report/reportSearch.ts'
 import { BuildingLayout, BuildingView } from './pages/building/BuildingLayout.tsx'
+import { GoalDetailPage } from './pages/goals/GoalDetailPage.tsx'
+import { GoalsLayout, GoalsPage } from './pages/goals/GoalsPage.tsx'
 import { AboutPage } from './pages/help/AboutPage.tsx'
 import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
@@ -75,7 +77,6 @@ import {
   type IncomeStatementSearch,
 } from './pages/past/statements/StatementsPages.tsx'
 import { TransactionsPage } from './pages/past/transactions/TransactionsPage.tsx'
-import { SectionPlaceholder } from './pages/placeholder/SectionPlaceholder.tsx'
 import { RetiringLayout, RetiringView } from './pages/retiring/RetiringLayout.tsx'
 import { AccountsPage, type EditableType, editableTypes } from './pages/setup/accounts/AccountsPage.tsx'
 import { FileSettingsPage } from './pages/setup/FileSettingsPage.tsx'
@@ -350,9 +351,6 @@ const registerRoute = createRoute({
   }),
 })
 
-const placeholder = (path: string, id: Parameters<typeof SectionPlaceholder>[0]['section']) =>
-  createRoute({ getParentRoute: () => rootRoute, path, component: () => <SectionPlaceholder section={id} /> })
-
 const thisYearRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'this-year',
@@ -435,6 +433,16 @@ const nextYearRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): NextYearSearch => {
     const year = Number(search.year)
     return Number.isInteger(year) && year >= 2000 && year <= 2099 ? { year } : {}
+  },
+})
+
+const goalsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'goals', component: GoalsLayout })
+const goalsIndex = createRoute({ getParentRoute: () => goalsRoute, path: '/', component: GoalsPage })
+const goalDetailRoute = createRoute({
+  getParentRoute: () => goalsRoute,
+  path: '$goalId',
+  component: function GoalDetail() {
+    return <GoalDetailPage goalId={goalDetailRoute.useParams().goalId} />
   },
 })
 
@@ -532,7 +540,7 @@ const routeTree = rootRoute.addChildren([
   nextYearRoute,
   summaryRoute,
   compareRoute,
-  placeholder('goals', 'goals'),
+  goalsRoute.addChildren([goalsIndex, goalDetailRoute]),
   buildingRoute.addChildren([buildingIndex, buildingPage('console'), buildingPage('setup'), buildingPage('results')]),
   retiringRoute.addChildren([
     retiringIndex,

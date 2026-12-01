@@ -299,30 +299,51 @@ export class GoalTracker {
 
   /** The value now (nominal) of the goal's needs after this year, discounted at its fund's expected return. */
   private futureNeed(g: EngineGoal, c: RoomContext): number {
-    const r = g.expectedReturn
-    const now = expectedFactor(g.growth, c.yi, c.meanInflation, c.medicalSpread)
-    const actual = growthFactor(g.growth, c.yi, c.price, c.price)
-    let pv = 0
-    for (let yi = c.yi + 1; yi < g.needs.length; yi++) {
-      const base = g.needs[yi]!
-      if (base <= 0) continue
-      const f = (expectedFactor(g.growth, yi, c.meanInflation, c.medicalSpread) / now) * actual
-      pv += (base * f) / (1 + r) ** (yi - c.yi)
-    }
-    return pv
+    return futureNeed(g, c.yi, c.price, c.meanInflation, c.medicalSpread)
   }
 
   /** "What it takes": the level yearly amount, from now until the next need, that closes the gap. */
   private required(g: EngineGoal, c: RoomContext, gap: number): number {
-    let next = c.yi + 1
-    while (next < g.needs.length && g.needs[next]! <= 0) next++
-    const n = Math.max(1, next - c.yi)
-    const r = g.expectedReturn
-    let annuity = 0
-    for (let k = 0; k < n; k++) annuity += (1 + r) ** -k
-    // The gap is a value now; contributions made over the next n years grow until the need.
-    return gap / annuity
+    return levelContribution(g, c.yi, gap, c.meanInflation)
   }
+}
+
+/**
+ * The value in year index `yi` (nominal, at that year's price level `price`) of the goal's needs after that year,
+ * discounted at its fund's expected return, with inflation at its mean from then on.
+ */
+export function futureNeed(g: EngineGoal, yi: number, price: number, meanInflation: number, medicalSpread: number) {
+  const r = planningRate(g, meanInflation)
+  const now = expectedFactor(g.growth, yi, meanInflation, medicalSpread)
+  const actual = growthFactor(g.growth, yi, price, price)
+  let pv = 0
+  for (let k = yi + 1; k < g.needs.length; k++) {
+    const base = g.needs[k]!
+    if (base <= 0) continue
+    const f = (expectedFactor(g.growth, k, meanInflation, medicalSpread) / now) * actual
+    pv += (base * f) / (1 + r) ** (k - yi)
+  }
+  return pv
+}
+
+/** The level yearly amount, from year index `yi` until the goal's next need, whose value now is `gap`. */
+export function levelContribution(g: EngineGoal, yi: number, gap: number, meanInflation: number): number {
+  let next = yi + 1
+  while (next < g.needs.length && g.needs[next]! <= 0) next++
+  const n = Math.max(1, next - yi)
+  const r = planningRate(g, meanInflation)
+  let annuity = 0
+  for (let k = 0; k < n; k++) annuity += (1 + r) ** -k
+  return gap / annuity
+}
+
+/**
+ * The return a goal is planned at: its fund's expected return, but no more than inflation. Planning to the need as if
+ * the fund only keeps up with inflation leaves most paths fully funded; planning at the expected return would leave
+ * half of them short.
+ */
+export function planningRate(g: EngineGoal, meanInflation: number): number {
+  return Math.min(g.expectedReturn, meanInflation)
 }
 
 /** The survivor's share of a per-person need this year (FR-EXP-2), by month for yearly needs. */

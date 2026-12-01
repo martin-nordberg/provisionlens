@@ -1,7 +1,8 @@
+import { Link } from '@tanstack/react-router'
 import { Panel } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { TIPS } from '@/app/tips.ts'
-import { Account, type AccountT } from '@/schema/model.ts'
+import { Account, type AccountT, type ScenarioT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario } from '@/state/scenario.ts'
 
 type Regular = Exclude<AccountT, { type: 'inherited_ira' }>
@@ -332,6 +333,7 @@ export function AccountsPanel() {
         newRow={() => Account.parse({ type: 'traditional_ira', owner: 'person1' }) as Regular}
         onChange={(rows) => save(rows, inherited)}
       />
+      <GoalsFunded scenario={s} />
       <h3 className="font-medium text-xs">Inherited IRAs</h3>
       <p className="text-muted-foreground text-xs">
         The deadline, whether annual RMDs apply, and the divisor are derived from the original owner's dates.
@@ -351,5 +353,33 @@ export function AccountsPanel() {
         onChange={(rows) => save(regular, rows)}
       />
     </Panel>
+  )
+}
+
+/** Each account's goals, linked to their pages [FR-UI-24]. */
+function GoalsFunded({ scenario }: { scenario: ScenarioT }) {
+  const rows = scenario.accounts
+    .map((a) => ({
+      name: a.label ?? a.id ?? a.type,
+      goals: scenario.goals.filter((g) => g.funding.some((f) => f === a.id || f === a.label)),
+    }))
+    .filter((r) => r.goals.length > 0)
+  if (rows.length === 0) return null
+  return (
+    <ul className="grid gap-0.5 text-xs" aria-label="Goals funded by these accounts">
+      {rows.map((r) => (
+        <li key={r.name}>
+          <span className="text-muted-foreground">{r.name} funds </span>
+          {r.goals.map((g, i) => (
+            <span key={g.id}>
+              {i > 0 && ', '}
+              <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand hover:underline">
+                {g.name}
+              </Link>
+            </span>
+          ))}
+        </li>
+      ))}
+    </ul>
   )
 }
