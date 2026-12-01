@@ -73,3 +73,73 @@ test('budget vs. actual, unbudgeted accounts and the forecast for this year', as
   await expect(rows.filter({ hasText: 'Federal · unbudgeted' })).toContainText('$0.00$1,000.00$0.00$1,000.00')
   await expect(rows.filter({ hasText: 'Groceries' })).toContainText('$7,200.00$50.00')
 })
+
+const dollars = (n: number) => `$${n.toLocaleString('en-US')}.00`
+
+test('cash flow flags a month below the floor; sinking funds track an earmark', async ({ page }) => {
+  await installFsaMock(page, {})
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await seed(page)
+  const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)
+  await c('accounts', 'patchAccount', { id: ids.checking, role: 'checking' })
+  await c('transactions', 'createTransaction', {
+    id: id('trxn', 'paycheck'),
+    postDate: `${year}-01-01`,
+    description: 'Paycheck',
+    entries: [
+      { acctId: ids.checking, debit: 300000 },
+      { acctId: ids.salary, credit: 400000 },
+      { acctId: ids.federal, debit: 100000 },
+    ],
+  })
+  const bdgtId = id('bdgt', 'thisyear')
+  await c('budgets', 'createBudget', { id: bdgtId, year, status: 'active' })
+  const monthly = (amount: number, day: string) => ({
+    kind: 'recurring',
+    amount,
+    frequency: { unit: 'month', every: 1 },
+    anchor: `${year}-01-${day}`,
+  })
+  await c('budgetLines', 'createBudgetLine', {
+    id: id('bdln', 'salary'),
+    bdgtId,
+    acctId: ids.salary,
+    pattern: monthly(400000, '01'),
+  })
+  await c('budgetLines', 'createBudgetLine', {
+    id: id('bdln', 'groceries'),
+    bdgtId,
+    acctId: ids.groceries,
+    pattern: monthly(60000, '05'),
+  })
+  await c('budgetLines', 'createBudgetLine', {
+    id: id('bdln', 'federal'),
+    bdgtId,
+    acctId: ids.federal,
+    description: 'Taxes due',
+    pattern: { kind: 'irregular', annual: 1200000 },
+    earmark: true,
+  })
+
+  // $3,000 in checking today; with a $3,100 floor this month ends below it, and later months, with paychecks, don't.
+  await openPage(page, 'This Year', 'Cash flow')
+  await expect(page.getByRole('checkbox', { name: 'Checking' })).toBeChecked()
+  await page.getByLabel('Floor').fill('3100')
+  await page.getByLabel('Floor').press('Enter')
+  const thisMonth = new Date().toLocaleString('en-US', { month: 'short' })
+  await expect(page.getByTestId('cash-low')).toHaveText(`Projected below the floor in ${thisMonth}.`)
+  await expect(page.getByTestId('cash-month').first()).toContainText('Below the floor')
+  await page.getByLabel('Floor').fill('0')
+  await page.getByLabel('Floor').press('Enter')
+  await expect(page.getByText('Every month stays above the floor.')).toBeVisible()
+
+  // The earmark: $1,000 set aside each month through this one, $1,000 spent in January.
+  await openPage(page, 'This Year', 'Sinking funds')
+  const months = new Date().getMonth() + 1
+  await expect(page.getByTestId('sinking-row')).toContainText(
+    `$12,000.00$1,000.00$11,000.00${dollars(months * 1000)}${dollars((months - 1) * 1000)}`,
+  )
+  // Earmarked irregular lines roll over by default.
+  await expect(page.getByTestId('rollover-row')).toContainText('Taxes due')
+})

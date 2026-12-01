@@ -114,6 +114,16 @@ export const sections: SectionDef[] = [
         to: '/this-year/forecast',
         description: 'Where the year is heading: actuals so far plus what’s still budgeted.',
       },
+      {
+        label: 'Cash flow',
+        to: '/this-year/cash-flow',
+        description: 'Your cash at each month’s end for the rest of the year, against your floor.',
+      },
+      {
+        label: 'Sinking funds',
+        to: '/this-year/sinking-funds',
+        description: 'Money set aside for irregular expenses, and budgets that roll over.',
+      },
     ],
   },
   {

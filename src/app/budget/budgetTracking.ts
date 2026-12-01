@@ -18,7 +18,12 @@ import { useBalances } from './budgetData.ts'
 export type BudgetVersion = 'current' | 'original'
 
 /** A line as tracked: its id, target and pattern (the original version's lines keep their ids). */
-type TrackLine = Pick<BudgetLine, 'acctId' | 'acctCtgId' | 'vndrId' | 'pattern' | 'description'> & { id: string }
+type TrackLine = Pick<
+  BudgetLine,
+  'acctId' | 'acctCtgId' | 'vndrId' | 'pattern' | 'description' | 'rollover' | 'earmark'
+> & {
+  id: string
+}
 
 export interface BudgetTracking {
   year: number

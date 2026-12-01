@@ -82,7 +82,9 @@ import { RoleMapPage } from './pages/setup/roleMap/RoleMapPage.tsx'
 import { SetupPage } from './pages/setup/SetupPage.tsx'
 import { VendorsPage } from './pages/setup/vendors/VendorsPage.tsx'
 import { BudgetVsActualPage, type BudgetVsActualSearch, periodChoices } from './pages/thisYear/BudgetVsActualPage.tsx'
+import { ThisYearCashFlowPage } from './pages/thisYear/CashFlowPage.tsx'
 import { ForecastPage } from './pages/thisYear/ForecastPage.tsx'
+import { SinkingFundsPage } from './pages/thisYear/SinkingFundsPage.tsx'
 import type { Crumb } from './shell/Breadcrumbs.tsx'
 
 // Every page has a route [FR-UI-23, D: OQ-UI-6]: hash history, so back/forward, reload and a second window work on a
@@ -367,6 +369,16 @@ const forecastRoute = createRoute({
   path: 'this-year/forecast',
   component: ForecastPage,
 })
+const thisYearCashRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'this-year/cash-flow',
+  component: ThisYearCashFlowPage,
+})
+const sinkingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'this-year/sinking-funds',
+  component: SinkingFundsPage,
+})
 
 const nextYearRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -455,6 +467,8 @@ const routeTree = rootRoute.addChildren([
   registerRoute,
   thisYearRoute,
   forecastRoute,
+  thisYearCashRoute,
+  sinkingRoute,
   nextYearRoute,
   placeholder('goals', 'goals'),
   placeholder('building', 'building'),
