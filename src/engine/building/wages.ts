@@ -46,7 +46,13 @@ export function projectProfit(
  * first month without pay). `growth` is the nominal yearly growth (expected inflation and real wage growth); a
  * base-date amount in month m is scaled by (1 + growth)^(months since the base month / 12).
  */
-export function projectWages(w: WorkT, baseYM: YM, endYear: number, nominalGrowth: number): WorkYear[] {
+export function projectWages(
+  w: WorkT,
+  baseYM: YM,
+  endYear: number,
+  nominalGrowth: number,
+  pauses: readonly { from: YM; to: YM; factor: number }[] = [],
+): WorkYear[] {
   const changes = [...w.changes].sort((a, b) => a.date.localeCompare(b.date)).map((c) => ({ ...c, m: parseYM(c.date) }))
   const retire = w.retireAt ? parseYM(w.retireAt) : Number.POSITIVE_INFINITY
   const out: WorkYear[] = []
@@ -61,7 +67,9 @@ export function projectWages(w: WorkT, baseYM: YM, endYear: number, nominalGrowt
       if (m < baseYM) continue
       while (next < changes.length && changes[next]!.m <= m) salary = apply(salary, changes[next++]!)
       if (m >= retire) continue
-      const scale = (1 + nominalGrowth) ** ((m - baseYM) / 12)
+      let scale = (1 + nominalGrowth) ** ((m - baseYM) / 12)
+      // A career break cuts this month's pay [FR-GOAL-14].
+      for (const p of pauses) if (m >= p.from && m <= p.to) scale *= p.factor
       wages += (salary / 12) * scale
       for (const b of w.bonuses) {
         const bm = parseYM(b.date)

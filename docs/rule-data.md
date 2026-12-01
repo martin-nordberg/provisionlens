@@ -16,6 +16,7 @@ published bend points and taxable maximums, so a mistyped AWI value fails the te
 | October–November | IRS Notice (retirement plan limits) + Rev. Proc. (HSA limits, usually May) | Elective deferral, catch-ups (50+, 60–63), 415(c), Roth catch-up wage threshold, IRA limit and catch-up, Roth IRA and traditional IRA deduction phase-outs, HSA self and family limits | `irs/limits.json` (add a year key) |
 | October–November | College Board, Trends in College Pricing (Table CP-1) | Average tuition and fees and room and board: public in-state, public out-of-state, private nonprofit | `college/costs.json` (replace the presets, set `tableYear`) |
 | Law changes | Congress / SC DOR | 529 K–12 tuition cap ($20,000 from 2026, P.L. 119-21); whether SC conforms | `irs/education529.json` |
+| October–November | IRS Rev. Proc. (inflation adjustments) | Gift tax annual exclusion | `irs/giftTax.json` (add a year key) |
 | November | CMS | Part B standard premium, Part D base beneficiary premium, IRMAA thresholds and amounts | `medicare.json` (add a year key) |
 | December–January | SC DOR (SC1040 instructions) | Rate schedule (rates may fall under Act 110 triggers), SCIAD amounts and phase-out, retirement and age-65 deductions | `scTax.json` (add a year key) |
 | Spring | SSA Trustees Report | Depletion dates and payable percentages for the presets; new period life table | `ssa.json` `trusteesPresets`, `lifeTable.json` |

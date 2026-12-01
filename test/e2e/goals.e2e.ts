@@ -183,3 +183,32 @@ test('a debt-free goal reports the extra payment needed; Debt payoff compares st
   await expect(page.getByRole('figure', { name: 'Balance per loan (nominal)' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Mortgage' })).toContainText('no mortgage')
 })
+
+test('family goals: a new child from the form, a career break’s report, gifts above the exclusion', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const fam = yaml.replace(
+    '    goals:\n',
+    '    goals:\n      - { id: brk, kind: career-break, name: Leave, date: 2030-01, end: 2030-12, careerBreak: { cut: 1 } }\n      - { id: help, kind: adult-children, name: Help the kids, gifts: [{ child: Ava, date: 2031-05, amount: 25000 }] }\n',
+  )
+  await installFsaMock(page, { 'goals.yaml': fam })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  const add = page.getByRole('region', { name: 'Add a goal' })
+  await add.getByLabel('Kind').selectOption({ label: 'New child or adoption' })
+  await add.getByRole('button', { name: 'Add goal' }).click()
+  const timeline = page.getByRole('region', { name: 'Goal timeline' })
+  await timeline.getByRole('link', { name: 'New child or adoption', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'New child', exact: true })).toBeVisible()
+  await expect(page.getByLabel('Infant care (0–2)')).toHaveValue(/15,000/)
+
+  await openPage(page, 'Goals')
+  await timeline.getByRole('link', { name: 'Leave', exact: true }).click()
+  await expect(page.getByTestId('break-report')).toContainText(/stays funded|run out/)
+
+  await openPage(page, 'Goals')
+  await timeline.getByRole('link', { name: 'Help the kids', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'gift tax return' })).toContainText('2031: gifts to Ava')
+})

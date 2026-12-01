@@ -16,6 +16,7 @@ import { hasWork, projectProfit, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
+import { goalDependents, vehicleLoans, vehiclePropertyTaxes, wagePauses } from '../goals/kinds/family.ts'
 import { goalProperties } from '../goals/kinds/house.ts'
 import { type EngineGoal, prepareGoals } from '../goals/model.ts'
 import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
@@ -225,11 +226,12 @@ function projectedEarnings(
   baseYM: YM,
   endYear: number,
   a: ScenarioT['assumptions'],
+  pauses: ReturnType<typeof wagePauses> = [],
 ): { year: number; wages: number; selfEmployment: number }[] {
   if (!hasWork(work)) return rows
   const growth = (1 + a.inflation.mean) * (1 + (work.realGrowth ?? a.realWageGrowth)) - 1
   const baseYear = ymYear(baseYM)
-  const projected = projectWages(work, baseYM, endYear, growth)
+  const projected = projectWages(work, baseYM, endYear, growth, pauses)
   // A business's projected profit replaces the entered self-employment rows [FR-BLD-8].
   const se =
     work.businesses.length > 0
@@ -273,7 +275,14 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     const age = new SsaAge(adult.birthDate)
     const work = scenario.work[key]
     const earnings = present
-      ? projectedEarnings(adult.earnings, work, baseYM, age.birth.year + scenario.simulation.maxAge, a)
+      ? projectedEarnings(
+          adult.earnings,
+          work,
+          baseYM,
+          age.birth.year + scenario.simulation.maxAge,
+          a,
+          wagePauses(scenario, key),
+        )
       : adult.earnings
     const ss: EngineSs =
       adult.ss.status === 'claiming'
@@ -594,8 +603,11 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     stateByYear: Array.from({ length: endYear - baseYear + 1 }, (_, i) =>
       stateModel(residenceInYear(hh.state, hh.moves, baseYear + i)),
     ),
-    dependents: prepareDependents(hh.dependents),
-    personalPropertyTaxes: scenario.personalPropertyTaxes.filter((t) => t.included),
+    // New-child goals add dependents; vehicle goals add their property tax [FR-GOAL-13, FR-GOAL-8].
+    dependents: prepareDependents([...hh.dependents, ...goalDependents(scenario)]),
+    personalPropertyTaxes: [...scenario.personalPropertyTaxes, ...vehiclePropertyTaxes(scenario)].filter(
+      (t) => t.included,
+    ),
     claimants,
     claimant,
     candidates,
@@ -628,7 +640,8 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     annuities: scenario.income.annuities.filter((a) => a.included).map(toEngineAnnuity),
     contributions: prepareContributions(scenario),
     seHealth: seHealthPremiums(scenario),
-    debts: prepareDebts(scenario, baseYM),
+    // Vehicle goals' loans join the debts at each purchase [D: OQ-BLD-16].
+    debts: prepareDebts({ ...scenario, debts: [...scenario.debts, ...vehicleLoans(scenario, baseYM)] }, baseYM),
     goals: prepareGoals(
       scenario,
       {

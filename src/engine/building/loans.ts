@@ -152,12 +152,17 @@ export class DebtBook {
 
   /** The balance owed on every loan now. */
   totalBalance(): number {
-    return this.loans.reduce((s, l) => s + l.balance, 0)
+    return this.loans.reduce((s, l) => (this.started(l) ? s + l.balance : s), 0)
+  }
+
+  /** A loan taken out after the month run so far (a planned vehicle loan) isn't owed yet. */
+  private started(l: LoanState): boolean {
+    return l.s.asOf <= this.month
   }
 
   /** What's owed on loans whose rate is above `rate`. */
   balanceAbove(rate: number): number {
-    return this.loans.reduce((s, l) => (l.rate > rate ? s + l.balance : s), 0)
+    return this.loans.reduce((s, l) => (l.rate > rate && this.started(l) ? s + l.balance : s), 0)
   }
 
   /**
@@ -166,7 +171,9 @@ export class DebtBook {
    */
   prepay(amount: number, rate: number): number {
     let left = amount
-    const order = this.loans.filter((l) => !l.paidOff && l.rate > rate).sort((a, b) => b.rate - a.rate)
+    const order = this.loans
+      .filter((l) => !l.paidOff && l.rate > rate && this.started(l))
+      .sort((a, b) => b.rate - a.rate)
     for (const l of order) {
       if (left <= EPS) break
       const pay = Math.min(left, l.balance)

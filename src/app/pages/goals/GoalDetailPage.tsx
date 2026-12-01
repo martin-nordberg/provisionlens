@@ -4,14 +4,18 @@ import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Too
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
+import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
+import { giftFlags } from '@/engine/goals/kinds/family.ts'
 import { expectedFactor } from '@/engine/goals/model.ts'
 import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
+import { fraKey } from '@/engine/recommend/claims.ts'
 import { percentiles } from '@/engine/recommend/metrics.ts'
+import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { cn } from '@/lib/utils'
 import type { GoalT, ScenarioT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
@@ -807,6 +811,169 @@ function KindSettings({
       </Panel>
     )
   }
+  if (goal.vehicle) {
+    const v = goal.vehicle
+    const set = (patch: Partial<typeof v>) =>
+      update((g) => {
+        g.vehicle = { ...v, ...patch }
+      })
+    return (
+      <Panel
+        title="Vehicle"
+        description="Each purchase may be partly paid with a loan, which then joins the debts; the goal saves for the rest."
+      >
+        <FieldRow>
+          <Field
+            label="Loan share"
+            tip="The share of each purchase paid with a loan (0 pays it all from savings)."
+            type="percent"
+            value={v.loanShare}
+            min={0}
+            max={1}
+            onCommit={(x) => set({ loanShare: Number(x) })}
+          />
+          <Field
+            label="Loan rate"
+            tip="The loan’s annual interest rate."
+            type="percent"
+            value={v.rate}
+            min={0}
+            max={0.3}
+            onCommit={(x) => set({ rate: Number(x) })}
+          />
+          <Field
+            label="Loan term (months)"
+            tip="How many monthly payments the loan takes."
+            type="integer"
+            value={v.termMonths}
+            min={1}
+            max={120}
+            onCommit={(x) => set({ termMonths: Number(x) })}
+          />
+          <Field
+            label="Property tax per year"
+            tip="The vehicle’s personal property tax, in today’s dollars, paid in states that levy it."
+            type="currency"
+            value={v.propertyTax}
+            min={0}
+            onCommit={(x) => set({ propertyTax: Number(x) })}
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.newChild) {
+    const c = goal.newChild
+    const set = (patch: Partial<typeof c>) =>
+      update((g) => {
+        g.newChild = { ...c, ...patch }
+      })
+    const money = (label: string, tip: string, key: 'infant' | 'preschool' | 'afterSchool' | 'other') => (
+      <Field
+        label={label}
+        tip={tip}
+        type="currency"
+        value={c[key]}
+        min={0}
+        onCommit={(x) => set({ [key]: Number(x) })}
+      />
+    )
+    return (
+      <Panel
+        title="New child"
+        description="The goal’s amount is the birth or adoption cost at its date. The child joins the household as a dependent then (the child tax credit applies from that year), with childcare and other yearly costs in today’s dollars."
+      >
+        <FieldRow>
+          <Field
+            label="Child’s name"
+            tip="The new dependent’s name."
+            type="text"
+            value={c.name}
+            onCommit={(x) => set({ name: String(x) })}
+          />
+          {money('Infant care (0–2)', 'Childcare per year until age 3.', 'infant')}
+          {money('Preschool (3–5)', 'Childcare per year from 3 to 5.', 'preschool')}
+          {money('After school (6+)', 'Childcare per year from 6 until the end age.', 'afterSchool')}
+          <Field
+            label="Childcare ends at"
+            tip="The age childcare stops."
+            type="integer"
+            value={c.childcareEndAge}
+            min={1}
+            max={18}
+            onCommit={(x) => set({ childcareEndAge: Number(x) })}
+          />
+          {money('Other costs per year', 'Other costs of the child each year until 18.', 'other')}
+        </FieldRow>
+      </Panel>
+    )
+  }
+  if (goal.careerBreak) {
+    const b = goal.careerBreak
+    const set = (patch: Partial<typeof b>) =>
+      update((g) => {
+        g.careerBreak = { ...b, ...patch }
+      })
+    return (
+      <Panel
+        title="Career break"
+        description="One adult’s pay falls (or stops) from the goal’s date through its “Until” date; the goal’s amount is any extra cost per year meanwhile. Social Security’s earnings record reflects the gap."
+      >
+        <FieldRow>
+          <SelectField
+            label="Who"
+            tip="The adult whose pay changes."
+            value={b.person}
+            options={[
+              { value: 'person1', label: file?.household.people.person1.name ?? 'Person 1' },
+              { value: 'person2', label: file?.household.people.person2?.name ?? 'Person 2' },
+            ]}
+            onChange={(x) => set({ person: x })}
+          />
+          <Field
+            label="Pay cut"
+            tip="How much of the pay stops: 100% for no pay, 50% for half time."
+            type="percent"
+            value={b.cut}
+            min={0}
+            max={1}
+            onCommit={(x) => set({ cut: Number(x) })}
+          />
+        </FieldRow>
+        <BreakReport goal={goal} />
+      </Panel>
+    )
+  }
+  if (goal.kind === 'adult-children') {
+    const gifts = goal.gifts ?? []
+    const married = file?.household.people.person2 !== undefined
+    const flags = giftFlags(goal, married, Number(file?.household.baseDate.slice(0, 4) ?? 2027), 0.025)
+    return (
+      <Panel
+        title="Gifts"
+        description="One-time gifts by date and child, in today’s dollars. A year’s gifts to one child above the annual exclusion need a gift tax return; no tax is computed."
+      >
+        <DataGrid
+          label="Gifts"
+          rows={gifts}
+          columns={giftColumns}
+          newRow={() => ({ child: 'Child', date: `${new Date().getFullYear() + 2}-06`, amount: 10_000 })}
+          onChange={(rows) =>
+            update((g) => {
+              g.gifts = rows
+            })
+          }
+        />
+        {flags.map((f) => (
+          <p key={`${f.child}${f.year}`} className="text-amber-700 text-xs dark:text-amber-400" role="status">
+            {f.year}: gifts to {f.child} total ${Math.round(f.total).toLocaleString('en-US')}, above the $
+            {Math.round(f.exclusion).toLocaleString('en-US')} exclusion{married ? ' for a couple' : ''}: file a gift tax
+            return (Form 709).
+          </p>
+        ))}
+      </Panel>
+    )
+  }
   if (goal.kind === 'debt-free' || goal.kind === 'debt-payoff') {
     const d = goal.debtFree ?? { debts: [], includeMortgage: goal.kind === 'debt-free', strategy: 'avalanche' as const }
     const sc = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
@@ -1031,4 +1198,69 @@ function KindSettings({
     )
   }
   return null
+}
+
+type Gift = NonNullable<GoalT['gifts']>[number]
+const giftColumns: GridColumn<Gift>[] = [
+  {
+    id: 'child',
+    header: 'Child',
+    tip: 'Who the gift is for.',
+    type: 'text',
+    width: 120,
+    get: (r) => r.child,
+    set: (r, v) => ({ ...r, child: String(v) }),
+  },
+  {
+    id: 'date',
+    header: 'Date',
+    tip: 'When the gift is given.',
+    type: 'yearMonth',
+    width: 90,
+    get: (r) => r.date,
+    set: (r, v) => ({ ...r, date: String(v) }),
+  },
+  {
+    id: 'amount',
+    header: 'Amount',
+    tip: 'The gift in today’s dollars.',
+    type: 'currency',
+    width: 100,
+    min: 0,
+    get: (r) => r.amount,
+    set: (r, v) => ({ ...r, amount: Number(v) }),
+  },
+  {
+    id: 'note',
+    header: 'For',
+    tip: 'What it’s for: a wedding, help with a first home, a first car.',
+    type: 'text',
+    optional: true,
+    width: 160,
+    get: (r) => r.note,
+    set: (r, v) => ({ ...r, note: v === undefined ? undefined : String(v) }),
+  },
+]
+
+/**
+ * Whether the household stays funded through a career break [FR-GOAL-14]: on the mean path, what's drawn from savings
+ * during it (the saving beforehand that would cover it) and any year that falls short.
+ */
+function BreakReport({ goal }: { goal: GoalT }) {
+  const prep = useEffectivePrepared()
+  if (!prep || !goal.date) return null
+  const from = Number(goal.date.slice(0, 4))
+  const to = goal.end ? Number(goal.end.slice(0, 4)) : from
+  const rows = runDeterministic(prep, fraKey(prep)).rows!.filter((r) => r.year >= from && r.year <= to)
+  const drawn = rows.reduce((t, r) => t + (r.savingsDrawn ?? 0) / r.price, 0)
+  const short = rows.filter((r) => r.shortfall > 1).map((r) => r.year)
+  return (
+    <p className="text-sm" data-testid="break-report">
+      {short.length > 0
+        ? `Savings run out during the break (${short.join(', ')}).`
+        : drawn > 1
+          ? `The household stays funded, drawing about ${money(drawn)} (today’s dollars) from savings during the break: saving that much beforehand would cover it.`
+          : 'The household stays funded through the break without drawing on savings.'}
+    </p>
+  )
 }

@@ -1,0 +1,13 @@
+{
+  "description": "The gift tax annual exclusion [FR-GOAL-15, D: OQ-BLD-24]: gifts to one person in a year above it need a gift tax return (Form 709); no tax is computed. A married couple can split gifts, doubling it. Later years are projected by inflation, rounded down to $1,000 (IRC 2503(b)(2)).",
+  "sources": {
+    "exclusion": "IRC 2503(b): $19,000 for 2025 (Rev. Proc. 2024-40) and 2026 (Rev. Proc. 2025-32). https://www.irs.gov/businesses/small-businesses-self-employed/frequently-asked-questions-on-gift-taxes",
+    "splitting": "IRC 2513: spouses may treat a gift as made one half by each."
+  },
+  "verification": "2025 checked against Rev. Proc. 2024-40; 2026 from Rev. Proc. 2025-32, confirm against the published procedure.",
+  "rounding": 1000,
+  "years": {
+    "2025": { "annualExclusion": 19000 },
+    "2026": { "annualExclusion": 19000 }
+  }
+}

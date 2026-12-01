@@ -3,6 +3,7 @@
 import collegeJson from '../../../data/rules/college/costs.json'
 import federalJson from '../../../data/rules/federalTax.json'
 import edu529Json from '../../../data/rules/irs/education529.json'
+import giftJson from '../../../data/rules/irs/giftTax.json'
 import limitsJson from '../../../data/rules/irs/limits.json'
 import ptcJson from '../../../data/rules/irs/premiumTaxCredit.json'
 import workingJson from '../../../data/rules/irs/workingYears.json'
@@ -401,4 +402,18 @@ const edu529Table = numKeyed(edu529Json.years)
 export const education529Rules = {
   /** The yearly cap on tax-free 529 withdrawals for K–12 tuition, per beneficiary (not indexed). */
   k12Cap: (year: number): number => latestAtOrBefore(edu529Table, year)[1].k12Cap,
+}
+
+// ---------- gift tax annual exclusion [FR-GOAL-15, D: OQ-BLD-24] ----------
+
+const giftTable = numKeyed(giftJson.years)
+
+export const giftRules = {
+  latestYear: Math.max(...giftTable.keys()),
+  /** The year's annual exclusion per donor and recipient; past the latest table, indexed and rounded down. */
+  annualExclusion(year: number, priceFactor = 1): number {
+    const [tableYear, v] = latestAtOrBefore(giftTable, year)
+    if (year <= tableYear) return v.annualExclusion
+    return Math.floor((v.annualExclusion * priceFactor) / giftJson.rounding) * giftJson.rounding
+  },
 }

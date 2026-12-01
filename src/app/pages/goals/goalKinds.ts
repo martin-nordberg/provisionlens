@@ -3,6 +3,8 @@ import type { GoalKindT, GoalT } from '@/schema/model.ts'
 // Goal kinds for the Goals page [FR-GOAL-1, FR-GOAL-36]: each kind's label, the phase it usually falls in, and the
 // defaults a new goal of that kind starts with. Every kind uses the same goal model; the presets only fill it in.
 
+const VEHICLE_DEFAULTS = { loanShare: 0, rate: 0.07, termMonths: 60, propertyTax: 0 }
+
 const HOUSE_DEFAULTS = {
   downPct: 0.2,
   closingPct: 0.03,
@@ -51,16 +53,33 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
   },
   'mortgage-paydown': { label: 'Mortgage paydown', usually: 'either' },
   'retirement-savings': { label: 'Retirement savings', usually: 'working' },
-  vehicle: { label: 'Vehicle', usually: 'either', defaults: { every: 8 } },
+  vehicle: { label: 'Vehicle', usually: 'either', defaults: { every: 8, vehicle: VEHICLE_DEFAULTS } },
   'major-purchase': { label: 'Major purchase or event', usually: 'either' },
   giving: { label: 'Giving goal', usually: 'either', defaults: { deductible: 'charity' } },
   'giving-pledge': { label: 'Giving pledge', usually: 'either', defaults: { deductible: 'charity' } },
   legacy: { label: 'Legacy', usually: 'retirement' },
   'windfall-giving': { label: 'Windfall giving', usually: 'either', defaults: { deductible: 'charity' } },
   'gift-bunching': { label: 'Gift bunching', usually: 'either', defaults: { deductible: 'charity' } },
-  'new-child': { label: 'New child or adoption', usually: 'working' },
-  'career-break': { label: 'Career break', usually: 'working' },
-  'adult-children': { label: 'Helping adult children', usually: 'either', defaults: { importance: 'nice' } },
+  'new-child': {
+    label: 'New child or adoption',
+    usually: 'working',
+    defaults: {
+      newChild: {
+        name: 'Baby',
+        infant: 15_000,
+        preschool: 12_000,
+        afterSchool: 5_000,
+        childcareEndAge: 13,
+        other: 6_000,
+      },
+    },
+  },
+  'career-break': {
+    label: 'Career break',
+    usually: 'working',
+    defaults: { careerBreak: { person: 'person1', cut: 1 } },
+  },
+  'adult-children': { label: 'Helping adult children', usually: 'either', defaults: { importance: 'nice', gifts: [] } },
   'aging-parents': { label: 'Caring for parents', usually: 'either', defaults: { index: 'medical' } },
   'home-project': { label: 'Home project', usually: 'either' },
   'repair-reserve': { label: 'Home repair reserve', usually: 'either' },
@@ -71,7 +90,11 @@ export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
   'child-account': { label: 'Child’s own account', usually: 'working' },
   'travel-phase': { label: 'Retirement travel', usually: 'retirement', defaults: { importance: 'nice' } },
   'aging-in-place': { label: 'Aging in place', usually: 'retirement' },
-  'last-vehicles': { label: 'Last vehicle purchases', usually: 'retirement', defaults: { every: 8 } },
+  'last-vehicles': {
+    label: 'Last vehicle purchases',
+    usually: 'retirement',
+    defaults: { every: 8, vehicle: VEHICLE_DEFAULTS },
+  },
   'ltc-reserve': { label: 'Long-term care reserve', usually: 'retirement' },
   downsizing: { label: 'Downsizing or relocating', usually: 'retirement' },
   'service-years': { label: 'Service years', usually: 'retirement' },

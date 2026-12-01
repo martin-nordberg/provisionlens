@@ -2,6 +2,7 @@ import type { GoalKindT, GoalT, ScenarioT } from '../../schema/model.ts'
 import { monthsActive } from '../cashflow/expenses.ts'
 import { formatYM, parseYM, type YM, ym, ymYear } from '../core/dates.ts'
 import { type CollegePreset, collegeRules, education529Rules } from '../rules/tables.ts'
+import { childNeeds, giftNeeds } from './kinds/family.ts'
 
 // The goal model [FR-GOAL-1, FR-GOAL-36]: each goal resolved once per scenario into what the simulation needs: its
 // cash need by year (in base-date dollars, or nominal, grown at run time by its index), the account that funds it and
@@ -92,6 +93,10 @@ export function resolveKind(g: GoalT, people: GoalPeople, baseYM: YM): GoalT {
       index: g.dollars === 'nominal' ? 'none' : 'home',
       ...(g.house.appreciation ? { index: g.house.appreciation.mean } : {}),
     }
+  }
+  if (g.vehicle && g.vehicle.loanShare > 0) {
+    // The loan pays the rest of each purchase [FR-GOAL-8, D: OQ-BLD-16].
+    return { ...g, amount: g.amount * (1 - g.vehicle.loanShare) }
   }
   if (g.kind === 'k12' && g.k12) {
     const k = g.k12
@@ -216,6 +221,12 @@ export function prepareGoals(
     .map((raw, index): EngineGoal => {
       const g = resolveKind(raw, people, baseYM)
       const needs = goalNeeds(g, people, baseYM, endYear)
+      // A new child's yearly costs and gifts to adult children add to the goal's needs [FR-GOAL-9, FR-GOAL-15].
+      for (const extra of [
+        g.newChild ? childNeeds(g, baseYM, endYear) : null,
+        g.gifts ? giftNeeds(g, baseYM, endYear) : null,
+      ])
+        if (extra) for (let i = 0; i < needs.length; i++) needs[i]! += extra[i] ?? 0
       let first: number | null = null
       let last: number | null = null
       for (let i = 0; i < needs.length; i++) {

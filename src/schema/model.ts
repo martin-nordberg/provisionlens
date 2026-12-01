@@ -632,6 +632,42 @@ export const Goal = z.object({
       strategy: z.enum(['avalanche', 'snowball', 'targeted']).default('avalanche'),
     })
     .optional(),
+  /**
+   * Vehicle or major purchase [FR-GOAL-8, D: OQ-BLD-16]: the share paid with a loan (which joins the debts at each
+   * purchase), its rate and term, and the vehicle's yearly personal property tax (today's dollars) where levied.
+   */
+  vehicle: z
+    .object({
+      loanShare: Fraction.default(0),
+      rate: z.number().finite().min(0).max(0.3).default(0.07),
+      termMonths: z.int().min(1).max(120).default(60),
+      propertyTax: NonNegMoney.default(0),
+    })
+    .optional(),
+  /**
+   * New child or adoption [FR-GOAL-9, FR-GOAL-13]: the goal's amount is the one-time cost at its date (the birth or
+   * adoption), which adds a dependent; childcare by age band (yearly, today's dollars) until an age, and other yearly
+   * costs until 18.
+   */
+  newChild: z
+    .object({
+      name: z.string().default('Baby'),
+      infant: NonNegMoney.default(0),
+      preschool: NonNegMoney.default(0),
+      afterSchool: NonNegMoney.default(0),
+      childcareEndAge: z.int().min(1).max(18).default(13),
+      other: NonNegMoney.default(0),
+    })
+    .optional(),
+  /**
+   * Career break, one income, service years [FR-GOAL-14, FR-GOAL-35]: one adult's pay falls by a share (all of it to
+   * stop) from the goal's date through its end; the goal's amount is any extra yearly cost meanwhile.
+   */
+  careerBreak: z.object({ person: Person.default('person1'), cut: Fraction.default(1) }).optional(),
+  /** Helping adult children [FR-GOAL-15, D: OQ-BLD-24]: gifts by date and child. */
+  gifts: z
+    .array(z.object({ child: z.string(), date: YearMonth, amount: NonNegMoney, note: z.string().optional() }))
+    .optional(),
   /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
   k12: z
     .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })

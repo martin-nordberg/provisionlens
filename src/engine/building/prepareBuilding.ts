@@ -145,6 +145,8 @@ export function prepareDebts(scenario: ScenarioT, baseYM: YM): PreparedDebts {
     extraMonthly: st.extraMonthly,
     ...(target ? { target: target.id ?? target.label } : {}),
   })
+  // A book whose loans all start later (planned vehicle loans) still begins at the base date.
+  if (book.month > baseYM - 1) book.month = baseYM - 1
   book.runThrough(baseYM - 1)
   // Only the simulated years' payments count.
   book.years.clear()

@@ -718,7 +718,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // ---- working years: debt payments and saving from pay [FR-BLD-2, FR-BLD-3, FR-GOAL-5, FR-GOAL-7] ----
     let debtPaid = 0
     let studentInterest = 0
-    for (const [id, b] of prep.scenario.debts.length > 0 ? debtBook.runYear(y) : []) {
+    for (const [id, b] of prep.debts.labels.size > 0 ? debtBook.runYear(y) : []) {
       debtPaid += b.paid + b.closingCosts
       if (prep.debts.studentLoans.has(id)) studentInterest += b.interest
     }
@@ -1040,7 +1040,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
                 months: efMonths,
               }
             : null,
-          highRateDebt: prep.scenario.debts.length > 0 ? debtBook.balanceAbove(sv.debtRate) : 0,
+          highRateDebt: prep.debts.labels.size > 0 ? debtBook.balanceAbove(sv.debtRate) : 0,
           mortgage: mortgageIdx >= 0 ? loanBalance(mortgageIdx, m11) : null,
           taxableAccount: taxableIdx >= 0 ? taxableIdx : ef ? ef.index : null,
           ...(goals
@@ -1330,7 +1330,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         ...((hasWork(P.work) || hasWork(S.work)) && props.some((_, k) => pathMortgage[k] && !loanClosed[k])
           ? { mortgageBalance: props.reduce((t, _, k) => t + (owned[k] ? loanBalance(k, m11) : 0), 0) }
           : {}),
-        ...(prep.scenario.debts.length > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
+        ...(prep.debts.labels.size > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
         ...(goals ? { goals: goals.yearRows() } : {}),
       })
     }
