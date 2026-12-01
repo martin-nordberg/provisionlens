@@ -192,6 +192,18 @@ export const SalePlan = z
   })
   .prefault({})
 
+/**
+ * A refinance as a dated change [D: OQ-BLD-9]: a new rate and a new term (the payment is recomputed) or payment, with
+ * closing costs paid that month.
+ */
+export const Refinance = z.object({
+  date: YearMonth,
+  rate: z.number().finite().min(0).max(0.5),
+  termMonths: z.int().min(1).max(480).optional(),
+  payment: NonNegMoney.optional(),
+  closingCosts: NonNegMoney.default(0),
+})
+
 /** Fixed-rate mortgage from a statement: balance, rate and the monthly payment; the payoff month is derived [FR-ACC-7]. */
 export const Mortgage = z
   .object({
@@ -201,6 +213,10 @@ export const Mortgage = z
     rate: z.number().finite().min(0).max(0.2),
     /** Monthly principal + interest actually paid (no escrow), including any regular extra principal. */
     payment: z.number().finite().positive(),
+    /** Extra principal each month, and dated lump sums [FR-GOAL-6]. */
+    extraMonthly: NonNegMoney.optional(),
+    lumpSums: z.array(z.object({ date: YearMonth, amount: NonNegMoney })).optional(),
+    refinances: z.array(Refinance).optional(),
   })
   .refine((m) => m.payment > (m.balance * m.rate) / 12, {
     message: 'payment must be more than the monthly interest',
@@ -351,6 +367,39 @@ export const Work = z
     bonuses: z.array(Bonus).default([]),
     retireAt: YearMonth.optional(),
     contributions: z.array(PlanContribution).default([]),
+  })
+  .prefault({})
+
+/**
+ * A debt other than the home's mortgage [FR-GOAL-5, FR-GOAL-7, D: OQ-BLD-7]: its balance on a statement month, rate
+ * and required monthly payment, with an optional forgiveness (date and amount; the rest of the balance when no amount)
+ * and refinances. Income-driven federal plans aren't modeled.
+ */
+export const Debt = z.object({
+  id: z.string().optional(),
+  label: z.string(),
+  kind: z
+    .enum(['federal-student', 'private-student', 'auto', 'credit-card', 'heloc', 'personal', 'other'])
+    .default('other'),
+  ledgerAcctId: z.string().optional(),
+  balance: NonNegMoney,
+  asOf: YearMonth,
+  rate: z.number().finite().min(0).max(0.5),
+  payment: NonNegMoney,
+  forgiveness: z.object({ date: YearMonth, amount: NonNegMoney.optional() }).optional(),
+  refinances: z.array(Refinance).default([]),
+})
+
+/**
+ * How extra money goes to debts [FR-GOAL-5]: minimum payments only, or a monthly extra (and the payments of loans
+ * already paid off) toward the highest rate first (avalanche), the smallest balance first (snowball), or a chosen loan.
+ */
+export const DebtStrategy = z
+  .object({
+    kind: z.enum(['minimum', 'avalanche', 'snowball', 'targeted']).default('minimum'),
+    extraMonthly: NonNegMoney.default(0),
+    /** The loan targeted first (its id or label). */
+    target: z.string().optional(),
   })
   .prefault({})
 
@@ -543,6 +592,9 @@ export const Scenario = z.object({
   accounts: z.array(Account).default([]),
   /** Each adult's pay and saving from it, through their retirement date [FR-BLD-1, FR-BLD-2]. */
   work: z.object({ person1: Work, person2: Work }).prefault({}),
+  /** Student loans, auto loans, cards and other debts, and how extra money pays them down [FR-GOAL-5, FR-GOAL-7]. */
+  debts: z.array(Debt).default([]),
+  debtStrategy: DebtStrategy,
   home: Home.optional(),
   inheritances: z.array(Inheritance).default([]),
   income: z
@@ -600,6 +652,9 @@ export type AccountT = z.output<typeof Account>
 export type InheritanceT = z.output<typeof Inheritance>
 export type ExpenseItemT = z.output<typeof ExpenseItem>
 export type WorkT = z.output<typeof Work>
+export type DebtT = z.output<typeof Debt>
+export type DebtStrategyT = z.output<typeof DebtStrategy>
+export type RefinanceT = z.output<typeof Refinance>
 export type PlanContributionT = z.output<typeof PlanContribution>
 export type PersonalPropertyTaxT = z.output<typeof PersonalPropertyTax>
 export type IncomeStreamT = z.output<typeof IncomeStream>
