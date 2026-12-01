@@ -9,6 +9,7 @@ import { HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
 import { NextYearPage, type NextYearSearch, nextYears } from './pages/nextYear/NextYearPage.tsx'
+import { BudgetSummaryPage, DraftVsLastYearPage } from './pages/nextYear/NextYearReports.tsx'
 import { ImportPage } from './pages/past/import/ImportPage.tsx'
 import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
@@ -85,6 +86,12 @@ import { BudgetVsActualPage, type BudgetVsActualSearch, periodChoices } from './
 import { ThisYearCashFlowPage } from './pages/thisYear/CashFlowPage.tsx'
 import { ForecastPage } from './pages/thisYear/ForecastPage.tsx'
 import { SinkingFundsPage } from './pages/thisYear/SinkingFundsPage.tsx'
+import {
+  GivingTargetPage,
+  SpendingPacePage,
+  UpcomingPage,
+  type UpcomingSearch,
+} from './pages/thisYear/ThisYearReports.tsx'
 import type { Crumb } from './shell/Breadcrumbs.tsx'
 
 // Every page has a route [FR-UI-23, D: OQ-UI-6]: hash history, so back/forward, reload and a second window work on a
@@ -380,6 +387,44 @@ const sinkingRoute = createRoute({
   component: SinkingFundsPage,
 })
 
+const paceRoute = createRoute({ getParentRoute: () => rootRoute, path: 'this-year/pace', component: SpendingPacePage })
+const givingTargetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'this-year/giving',
+  component: GivingTargetPage,
+})
+const upcomingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'this-year/upcoming',
+  component: function Upcoming() {
+    return <UpcomingPage search={upcomingRoute.useSearch()} />
+  },
+  validateSearch: (search: Record<string, unknown>): UpcomingSearch => {
+    const days = Number(search.days)
+    return days === 28 || days === 56 ? { days } : {}
+  },
+})
+const nextYearSearch = (search: Record<string, unknown>): NextYearSearch => {
+  const year = Number(search.year)
+  return nextYears().includes(year) ? { year } : {}
+}
+const summaryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'next-year/summary',
+  component: function Summary() {
+    return <BudgetSummaryPage search={summaryRoute.useSearch()} />
+  },
+  validateSearch: nextYearSearch,
+})
+const compareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'next-year/compare',
+  component: function Compare() {
+    return <DraftVsLastYearPage search={compareRoute.useSearch()} />
+  },
+  validateSearch: nextYearSearch,
+})
+
 const nextYearRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'next-year',
@@ -469,7 +514,12 @@ const routeTree = rootRoute.addChildren([
   forecastRoute,
   thisYearCashRoute,
   sinkingRoute,
+  paceRoute,
+  givingTargetRoute,
+  upcomingRoute,
   nextYearRoute,
+  summaryRoute,
+  compareRoute,
   placeholder('goals', 'goals'),
   placeholder('building', 'building'),
   retiringRoute.addChildren([

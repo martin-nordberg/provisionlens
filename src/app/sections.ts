@@ -124,6 +124,21 @@ export const sections: SectionDef[] = [
         to: '/this-year/sinking-funds',
         description: 'Money set aside for irregular expenses, and budgets that roll over.',
       },
+      {
+        label: 'Spending pace',
+        to: '/this-year/pace',
+        description: 'Spending so far against the budget, month by month through the year.',
+      },
+      {
+        label: 'Giving vs. target',
+        to: '/this-year/giving',
+        description: 'What you’ve given against what the budget sets out to give.',
+      },
+      {
+        label: 'Upcoming',
+        to: '/this-year/upcoming',
+        description: 'Budgeted bills and paychecks over the next few weeks.',
+      },
     ],
   },
   {
@@ -135,6 +150,16 @@ export const sections: SectionDef[] = [
         label: 'Budget editor',
         to: '/next-year',
         description: 'Next year’s budget and the year after’s, line by line and month by month.',
+      },
+      {
+        label: 'Budget summary',
+        to: '/next-year/summary',
+        description: 'The year by category and month, on one printable page.',
+      },
+      {
+        label: 'Draft vs. last year',
+        to: '/next-year/compare',
+        description: 'The draft against this year’s forecast and last year’s actuals.',
       },
     ],
   },
