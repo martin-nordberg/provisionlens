@@ -1,7 +1,12 @@
+import { useState } from 'react'
 import type { BudgetView } from '@/app/budget/budgetData.ts'
+import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
+import { useAccounts, useCategories } from '@/app/ledger/ledgerData.ts'
+import { explainBudgetTotal } from '@/engine/explain/plans.ts'
 import { centsToDollars } from '@/engine/money/index.ts'
 import { acctCtgRootName } from '@/ledger/accountCategories/AcctCtgRoot.ts'
-import { budgetableTypes } from '@/ledger/budget/lines.ts'
+import type { BudgetLine } from '@/ledger/budget/BudgetLine.ts'
+import { ancestorsOf, budgetableTypes } from '@/ledger/budget/lines.ts'
 import { flattenRows } from '@/ledger/budget/rollup.ts'
 import { formatDollars } from '@/lib/format.ts'
 import { cn } from '@/lib/utils'
@@ -11,9 +16,26 @@ import { cn } from '@/lib/utils'
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const money = (cents: number) => formatDollars(centsToDollars(cents), { compact: true })
 
-export function CategorySummary({ view }: { view: BudgetView }) {
+export function CategorySummary({ view, lines }: { view: BudgetView; lines: readonly BudgetLine[] }) {
+  const accounts = useAccounts()
+  const categories = useCategories()
+  const [explain, setExplain] = useState<ExplainState>(null)
+  // Explain a total [FR-UI-36]: the lines and occurrences behind it.
+  const open = (title: string, inTotal: (target: { acctId?: string; acctCtgId?: string }) => boolean) =>
+    setExplain({
+      explanation: explainBudgetTotal(title, view.expanded.occurrences, lines, (o) => inTotal(o)),
+      price: 1,
+      source: 'The budget’s lines',
+    })
+  const under = (id: string) => (t: { acctId?: string; acctCtgId?: string }) =>
+    t.acctId === id || t.acctCtgId === id || ancestorsOf(t as never, { accounts, categories }).includes(id as never)
+  const typeOf = (t: { acctId?: string; acctCtgId?: string }) =>
+    t.acctId
+      ? accounts.find((a) => a.id === t.acctId)?.acctType
+      : categories.find((c) => c.id === t.acctCtgId)?.acctType
   return (
     <details className="text-xs">
+      <ExplainDialog state={explain} real={false} onClose={() => setExplain(null)} />
       <summary className="cursor-pointer text-muted-foreground">By category</summary>
       <table aria-label="Budget by category" className="mt-2 w-full text-right tabular-nums">
         <thead className="text-muted-foreground">
@@ -42,7 +64,16 @@ export function CategorySummary({ view }: { view: BudgetView }) {
                       {money(v)}
                     </td>
                   ))}
-                  <td className="px-1">{money(r.total)}</td>
+                  <td className="px-1">
+                    <button
+                      type="button"
+                      className="hover:underline"
+                      title="Explain this total"
+                      onClick={() => open(r.name, under(r.id))}
+                    >
+                      {money(r.total)}
+                    </button>
+                  </td>
                 </tr>
               )),
               <tr key={type} className="border-t font-semibold">
@@ -52,7 +83,16 @@ export function CategorySummary({ view }: { view: BudgetView }) {
                     {money(v)}
                   </td>
                 ))}
-                <td className="px-1">{money(t.total)}</td>
+                <td className="px-1">
+                  <button
+                    type="button"
+                    className="hover:underline"
+                    title="Explain this total"
+                    onClick={() => open(acctCtgRootName[type], (o) => typeOf(o) === type)}
+                  >
+                    {money(t.total)}
+                  </button>
+                </td>
               </tr>,
             ]
           })}

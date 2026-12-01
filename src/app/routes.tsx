@@ -13,7 +13,7 @@ import { GoalDetailPage } from './pages/goals/GoalDetailPage.tsx'
 import { GoalsLayout, GoalsPage } from './pages/goals/GoalsPage.tsx'
 import { WholeLifePage } from './pages/goals/WholeLifePage.tsx'
 import { AboutPage } from './pages/help/AboutPage.tsx'
-import { HelpPage } from './pages/help/HelpPage.tsx'
+import { HelpDocPage, HelpPage } from './pages/help/HelpPage.tsx'
 import { TemplateGalleryPage } from './pages/help/TemplateGalleryPage.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
 import { NextYearPage, type NextYearSearch, nextYears } from './pages/nextYear/NextYearPage.tsx'
@@ -521,6 +521,13 @@ const vendorsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup
 
 const helpRoute = createRoute({ getParentRoute: () => rootRoute, path: 'help', component: HelpPage })
 const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: 'help/about', component: AboutPage })
+const helpDocRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'help/$slug',
+  component: function HelpDoc() {
+    return <HelpDocPage slug={helpDocRoute.useParams().slug} />
+  },
+})
 const galleryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'help/gallery',
@@ -591,6 +598,7 @@ const routeTree = rootRoute.addChildren([
   accountsRoute,
   vendorsRoute,
   helpRoute,
+  helpDocRoute,
   aboutRoute,
   galleryRoute,
 ])

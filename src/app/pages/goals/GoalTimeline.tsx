@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { Term } from '@/app/components/help/Term.tsx'
 import { type GoalStatus, STATUS_LABEL, type TimelineItem } from '@/engine/goals/report.ts'
 import { cn } from '@/lib/utils'
 
@@ -87,7 +88,9 @@ export function GoalTimeline({
             {STATUS_LABEL[s]}
           </span>
         ))}
-        <span>Faded: nice-to-have.</span>
+        <span>
+          Faded: <Term id="nice-to-have">nice-to-have</Term>.
+        </span>
         {handOff !== null && <span>The line marks retirement ({handOff}).</span>}
       </p>
     </section>

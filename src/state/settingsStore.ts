@@ -4,6 +4,8 @@ import type { CsvMapping } from '@/ledger/import/csv/mapping.ts'
 // Per-user display settings [FR-UI-16], kept in localStorage (never in the household file).
 export type Settings = {
   dollars: 'real' | 'nominal'
+  /** Show Help’s optional Stewardship section [D: OQ-HLP-5]. */
+  stewardship: boolean
   theme: 'system' | 'light' | 'dark'
   density: 'compact' | 'comfortable'
   numberFormat: 'compact' | 'full'
@@ -43,6 +45,7 @@ export interface SavedView {
 const KEY = 'ssmodel.settings'
 const defaults: Settings = {
   dollars: 'real',
+  stewardship: true,
   theme: 'system',
   density: 'compact',
   numberFormat: 'full',

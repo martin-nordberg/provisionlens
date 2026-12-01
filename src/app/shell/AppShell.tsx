@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { CircleHelp } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
 import { PlanImportDialog } from '@/app/files/importYaml.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { usePlanSync } from '@/app/files/planSync.ts'
@@ -38,7 +39,6 @@ export function AppShell() {
   const dirty = useDocument((s) => s.dirty)
   const hasFile = useDocument((s) => s.file !== null)
   const plens = usePlensFile((s) => s.file)
-  const navigate = useNavigate()
 
   useEffect(() => {
     const parts = [plens?.name, hasFile ? `${dirty ? '• ' : ''}${name}` : null].filter(Boolean)
@@ -81,13 +81,22 @@ export function AppShell() {
           Commands <kbd className="font-mono text-[10px]">Ctrl+K</kbd>
         </Button>
         <SettingsMenu />
-        <Button variant="ghost" size="icon" aria-label="Help" onClick={() => void navigate({ to: '/help' })}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Help for this page"
+          title="Help for this page (F1)"
+          onClick={() => togglePageHelp(window.location.hash.slice(1).split('?')[0] || '/')}
+        >
           <CircleHelp className="size-4" />
         </Button>
       </header>
       <LoadErrors />
-      <div className="min-h-0 flex-1 overflow-auto">
-        <Outlet />
+      <div className="flex min-h-0 flex-1">
+        <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+          <Outlet />
+        </div>
+        <HelpPanel />
       </div>
       <StatusBar />
       <NewHouseholdDialog />

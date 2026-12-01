@@ -73,6 +73,8 @@ export interface GoalYear {
   /** Reserve at the year's end. */
   reserve: number
   contributed: number
+  /** Paid from the reserve this year (nominal). */
+  fromReserve: number
   skipped: boolean
 }
 
@@ -99,6 +101,7 @@ export class GoalTracker {
   private readonly spendPart: Float64Array
   private readonly unpaid: Float64Array
   private readonly contributed: Float64Array
+  private readonly fromReserveNow: Float64Array
   private readonly skippedNow: Uint8Array
   private readonly needReal: Float64Array
   private readonly unpaidReal: Float64Array
@@ -119,6 +122,7 @@ export class GoalTracker {
     this.spendPart = new Float64Array(n)
     this.unpaid = new Float64Array(n)
     this.contributed = new Float64Array(n)
+    this.fromReserveNow = new Float64Array(n)
     this.skippedNow = new Uint8Array(n)
     this.needReal = new Float64Array(n)
     this.unpaidReal = new Float64Array(n)
@@ -157,6 +161,7 @@ export class GoalTracker {
     this.spendPart.fill(0)
     this.unpaid.fill(0)
     this.contributed.fill(0)
+    this.fromReserveNow.fill(0)
     this.skippedNow.fill(0)
     const out: DueResult = { spending: 0, charity: 0, medical: 0, gain: 0 }
     for (const g of this.goals) {
@@ -195,6 +200,7 @@ export class GoalTracker {
         }
       }
       this.fromReserveReal[g.index]! += fromReserve / c.price
+      this.fromReserveNow[g.index] = fromReserve
       // After its last need, whatever is left in the reserve is free money in its account again.
       if (c.y >= (g.lastNeedYear ?? 0)) this.reserve[g.index] = 0
       this.needReal[g.index]! += nominal / c.price
@@ -343,6 +349,7 @@ export class GoalTracker {
       paid: this.need[g.index]! - this.unpaid[g.index]!,
       reserve: this.reserve[g.index]!,
       contributed: this.contributed[g.index]!,
+      fromReserve: this.fromReserveNow[g.index]!,
       skipped: this.skippedNow[g.index] === 1,
     }))
   }

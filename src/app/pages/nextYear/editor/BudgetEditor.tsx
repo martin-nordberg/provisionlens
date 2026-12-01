@@ -139,7 +139,7 @@ export function BudgetEditor({ budget }: { budget: Budget }) {
               highlightRow={row ? rows.indexOf(row) : undefined}
               onRowHover={onRow}
             />
-            <CategorySummary view={view} />
+            <CategorySummary view={view} lines={lines} />
           </div>
         }
         inspector={

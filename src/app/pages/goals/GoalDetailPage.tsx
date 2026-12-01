@@ -14,11 +14,13 @@ import {
 } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
+import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
+import { explainGoalReserve } from '@/engine/explain/plans.ts'
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import { bunchingComparison } from '@/engine/goals/giving.ts'
 import { fiAnalysis } from '@/engine/goals/independence.ts'
@@ -95,6 +97,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
       ) : (
         <p className="text-muted-foreground text-sm">This goal is turned off, so it isn’t in the plan.</p>
       )}
+      {eg && eg.fund >= 0 && eg.firstNeedYear !== null && <ExplainReserve prep={prep} goalIndex={eg.index} />}
       {eg && st && <FundingChart prep={prep} goalIndex={eg.index} stats={st} />}
       <KindSettings goal={goal} update={update} accounts={s.accounts} />
       {goal.flexible && <FlexibleDate goal={goal} />}
@@ -1841,6 +1844,30 @@ function BunchingPanel({
       </table>
       <p className="text-muted-foreground text-xs">Today’s dollars, on the plan’s mean path.</p>
     </Panel>
+  )
+}
+
+/** Explain the reserve at the goal's date on the mean path [FR-UI-36]: start, saving, growth and payments. */
+function ExplainReserve({ prep, goalIndex }: { prep: Prepared; goalIndex: number }) {
+  const [state, setState] = useState<ExplainState>(null)
+  const g = prep.goals[goalIndex]!
+  return (
+    <div>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() =>
+          setState({
+            explanation: explainGoalReserve(g, runDeterministic(prep, fraKey(prep)).rows!, g.firstNeedYear!),
+            price: 1,
+            source: 'The plan’s mean path',
+          })
+        }
+      >
+        Explain the reserve at {g.firstNeedYear}
+      </Button>
+      <ExplainDialog state={state} real={false} onClose={() => setState(null)} />
+    </div>
   )
 }
 

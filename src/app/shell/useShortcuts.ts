@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
 import { useFileCommands } from '@/app/files/useFileCommands.ts'
 import { router } from '@/app/routes.tsx'
 import { useDocument } from '@/state/documentStore.ts'
@@ -20,6 +21,12 @@ export function useShortcuts() {
   const cmd = useFileCommands()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // F1: this page's help in the side panel [FR-HLP-8].
+      if (e.key === 'F1') {
+        e.preventDefault()
+        togglePageHelp(router.state.location.pathname)
+        return
+      }
       if (!(e.ctrlKey || e.metaKey)) return
       const key = e.key.toLowerCase()
       if (key === 'k') {
