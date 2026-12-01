@@ -1,0 +1,57 @@
+{
+  "description": "Contribution limits for working years [FR-BLD-2, FR-BLD-10, D: OQ-BLD-12]: elective deferrals and catch-ups, the annual additions limit, the Roth catch-up wage threshold, IRA limits and phase-outs, and HSA limits. Amounts are dollars; later years are projected from the latest table by inflation, rounded down as the Code rounds each limit.",
+  "sources": {
+    "deferral": "IRC 402(g)(1) elective deferral limit (401(k), 403(b), governmental 457(b), TSP, solo 401(k)); 2025 from IRS Notice 2024-80, 2026 from IRS Notice 2025-67. Indexed in $500 steps, rounded down (IRC 402(g)(4)). https://www.irs.gov/newsroom/401k-limit-increases-to-24500-for-2026-ira-limit-increases-to-7500",
+    "catchUp": "IRC 414(v)(2)(B)(i) age-50 catch-up; $500 steps (IRC 414(v)(2)(C)). Notice 2024-80 (2025), Notice 2025-67 (2026).",
+    "catchUp6063": "IRC 414(v)(2)(E) as added by SECURE 2.0 sec. 109: for ages 60 through 63, the greater of $10,000 or 150% of the regular catch-up (2025), indexed after 2025. Notice 2024-80, Notice 2025-67.",
+    "annualAdditions": "IRC 415(c)(1)(A) defined contribution annual additions limit (employee and employer, catch-ups excluded); $1,000 steps (IRC 415(d)(4)). Notice 2024-80, Notice 2025-67.",
+    "rothCatchUpWages": "IRC 414(v)(7) as added by SECURE 2.0 sec. 603: catch-up contributions must be Roth for participants whose prior-year FICA wages from the employer exceeded $145,000, indexed (applies from 2026 under the final regulations, T.D. 10033). Notice 2025-67 ($150,000 for 2026).",
+    "ira": "IRC 219(b)(5)(A) IRA contribution limit, $500 steps (219(b)(5)(C)); age-50 catch-up 219(b)(5)(B), indexed from 2024 in $100 steps by SECURE 2.0 sec. 108. Notice 2024-80, Notice 2025-67. https://www.irs.gov/publications/p590a",
+    "rothIraPhaseout": "IRC 408A(c)(3): Roth IRA contribution phase-out by modified AGI; reduced limit rounded up to $10, and at least $200 if not zero (Pub 590-A worksheet 2-2). Notice 2024-80, Notice 2025-67.",
+    "traditionalIraDeduction": "IRC 219(g): deduction phase-out for a contributor covered by a workplace plan, and for a contributor not covered whose spouse is. Same rounding as Roth. Notice 2024-80, Notice 2025-67.",
+    "hsa": "IRC 223(b)(2) HSA limits for self-only and family HDHP coverage, $50 steps (223(g)); 2025 from Rev. Proc. 2024-25, 2026 from Rev. Proc. 2025-19. Age-55 catch-up $1,000, not indexed (223(b)(3)). https://www.irs.gov/publications/p969"
+  },
+  "verification": "2025 values checked against Notice 2024-80 and Rev. Proc. 2024-25. 2026 values entered from Notice 2025-67 and Rev. Proc. 2025-19; confirm against the published notices.",
+  "rounding": {
+    "deferral": 500,
+    "catchUp": 500,
+    "catchUp6063": 500,
+    "annualAdditions": 1000,
+    "rothCatchUpWages": 5000,
+    "ira": 500,
+    "iraCatchUp": 100,
+    "phaseout": 1000,
+    "hsa": 50
+  },
+  "hsaCatchUp55": 1000,
+  "years": {
+    "2025": {
+      "deferral": 23500,
+      "catchUp": 7500,
+      "catchUp6063": 11250,
+      "annualAdditions": 70000,
+      "rothCatchUpWages": 145000,
+      "ira": 7000,
+      "iraCatchUp": 1000,
+      "rothIraPhaseout": { "single": [150000, 165000], "hoh": [150000, 165000], "mfj": [236000, 246000] },
+      "traditionalIraCovered": { "single": [79000, 89000], "hoh": [79000, 89000], "mfj": [126000, 146000] },
+      "traditionalIraSpouseCovered": [236000, 246000],
+      "hsaSelf": 4300,
+      "hsaFamily": 8550
+    },
+    "2026": {
+      "deferral": 24500,
+      "catchUp": 8000,
+      "catchUp6063": 11250,
+      "annualAdditions": 72000,
+      "rothCatchUpWages": 150000,
+      "ira": 7500,
+      "iraCatchUp": 1100,
+      "rothIraPhaseout": { "single": [153000, 168000], "hoh": [153000, 168000], "mfj": [242000, 252000] },
+      "traditionalIraCovered": { "single": [81000, 91000], "hoh": [81000, 91000], "mfj": [129000, 149000] },
+      "traditionalIraSpouseCovered": [242000, 252000],
+      "hsaSelf": 4400,
+      "hsaFamily": 8750
+    }
+  }
+}

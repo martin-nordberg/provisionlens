@@ -1,6 +1,7 @@
 // Typed accessors over the versioned rule tables in data/rules [NFR-ARCH-4]. Years past the latest table are
 // projected by the caller-supplied price factor and flagged as projected [FR-DATA-2].
 import federalJson from '../../../data/rules/federalTax.json'
+import limitsJson from '../../../data/rules/irs/limits.json'
 import ptcJson from '../../../data/rules/irs/premiumTaxCredit.json'
 import workingJson from '../../../data/rules/irs/workingYears.json'
 import lifeJson from '../../../data/rules/lifeTable.json'
@@ -186,6 +187,61 @@ export const workingYearsRules = {
     const f = year > tableYear ? priceFactor : 1
     return {
       value: { rate: workingJson.qbi.rate, threshold: byStatus((st) => v.threshold[st] * f) },
+      tableYear,
+      projected: year > tableYear,
+    }
+  },
+}
+
+// ---------- contribution limits ----------
+
+type LimitsYear = (typeof limitsJson.years)['2026']
+const limitsTable = numKeyed(limitsJson.years as Record<string, LimitsYear>)
+
+/** Rounds a projected limit down to the Code's step (402(g)(4), 414(v)(2)(C), 415(d)(4), 219(b)(5)(C), 223(g)). */
+const stepDown = (x: number, step: number) => Math.floor(x / step + 1e-9) * step
+
+export interface ContributionLimits {
+  deferral: number
+  catchUp: number
+  catchUp6063: number
+  annualAdditions: number
+  rothCatchUpWages: number
+  ira: number
+  iraCatchUp: number
+  rothIraPhaseout: Record<FilingStatus, [number, number]>
+  traditionalIraCovered: Record<FilingStatus, [number, number]>
+  traditionalIraSpouseCovered: [number, number]
+  hsaSelf: number
+  hsaFamily: number
+  hsaCatchUp55: number
+}
+
+export const limitRules = {
+  latestYear: Math.max(...limitsTable.keys()),
+  /** The year's limits; past the latest table, indexed by `priceFactor` and rounded down to each limit's step. */
+  params(year: number, priceFactor = 1): Projected<ContributionLimits> {
+    const [tableYear, v] = latestAtOrBefore(limitsTable, year)
+    const r = limitsJson.rounding
+    const f = year > tableYear ? priceFactor : 1
+    const idx = (x: number, step: number) => (f === 1 ? x : stepDown(x * f, step))
+    const range = (p: number[]): [number, number] => [idx(p[0]!, r.phaseout), idx(p[1]!, r.phaseout)]
+    return {
+      value: {
+        deferral: idx(v.deferral, r.deferral),
+        catchUp: idx(v.catchUp, r.catchUp),
+        catchUp6063: idx(v.catchUp6063, r.catchUp6063),
+        annualAdditions: idx(v.annualAdditions, r.annualAdditions),
+        rothCatchUpWages: idx(v.rothCatchUpWages, r.rothCatchUpWages),
+        ira: idx(v.ira, r.ira),
+        iraCatchUp: idx(v.iraCatchUp, r.iraCatchUp),
+        rothIraPhaseout: byStatus((st) => range(v.rothIraPhaseout[st])),
+        traditionalIraCovered: byStatus((st) => range(v.traditionalIraCovered[st])),
+        traditionalIraSpouseCovered: range(v.traditionalIraSpouseCovered),
+        hsaSelf: idx(v.hsaSelf, r.hsa),
+        hsaFamily: idx(v.hsaFamily, r.hsa),
+        hsaCatchUp55: limitsJson.hsaCatchUp55,
+      },
       tableYear,
       projected: year > tableYear,
     }

@@ -1,9 +1,10 @@
 // Turns a validated household file + scenario into the engine's prepared form: everything that does not depend
 // on random draws or the claiming date is resolved once here.
-import type { HouseholdFile, ScenarioT } from '../../schema/model.ts'
+import type { HouseholdFile, ScenarioT, WorkT } from '../../schema/model.ts'
 import { type InheritedRules, inheritedRules } from '../accounts/inheritedIra.ts'
 import { makeMortgage } from '../accounts/mortgage.ts'
 import type { EngineProperty } from '../accounts/property.ts'
+import { hasWork, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
@@ -83,6 +84,9 @@ export type EnginePerson = {
   age: SsaAge
   birthYear: number
   earnings: { year: number; wages: number; selfEmployment: number }[]
+  /** The scenario's work model for this adult, and the month wages stop (null: no planned retirement) [FR-BLD-3]. */
+  work: WorkT
+  retireYM: YM | null
   pre65: {
     coverage: 'cobra' | 'employer' | 'aca'
     cobraMonthly: number
@@ -182,6 +186,33 @@ function defaultLabel(acc: ScenarioT['accounts'][number]): string {
 
 const personIndex = (p: 'person1' | 'person2' | 'joint'): PersonIndex => (p === 'person2' ? 1 : 0)
 
+/**
+ * Projected earnings [FR-BLD-1, FR-SS-2]: with pay in the scenario's work model, wages from it replace the household's
+ * projected wages from the base year on (self-employment stays as entered); otherwise the household's rows as entered.
+ */
+function projectedEarnings(
+  rows: { year: number; wages: number; selfEmployment: number }[],
+  work: WorkT,
+  baseYM: YM,
+  endYear: number,
+  a: ScenarioT['assumptions'],
+): { year: number; wages: number; selfEmployment: number }[] {
+  if (!hasWork(work)) return rows
+  const growth = (1 + a.inflation.mean) * (1 + (work.realGrowth ?? a.realWageGrowth)) - 1
+  const baseYear = ymYear(baseYM)
+  const projected = projectWages(work, baseYM, endYear, growth)
+  const se = new Map(rows.map((r) => [r.year, r.selfEmployment]))
+  return [
+    ...rows.filter((r) => r.year < baseYear),
+    ...projected
+      .map((w) => ({ year: w.year, wages: w.wages, selfEmployment: se.get(w.year) ?? 0 }))
+      .filter((r) => r.wages > 0 || r.selfEmployment > 0),
+    ...rows
+      .filter((r) => r.year >= baseYear && !projected.some((w) => w.year === r.year) && r.selfEmployment > 0)
+      .map((r) => ({ ...r, wages: 0 })),
+  ]
+}
+
 export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
   const scenario = file.scenarios.find((s) => s.id === scenarioId) ?? file.scenarios[0]!
   const hh = file.household
@@ -207,6 +238,10 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     present: boolean,
   ): EnginePerson => {
     const age = new SsaAge(adult.birthDate)
+    const work = scenario.work[key]
+    const earnings = present
+      ? projectedEarnings(adult.earnings, work, baseYM, age.birth.year + scenario.simulation.maxAge, a)
+      : adult.earnings
     const ss: EngineSs =
       adult.ss.status === 'claiming'
         ? {
@@ -218,7 +253,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
         : {
             kind: 'not_claiming',
             pia: new PiaCalculator(
-              { birthDate: adult.birthDate, record: adult.earningsRecord, projected: adult.earnings },
+              { birthDate: adult.birthDate, record: adult.earningsRecord, projected: earnings },
               awi,
             ),
             plannedClaim: adult.ss.plannedClaim ? parseYM(adult.ss.plannedClaim) : age.fraMonth,
@@ -230,7 +265,9 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       sex: adult.sex,
       age,
       birthYear: age.birth.year,
-      earnings: adult.earnings,
+      earnings,
+      work,
+      retireYM: work.retireAt ? parseYM(work.retireAt) : null,
       pre65: {
         coverage: pre65.coverage,
         acaBenchmarkMonthly: pre65.acaBenchmarkMonthly ?? pre65.cobraMonthly,

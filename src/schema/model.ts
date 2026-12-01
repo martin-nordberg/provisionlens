@@ -297,6 +297,63 @@ export const IncomeStream = z.object({
   included: z.boolean().default(true),
 })
 
+/**
+ * A dated change to an adult's pay [FR-BLD-1, D: OQ-BLD-19]: a new salary (base-date dollars; 0 for a gap such as
+ * parental leave or a job loss) or a raise (a fraction), from that month on.
+ */
+export const WageChange = z
+  .object({
+    date: YearMonth,
+    salary: NonNegMoney.optional(),
+    raise: z.number().finite().min(-1).max(5).optional(),
+    note: z.string().optional(),
+  })
+  .refine((c) => (c.salary === undefined) !== (c.raise === undefined), 'a change sets a new salary or a raise')
+
+/** A bonus in base-date dollars, once or yearly in its month (until an end month) [FR-BLD-1]. */
+export const Bonus = z.object({
+  label: z.string().optional(),
+  amount: NonNegMoney,
+  date: YearMonth,
+  yearly: z.boolean().default(false),
+  until: YearMonth.optional(),
+})
+
+/** An employer match tier: `rate` of the deferral up to `upTo` of pay, e.g. 100% of the first 3% [D: OQ-BLD-10]. */
+export const MatchTier = z.object({ rate: z.number().finite().min(0).max(2), upTo: Fraction })
+
+/**
+ * Saving into one of the scenario's accounts from an adult's pay [FR-BLD-2]: a share of pay or a yearly amount
+ * (base-date dollars), split between Roth and traditional where the plan allows, with up to two employer match tiers
+ * and a non-elective employer contribution. The account (by its id) decides which limits apply: an employer plan
+ * (401(k) types), an IRA, or a taxable account (no limit). Employer contributions are assumed vested [D: OQ-BLD-11].
+ */
+export const PlanContribution = z.object({
+  account: z.string(),
+  percent: Fraction.optional(),
+  amount: NonNegMoney.optional(),
+  rothShare: Fraction.default(0),
+  match: z.array(MatchTier).max(2).default([]),
+  nonElective: Fraction.default(0),
+})
+
+/**
+ * An adult's working years [FR-BLD-1, FR-BLD-3]: pay now (base-date dollars) with real growth (the scenario's wage
+ * growth unless set), dated changes and bonuses, the planned retirement month (wages stop then), and saving from pay.
+ * With pay entered, projected wages replace the household's projected earnings rows and extend the Social Security
+ * earnings record.
+ */
+export const Work = z
+  .object({
+    salary: NonNegMoney.default(0),
+    realGrowth: z.number().finite().min(-0.05).max(0.1).optional(),
+    changes: z.array(WageChange).default([]),
+    bonuses: z.array(Bonus).default([]),
+    retireAt: YearMonth.optional(),
+    contributions: z.array(PlanContribution).default([]),
+  })
+  .prefault({})
+
 export const ExpenseItem = z.object({
   label: z.string(),
   /** The ledger expense account this line plans for [FR-MIG-2]. */
@@ -484,6 +541,8 @@ export const Scenario = z.object({
    */
   expensesFrom: z.enum(['entered', 'budget']).optional(),
   accounts: z.array(Account).default([]),
+  /** Each adult's pay and saving from it, through their retirement date [FR-BLD-1, FR-BLD-2]. */
+  work: z.object({ person1: Work, person2: Work }).prefault({}),
   home: Home.optional(),
   inheritances: z.array(Inheritance).default([]),
   income: z
@@ -540,6 +599,8 @@ export type ScenarioT = z.output<typeof Scenario>
 export type AccountT = z.output<typeof Account>
 export type InheritanceT = z.output<typeof Inheritance>
 export type ExpenseItemT = z.output<typeof ExpenseItem>
+export type WorkT = z.output<typeof Work>
+export type PlanContributionT = z.output<typeof PlanContribution>
 export type PersonalPropertyTaxT = z.output<typeof PersonalPropertyTax>
 export type IncomeStreamT = z.output<typeof IncomeStream>
 export type AnnuityT = z.output<typeof Annuity>

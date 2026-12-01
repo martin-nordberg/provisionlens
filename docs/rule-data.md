@@ -13,6 +13,7 @@ published bend points and taxable maximums, so a mistyped AWI value fails the te
 |---|---|---|---|
 | Mid-October | SSA COLA fact sheet + Federal Register notice | Next year's COLA, the latest AWI value, taxable maximum, earnings-test limits; check bend points (computed from AWI) | `ssa.json` |
 | October–November | IRS Rev. Proc. (inflation adjustments) | Brackets (MFJ, single), standard deduction, additional 65+ amount, LTCG thresholds | `federalTax.json` (add a year key) |
+| October–November | IRS Notice (retirement plan limits) + Rev. Proc. (HSA limits, usually May) | Elective deferral, catch-ups (50+, 60–63), 415(c), Roth catch-up wage threshold, IRA limit and catch-up, Roth IRA and traditional IRA deduction phase-outs, HSA self and family limits | `irs/limits.json` (add a year key) |
 | November | CMS | Part B standard premium, Part D base beneficiary premium, IRMAA thresholds and amounts | `medicare.json` (add a year key) |
 | December–January | SC DOR (SC1040 instructions) | Rate schedule (rates may fall under Act 110 triggers), SCIAD amounts and phase-out, retirement and age-65 deductions | `scTax.json` (add a year key) |
 | Spring | SSA Trustees Report | Depletion dates and payable percentages for the presets; new period life table | `ssa.json` `trusteesPresets`, `lifeTable.json` |
