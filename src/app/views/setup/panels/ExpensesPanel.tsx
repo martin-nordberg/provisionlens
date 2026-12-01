@@ -1,8 +1,9 @@
-import { Field, FieldRow, Panel } from '@/app/components/fields.tsx'
+import { Field, FieldRow, Panel, SwitchField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { TIPS } from '@/app/tips.ts'
 import type { ExpenseItemT } from '@/schema/model.ts'
-import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
+import { useDocument } from '@/state/documentStore.ts'
+import { updateScenario, useActiveScenario, useBudgetPlanFor, useFile } from '@/state/scenario.ts'
 import { includedColumn, isExcluded } from './includedColumn.ts'
 
 const indexingOptions = [
@@ -113,6 +114,7 @@ const columns: GridColumn<ExpenseItemT>[] = [
 export function ExpensesPanel() {
   const s = useActiveScenario()
   const file = useFile()
+  const fromPlens = useDocument((d) => d.source === 'plens')
   if (!s || !file) return null
   const newRow = (): ExpenseItemT => ({
     label: 'New expense',
@@ -157,7 +159,27 @@ export function ExpensesPanel() {
           }
         />
       </FieldRow>
-      <h3 className="font-medium text-xs">Nondiscretionary expenses</h3>
+      {fromPlens && (
+        <FieldRow>
+          <SwitchField
+            label="Take expenses from the budget"
+            tip="Next year's budget becomes year 1 of the plan, and the year after's draft year 2; later years grow by each group's indexing. Your entered expenses stay for switching back."
+            checked={s.expensesFrom === 'budget'}
+            onChange={(on) =>
+              updateScenario(
+                (d) => {
+                  d.expensesFrom = on ? 'budget' : undefined
+                },
+                on ? 'Take expenses from the budget' : 'Use entered expenses',
+              )
+            }
+          />
+        </FieldRow>
+      )}
+      {s.expensesFrom === 'budget' && <BudgetExpenses year={Number(file.household.baseDate.slice(0, 4))} />}
+      <h3 className="font-medium text-xs">
+        Nondiscretionary expenses{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}
+      </h3>
       <p className="text-muted-foreground text-xs">
         Needs you would pay in any case (living costs, insurance, debts). Scaled by the nondiscretionary spending lever.
       </p>
@@ -173,7 +195,9 @@ export function ExpensesPanel() {
           })
         }
       />
-      <h3 className="font-medium text-xs">Discretionary expenses</h3>
+      <h3 className="font-medium text-xs">
+        Discretionary expenses{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}
+      </h3>
       <p className="text-muted-foreground text-xs">
         Wants you could trim (travel, gifts, hobbies). Scaled by the discretionary spending lever.
       </p>
@@ -190,5 +214,45 @@ export function ExpensesPanel() {
         }
       />
     </Panel>
+  )
+}
+
+/** The budget's expenses as the plan uses them: read-only here, edited in Next Year's budget editor [FR-BUD-23]. */
+function BudgetExpenses({ year }: { year: number }) {
+  const s = useActiveScenario()
+  const plan = useBudgetPlanFor(s)
+  if (!plan) {
+    return (
+      <p className="text-destructive text-xs" role="status">
+        There's no budget for {year}, the plan's first year, so the entered expenses are used. Start one in Next Year.
+      </p>
+    )
+  }
+  return (
+    <section aria-label="Expenses from the budget" className="grid gap-2">
+      <p className="text-muted-foreground text-xs">
+        From the {year} budget{' '}
+        {plan.items.concat(plan.discretionary).some((i) => i.start.startsWith(String(year + 1)))
+          ? `and the ${year + 1} draft`
+          : ''}
+        , by planning group. Edit them in Next Year's budget editor.{' '}
+        {plan.excluded.length > 0 &&
+          `${plan.excluded.length} line${plan.excluded.length > 1 ? 's' : ''} the plan models itself (taxes, healthcare, the home) ${plan.excluded.length > 1 ? 'are' : 'is'} left out.`}
+      </p>
+      <DataGrid
+        label="Nondiscretionary expenses from the budget"
+        rows={plan.items}
+        columns={columns}
+        readOnly
+        onChange={() => {}}
+      />
+      <DataGrid
+        label="Discretionary expenses from the budget"
+        rows={plan.discretionary}
+        columns={columns}
+        readOnly
+        onChange={() => {}}
+      />
+    </section>
   )
 }

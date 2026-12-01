@@ -23,6 +23,7 @@ import type { Budget } from '@/ledger/budget/Budget.ts'
 import { patternSchema } from '@/ledger/budget/pattern.ts'
 import { BudgetChecks } from './BudgetChecks.tsx'
 import { CategorySummary } from './CategorySummary.tsx'
+import { EstimatedTax } from './EstimatedTax.tsx'
 import { PatternInspector } from './PatternInspector.tsx'
 
 // The budget editor [FR-BUD-13, FR-BUD-14]: a grid of lines against months with year totals (Editor template), a
@@ -110,6 +111,7 @@ export function BudgetEditor({ budget }: { budget: Budget }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <BudgetChecks view={view} lines={lines} live={live} vendors={vendors} />
+      <EstimatedTax budget={budget} view={view} />
       <EditorTemplate
         label={`${budget.year} budget lines`}
         editor={

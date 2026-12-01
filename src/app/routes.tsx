@@ -433,7 +433,7 @@ const nextYearRoute = createRoute({
   },
   validateSearch: (search: Record<string, unknown>): NextYearSearch => {
     const year = Number(search.year)
-    return nextYears().includes(year) ? { year } : {}
+    return Number.isInteger(year) && year >= 2000 && year <= 2099 ? { year } : {}
   },
 })
 

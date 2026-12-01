@@ -35,7 +35,7 @@ function NextYearBudgets({ year }: { year: number }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div role="tablist" aria-label="Budget year" className="flex items-center gap-1">
-        {nextYears().map((y, i) => (
+        {[...nextYears(), ...(nextYears().includes(year) ? [] : [year])].map((y, i) => (
           <button
             key={y}
             type="button"
@@ -47,7 +47,7 @@ function NextYearBudgets({ year }: { year: number }) {
             )}
             onClick={() => void navigate({ to: '/next-year', search: { year: y } })}
           >
-            {y} {i === 0 ? '(next year)' : '(the year after)'}
+            {y} {i === 0 ? '(next year)' : i === 1 ? '(the year after)' : ''}
           </button>
         ))}
         {budget && <BudgetStatus budget={budget} />}

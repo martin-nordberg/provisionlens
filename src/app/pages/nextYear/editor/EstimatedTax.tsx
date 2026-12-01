@@ -1,0 +1,92 @@
+import { useMemo } from 'react'
+import type { BudgetView } from '@/app/budget/budgetData.ts'
+import { DataTable } from '@/app/components/report/DataTable.tsx'
+import { useAccounts } from '@/app/ledger/ledgerData.ts'
+import { varianceClass } from '@/app/theme/tokens.ts'
+import { estimateBudgetTax, type TaxHousehold } from '@/engine/budget/estimatedTax.ts'
+import { isSupportedState } from '@/engine/tax/state/index.ts'
+import type { Budget } from '@/ledger/budget/Budget.ts'
+import { formatCents } from '@/lib/format.ts'
+import { useDocument } from '@/state/documentStore.ts'
+
+// The estimated tax for the budget year [FR-BUD-25, FR-TAX-12, D: OQ-BUD-12]: the tax lines in the budget are yours,
+// usually from pay stubs; beside them, the tax engine's estimate from the budget's income and deductions, and the
+// likely refund or amount owed. The household (filing status, ages, state, children) comes from the file's plan.
+
+export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetView }) {
+  const accounts = useAccounts()
+  const plan = useDocument((s) => (s.source === 'plens' ? s.file : null))
+  const est = useMemo(() => {
+    const h = plan?.household
+    const year = budget.year
+    const children = (h?.dependents ?? []).filter(
+      (d) => d.qualifying && year - Number(d.birthDate.slice(0, 4)) < 17,
+    ).length
+    const others = (h?.dependents ?? []).filter((d) => d.qualifying).length - children
+    const hh: TaxHousehold = {
+      status: h?.people.person2 ? 'mfj' : (h?.dependents.length ?? 0) > 0 ? 'hoh' : 'single',
+      birthYears: [h?.people.person1.birthDate, h?.people.person2?.birthDate].flatMap((d) =>
+        d ? [Number(d.slice(0, 4))] : [],
+      ),
+      ...(h && isSupportedState(h.state) ? { state: h.state } : {}),
+      ...(children + others > 0 ? { dependents: { children, others } } : {}),
+    }
+    const byId = new Map(accounts.map((a) => [a.id as string, a]))
+    return estimateBudgetTax(
+      year,
+      view.expanded.occurrences,
+      (id) => byId.get(id)?.role,
+      (id) => ((byId.get(id)?.roleAttrs as { owner?: string } | undefined)?.owner === 'person2' ? 1 : 0),
+      hh,
+      plan?.scenarios[0]?.assumptions.inflation.mean ?? 0.025,
+    )
+  }, [budget.year, view, accounts, plan])
+
+  const row = (label: string, paid: number, estimated: number, balance: number, testId: string) => ({
+    key: label,
+    testId,
+    cells: [
+      label,
+      formatCents(paid),
+      formatCents(estimated),
+      <span key="b" className={varianceClass(balance === 0 ? null : balance > 0)}>
+        {balance >= 0 ? `Refund ${formatCents(balance)}` : `Owe ${formatCents(-balance)}`}
+      </span>,
+    ],
+  })
+  if (est.federalIncomeTax === 0 && est.payrollTax === 0 && est.federalPaid === 0) return null
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-muted-foreground">
+        Estimated tax for {budget.year}:{' '}
+        <span
+          data-testid="tax-summary"
+          className={varianceClass(
+            est.federalBalance + est.stateBalance === 0 ? null : est.federalBalance + est.stateBalance > 0,
+          )}
+        >
+          {est.federalBalance + est.stateBalance >= 0
+            ? `likely refund of ${formatCents(est.federalBalance + est.stateBalance)}`
+            : `likely ${formatCents(-(est.federalBalance + est.stateBalance))} owed`}
+        </span>
+      </summary>
+      <div className="mt-2 grid max-w-2xl gap-1">
+        {!plan && (
+          <p className="text-muted-foreground">
+            Without a plan in this file, the estimate assumes a single filer with no state income tax. Add the household
+            in Retiring Years › Setup for a better one.
+          </p>
+        )}
+        <DataTable
+          caption={`Estimated tax for ${budget.year}`}
+          columns={['', 'In the budget', 'Estimated', 'Likely']}
+          rows={[
+            row('Federal income tax', est.federalPaid, est.federalIncomeTax, est.federalBalance, 'tax-federal'),
+            row('State income tax', est.statePaid, est.stateIncomeTax, est.stateBalance, 'tax-state'),
+            row('Social Security and Medicare', est.payrollPaid, est.payrollTax, est.payrollBalance, 'tax-payroll'),
+          ]}
+        />
+      </div>
+    </details>
+  )
+}

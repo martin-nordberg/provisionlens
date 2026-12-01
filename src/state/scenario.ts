@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
+import { planWithBudget } from '@/engine/budget/toPlan.ts'
 import { balanceDate, type LedgerSnapshot, planWithLedger } from '@/engine/model/fromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
 import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
+import { useBudgetLink } from './budgetLink.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
 import { getStoreClient, useStoreQuery } from './storeClient.ts'
 
@@ -48,10 +50,26 @@ function useLedgerSnapshot(file: HouseholdFile | null): LedgerSnapshot | null {
   }, [fromPlens, accounts, rows, asOf])
 }
 
-/** The plan as the engine sees it: with the .plens file's ledger accounts and balances joined in [FR-LED-5]. */
+/**
+ * The plan as the engine sees it: with the .plens file's ledger accounts and balances joined in [FR-LED-5], and the
+ * budget's spending for scenarios that take their expenses from it [FR-BUD-23].
+ */
 function useEngineFile(file: HouseholdFile | null): HouseholdFile | null {
   const snapshot = useLedgerSnapshot(file)
-  return useMemo(() => (file && snapshot ? planWithLedger(file, snapshot) : file), [file, snapshot])
+  const link = useBudgetLink(file, snapshot)
+  return useMemo(() => {
+    if (!file || !snapshot) return file
+    const joined = planWithLedger(file, snapshot)
+    return link ? planWithBudget(joined, link) : joined
+  }, [file, snapshot, link])
+}
+
+/** The budget's expense items for a scenario that takes them from the budget (null otherwise, or without a budget). */
+export function useBudgetPlanFor(s: ScenarioT | null) {
+  const file = useDocument((st) => st.file)
+  const snapshot = useLedgerSnapshot(file)
+  const link = useBudgetLink(file, snapshot)
+  return useMemo(() => (s && link ? link({ ...s, expensesFrom: 'budget' }) : null), [s, link])
 }
 
 /** The file with the active scenario's what-if overrides applied; what the Console and Results compute on. */

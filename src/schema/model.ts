@@ -478,6 +478,11 @@ export const Scenario = z.object({
    * accounts listed here and linked by ID ('linked': a plan imported from YAML keeps exactly its accounts).
    */
   ledgerAccounts: z.enum(['all', 'linked']).optional(),
+  /**
+   * Where the expenses come from: the entered items (the default), or the budget, with next year's budget as year 1
+   * and the year after's as year 2 [FR-BUD-23]. The entered items stay, for switching back.
+   */
+  expensesFrom: z.enum(['entered', 'budget']).optional(),
   accounts: z.array(Account).default([]),
   home: Home.optional(),
   inheritances: z.array(Inheritance).default([]),
