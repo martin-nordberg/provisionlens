@@ -15,6 +15,13 @@ export interface DestinationInput {
   /** The mortgage balance that extra principal can pay down (null when there's none, or it runs on its own schedule). */
   mortgage: number | null
   taxableAccount: number | null
+  /** Saving toward goals' reserves, at their steps, in funding order [FR-GOAL-38]. */
+  goals?: readonly {
+    step: 'pledges' | 'must-have-goals' | 'nice-to-have-goals'
+    goal: number
+    account: number
+    room: number
+  }[]
 }
 
 export function waterfallDestinations(i: DestinationInput): Partial<Record<WaterfallStep, Destination[]>> {
@@ -91,6 +98,12 @@ export function waterfallDestinations(i: DestinationInput): Partial<Record<Water
         ...(ira.kind === 'traditional' ? { deductibleFor: p } : {}),
       })
     }
+  }
+  // 2, 8 and 9. Giving pledges, then must-have and nice-to-have goals, each in funding order.
+  for (const g of i.goals ?? []) {
+    const list = steps[g.step] ?? []
+    list.push({ target: g.account, room: g.room, goal: g.goal })
+    steps[g.step] = list
   }
   // 10. Extra mortgage principal.
   if (i.mortgage && i.mortgage > 0) steps['extra-mortgage'] = [{ target: 'mortgage', room: i.mortgage }]

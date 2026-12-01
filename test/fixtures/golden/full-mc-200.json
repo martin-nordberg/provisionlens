@@ -34,7 +34,8 @@
    "pvSs": 744588.63,
    "lifetimeTax": 243248.35,
    "irmaa": 4284.61,
-   "shortfall": 60.26
+   "shortfall": 60.26,
+   "mustHavesProb": 1
   },
   {
    "claim": 24328,
@@ -61,7 +62,8 @@
    "pvSs": 745562.7,
    "lifetimeTax": 243352.57,
    "irmaa": 4270.59,
-   "shortfall": 8.33
+   "shortfall": 8.33,
+   "mustHavesProb": 1
   },
   {
    "claim": 24331,
@@ -88,7 +90,8 @@
    "pvSs": 746301.57,
    "lifetimeTax": 243666.59,
    "irmaa": 4269.1,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24334,
@@ -115,7 +118,8 @@
    "pvSs": 749140.85,
    "lifetimeTax": 244077.67,
    "irmaa": 4295.5,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24337,
@@ -142,7 +146,8 @@
    "pvSs": 751132.18,
    "lifetimeTax": 255789.77,
    "irmaa": 5680.76,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24340,
@@ -169,7 +174,8 @@
    "pvSs": 751366.63,
    "lifetimeTax": 255824.5,
    "irmaa": 5643.8,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24343,
@@ -196,7 +202,8 @@
    "pvSs": 753330.69,
    "lifetimeTax": 255620.01,
    "irmaa": 5618.73,
-   "shortfall": 17.88
+   "shortfall": 17.88,
+   "mustHavesProb": 1
   },
   {
    "claim": 24346,
@@ -223,7 +230,8 @@
    "pvSs": 754911.36,
    "lifetimeTax": 255769.13,
    "irmaa": 5597.43,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24349,
@@ -250,7 +258,8 @@
    "pvSs": 756212.45,
    "lifetimeTax": 265764.54,
    "irmaa": 7224.17,
-   "shortfall": 33.36
+   "shortfall": 33.36,
+   "mustHavesProb": 1
   },
   {
    "claim": 24352,
@@ -277,7 +286,8 @@
    "pvSs": 757264.72,
    "lifetimeTax": 265480.96,
    "irmaa": 7230.31,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24355,
@@ -304,7 +314,8 @@
    "pvSs": 757987.95,
    "lifetimeTax": 265281.06,
    "irmaa": 7204.85,
-   "shortfall": 18.31
+   "shortfall": 18.31,
+   "mustHavesProb": 1
   },
   {
    "claim": 24358,
@@ -331,7 +342,8 @@
    "pvSs": 758375.07,
    "lifetimeTax": 265094.54,
    "irmaa": 7184.04,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24361,
@@ -358,7 +370,8 @@
    "pvSs": 758459.08,
    "lifetimeTax": 273616.1,
    "irmaa": 9261.84,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24364,
@@ -385,7 +398,8 @@
    "pvSs": 758348.92,
    "lifetimeTax": 272934.52,
    "irmaa": 9269.02,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24367,
@@ -412,7 +426,8 @@
    "pvSs": 757893.16,
    "lifetimeTax": 272439.78,
    "irmaa": 9269.02,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24370,
@@ -439,7 +454,8 @@
    "pvSs": 757061.46,
    "lifetimeTax": 271887.52,
    "irmaa": 9248.06,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24373,
@@ -466,7 +482,8 @@
    "pvSs": 755971.63,
    "lifetimeTax": 281957.88,
    "irmaa": 11486.72,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   },
   {
    "claim": 24376,
@@ -493,7 +510,8 @@
    "pvSs": 754722.01,
    "lifetimeTax": 281252.34,
    "irmaa": 11478.44,
-   "shortfall": 0
+   "shortfall": 0,
+   "mustHavesProb": 1
   }
  ]
 }

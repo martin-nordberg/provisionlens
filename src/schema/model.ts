@@ -469,6 +469,112 @@ export const Saving = z
   })
   .prefault({})
 
+/** Every goal kind [FR-GOAL-1]: the common ones, Section 7.4's, and the mainly-retirement ones. */
+export const GoalKind = z.enum([
+  'emergency-fund',
+  'college',
+  'k12',
+  'house',
+  'second-home',
+  'debt-payoff',
+  'debt-free',
+  'mortgage-paydown',
+  'retirement-savings',
+  'vehicle',
+  'major-purchase',
+  'giving',
+  'giving-pledge',
+  'legacy',
+  'windfall-giving',
+  'gift-bunching',
+  'new-child',
+  'career-break',
+  'adult-children',
+  'aging-parents',
+  'home-project',
+  'repair-reserve',
+  'financial-independence',
+  'phased-retirement',
+  'adult-education',
+  'trip',
+  'child-account',
+  'travel-phase',
+  'aging-in-place',
+  'last-vehicles',
+  'ltc-reserve',
+  'downsizing',
+  'service-years',
+  'custom',
+])
+
+/**
+ * How a goal's target grows [FR-GOAL-1]: with general inflation, college costs (inflation plus a spread), home prices
+ * (the home's expected appreciation), medical costs, not at all, or a fixed yearly rate.
+ */
+export const GoalIndex = z.union([
+  z.enum(['inflation', 'college', 'home', 'medical', 'none']),
+  z.number().finite().min(-0.5).max(0.5),
+])
+
+/**
+ * A goal [FR-GOAL-1, FR-GOAL-36]: a cash need at a date (or age), once, every N years, or yearly through an end date,
+ * in today's dollars (indexed) or nominal; its priority and importance; the accounts that fund it (their balances are
+ * its starting reserve); and how it's saved for while working: a fixed amount, a share of pay, or what it takes. A
+ * flexible goal has an earliest and latest date instead of one date (FR-GOAL-11). Kind-specific settings live in the
+ * kind's own object.
+ */
+export const Goal = z.object({
+  id: z.string(),
+  kind: GoalKind.default('custom'),
+  name: z.string().default('Goal'),
+  /** Each occurrence's cost (a yearly amount when `end` is set without `every`). */
+  amount: NonNegMoney.default(0),
+  dollars: z.enum(['today', 'nominal']).default('today'),
+  date: YearMonth.optional(),
+  /** The date as an adult's age (the month they reach it), when no date is given. */
+  atAge: z.object({ person: Person, age: z.number().finite().min(0).max(120) }).optional(),
+  /** Yearly from the date through this month (inclusive), or with `every`, the last month a repeat can fall in. */
+  end: YearMonth.optional(),
+  endAge: z.number().finite().min(0).max(120).optional(),
+  /** Repeat every N years (a car every 8 years). */
+  every: z.int().min(1).max(50).optional(),
+  index: GoalIndex.default('inflation'),
+  /** College costs: the spread over inflation (default 2%). */
+  indexSpread: z.number().finite().min(-0.05).max(0.1).optional(),
+  /** Lower numbers are funded first [FR-GOAL-8]. */
+  priority: z.int().min(1).max(10).default(5),
+  importance: z.enum(['must', 'nice']).default('must'),
+  /** Funding accounts, by id or label [FR-GOAL-1]. */
+  funding: z.array(z.string()).default([]),
+  contribution: z
+    .object({
+      plan: z.enum(['none', 'fixed', 'percent', 'required']).default('required'),
+      /** Fixed: the amount per period, in today's dollars. */
+      amount: NonNegMoney.optional(),
+      period: z.enum(['month', 'year']).default('month'),
+      /** Percent: a share of the household's pay. */
+      percent: Fraction.optional(),
+    })
+    .prefault({}),
+  flexible: z.object({ earliest: YearMonth, latest: YearMonth }).optional(),
+  /** Counts as an itemized deduction [FR-TAX-6]. */
+  deductible: z.enum(['charity', 'medical']).optional(),
+  /** Scaled by the survivor fraction after the first death [FR-EXP-2]. */
+  perPerson: z.boolean().default(false),
+  /** Scaled by the spending levers like an expense line: a need or a want. */
+  spending: z.enum(['need', 'want']).optional(),
+  included: z.boolean().default(true),
+  notes: z.string().optional(),
+})
+
+/** Settings for every goal [FR-GOAL-39, D: OQ-BLD-31]. */
+export const GoalSettings = z
+  .object({
+    /** Skip nice-to-have goals on paths whose savings fall below this (today's dollars); off when not set. */
+    skipNiceBelow: NonNegMoney.optional(),
+  })
+  .prefault({})
+
 export const ExpenseItem = z.object({
   label: z.string(),
   /** The ledger expense account this line plans for [FR-MIG-2]. */
@@ -662,6 +768,9 @@ export const Scenario = z.object({
   debts: z.array(Debt).default([]),
   debtStrategy: DebtStrategy,
   saving: Saving,
+  /** Goals in either phase, funded by the waterfall while working and by withdrawals in retirement [FR-GOAL-1]. */
+  goals: z.array(Goal).default([]),
+  goalSettings: GoalSettings,
   home: Home.optional(),
   inheritances: z.array(Inheritance).default([]),
   income: z
@@ -724,6 +833,8 @@ export type DebtT = z.output<typeof Debt>
 export type DebtStrategyT = z.output<typeof DebtStrategy>
 export type RefinanceT = z.output<typeof Refinance>
 export type PlanContributionT = z.output<typeof PlanContribution>
+export type GoalT = z.output<typeof Goal>
+export type GoalKindT = z.output<typeof GoalKind>
 export type PersonalPropertyTaxT = z.output<typeof PersonalPropertyTax>
 export type IncomeStreamT = z.output<typeof IncomeStream>
 export type AnnuityT = z.output<typeof Annuity>

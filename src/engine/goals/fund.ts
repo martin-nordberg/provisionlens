@@ -1,0 +1,336 @@
+import { addToTaxable, sellTaxable } from '../accounts/taxable.ts'
+import type { YM } from '../core/dates.ts'
+import { type EngineGoal, expectedFactor, fundingOrder, growthFactor } from './model.ts'
+
+// Funding goals along one simulated path [FR-GOAL-1, FR-GOAL-10, FR-GOAL-37, FR-GOAL-38, FR-GOAL-39, FR-RET-9]:
+// - Each goal's reserve is money set aside in its funding account. While anyone works, the waterfall adds to it at
+//   the goal's step (its contribution plan sets how much); in retirement goals receive nothing [FR-GOAL-37].
+// - When a need falls due, the reserve pays first; the rest is added to the year's spending, so in a working year it
+//   comes out of pay (or savings, in a short year), and in retirement through the withdrawal strategy, with its taxes.
+// - Reserved money is kept out of the withdrawal strategy's reach; it's released only when spending can't otherwise
+//   be met, nice-to-have and later goals first.
+// - A year that still falls short leaves goal spending unpaid: nice-to-have goals first, then must-haves. A path that
+//   leaves a must-have unpaid fails [FR-GOAL-39]; nice-to-haves are reported as the chance each is paid in full.
+// - As an option, nice-to-have goals are skipped in years the savings are below a threshold [D: OQ-BLD-31].
+// Dollars: nominal within the year, real (base-date dollars) in the outcomes.
+
+/** What the tracker needs of an engine account. */
+export interface FundAccount {
+  kind: string
+  balance: number
+  basis: number
+}
+
+export interface DueContext {
+  y: number
+  yi: number
+  price: number
+  medical: number
+  /** Skip nice-to-have goals this year [D: OQ-BLD-31]. */
+  skipNice: boolean
+  /** The first month the household is a survivor (null while both live), and the survivor's share of spending. */
+  survivorFrom: YM | null
+  survivorFraction: number
+  /** The spending levers: needs and wants. */
+  needScale: number
+  wantScale: number
+}
+
+export interface DueResult {
+  /** The part of the year's needs left after reserves: added to spending. */
+  spending: number
+  charity: number
+  medical: number
+  /** Gains realized selling a taxable reserve. */
+  gain: number
+}
+
+export interface RoomContext {
+  y: number
+  yi: number
+  price: number
+  meanInflation: number
+  medicalSpread: number
+  /** The household's wages and self-employment income this year. */
+  pay: number
+}
+
+export interface GoalRoom {
+  step: 'pledges' | 'must-have-goals' | 'nice-to-have-goals'
+  goal: number
+  account: number
+  room: number
+}
+
+/** One year of one goal, for the year rows. */
+export interface GoalYear {
+  need: number
+  paid: number
+  /** Reserve at the year's end. */
+  reserve: number
+  contributed: number
+  skipped: boolean
+}
+
+export interface GoalOutcomes {
+  /** Every need paid in full (none skipped). */
+  paidInFull: Uint8Array
+  /** The share of the needs (real) paid from the goal's own reserve. */
+  fromReserve: Float32Array
+  /** The reserve (real) at the start of the first year with a need. */
+  reserveAtDate: Float32Array
+  skipped: Uint16Array
+  /** Every must-have goal paid in full [FR-GOAL-10]. */
+  mustHavesMet: boolean
+}
+
+/** Allowed shortfall on a goal, in real dollars, before it counts as not paid in full. */
+const TOLERANCE = 1
+
+export class GoalTracker {
+  readonly goals: readonly EngineGoal[]
+  readonly reserve: Float64Array
+  private readonly order: EngineGoal[]
+  private readonly need: Float64Array
+  private readonly spendPart: Float64Array
+  private readonly unpaid: Float64Array
+  private readonly contributed: Float64Array
+  private readonly skippedNow: Uint8Array
+  private readonly needReal: Float64Array
+  private readonly unpaidReal: Float64Array
+  private readonly fromReserveReal: Float64Array
+  private readonly reserveAtDate: Float32Array
+  private readonly skipped: Uint16Array
+  private readonly before: Map<number, number> = new Map()
+
+  constructor(goals: readonly EngineGoal[]) {
+    const n = goals.length
+    this.goals = goals
+    this.order = fundingOrder(goals)
+    this.reserve = Float64Array.from(goals.map((g) => g.startReserve))
+    this.need = new Float64Array(n)
+    this.spendPart = new Float64Array(n)
+    this.unpaid = new Float64Array(n)
+    this.contributed = new Float64Array(n)
+    this.skippedNow = new Uint8Array(n)
+    this.needReal = new Float64Array(n)
+    this.unpaidReal = new Float64Array(n)
+    this.fromReserveReal = new Float64Array(n)
+    this.reserveAtDate = new Float32Array(n).fill(Number.NaN)
+    this.skipped = new Uint16Array(n)
+  }
+
+  /** Money reserved for goals in account `i`. */
+  earmarked(i: number): number {
+    let s = 0
+    for (const g of this.goals) if (g.fund === i) s += this.reserve[g.index]!
+    return s
+  }
+
+  /** This year's needs: each paid from its reserve first, the rest left for spending. */
+  due(c: DueContext, accounts: FundAccount[]): DueResult {
+    this.need.fill(0)
+    this.spendPart.fill(0)
+    this.unpaid.fill(0)
+    this.contributed.fill(0)
+    this.skippedNow.fill(0)
+    const out: DueResult = { spending: 0, charity: 0, medical: 0, gain: 0 }
+    for (const g of this.goals) {
+      const base = g.needs[c.yi] ?? 0
+      if (base <= 0) continue
+      if (c.y === g.firstNeedYear) this.reserveAtDate[g.index] = this.reserve[g.index]! / c.price
+      let nominal = base * growthFactor(g.growth, c.yi, c.price, c.medical)
+      if (g.scale) nominal *= g.scale === 'need' ? c.needScale : c.wantScale
+      if (g.perPerson && c.survivorFrom !== null) nominal *= survivorShare(g, c)
+      if (!g.must && c.skipNice) {
+        this.skippedNow[g.index] = 1
+        this.skipped[g.index]!++
+        this.needReal[g.index]! += nominal / c.price
+        this.unpaidReal[g.index]! += nominal / c.price
+        continue
+      }
+      this.need[g.index] = nominal
+      let fromReserve = 0
+      if (g.fund >= 0) {
+        const a = accounts[g.fund]!
+        fromReserve = Math.min(this.reserve[g.index]!, nominal, Math.max(0, a.balance))
+        if (fromReserve > 0) {
+          if (a.kind === 'taxable') out.gain += sellTaxable(a, fromReserve).gain
+          else a.balance -= fromReserve
+          this.reserve[g.index]! -= fromReserve
+        }
+      }
+      this.fromReserveReal[g.index]! += fromReserve / c.price
+      // After its last need, whatever is left in the reserve is free money in its account again.
+      if (c.y >= (g.lastNeedYear ?? 0)) this.reserve[g.index] = 0
+      this.needReal[g.index]! += nominal / c.price
+      const rest = nominal - fromReserve
+      this.spendPart[g.index] = rest
+      out.spending += rest
+      if (g.deductible === 'charity') out.charity += nominal
+      else if (g.deductible === 'medical') out.medical += nominal
+    }
+    return out
+  }
+
+  /** Keeps every account's reserves within its balance (withdrawals or losses may have taken some). */
+  clamp(accounts: FundAccount[]): void {
+    for (let i = 0; i < accounts.length; i++) {
+      const held = this.earmarked(i)
+      const bal = Math.max(0, accounts[i]!.balance)
+      if (held <= bal + 1e-9 || held <= 0) continue
+      const f = bal / held
+      for (const g of this.goals) if (g.fund === i) this.reserve[g.index]! *= f
+    }
+  }
+
+  /**
+   * Releases reserved money toward a shortfall, nice-to-have and later goals first; returns what it covered and adds
+   * each account's release to `drawn`.
+   */
+  release(shortfall: number, accounts: FundAccount[], drawn: number[]): number {
+    let left = shortfall
+    for (const g of [...this.order].reverse()) {
+      if (left <= 1e-9) break
+      if (g.fund < 0) continue
+      const a = accounts[g.fund]!
+      const take = Math.min(left, this.reserve[g.index]!, Math.max(0, a.balance))
+      if (take <= 0) continue
+      if (a.kind === 'taxable') sellTaxable(a, take)
+      else a.balance -= take
+      this.reserve[g.index]! -= take
+      drawn[g.fund] = (drawn[g.fund] ?? 0) + take
+      left -= take
+    }
+    return shortfall - left
+  }
+
+  /** Leaves the year's remaining shortfall unpaid on goal spending: nice-to-haves first, later goals before earlier. */
+  settle(shortfall: number, price: number): void {
+    let left = shortfall
+    if (left <= 1e-9) return
+    // Nice-to-haves first; within each, the goals funded last go unpaid first.
+    const order = [...this.order].reverse().sort((a, b) => Number(a.must) - Number(b.must))
+    for (const g of order) {
+      if (left <= 1e-9) break
+      const part = Math.min(left, this.spendPart[g.index]!)
+      if (part <= 0) continue
+      this.unpaid[g.index]! += part
+      this.unpaidReal[g.index]! += part / price
+      left -= part
+    }
+  }
+
+  /** How much each goal's reserve can take this year from the waterfall (working years only) [FR-GOAL-38]. */
+  rooms(c: RoomContext): GoalRoom[] {
+    const out: GoalRoom[] = []
+    for (const g of this.order) {
+      if (g.fund < 0 || g.contribution.plan === 'none' || g.lastNeedYear === null || g.lastNeedYear <= c.y) continue
+      const gap = Math.max(0, this.futureNeed(g, c) - this.reserve[g.index]!)
+      if (gap <= 0) continue
+      let room = 0
+      const p = g.contribution
+      if (p.plan === 'fixed') room = p.yearly * c.price
+      else if (p.plan === 'percent') room = p.percent * c.pay
+      else room = this.required(g, c, gap)
+      room = Math.min(room, gap)
+      if (room <= 0) continue
+      out.push({
+        step: g.pledge ? 'pledges' : g.must ? 'must-have-goals' : 'nice-to-have-goals',
+        goal: g.index,
+        account: g.fund,
+        room,
+      })
+    }
+    return out
+  }
+
+  /** The waterfall put `amount` into the goal's account. */
+  credit(goal: number, amount: number, accounts: FundAccount[]): void {
+    const g = this.goals[goal]!
+    const a = accounts[g.fund]!
+    if (a.kind === 'taxable') addToTaxable(a, amount)
+    else a.balance += amount
+    this.reserve[goal]! += amount
+    this.contributed[goal]! += amount
+  }
+
+  /** Records funding accounts' balances before the year's returns. */
+  beforeReturns(accounts: FundAccount[]): void {
+    this.before.clear()
+    for (const g of this.goals) if (g.fund >= 0) this.before.set(g.fund, accounts[g.fund]!.balance)
+  }
+
+  /** Grows each reserve with its account's return. */
+  afterReturns(accounts: FundAccount[]): void {
+    for (const g of this.goals) {
+      const b = g.fund >= 0 ? this.before.get(g.fund) : undefined
+      if (b === undefined || b <= 0) continue
+      this.reserve[g.index]! *= Math.max(0, accounts[g.fund]!.balance / b)
+    }
+    this.clamp(accounts)
+  }
+
+  /** This year's figures per goal (nominal). */
+  yearRows(): GoalYear[] {
+    return this.goals.map((g) => ({
+      need: this.need[g.index]!,
+      paid: this.need[g.index]! - this.unpaid[g.index]!,
+      reserve: this.reserve[g.index]!,
+      contributed: this.contributed[g.index]!,
+      skipped: this.skippedNow[g.index] === 1,
+    }))
+  }
+
+  outcomes(): GoalOutcomes {
+    const n = this.goals.length
+    const paidInFull = new Uint8Array(n)
+    const fromReserve = new Float32Array(n)
+    let mustHavesMet = true
+    for (const g of this.goals) {
+      const i = g.index
+      const full = this.unpaidReal[i]! <= TOLERANCE && this.skipped[i] === 0
+      paidInFull[i] = full ? 1 : 0
+      fromReserve[i] = this.needReal[i]! > 0 ? Math.min(1, this.fromReserveReal[i]! / this.needReal[i]!) : 1
+      if (g.must && !full) mustHavesMet = false
+    }
+    return { paidInFull, fromReserve, reserveAtDate: this.reserveAtDate, skipped: this.skipped, mustHavesMet }
+  }
+
+  /** The value now (nominal) of the goal's needs after this year, discounted at its fund's expected return. */
+  private futureNeed(g: EngineGoal, c: RoomContext): number {
+    const r = g.expectedReturn
+    const now = expectedFactor(g.growth, c.yi, c.meanInflation, c.medicalSpread)
+    const actual = growthFactor(g.growth, c.yi, c.price, c.price)
+    let pv = 0
+    for (let yi = c.yi + 1; yi < g.needs.length; yi++) {
+      const base = g.needs[yi]!
+      if (base <= 0) continue
+      const f = (expectedFactor(g.growth, yi, c.meanInflation, c.medicalSpread) / now) * actual
+      pv += (base * f) / (1 + r) ** (yi - c.yi)
+    }
+    return pv
+  }
+
+  /** "What it takes": the level yearly amount, from now until the next need, that closes the gap. */
+  private required(g: EngineGoal, c: RoomContext, gap: number): number {
+    let next = c.yi + 1
+    while (next < g.needs.length && g.needs[next]! <= 0) next++
+    const n = Math.max(1, next - c.yi)
+    const r = g.expectedReturn
+    let annuity = 0
+    for (let k = 0; k < n; k++) annuity += (1 + r) ** -k
+    // The gap is a value now; contributions made over the next n years grow until the need.
+    return gap / annuity
+  }
+}
+
+/** The survivor's share of a per-person need this year (FR-EXP-2), by month for yearly needs. */
+function survivorShare(g: EngineGoal, c: DueContext): number {
+  const from = c.survivorFrom!
+  const m0 = c.y * 12
+  if (from <= m0) return c.survivorFraction
+  if (g.occurrenceMonth !== null) return m0 + g.occurrenceMonth >= from ? c.survivorFraction : 1
+  const after = Math.max(0, m0 + 12 - from)
+  return (12 - after + after * c.survivorFraction) / 12
+}

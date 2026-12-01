@@ -15,6 +15,7 @@ import { earningsForYear, expenseForYear, incomeForYear } from '../cashflow/expe
 import { type HealthcareCost, healthcareCost } from '../cashflow/healthcare.ts'
 import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
 import type { Amount, TraceData, YearTrace } from '../explain/trace.ts'
+import { type GoalOutcomes, GoalTracker, type GoalYear } from '../goals/fund.ts'
 import { dependentsInYear } from '../household/dependents.ts'
 import type { EngineAccount, Prepared } from '../model/prepare.ts'
 import { claimsOf } from '../recommend/claims.ts'
@@ -110,6 +111,8 @@ export type YearRow = {
   /** Payments on debts other than the mortgage (included in expenses), and what's owed at the year's end. */
   debtPayments?: number
   debtBalance?: number
+  /** Each goal's need, what was paid, its reserve at the year's end and what was saved toward it (nominal). */
+  goals?: GoalYear[]
 }
 
 export type PathSummary = {
@@ -126,6 +129,8 @@ export type PathSummary = {
   lifetimeTaxReal: number
   irmaaReal: number
   bequestMet: boolean
+  /** Goal outcomes on this path [FR-BLD-5, FR-GOAL-10]; absent without goals. */
+  goals?: GoalOutcomes
 }
 
 type PiaState = { last: number; base: number; year: number }
@@ -250,6 +255,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   }
   // Debts other than the mortgage run month by month on this path's own copy [FR-GOAL-5, FR-GOAL-7].
   const debtBook = prep.debts.book.clone()
+  // Goals' reserves and outcomes on this path [FR-GOAL-1, FR-GOAL-37, FR-GOAL-38].
+  const goals = prep.goals.length > 0 ? new GoalTracker(prep.goals) : null
+  const skipNiceBelow = sc.goalSettings.skipNiceBelow
 
   for (let y = prep.baseYear; y <= prep.endYear; y++) {
     const m0 = ym(y, 1)
@@ -648,6 +656,27 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         : 0
     itemizable.propertyTax += personalProperty
     expenses += housing + saleShortfall + personalProperty
+    // Goals due this year: each reserve pays first; the rest is spending, deductible where the goal is [FR-GOAL-37].
+    if (goals) {
+      const d = goals.due(
+        {
+          y,
+          yi,
+          price,
+          medical,
+          skipNice: skipNiceBelow !== undefined && liquidStart / price < skipNiceBelow,
+          survivorFrom,
+          survivorFraction: sc.expenses.survivorFraction,
+          needScale: asm.expenseScale,
+          wantScale: asm.discretionaryScale,
+        },
+        accounts,
+      )
+      expenses += d.spending
+      itemizable.charity += d.charity
+      itemizable.medical += d.medical
+      realizedGain += d.gain
+    }
     // HSA contributions before Medicare: deductible, paid from cash flow, deposited to the HSA [FR-ACC-6].
     let hsaContrib = 0
     const hsaDeposits: [EngineAccount, number][] = []
@@ -810,10 +839,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       strategy = { kind: st.withdrawal }
     }
 
-    const solverAccounts: SolverAccount[] = accounts.map((a) => ({
+    const solverAccounts: SolverAccount[] = accounts.map((a, i) => ({
       kind: a.kind,
       owner: a.owner,
-      available: Math.max(0, a.balance),
+      // Money reserved for goals is kept out of reach [FR-GOAL-37].
+      available: Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
       gainFrac: a.kind === 'taxable' && a.balance > 0 ? Math.max(0, 1 - a.basis / a.balance) : 0,
       reserve: a.kind === 'cash' ? (a.cashTargetMonths * spending) / 12 : 0,
       penaltyRate: a.kind === 'hsa' && (a.owner === 0 ? y - P.birthYear : y - S.birthYear) < 65 ? 0.2 : 0,
@@ -921,11 +951,20 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         else a.balance += amt
       }
     }
-    if (solved.shortfall > 1 && depletedYear === null) depletedYear = y
-    totalShortfallReal += solved.shortfall / price
+    // A shortfall releases goals' reserves before it leaves goal spending unpaid [FR-GOAL-39].
+    let shortfall = solved.shortfall
+    const released: number[] = []
+    if (goals) {
+      goals.clamp(accounts)
+      if (shortfall > 1) shortfall -= goals.release(shortfall, accounts, released)
+      goals.settle(shortfall, price)
+    }
+    if (shortfall > 1 && depletedYear === null) depletedYear = y
+    totalShortfallReal += shortfall / price
     // ---- bracket-aware inherited withdrawals and Roth conversions [FR-WD-2, FR-WD-4] ----
     const finalDelta = taxDelta(solverAccounts, solved.withdrawals)
     const withdrawalsRow = solved.withdrawals.slice()
+    for (const [i, r] of released.entries()) if (r) withdrawalsRow[i] = withdrawalsRow[i]! + r
     let extraTax = 0
     let extraSurplus = 0
     let conversions = 0
@@ -940,7 +979,10 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         ? sc.accounts.findIndex((a) => a.id === sv.emergencyAccount || a.label === sv.emergencyAccount)
         : accounts.findIndex((a) => a.kind === 'cash')
       const ef = efIdx >= 0 && accounts[efIdx]?.kind === 'cash' ? accounts[efIdx]! : null
-      const taxableIdx = accounts.findIndex((a) => a.kind === 'taxable')
+      // Taxable investing goes to a taxable account that isn't a goal's fund, if there is one.
+      const isFund = (i: number) => prep.goals.some((g) => g.fund === i)
+      const free = accounts.findIndex((a, i) => a.kind === 'taxable' && !isFund(i))
+      const taxableIdx = free >= 0 ? free : accounts.findIndex((a) => a.kind === 'taxable')
       const mortgageIdx = props.findIndex((pr, k) => pathMortgage[k] && !pr.mortgageYears && !loanClosed[k] && owned[k])
       const baseTax = tax(finalDelta).total
       const result = runWaterfall({
@@ -961,6 +1003,18 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           highRateDebt: prep.scenario.debts.length > 0 ? debtBook.balanceAbove(sv.debtRate) : 0,
           mortgage: mortgageIdx >= 0 ? loanBalance(mortgageIdx, m11) : null,
           taxableAccount: taxableIdx >= 0 ? taxableIdx : ef ? ef.index : null,
+          ...(goals
+            ? {
+                goals: goals.rooms({
+                  y,
+                  yi,
+                  price,
+                  meanInflation: meanInfl,
+                  medicalSpread: spread,
+                  pay: eP.wages + eP.selfEmployment + eS.wages + eS.selfEmployment,
+                }),
+              }
+            : {}),
         }),
         taxSaved: (d) => {
           const o0 = finalDelta.ordinaryByPerson[0]
@@ -974,7 +1028,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         },
       })
       for (const al of result.allocations) {
-        if (al.target === 'debts') debtBook.prepay(al.amount, sv.debtRate)
+        if (al.goal !== undefined && goals) {
+          goals.credit(al.goal, al.amount, accounts)
+          waterfallOwn += al.amount
+          saved += al.amount
+        } else if (al.target === 'debts') debtBook.prepay(al.amount, sv.debtRate)
         else if (al.target === 'mortgage') {
           const mg = pathMortgage[mortgageIdx]!
           const left = Math.max(0, mortgageBalance(mg, m11) - al.amount)
@@ -1132,6 +1190,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
 
     // ---- returns (mid-year convention) and dividend basis ----
+    goals?.beforeReturns(accounts)
     for (let i = 0; i < nAcc; i++) {
       const a = accounts[i]!
       const r = draws.returns[i]![yi]! - a.fee
@@ -1140,6 +1199,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       a.balance = Math.max(0, startBal[i]! * (1 + r) + flow * Math.sqrt(Math.max(0, 1 + r)))
     }
 
+    goals?.afterReturns(accounts)
     for (const [a, amt] of hsaDeposits) a.balance += amt
     if (td && opts.trace) {
       td.balances = { start: Array.from(startBal), beforeReturns: beforeReturns!, end: accounts.map((a) => a.balance) }
@@ -1203,7 +1263,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         state: stateM.code,
         payrollTax: fedRes.payrollTax,
         totalTax,
-        shortfall: solved.shortfall,
+        shortfall,
         surplus: solved.surplus + extraSurplus,
         endBalances: accounts.map((a) => a.balance),
         liquid,
@@ -1224,6 +1284,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           ? { mortgageBalance: props.reduce((t, _, k) => t + (owned[k] ? loanBalance(k, m11) : 0), 0) }
           : {}),
         ...(prep.scenario.debts.length > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
+        ...(goals ? { goals: goals.yearRows() } : {}),
       })
     }
     price *= 1 + inflAt(y)
@@ -1261,6 +1322,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       lifetimeTaxReal,
       irmaaReal,
       bequestMet: terminalRealAfterTax >= sc.expenses.bequestTarget,
+      ...(goals ? { goals: goals.outcomes() } : {}),
     },
     rows,
   }

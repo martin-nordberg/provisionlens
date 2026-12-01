@@ -38,6 +38,8 @@ export type CandidateMetrics = {
   lifetimeTax: number
   irmaa: number
   shortfall: number
+  /** The chance every must-have goal is paid in full [FR-GOAL-10, RPT-BLD-7]. */
+  mustHavesProb: number
 }
 
 export function candidateMetrics(s: CandidateSamples): CandidateMetrics {
@@ -54,5 +56,6 @@ export function candidateMetrics(s: CandidateSamples): CandidateMetrics {
     lifetimeTax: mean(s.lifetimeTax),
     irmaa: mean(s.irmaa),
     shortfall: mean(s.shortfall),
+    mustHavesProb: n ? mean(s.mustHaves) : 0,
   }
 }

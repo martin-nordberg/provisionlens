@@ -2,8 +2,8 @@
 // year's surplus (income less taxes, spending, required debt payments and the saving already made from pay) goes to a
 // user-ordered priority list. Each step takes what it can, up to its room, and passes the rest on. A step into a
 // traditional (deductible) account costs less than its amount, because the deduction lowers the year's tax: its cash
-// cost is the amount less the tax it saves. Goals (pledges, must-have and nice-to-have dated goals) arrive with the
-// goal engine (P9); until then those steps pass everything on. Dollars, nominal.
+// cost is the amount less the tax it saves. The goal steps (pledges, must-have and nice-to-have dated goals) save toward
+// each goal's reserve, as its contribution plan allows (P9.1). Dollars, nominal.
 
 export const WATERFALL_STEPS = [
   'match',
@@ -35,6 +35,8 @@ export interface Destination {
   matchRate?: number
   /** The employer's money goes to this account. */
   employerTarget?: number
+  /** Saving toward this goal (by its index): its reserve grows by the amount [FR-GOAL-38]. */
+  goal?: number
 }
 
 export interface WaterfallInput {
@@ -54,6 +56,7 @@ export interface Allocation {
   cost: number
   employer: number
   employerTarget?: number
+  goal?: number
 }
 
 export interface WaterfallResult {
@@ -113,6 +116,7 @@ export function runWaterfall(i: WaterfallInput): WaterfallResult {
         cost,
         employer,
         ...(d.employerTarget !== undefined ? { employerTarget: d.employerTarget } : {}),
+        ...(d.goal !== undefined ? { goal: d.goal } : {}),
       })
     }
   }

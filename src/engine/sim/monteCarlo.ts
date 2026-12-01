@@ -93,6 +93,8 @@ export type CandidateSamples = {
   depleted: Uint8Array
   bequestMet: Uint8Array
   lastYear: Uint16Array
+  /** 1 when every must-have goal was paid in full (and when there are none) [FR-GOAL-10]. */
+  mustHaves: Uint8Array
 }
 
 function emptySamples(claim: YM, n: number): CandidateSamples {
@@ -108,6 +110,7 @@ function emptySamples(claim: YM, n: number): CandidateSamples {
     depleted: new Uint8Array(n),
     bequestMet: new Uint8Array(n),
     lastYear: new Uint16Array(n),
+    mustHaves: new Uint8Array(n),
   }
 }
 
@@ -122,6 +125,7 @@ function record(s: CandidateSamples, i: number, r: PathSummary) {
   s.depleted[i] = r.depletedYear === null ? 0 : 1
   s.bequestMet[i] = r.bequestMet ? 1 : 0
   s.lastYear[i] = r.lastYear
+  s.mustHaves[i] = r.goals && !r.goals.mustHavesMet ? 0 : 1
 }
 
 export type ShardRequest = { seed: number; pathStart: number; pathEnd: number; candidates: YM[] }
@@ -167,6 +171,7 @@ export function concatSamples(parts: CandidateSamples[][]): CandidateSamples[] {
         'depleted',
         'bequestMet',
         'lastYear',
+        'mustHaves',
       ] as const) {
         ;(s[k] as Float64Array).set(p[k] as Float64Array, off)
       }
@@ -192,6 +197,21 @@ export type DetailShard = {
   byAccount: Float32Array
   /** Real after-tax terminal wealth per path (to pick the median path). */
   terminal: Float64Array
+  /** Goal outcomes per path, and each goal's reserve (real) by year [FR-BLD-5, RPT-BLD-2]. */
+  goals: GoalDetail
+}
+
+/** Goal outcomes for a set of paths: per [path * goals + goal], and reserves per [(path * years + year) * goals + goal]. */
+export type GoalDetail = {
+  count: number
+  paid: Uint8Array
+  fromReserve: Float32Array
+  reserveAtDate: Float32Array
+  reserve: Float32Array
+  /** What each goal needed and what was paid, real, summed over the path. */
+  need: Float32Array
+  unpaid: Float32Array
+  mustHaves: Uint8Array
 }
 
 export function runDetailShard(
@@ -207,18 +227,41 @@ export function runDetailShard(
   const netWorth = new Float32Array(n * years).fill(Number.NaN)
   const byAccount = new Float32Array(n * years * nAcc).fill(Number.NaN)
   const terminal = new Float64Array(n)
+  const G = prep.goals.length
+  const goals: GoalDetail = {
+    count: G,
+    paid: new Uint8Array(n * G),
+    fromReserve: new Float32Array(n * G),
+    reserveAtDate: new Float32Array(n * G),
+    reserve: new Float32Array(n * years * G).fill(Number.NaN),
+    need: new Float32Array(n * G),
+    unpaid: new Float32Array(n * G),
+    mustHaves: new Uint8Array(n),
+  }
   for (let i = 0; i < n; i++) {
     const r = runPath(prep, req.claim, drawPath(ctx, req.seed, req.pathStart + i), { recordRows: true })
     terminal[i] = r.summary.terminalRealAfterTax
+    const go = r.summary.goals
+    goals.mustHaves[i] = go && !go.mustHavesMet ? 0 : 1
+    if (go) {
+      goals.paid.set(go.paidInFull, i * G)
+      goals.fromReserve.set(go.fromReserve, i * G)
+      goals.reserveAtDate.set(go.reserveAtDate, i * G)
+    }
     for (const row of r.rows!) {
       const yi = row.year - prep.baseYear
       liquid[i * years + yi] = row.liquid / row.price
       netWorth[i * years + yi] = (row.liquid + (row.homeEquity ?? 0) - (row.debtBalance ?? 0)) / row.price
       for (let a = 0; a < nAcc; a++) byAccount[(i * years + yi) * nAcc + a] = row.endBalances[a]! / row.price
+      for (const [g, gy] of (row.goals ?? []).entries()) {
+        goals.reserve[(i * years + yi) * G + g] = gy.reserve / row.price
+        goals.need[i * G + g]! += gy.need / row.price
+        goals.unpaid[i * G + g]! += (gy.need - gy.paid) / row.price
+      }
     }
     progress?.(i + 1, n)
   }
-  return { years, liquid, netWorth, byAccount, terminal }
+  return { years, liquid, netWorth, byAccount, terminal, goals }
 }
 
 /** Full rows for one path (e.g. the median-terminal path). */

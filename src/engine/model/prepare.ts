@@ -16,6 +16,7 @@ import { hasWork, projectProfit, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
 import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
+import { type EngineGoal, prepareGoals } from '../goals/model.ts'
 import { type EngineDependent, prepareDependents } from '../household/dependents.ts'
 import { encodePair } from '../recommend/claims.ts'
 import { ssaRules } from '../rules/tables.ts'
@@ -159,6 +160,8 @@ export type Prepared = {
   seHealth: [number, number]
   /** Debts other than the mortgage, run to the base date [FR-GOAL-5, FR-GOAL-7]. */
   debts: PreparedDebts
+  /** Goals in either phase [FR-GOAL-1, FR-GOAL-36]. */
+  goals: EngineGoal[]
 }
 
 export function accountKind(a: ScenarioT['accounts'][number]): SolverKind {
@@ -600,5 +603,18 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     contributions: prepareContributions(scenario),
     seHealth: seHealthPremiums(scenario),
     debts: prepareDebts(scenario, baseYM),
+    goals: prepareGoals(
+      scenario,
+      { birth: [people[0].age.birth, people[1].age.birth] },
+      baseYM,
+      endYear,
+      accounts.map((acc, i) => ({
+        id: scenario.accounts[i]?.id,
+        label: scenario.accounts[i]?.label ?? acc.label,
+        balance: acc.balance,
+        mean: acc.mean,
+        fee: acc.fee,
+      })),
+    ),
   }
 }

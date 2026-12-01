@@ -10,6 +10,7 @@ import {
   type CandidateSamples,
   concatSamples,
   type DetailShard,
+  type GoalDetail,
   PATH_PERCENTILES,
   type PathPercentile,
   type PathStory,
@@ -68,6 +69,8 @@ export type Detail = {
   netWorth: Float32Array
   byAccount: Float32Array
   terminal: Float64Array
+  /** Goal outcomes per path and reserves by year [FR-BLD-5, RPT-BLD-2]. */
+  goals: GoalDetail
   /** Single paths at percentiles of after-tax estate (10th to 90th), with full year rows [FR-OUT-9]. */
   pctPaths: Record<PathPercentile, PercentilePath>
 }
@@ -101,8 +104,23 @@ export async function runDetail(
   const netWorth = new Float32Array(o.paths * years)
   const byAccount = new Float32Array(o.paths * years * nAcc)
   const terminal = new Float64Array(o.paths)
+  const G = results[0]?.goals.count ?? 0
+  const goals: GoalDetail = {
+    count: G,
+    paid: new Uint8Array(o.paths * G),
+    fromReserve: new Float32Array(o.paths * G),
+    reserveAtDate: new Float32Array(o.paths * G),
+    reserve: new Float32Array(o.paths * years * G),
+    need: new Float32Array(o.paths * G),
+    unpaid: new Float32Array(o.paths * G),
+    mustHaves: new Uint8Array(o.paths),
+  }
   let off = 0
   for (const r of results) {
+    for (const k of ['paid', 'fromReserve', 'reserveAtDate', 'need', 'unpaid'] as const)
+      (goals[k] as Float32Array).set(r.goals[k] as Float32Array, off * G)
+    goals.reserve.set(r.goals.reserve, off * years * G)
+    goals.mustHaves.set(r.goals.mustHaves, off)
     liquid.set(r.liquid, off * years)
     netWorth.set(r.netWorth, off * years)
     byAccount.set(r.byAccount, off * years * nAcc)
@@ -118,7 +136,7 @@ export async function runDetail(
     }),
   )
   const pctPaths = Object.fromEntries(picked.map((p) => [p.pct, p])) as Record<PathPercentile, PercentilePath>
-  return { years, paths: o.paths, liquid, netWorth, byAccount, terminal, pctPaths }
+  return { years, paths: o.paths, liquid, netWorth, byAccount, terminal, goals, pctPaths }
 }
 
 export type RecommendationRun = {

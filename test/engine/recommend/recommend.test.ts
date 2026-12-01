@@ -16,6 +16,7 @@ const m = (claim: number, successProb: number, p50: number, bequestProb = 1): Ca
   lifetimeTax: 0,
   irmaa: 0,
   shortfall: 0,
+  mustHavesProb: 1,
 })
 const o = { successFloor: 0.9, bequestFloor: 0.5, runnerUpTolerance: 0.02, bequestTarget: 0 }
 
@@ -63,8 +64,10 @@ test('candidateMetrics from samples', () => {
     depleted: Uint8Array.from([0, 0, 0, 1]),
     bequestMet: Uint8Array.from([1, 1, 0, 0]),
     lastYear: Uint16Array.from([2050, 2050, 2050, 2050]),
+    mustHaves: Uint8Array.from([1, 1, 1, 0]),
   }
   const c = candidateMetrics(s)
+  expect(c.mustHavesProb).toBe(0.75)
   expect(c.successProb).toBe(0.75)
   expect(c.bequestProb).toBe(0.5)
   expect(c.terminal.p50).toBe(2.5)
