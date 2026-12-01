@@ -657,6 +657,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     itemizable.propertyTax += personalProperty
     expenses += housing + saleShortfall + personalProperty
     // Goals due this year: each reserve pays first; the rest is spending, deductible where the goal is [FR-GOAL-37].
+    let goalSpend = 0
     if (goals) {
       const d = goals.due(
         {
@@ -673,6 +674,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         accounts,
       )
       expenses += d.spending
+      goalSpend = d.spending
       itemizable.charity += d.charity
       itemizable.medical += d.medical
       realizedGain += d.gain
@@ -798,7 +800,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       },
       fedParams,
     )
-    const stateEval = stateM.evaluator(y, status, is65, stateFactor)
+    let stateEval = stateM.evaluator(y, status, is65, stateFactor)
     const fedScratch = {} as ReturnType<typeof federalTax>
     const stateScratch = {} as StateTaxResult
     const retScratch: [number, number] = [0, 0]
@@ -842,8 +844,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     const solverAccounts: SolverAccount[] = accounts.map((a, i) => ({
       kind: a.kind,
       owner: a.owner,
-      // Money reserved for goals is kept out of reach [FR-GOAL-37].
-      available: Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
+      // Money reserved for goals is kept out of reach [FR-GOAL-37]; a 529 pays only its goals.
+      available: a.goalOnly ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
       gainFrac: a.kind === 'taxable' && a.balance > 0 ? Math.max(0, 1 - a.basis / a.balance) : 0,
       reserve: a.kind === 'cash' ? (a.cashTargetMonths * spending) / 12 : 0,
       penaltyRate: a.kind === 'hsa' && (a.owner === 0 ? y - P.birthYear : y - S.birthYear) < 65 ? 0.2 : 0,
@@ -971,14 +973,31 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // ---- the allocation waterfall [FR-BLD-4, D: OQ-BLD-2] ----
     let waterfallOwn = 0
     let waterfallEmployer = 0
+    let contrib529 = 0
     // Everything saved this year: contributions from pay, the employer's, and the waterfall's money into accounts.
     let saved = (saving?.employee ?? 0) + (saving?.employer ?? 0)
     if (working && solved.surplus > 0) {
       const sv = sc.saving
-      const efIdx = sv.emergencyAccount
-        ? sc.accounts.findIndex((a) => a.id === sv.emergencyAccount || a.label === sv.emergencyAccount)
-        : accounts.findIndex((a) => a.kind === 'cash')
+      const eg = prep.emergency
+      const efIdx = eg
+        ? eg.account
+        : sv.emergencyAccount
+          ? sc.accounts.findIndex((a) => a.id === sv.emergencyAccount || a.label === sv.emergencyAccount)
+          : accounts.findIndex((a) => a.kind === 'cash')
       const ef = efIdx >= 0 && accounts[efIdx]?.kind === 'cash' ? accounts[efIdx]! : null
+      // An emergency fund goal measures months of essential spending (needs, housing, healthcare), or a fixed amount
+      // [FR-GOAL-2, D: OQ-BLD-17]; otherwise months of the year's spending.
+      let efMonthly = (expenses + healthTotal - hsaMedical) / 12
+      let efMonths = sv.emergencyMonths
+      if (eg) {
+        efMonths = eg.months
+        if (eg.fixed !== null) efMonthly = (eg.fixed * price) / Math.max(1, eg.months)
+        else {
+          let wants = 0
+          for (const item of prep.expenses) if (item.discretionary) wants += expenseForYear(item, y, ectx)
+          efMonthly = (expenses - wants - goalSpend + healthTotal - hsaMedical) / 12
+        }
+      }
       // Taxable investing goes to a taxable account that isn't a goal's fund, if there is one.
       const isFund = (i: number) => prep.goals.some((g) => g.fund === i)
       const free = accounts.findIndex((a, i) => a.kind === 'taxable' && !isFund(i))
@@ -995,9 +1014,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           emergency: ef
             ? {
                 account: ef.index,
-                balance: ef.balance,
-                monthly: (expenses + healthTotal - hsaMedical) / 12,
-                months: sv.emergencyMonths,
+                balance: ef.balance - (goals ? goals.earmarked(ef.index) : 0),
+                monthly: efMonthly,
+                months: efMonths,
               }
             : null,
           highRateDebt: prep.scenario.debts.length > 0 ? debtBook.balanceAbove(sv.debtRate) : 0,
@@ -1030,6 +1049,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       for (const al of result.allocations) {
         if (al.goal !== undefined && goals) {
           goals.credit(al.goal, al.amount, accounts)
+          if (accounts[al.target as number]?.goalOnly) contrib529 += al.amount
           waterfallOwn += al.amount
           saved += al.amount
         } else if (al.target === 'debts') debtBook.prepay(al.amount, sv.debtRate)
@@ -1056,6 +1076,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       finalDelta.ordinaryByPerson[0] -= result.deductions[0]
       finalDelta.ordinaryByPerson[1] -= result.deductions[1]
       extraTax -= result.taxSaved
+      // Contributions to a 529 come off state taxable income where the state allows it (SC: in full) [FR-GOAL-3].
+      if (contrib529 > 0) {
+        const before = tax(finalDelta).total
+        stateEval = stateM.evaluator(y, status, is65, stateFactor, { contributions529: contrib529 })
+        extraTax += tax(finalDelta).total - before
+      }
     }
     const nearMed = [P, S].some((p, i) => (i === 0 ? deathP : deathS) >= m0 && y - p.birthYear >= 63)
     const capFor = (tier: number) =>
@@ -1089,7 +1115,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       for (const owner of [0, 1] as const) {
         if ((owner === 0 ? deathP : deathS) < m0) continue
         const trads = accounts.filter((x) => x.kind === 'traditional' && x.owner === owner && x.balance > 0)
-        const roth = accounts.find((x) => x.kind === 'roth' && x.owner === owner)
+        const roth = accounts.find((x) => x.kind === 'roth' && x.owner === owner && !x.goalOnly)
         const available = trads.reduce((t, x) => t + x.balance, 0)
         if (!roth || available <= 0) continue
         const top = bracketTop(rc.upToBracket, fedParams.brackets[status], fedParams.rateShift)

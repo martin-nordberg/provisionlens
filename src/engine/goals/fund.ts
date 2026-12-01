@@ -19,6 +19,8 @@ export interface FundAccount {
   kind: string
   balance: number
   basis: number
+  /** A 529: only its goals draw it. */
+  goalOnly?: boolean
 }
 
 export interface DueContext {
@@ -153,7 +155,12 @@ export class GoalTracker {
       let fromReserve = 0
       if (g.fund >= 0) {
         const a = accounts[g.fund]!
-        fromReserve = Math.min(this.reserve[g.index]!, nominal, Math.max(0, a.balance))
+        fromReserve = Math.min(
+          this.reserve[g.index]!,
+          nominal,
+          Math.max(0, a.balance),
+          g.reserveCap?.[c.yi] ?? Infinity,
+        )
         if (fromReserve > 0) {
           if (a.kind === 'taxable') out.gain += sellTaxable(a, fromReserve).gain
           else a.balance -= fromReserve
@@ -194,6 +201,8 @@ export class GoalTracker {
       if (left <= 1e-9) break
       if (g.fund < 0) continue
       const a = accounts[g.fund]!
+      // A 529 pays only its own goals.
+      if (a.goalOnly) continue
       const take = Math.min(left, this.reserve[g.index]!, Math.max(0, a.balance))
       if (take <= 0) continue
       if (a.kind === 'taxable') sellTaxable(a, take)

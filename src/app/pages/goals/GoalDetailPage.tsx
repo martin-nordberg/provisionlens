@@ -10,15 +10,17 @@ import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import { expectedFactor } from '@/engine/goals/model.ts'
 import { type GoalStats, requiredContribution, STATUS_LABEL, savedFor } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
+import { percentiles } from '@/engine/recommend/metrics.ts'
 import { cn } from '@/lib/utils'
 import type { GoalT, ScenarioT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
-import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
+import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared, useFile } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
 import { PageHeader } from '../PageHeader.tsx'
 import { useGoalStats } from './GoalsPage.tsx'
 import { STATUS_CLASS } from './GoalTimeline.tsx'
 import { GOAL_KINDS, indexOptions, kindOptions } from './goalKinds.ts'
+import { useGoalResults } from './useGoalRunner.ts'
 
 // A goal's page [RPT-BLD-2, FR-BLD-5, FR-UI-24]: its settings, the chance it's fully funded and its status, the
 // reserve at its date and over time (median and bands) against its needs, the contribution that keeps it on track,
@@ -73,6 +75,7 @@ export function GoalDetailPage({ goalId }: { goalId: string }) {
         <p className="text-muted-foreground text-sm">This goal is turned off, so it isn’t in the plan.</p>
       )}
       {eg && st && <FundingChart prep={prep} goalIndex={eg.index} stats={st} />}
+      <KindSettings goal={goal} update={update} accounts={s.accounts} />
       {goal.flexible && <FlexibleDate goal={goal} />}
       <Funding goal={goal} scenario={s} />
       <GoalEditor goal={goal} accounts={s.accounts} update={update} />
@@ -92,6 +95,21 @@ function Outlook({
   goal: GoalT
 }) {
   const eg = prep.goals.find((g) => g.id === goal.id)!
+  const detail = useGoalResults((x) => x.detail)
+  // What's left in its fund after its last need (median, today's dollars) [D: OQ-BLD-6].
+  let leftover: number | null = null
+  if (detail && eg.fund >= 0 && eg.lastNeedYear !== null && prep.accounts[eg.fund]?.goalOnly) {
+    const yi = eg.lastNeedYear - prep.baseYear
+    const nAcc = prep.accounts.length
+    if (yi >= 0 && yi < detail.years) {
+      const vals: number[] = []
+      for (let p = 0; p < detail.paths; p++) {
+        const v = detail.byAccount[(p * detail.years + yi) * nAcc + eg.fund]!
+        if (!Number.isNaN(v)) vals.push(v)
+      }
+      if (vals.length) leftover = percentiles(vals).p50
+    }
+  }
   const tiles = [
     {
       id: 'probability',
@@ -117,6 +135,18 @@ function Outlook({
             text: required === null ? '—' : money(required),
           },
         ]
+      : []),
+    ...(eg.fund >= 0 && stats
+      ? [
+          {
+            id: 'gap',
+            label: 'Gap: not paid from its fund (mean, today’s $)',
+            text: money(stats.need * (1 - stats.fromReserve)),
+          },
+        ]
+      : []),
+    ...(leftover !== null
+      ? [{ id: 'leftover', label: `Left in the 529 after ${eg.lastNeedYear} (median)`, text: money(leftover) }]
       : []),
     {
       id: 'need',
@@ -633,4 +663,184 @@ function FlexibleDate({ goal }: { goal: GoalT }) {
       )}
     </Panel>
   )
+}
+
+/** Settings that belong to the goal's kind [FR-GOAL-2, FR-GOAL-3, FR-GOAL-12]. */
+function KindSettings({
+  goal,
+  update,
+  accounts,
+}: {
+  goal: GoalT
+  update: (recipe: (g: GoalT) => void, label?: string) => void
+  accounts: ScenarioT['accounts']
+}) {
+  const file = useFile()
+  const children = file?.household.dependents.map((d) => d.name) ?? []
+  const childField = (
+    <SelectField
+      label="Child"
+      tip="The dependent this goal is for; their birth date sets when school starts."
+      value={goal.child ?? ''}
+      options={[{ value: '', label: '—' }, ...children.map((c) => ({ value: c, label: c }))]}
+      onChange={(v) =>
+        update((g) => {
+          if (v) g.child = v
+          else delete g.child
+        })
+      }
+    />
+  )
+  if (goal.kind === 'emergency-fund') {
+    const e = goal.emergency ?? { basis: 'months' as const, months: 6 }
+    return (
+      <Panel
+        title="Emergency fund"
+        description="The target is months of essential spending (needs, housing and healthcare) or a fixed amount, kept in a cash account and refilled by the waterfall’s emergency-fund steps."
+      >
+        <FieldRow>
+          <SelectField
+            label="Target"
+            tip="Months of essential spending, or the goal’s amount."
+            value={e.basis}
+            options={[
+              { value: 'months', label: 'Months of essentials' },
+              { value: 'fixed', label: 'Fixed amount' },
+            ]}
+            onChange={(v) =>
+              update((g) => {
+                g.emergency = { ...e, basis: v }
+              })
+            }
+          />
+          <Field
+            label="Months"
+            tip="How many months of essential spending to keep (6 by default)."
+            type="number"
+            value={e.months}
+            min={0}
+            max={24}
+            onCommit={(v) =>
+              update((g) => {
+                g.emergency = { ...e, months: Number(v) }
+              })
+            }
+          />
+        </FieldRow>
+        {!accounts.some((a) => a.type === 'cash') && (
+          <p className="text-destructive text-xs">The emergency fund needs a cash account.</p>
+        )}
+      </Panel>
+    )
+  }
+  if (goal.kind === 'college') {
+    const c = goal.college ?? { preset: 'public-in-state' as const, years: 4, share: 1, aid: 0 }
+    const set = (patch: Partial<typeof c>) =>
+      update((g) => {
+        g.college = { ...c, ...patch }
+      })
+    return (
+      <Panel
+        title="College"
+        description="A yearly cost from the August the child turns 18 (unless the goal has a date), from published averages or your own figure."
+      >
+        <FieldRow>
+          {childField}
+          <SelectField
+            label="Cost basis"
+            tip="Published average cost of attendance (College Board), or the goal’s amount as your own yearly cost."
+            value={c.preset}
+            options={[
+              { value: 'public-in-state', label: 'Public, in-state' },
+              { value: 'public-out-of-state', label: 'Public, out-of-state' },
+              { value: 'private', label: 'Private nonprofit' },
+              { value: 'custom', label: 'Custom (the amount)' },
+            ]}
+            onChange={(v) => set({ preset: v })}
+          />
+          <Field
+            label="Years"
+            tip="Years of school to pay for."
+            type="integer"
+            value={c.years}
+            min={1}
+            max={10}
+            onCommit={(v) => set({ years: Number(v) })}
+          />
+          <Field
+            label="Parents’ share"
+            tip="The share of the cost you intend to pay."
+            type="percent"
+            value={c.share}
+            min={0}
+            max={1}
+            onCommit={(v) => set({ share: Number(v) })}
+          />
+          <Field
+            label="Aid per year"
+            tip="Expected scholarships and aid each year, in today’s dollars, taken off the cost."
+            type="currency"
+            value={c.aid}
+            min={0}
+            onCommit={(v) => set({ aid: Number(v) })}
+          />
+          <Field
+            label="College cost spread"
+            tip="How much faster than inflation college costs grow (2% by default)."
+            type="percent"
+            value={goal.indexSpread ?? 0.02}
+            min={-0.05}
+            max={0.1}
+            onCommit={(v) =>
+              update((g) => {
+                g.indexSpread = Number(v)
+              })
+            }
+          />
+        </FieldRow>
+        <p className="text-muted-foreground text-xs">
+          Fund it from a 529 plan: it grows tax-free, and SC deducts contributions in full. Money left over stays in the
+          529.
+        </p>
+      </Panel>
+    )
+  }
+  if (goal.kind === 'k12') {
+    const k = goal.k12 ?? { startGrade: 0, endGrade: 12 }
+    const grade = (n: number) => (n === 0 ? 'K' : String(n))
+    const options = Array.from({ length: 13 }, (_, n) => ({ value: n, label: grade(n) }))
+    return (
+      <Panel
+        title="K–12 tuition"
+        description="The goal’s amount each school year, from the first grade through the last. A 529 can pay up to the yearly cap for K–12 tuition ($20,000 from 2026)."
+      >
+        <FieldRow>
+          {childField}
+          <SelectField
+            label="First grade"
+            tip="The first grade paid for; school years start in August (kindergarten at 5)."
+            value={k.startGrade}
+            options={options}
+            onChange={(v) =>
+              update((g) => {
+                g.k12 = { ...k, startGrade: v }
+              })
+            }
+          />
+          <SelectField
+            label="Last grade"
+            tip="The last grade paid for."
+            value={k.endGrade}
+            options={options}
+            onChange={(v) =>
+              update((g) => {
+                g.k12 = { ...k, endGrade: v }
+              })
+            }
+          />
+        </FieldRow>
+      </Panel>
+    )
+  }
+  return null
 }

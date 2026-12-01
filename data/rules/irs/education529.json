@@ -1,0 +1,12 @@
+{
+  "description": "529 plan rules for K-12 tuition [FR-GOAL-12, D: OQ-BLD-23]: the yearly cap on tax-free 529 withdrawals for elementary and secondary school tuition, per beneficiary. Not indexed.",
+  "sources": {
+    "k12Cap": "IRC 529(e)(3)(A) and 529(c)(7) (Tax Cuts and Jobs Act sec. 11032): up to $10,000 a year per beneficiary for K-12 tuition at a public, private or religious school, from 2018. Raised to $20,000 for distributions after 2025 by the One Big Beautiful Bill Act (Pub. L. 119-21). https://treasurer.sc.gov/about-us/newsroom/529-updates-in-one-big-beautiful-bill-give-south-carolina-families-even-more-flexibility-for-educational-savings",
+    "scK12": "SC Department of Revenue Information Letter #20-14: SC follows the federal treatment, so K-12 tuition withdrawals within the cap are not taxable in SC and contributions remain deductible (S.C. Code 12-6-1140(11)). https://dor.sc.gov/resources-site/lawandpolicy/Advisory%20Opinions/IL20-14.pdf"
+  },
+  "verification": "The $10,000 cap and SC's conformity checked against IL #20-14. The $20,000 cap from 2026 comes from the SC Treasurer's summary of Pub. L. 119-21; SC DOR hasn't yet confirmed it conforms to the higher cap.",
+  "years": {
+    "2018": { "k12Cap": 10000 },
+    "2026": { "k12Cap": 20000 }
+  }
+}

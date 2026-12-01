@@ -166,6 +166,17 @@ export const Account = z.discriminatedUnion('type', [
     costBasis: NonNegMoney.optional(),
     dividendYield: z.number().finite().min(0).max(0.2).default(0.015),
   }),
+  /**
+   * A 529 education savings plan [FR-GOAL-3, FR-GOAL-12]: grows tax-free and pays only the goals it funds (college,
+   * K–12 tuition, adult education); the withdrawal strategy never draws it.
+   */
+  z.object({
+    type: z.literal('education_529'),
+    owner: OwnerJ.default('joint'),
+    /** Who it's for (a dependent's name, or an adult). */
+    beneficiary: z.string().optional(),
+    ...accountBase,
+  }),
   z.object({
     type: z.literal('cash'),
     owner: OwnerJ.default('joint'),
@@ -557,6 +568,35 @@ export const Goal = z.object({
     })
     .prefault({}),
   flexible: z.object({ earliest: YearMonth, latest: YearMonth }).optional(),
+  /** The dependent it's for (by name): college, K–12 tuition, a child's own account. */
+  child: z.string().optional(),
+  /**
+   * Emergency fund [FR-GOAL-2, D: OQ-BLD-17]: months of essential expenses (needs, housing and healthcare), or the
+   * goal's amount when the basis is fixed. It sets the waterfall's emergency-fund steps and their account.
+   */
+  emergency: z
+    .object({
+      basis: z.enum(['months', 'fixed']).default('months'),
+      months: z.number().finite().min(0).max(24).default(6),
+    })
+    .optional(),
+  /**
+   * College [FR-GOAL-3, D: OQ-BLD-4, D: OQ-BLD-5]: a preset from published averages (the goal's amount when custom),
+   * the years of school, the share the parents fund and yearly aid (today's dollars). Starts the August the child turns
+   * 18 unless the goal has a date.
+   */
+  college: z
+    .object({
+      preset: z.enum(['public-in-state', 'public-out-of-state', 'private', 'custom']).default('public-in-state'),
+      years: z.int().min(1).max(10).default(4),
+      share: Fraction.default(1),
+      aid: NonNegMoney.default(0),
+    })
+    .optional(),
+  /** K–12 tuition [FR-GOAL-12]: the goal's amount each school year from a start grade to an end grade (0 is K). */
+  k12: z
+    .object({ startGrade: z.int().min(0).max(12).default(0), endGrade: z.int().min(0).max(12).default(12) })
+    .optional(),
   /** Counts as an itemized deduction [FR-TAX-6]. */
   deductible: z.enum(['charity', 'medical']).optional(),
   /** Scaled by the survivor fraction after the first death [FR-EXP-2]. */

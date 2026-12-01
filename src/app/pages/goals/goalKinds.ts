@@ -10,9 +10,17 @@ export interface KindDef {
 }
 
 export const GOAL_KINDS: Record<GoalKindT, KindDef> = {
-  'emergency-fund': { label: 'Emergency fund', usually: 'either' },
-  college: { label: 'College', usually: 'working', defaults: { index: 'college' } },
-  k12: { label: 'K–12 tuition', usually: 'working' },
+  'emergency-fund': {
+    label: 'Emergency fund',
+    usually: 'either',
+    defaults: { emergency: { basis: 'months', months: 6 } },
+  },
+  college: {
+    label: 'College',
+    usually: 'working',
+    defaults: { index: 'college', college: { preset: 'public-in-state', years: 4, share: 1, aid: 0 } },
+  },
+  k12: { label: 'K–12 tuition', usually: 'working', defaults: { k12: { startGrade: 0, endGrade: 12 } } },
   house: { label: 'House purchase', usually: 'working', defaults: { index: 'home' } },
   'second-home': { label: 'Second home', usually: 'either', defaults: { index: 'home', importance: 'nice' } },
   'debt-payoff': { label: 'Debt payoff', usually: 'working' },

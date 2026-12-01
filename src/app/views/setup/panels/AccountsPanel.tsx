@@ -16,6 +16,7 @@ const typeOptions = [
   { value: 'hsa', label: 'HSA' },
   { value: 'taxable', label: 'Taxable brokerage' },
   { value: 'cash', label: 'Cash reserve' },
+  { value: 'education_529', label: '529 plan' },
 ]
 const ownerOptions = [
   { value: 'person1', label: 'Person 1' },
@@ -33,7 +34,7 @@ const has = <K extends string>(r: object, k: K): r is Record<K, unknown> => k in
 
 /** Rebuild an account as a new type, keeping the fields they share. */
 function retype(r: Regular, type: string): Regular {
-  const jointOk = type === 'taxable' || type === 'cash'
+  const jointOk = type === 'taxable' || type === 'cash' || type === 'education_529'
   const owner = r.owner === 'joint' && !jointOk ? 'person1' : r.owner
   const base: Record<string, unknown> = { type, owner, balance: r.balance, label: r.label }
   if (type !== 'cash' && has(r, 'return')) base.return = r.return
@@ -76,7 +77,10 @@ const regularColumns: GridColumn<Regular>[] = [
     width: 80,
     options: ownerOptions,
     get: (r) => r.owner,
-    set: (r, v) => (v === 'joint' && r.type !== 'taxable' && r.type !== 'cash' ? r : ({ ...r, owner: v } as Regular)),
+    set: (r, v) =>
+      v === 'joint' && r.type !== 'taxable' && r.type !== 'cash' && r.type !== 'education_529'
+        ? r
+        : ({ ...r, owner: v } as Regular),
   },
   {
     id: 'balance',

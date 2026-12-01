@@ -14,6 +14,8 @@ published bend points and taxable maximums, so a mistyped AWI value fails the te
 | Mid-October | SSA COLA fact sheet + Federal Register notice | Next year's COLA, the latest AWI value, taxable maximum, earnings-test limits; check bend points (computed from AWI) | `ssa.json` |
 | October–November | IRS Rev. Proc. (inflation adjustments) | Brackets (MFJ, single), standard deduction, additional 65+ amount, LTCG thresholds | `federalTax.json` (add a year key) |
 | October–November | IRS Notice (retirement plan limits) + Rev. Proc. (HSA limits, usually May) | Elective deferral, catch-ups (50+, 60–63), 415(c), Roth catch-up wage threshold, IRA limit and catch-up, Roth IRA and traditional IRA deduction phase-outs, HSA self and family limits | `irs/limits.json` (add a year key) |
+| October–November | College Board, Trends in College Pricing (Table CP-1) | Average tuition and fees and room and board: public in-state, public out-of-state, private nonprofit | `college/costs.json` (replace the presets, set `tableYear`) |
+| Law changes | Congress / SC DOR | 529 K–12 tuition cap ($20,000 from 2026, P.L. 119-21); whether SC conforms | `irs/education529.json` |
 | November | CMS | Part B standard premium, Part D base beneficiary premium, IRMAA thresholds and amounts | `medicare.json` (add a year key) |
 | December–January | SC DOR (SC1040 instructions) | Rate schedule (rates may fall under Act 110 triggers), SCIAD amounts and phase-out, retirement and age-65 deductions | `scTax.json` (add a year key) |
 | Spring | SSA Trustees Report | Depletion dates and payable percentages for the presets; new period life table | `ssa.json` `trusteesPresets`, `lifeTable.json` |
@@ -26,6 +28,10 @@ published bend points and taxable maximums, so a mistyped AWI value fails the te
 
 - SSA: complete for 2027 (COLA 3.6%, AWI 2025 = 72,800.33, taxable maximum $192,300, earnings test $25,560 / $67,920).
 - IRS: 2026 is the latest. 2027 had not been published as of this date; projected.
+- College costs (2026-12-01): in-state and private tuition for 2025-26 checked against the College Board's 2025
+  highlights; out-of-state tuition and room and board are unverified estimates until checked against Table CP-1.
+- 529 K–12 cap: $10,000 through 2025 (SC DOR IL #20-14), $20,000 from 2026 per P.L. 119-21; SC DOR hasn't yet
+  confirmed it conforms to the higher cap.
 - CMS: 2026 is the latest. 2027 premiums are expected mid-November 2026; projected until then.
 - SC: 2026 rates and SCIAD verified against the ratified Act 110 text (H.4216). The retirement (§12-6-1170),
   age-65, Social Security (§12-6-1120) and capital gain (§12-6-1150) provisions use existing law that Act 110 did

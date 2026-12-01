@@ -1,6 +1,8 @@
 // Typed accessors over the versioned rule tables in data/rules [NFR-ARCH-4]. Years past the latest table are
 // projected by the caller-supplied price factor and flagged as projected [FR-DATA-2].
+import collegeJson from '../../../data/rules/college/costs.json'
 import federalJson from '../../../data/rules/federalTax.json'
+import edu529Json from '../../../data/rules/irs/education529.json'
 import limitsJson from '../../../data/rules/irs/limits.json'
 import ptcJson from '../../../data/rules/irs/premiumTaxCredit.json'
 import workingJson from '../../../data/rules/irs/workingYears.json'
@@ -378,4 +380,25 @@ export const lifeTable = {
   lx(sex: 'male' | 'female'): readonly number[] {
     return sex === 'male' ? lifeJson.male : lifeJson.female
   },
+}
+
+// ---------- college costs and 529 plans [FR-GOAL-3, FR-GOAL-12] ----------
+
+export type CollegePreset = keyof typeof collegeJson.presets
+
+export const collegeRules = {
+  tableYear: collegeJson.tableYear,
+  /** A preset's published yearly cost of attendance (tuition and fees plus room and board), table-year dollars. */
+  cost(preset: CollegePreset): number {
+    const p = collegeJson.presets[preset]
+    return p.tuition + p.roomAndBoard
+  },
+  label: (preset: CollegePreset): string => collegeJson.presets[preset].label,
+}
+
+const edu529Table = numKeyed(edu529Json.years)
+
+export const education529Rules = {
+  /** The yearly cap on tax-free 529 withdrawals for K–12 tuition, per beneficiary (not indexed). */
+  k12Cap: (year: number): number => latestAtOrBefore(edu529Table, year)[1].k12Cap,
 }

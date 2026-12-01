@@ -27,6 +27,11 @@ export function engineAccountFor(a: LedgerSnapshot['accounts'][number], balance:
   const owner = (attrs.owner as Owner | undefined) ?? 'joint'
   const person = owner === 'person2' ? 'person2' : 'person1'
   const base = { ledgerAcctId: a.id as string, balanceFrom: 'ledger' as const, balance }
+  // A 529 plan pays only the goals it funds [FR-GOAL-3].
+  if (a.role === 'plan-529') {
+    const beneficiary = typeof attrs.beneficiary === 'string' ? { beneficiary: attrs.beneficiary } : {}
+    return { type: 'education_529', owner, ...base, ...beneficiary } as never
+  }
   switch (role.engine.accountType) {
     case 'cash':
       return { type: 'cash', owner, ...base, rate: 0.03, targetMonths: 0 } as never

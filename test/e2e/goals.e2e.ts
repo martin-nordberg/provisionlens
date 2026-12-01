@@ -104,3 +104,30 @@ test('a flexible goal finds its earliest affordable date; goal levers show in th
   await expect(page.locator('[data-lever="Car: amount"]')).toBeVisible()
   await expect(page.locator('[data-lever="Boat: saving per month"]')).toBeVisible()
 })
+
+test('a college goal from a preset, funded by a 529', async ({ page }) => {
+  test.setTimeout(120_000)
+  const withChild = yaml
+    .replace('  people:\n', '  dependents:\n    - { name: Ava, birthDate: 2016-04-01 }\n  people:\n')
+    .replace(
+      '      - { id: brokerage, type: taxable, balance: 40000 }',
+      '      - { id: brokerage, type: taxable, balance: 40000 }\n      - { id: edu, label: Ava 529, type: education_529, balance: 15000 }',
+    )
+  await installFsaMock(page, { 'goals.yaml': withChild })
+  await page.goto('/?e2e&poolSize=2')
+  await page.getByRole('button', { name: 'Open…' }).click()
+  await openPage(page, 'Goals')
+  const add = page.getByRole('region', { name: 'Add a goal' })
+  await add.getByLabel('Kind').selectOption({ label: 'College' })
+  await add.getByLabel('Funded from').selectOption('edu')
+  await add.getByRole('button', { name: 'Add goal' }).click()
+  await page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'College', exact: true }).click()
+  const college = page.locator('section', { has: page.getByRole('heading', { name: 'College', exact: true }) })
+  await college.getByLabel('Child').selectOption('Ava')
+  await college.getByLabel('Cost basis').selectOption({ label: 'Private nonprofit' })
+  // Ava turns 18 in 2034: four school years on the timeline, and what's left in the 529 afterwards.
+  await openPage(page, 'Goals')
+  await expect(
+    page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: /^College: 2034–2037, / }),
+  ).toBeVisible({ timeout: 60_000 })
+})

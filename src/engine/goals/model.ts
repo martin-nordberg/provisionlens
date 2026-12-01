@@ -1,6 +1,7 @@
 import type { GoalKindT, GoalT, ScenarioT } from '../../schema/model.ts'
 import { monthsActive } from '../cashflow/expenses.ts'
-import { parseYM, type YM, ym, ymYear } from '../core/dates.ts'
+import { formatYM, parseYM, type YM, ym, ymYear } from '../core/dates.ts'
+import { type CollegePreset, collegeRules, education529Rules } from '../rules/tables.ts'
 
 // The goal model [FR-GOAL-1, FR-GOAL-36]: each goal resolved once per scenario into what the simulation needs: its
 // cash need by year (in base-date dollars, or nominal, grown at run time by its index), the account that funds it and
@@ -47,10 +48,54 @@ export interface EngineGoal {
   dateYM: YM | null
   /** For needs that fall in one month (once, or every N years): that month of the year (0–11); null for yearly needs. */
   occurrenceMonth: number | null
+  /** The most its reserve may pay in each year (index = year − baseYear), nominal: K–12 tuition from a 529. */
+  reserveCap: Float64Array | null
 }
 
 export interface GoalPeople {
   birth: readonly [{ year: number; month: number }, { year: number; month: number }]
+  /** Dependents by name, for goals about a child (college, K–12). */
+  dependents?: readonly { name: string; year: number; month: number }[]
+  /** Mean inflation, for bringing published costs to the base date. */
+  meanInflation?: number
+}
+
+/**
+ * A goal with its kind's settings turned into the common model [FR-GOAL-3, FR-GOAL-12]: college is a yearly cost from
+ * the August the child turns 18 for its years of school, from a published preset (in base-date dollars, grown by
+ * inflation and the college spread from the table year) times the parents' share, less aid; K–12 is the goal's amount
+ * each school year, from the August the child starts the first grade (kindergarten at 5) through the last.
+ */
+export function resolveKind(g: GoalT, people: GoalPeople, baseYM: YM): GoalT {
+  const child = g.child ? people.dependents?.find((d) => d.name === g.child) : undefined
+  if (g.kind === 'college' && g.college) {
+    const c = g.college
+    const startYM = g.date ? parseYM(g.date) : child ? ym(child.year + 18, 8) : null
+    if (startYM === null) return g
+    const years = ymYear(baseYM) - collegeRules.tableYear
+    const growth = (1 + (people.meanInflation ?? 0.025)) * (1 + (g.indexSpread ?? DEFAULT_COLLEGE_SPREAD))
+    const cost = c.preset === 'custom' ? g.amount : collegeRules.cost(c.preset as CollegePreset) * growth ** years
+    return {
+      ...g,
+      date: formatYM(startYM),
+      every: 1,
+      end: formatYM(startYM + (c.years - 1) * 12),
+      amount: Math.max(0, cost * c.share - c.aid),
+      index: g.index === 'inflation' ? 'college' : g.index,
+    }
+  }
+  if (g.kind === 'k12' && g.k12) {
+    const k = g.k12
+    const startYM = g.date ? parseYM(g.date) : child ? ym(child.year + 5 + k.startGrade, 8) : null
+    if (startYM === null) return g
+    return {
+      ...g,
+      date: formatYM(startYM),
+      every: 1,
+      end: formatYM(startYM + Math.max(0, k.endGrade - k.startGrade) * 12),
+    }
+  }
+  return g
 }
 
 /** The month an adult reaches an age (their birth month that year). */
@@ -153,13 +198,14 @@ export function prepareGoals(
   people: GoalPeople,
   baseYM: YM,
   endYear: number,
-  accounts: readonly GoalAccount[],
+  accounts: readonly (GoalAccount & { goalOnly?: boolean })[],
 ): EngineGoal[] {
   const homeRate = scenario.home?.appreciation.mean ?? 0.03
   const find = (ref: string) => accounts.findIndex((a) => a.id === ref || a.label === ref)
   const goals = scenario.goals
     .filter((g) => g.included)
-    .map((g, index): EngineGoal => {
+    .map((raw, index): EngineGoal => {
+      const g = resolveKind(raw, people, baseYM)
       const needs = goalNeeds(g, people, baseYM, endYear)
       let first: number | null = null
       let last: number | null = null
@@ -170,6 +216,12 @@ export function prepareGoals(
       }
       const fund = g.funding.map(find).find((i) => i >= 0) ?? -1
       const c = g.contribution
+      // 529 withdrawals for K–12 tuition are tax-free only up to the yearly cap [FR-GOAL-12, D: OQ-BLD-23].
+      let reserveCap: Float64Array | null = null
+      if (g.kind === 'k12' && fund >= 0 && accounts[fund]!.goalOnly) {
+        reserveCap = new Float64Array(needs.length)
+        for (let i = 0; i < needs.length; i++) reserveCap[i] = education529Rules.k12Cap(ymYear(baseYM) + i)
+      }
       return {
         index,
         id: g.id,
@@ -198,6 +250,7 @@ export function prepareGoals(
           const d = goalDate(g, people)
           return d === null || (goalEnd(g, people) !== null && g.every === undefined) ? null : d % 12
         })(),
+        reserveCap,
       }
     })
   // A funding account's balance is the starting point of the goals it funds, in funding order, each up to its total

@@ -32,6 +32,8 @@ export function planAccountRole(a: AccountT): RoleId {
       return 'taxable-brokerage'
     case 'cash':
       return 'savings'
+    case 'education_529':
+      return 'plan-529'
   }
 }
 
@@ -91,6 +93,7 @@ const typeLabel: Record<AccountT['type'], string> = {
   hsa: 'HSA',
   taxable: 'Brokerage',
   cash: 'Savings',
+  education_529: '529 plan',
 }
 
 /**

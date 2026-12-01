@@ -1,0 +1,15 @@
+{
+  "description": "College cost presets for college goals [FR-GOAL-3, D: OQ-BLD-4]: published average yearly cost of attendance (tuition and fees plus room and board) by kind of school, in the table year's dollars. A goal grows them by inflation plus its college-cost spread from the table year; users can override them.",
+  "sources": {
+    "tuition": "College Board, Trends in College Pricing and Student Aid 2025, Table CP-1: 2025-26 average published tuition and fees, public four-year in-state $11,950 and private nonprofit four-year $45,000. https://research.collegeboard.org/trends/college-pricing/highlights",
+    "outOfState": "College Board, Trends in College Pricing 2025, Table CP-1: public four-year out-of-state tuition and fees. https://research.collegeboard.org/media/pdf/Trends-College-Pricing-2025.pdf",
+    "roomAndBoard": "College Board, Trends in College Pricing 2025, Table CP-1: average room and board at four-year public and private nonprofit institutions. https://research.collegeboard.org/media/pdf/Trends-College-Pricing-2025.pdf"
+  },
+  "verification": "In-state and private tuition checked against the College Board's 2025 highlights on 2026-12-01. Out-of-state tuition and room and board are the 2024-25 figures grown about 3%, unverified: confirm against Table CP-1 of the 2025 report.",
+  "tableYear": 2025,
+  "presets": {
+    "public-in-state": { "label": "Public, in-state", "tuition": 11950, "roomAndBoard": 13310 },
+    "public-out-of-state": { "label": "Public, out-of-state", "tuition": 31880, "roomAndBoard": 13310 },
+    "private": { "label": "Private nonprofit", "tuition": 45000, "roomAndBoard": 15690 }
+  }
+}

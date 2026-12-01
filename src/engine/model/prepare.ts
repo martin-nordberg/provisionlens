@@ -49,6 +49,8 @@ export type EngineAccount = {
   hsaContribution: number
   hsaPayMedicalFirst: boolean
   proxyMix: { stocks: number; bonds: number; cash: number } | null
+  /** A 529: only the goals it funds draw it; the withdrawal strategy never does [FR-GOAL-3]. */
+  goalOnly?: boolean
 }
 
 export type EngineInheritance = {
@@ -162,6 +164,11 @@ export type Prepared = {
   debts: PreparedDebts
   /** Goals in either phase [FR-GOAL-1, FR-GOAL-36]. */
   goals: EngineGoal[]
+  /**
+   * The emergency fund goal's settings for the waterfall [FR-GOAL-2, D: OQ-BLD-17]: its account, and its target as
+   * months of essential spending or a fixed amount (base-date dollars); null without one.
+   */
+  emergency: { account: number; months: number; fixed: number | null } | null
 }
 
 export function accountKind(a: ScenarioT['accounts'][number]): SolverKind {
@@ -180,6 +187,9 @@ export function accountKind(a: ScenarioT['accounts'][number]): SolverKind {
       return 'taxable'
     case 'cash':
       return 'cash'
+    case 'education_529':
+      // Tax-free growth and withdrawals, like a Roth; only its goals draw it (EngineAccount.goalOnly).
+      return 'roth'
   }
 }
 
@@ -192,6 +202,7 @@ const TYPE_LABELS: Record<ScenarioT['accounts'][number]['type'], string> = {
   hsa: 'HSA',
   taxable: 'Taxable',
   cash: 'Cash',
+  education_529: '529 plan',
 }
 
 function defaultLabel(acc: ScenarioT['accounts'][number]): string {
@@ -374,6 +385,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       cashRate: acc.type === 'cash' ? acc.rate : 0,
       cashTargetMonths: acc.type === 'cash' ? acc.targetMonths : 0,
       currentEmployer: acc.type === 'traditional_401k' ? acc.currentEmployer : false,
+      ...(acc.type === 'education_529' ? { goalOnly: true } : {}),
       inherited,
       hsaContribution: acc.type === 'hsa' ? acc.annualContribution : 0,
       hsaPayMedicalFirst: acc.type === 'hsa' ? acc.payMedicalFirst : false,
@@ -442,7 +454,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
   // conversions are enabled so the random draws are the same either way [FR-WD-4, FR-MC-4].
   for (const owner of [0, 1] as const) {
     const hasTrad = accounts.some((x) => x.kind === 'traditional' && x.owner === owner)
-    const hasRoth = accounts.some((x) => x.kind === 'roth' && x.owner === owner)
+    const hasRoth = accounts.some((x) => x.kind === 'roth' && x.owner === owner && !x.goalOnly)
     if (!hasTrad || hasRoth) continue
     const ret = resolveReturn({ preset: 'moderate' })
     accounts.push({
@@ -605,7 +617,15 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     debts: prepareDebts(scenario, baseYM),
     goals: prepareGoals(
       scenario,
-      { birth: [people[0].age.birth, people[1].age.birth] },
+      {
+        birth: [people[0].age.birth, people[1].age.birth],
+        dependents: hh.dependents.map((d) => ({
+          name: d.name,
+          year: Number(d.birthDate.slice(0, 4)),
+          month: Number(d.birthDate.slice(5, 7)),
+        })),
+        meanInflation: a.inflation.mean,
+      },
       baseYM,
       endYear,
       accounts.map((acc, i) => ({
@@ -614,7 +634,22 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
         balance: acc.balance,
         mean: acc.mean,
         fee: acc.fee,
+        ...(acc.goalOnly ? { goalOnly: true } : {}),
       })),
     ),
+    emergency: emergencySettings(scenario),
   }
+}
+
+/** The emergency fund goal's account and target [FR-GOAL-2, D: OQ-BLD-17]: the first one in the plan. */
+function emergencySettings(s: ScenarioT): Prepared['emergency'] {
+  const g = s.goals.find((x) => x.included && x.kind === 'emergency-fund')
+  if (!g) return null
+  const ref = g.funding[0] ?? s.saving.emergencyAccount
+  const i = ref
+    ? s.accounts.findIndex((a) => a.id === ref || a.label === ref)
+    : s.accounts.findIndex((a) => a.type === 'cash')
+  if (i < 0 || s.accounts[i]!.type !== 'cash') return null
+  const e = g.emergency ?? { basis: 'months', months: 6 }
+  return { account: i, months: e.months, fixed: e.basis === 'fixed' ? g.amount : null }
 }

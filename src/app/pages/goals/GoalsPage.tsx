@@ -198,7 +198,8 @@ function AddGoal({ accounts }: { accounts: string[] }) {
         name: name.trim() || d.label,
         amount,
         dollars: 'today',
-        date,
+        // College and K–12 start from the child's birth date unless a date is set on the goal's page.
+        ...(kind === 'college' || kind === 'k12' ? {} : { date }),
         index: 'inflation',
         priority: 5,
         importance,
