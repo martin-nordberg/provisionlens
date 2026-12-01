@@ -4,6 +4,13 @@ import type { HouseholdFile, ScenarioT, WorkT } from '../../schema/model.ts'
 import { type InheritedRules, inheritedRules } from '../accounts/inheritedIra.ts'
 import { makeMortgage } from '../accounts/mortgage.ts'
 import type { EngineProperty } from '../accounts/property.ts'
+import {
+  type EngineContribution,
+  mortgageSchedule,
+  type PreparedDebts,
+  prepareContributions,
+  prepareDebts,
+} from '../building/prepareBuilding.ts'
 import { hasWork, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
@@ -145,6 +152,10 @@ export type Prepared = {
   /** Home (first, if any) and inherited real estate [FR-ACC-7, FR-INH-7]. */
   properties: EngineProperty[]
   annuities: EngineAnnuity[]
+  /** Saving from pay, resolved to accounts [FR-BLD-2]. */
+  contributions: EngineContribution[]
+  /** Debts other than the mortgage, run to the base date [FR-GOAL-5, FR-GOAL-7]. */
+  debts: PreparedDebts
 }
 
 export function accountKind(a: ScenarioT['accounts'][number]): SolverKind {
@@ -479,6 +490,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     costPct: sale.sellingCostPct,
     replacement: sale.replacementCost,
   })
+  const lastYear = Math.max(people[0].birthYear, people[1].birthYear) + scenario.simulation.maxAge
   if (scenario.home) {
     const h = scenario.home
     const c = h.costs
@@ -489,6 +501,9 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
       mortgage: h.mortgage
         ? makeMortgage(h.mortgage.balance, h.mortgage.rate, parseYM(h.mortgage.asOf), h.mortgage.payment)
         : null,
+      ...(h.mortgage && mortgageSchedule(h.mortgage, baseYM, lastYear)
+        ? { mortgageYears: mortgageSchedule(h.mortgage, baseYM, lastYear)! }
+        : {}),
       value: h.value,
       basis: h.basis,
       mean: h.appreciation.mean,
@@ -575,5 +590,7 @@ export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
     inheritances,
     properties,
     annuities: scenario.income.annuities.filter((a) => a.included).map(toEngineAnnuity),
+    contributions: prepareContributions(scenario),
+    debts: prepareDebts(scenario, baseYM),
   }
 }

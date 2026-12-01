@@ -101,31 +101,80 @@ export interface DebtSchedule {
 
 const EPS = 1e-6
 
-/** Runs every loan month by month from the month after its statement through `through` (a month index). */
-export function scheduleDebts(specs: readonly LoanSpec[], plan: DebtPlan, through: number): DebtSchedule {
-  const loans = specs.map((s) => ({
-    s,
-    balance: s.balance,
-    rate: s.annualRate,
-    payment: s.payment,
-    paidOff: s.balance <= EPS,
-    out: {
-      id: s.id,
-      payoff: s.balance <= EPS ? s.asOf : null,
-      totalInterest: 0,
-      totalPaid: 0,
-      forgiven: 0,
-    } as LoanOutcome,
-  }))
-  const years = new Map<number, Map<string, LoanYear>>()
-  const unusedExtra = new Map<number, number>()
-  const yearOf = (m: number) => Math.floor(m / 12)
-  const bucket = (m: number, id: string): LoanYear => {
-    const y = yearOf(m)
-    let ym = years.get(y)
+type LoanState = {
+  s: LoanSpec
+  balance: number
+  rate: number
+  payment: number
+  paidOff: boolean
+  out: LoanOutcome
+}
+
+/**
+ * The household's debts as they run, month by month: the simulation advances it a year at a time, with any extra
+ * the year adds (the waterfall's debt step, P8.4) spread over the year's months on top of the plan's own extra.
+ */
+export class DebtBook {
+  private loans: LoanState[]
+  private readonly plan: DebtPlan
+  private freed = 0
+  /** The last month run. */
+  month: number
+  readonly years = new Map<number, Map<string, LoanYear>>()
+  readonly unusedExtra = new Map<number, number>()
+
+  constructor(specs: readonly LoanSpec[], plan: DebtPlan) {
+    this.plan = plan
+    this.loans = specs.map((s) => ({
+      s,
+      balance: s.balance,
+      rate: s.annualRate,
+      payment: s.payment,
+      paidOff: s.balance <= EPS,
+      out: { id: s.id, payoff: s.balance <= EPS ? s.asOf : null, totalInterest: 0, totalPaid: 0, forgiven: 0 },
+    }))
+    // With no loans there's nothing to run.
+    this.month = specs.length > 0 ? Math.min(...specs.map((s) => s.asOf)) : Number.POSITIVE_INFINITY
+  }
+
+  /** A copy to run one simulated path on. */
+  clone(): DebtBook {
+    const c = new DebtBook([], this.plan)
+    c.loans = this.loans.map((l) => ({ ...l, out: { ...l.out } }))
+    c.freed = this.freed
+    c.month = this.month
+    return c
+  }
+
+  get outcomes(): Map<string, LoanOutcome> {
+    return new Map(this.loans.map((l) => [l.s.id, l.out]))
+  }
+
+  /** The balance owed on every loan now. */
+  totalBalance(): number {
+    return this.loans.reduce((s, l) => s + l.balance, 0)
+  }
+
+  /** Runs every month through `through`, adding `extraPerMonth` to the strategy's extra. */
+  runThrough(through: number, extraPerMonth = 0): void {
+    for (let m = this.month + 1; m <= through; m++) this.runMonth(m, extraPerMonth)
+    this.month = Math.max(this.month, through)
+  }
+
+  /** Runs a calendar year (months not yet run), with `extra` spread evenly over its months; returns its totals. */
+  runYear(year: number, extra = 0): Map<string, LoanYear> {
+    const last = year * 12 + 11
+    const months = Math.max(0, last - Math.max(this.month, year * 12 - 1))
+    this.runThrough(last, months > 0 ? extra / months : 0)
+    return this.years.get(year) ?? new Map()
+  }
+
+  private bucket(m: number, id: string): LoanYear {
+    const y = Math.floor(m / 12)
+    let ym = this.years.get(y)
     if (!ym) {
       ym = new Map()
-      years.set(y, ym)
+      this.years.set(y, ym)
     }
     let b = ym.get(id)
     if (!b) {
@@ -134,13 +183,13 @@ export function scheduleDebts(specs: readonly LoanSpec[], plan: DebtPlan, throug
     }
     return b
   }
-  const start = Math.min(...specs.map((s) => s.asOf + 1))
-  let freed = 0
-  for (let m = start; m <= through; m++) {
-    const active = loans.filter((l) => !l.paidOff && m > l.s.asOf)
-    const owed = new Map<(typeof loans)[number], number>()
-    for (const l of active) {
-      const b = bucket(m, l.s.id)
+
+  private runMonth(m: number, extraPerMonth: number): void {
+    const plan = this.plan
+    const owed = new Map<LoanState, number>()
+    for (const l of this.loans) {
+      if (l.paidOff || m <= l.s.asOf) continue
+      const b = this.bucket(m, l.s.id)
       for (const r of l.s.refinances ?? []) {
         if (r.month !== m) continue
         l.rate = r.rate
@@ -167,12 +216,10 @@ export function scheduleDebts(specs: readonly LoanSpec[], plan: DebtPlan, throug
       owed.set(l, due)
     }
     // The strategy's extra, in its order.
-    let pool = plan.kind === 'minimum' ? 0 : plan.extraMonthly + freed
+    let pool = (plan.kind === 'minimum' ? 0 : plan.extraMonthly + this.freed) + extraPerMonth
     const order = [...owed.keys()].filter((l) => owed.get(l)! > EPS)
-    const byRate = (a: (typeof loans)[number], b: (typeof loans)[number]) =>
-      b.rate - a.rate || owed.get(a)! - owed.get(b)!
     if (plan.kind === 'snowball') order.sort((a, b) => owed.get(a)! - owed.get(b)! || b.rate - a.rate)
-    else order.sort(byRate)
+    else order.sort((a, b) => b.rate - a.rate || owed.get(a)! - owed.get(b)!)
     if (plan.kind === 'targeted' && plan.target !== undefined) {
       const t = order.findIndex((l) => l.s.id === plan.target)
       if (t > 0) order.unshift(...order.splice(t, 1))
@@ -182,10 +229,13 @@ export function scheduleDebts(specs: readonly LoanSpec[], plan: DebtPlan, throug
       const add = Math.min(pool, owed.get(l)!)
       owed.set(l, owed.get(l)! - add)
       pool -= add
-      bucket(m, l.s.id).paid += add
+      this.bucket(m, l.s.id).paid += add
       l.out.totalPaid += add
     }
-    if (pool > EPS && plan.kind !== 'minimum') unusedExtra.set(yearOf(m), (unusedExtra.get(yearOf(m)) ?? 0) + pool)
+    const y = Math.floor(m / 12)
+    if (pool > EPS && (plan.kind !== 'minimum' || extraPerMonth > 0)) {
+      this.unusedExtra.set(y, (this.unusedExtra.get(y) ?? 0) + pool)
+    }
     for (const [l, due] of owed) {
       l.balance = Math.max(0, due)
       if (l.balance <= EPS) {
@@ -193,12 +243,22 @@ export function scheduleDebts(specs: readonly LoanSpec[], plan: DebtPlan, throug
         l.paidOff = true
         l.out.payoff = m
         // Its payment joins the extra from next month (the snowball or avalanche rolls over).
-        if (plan.kind !== 'minimum') freed += l.payment
+        if (plan.kind !== 'minimum') this.freed += l.payment
       }
     }
-    for (const l of loans) if (m > l.s.asOf && years.get(yearOf(m))?.get(l.s.id)) bucket(m, l.s.id).balance = l.balance
+    for (const l of this.loans) {
+      const b = this.years.get(y)?.get(l.s.id)
+      if (b) {
+        b.balance = l.balance
+        b.principal = b.paid - b.interest
+      }
+    }
   }
-  // Principal is what was paid less interest, per year.
-  for (const ym of years.values()) for (const b of ym.values()) b.principal = b.paid - b.interest
-  return { outcomes: new Map(loans.map((l) => [l.s.id, l.out])), years, unusedExtra }
+}
+
+/** Runs every loan month by month from the month after its statement through `through` (a month index). */
+export function scheduleDebts(specs: readonly LoanSpec[], plan: DebtPlan, through: number): DebtSchedule {
+  const book = new DebtBook(specs, plan)
+  book.runThrough(through)
+  return { outcomes: book.outcomes, years: book.years, unusedExtra: book.unusedExtra }
 }

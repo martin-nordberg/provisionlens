@@ -5,6 +5,7 @@ import { mortgageBalance, mortgageInterestInYear, mortgagePaidInYear } from '../
 import { sellProperty } from '../accounts/property.ts'
 import { lifetimeRmd, rmdStartYear } from '../accounts/rmd.ts'
 import { addToTaxable, sellTaxable } from '../accounts/taxable.ts'
+import { type SavingResult, savingFromPay } from '../building/yearSaving.ts'
 import { annuityForYear } from '../cashflow/annuities.ts'
 import { earningsForYear, expenseForYear, incomeForYear } from '../cashflow/expenses.ts'
 import { type HealthcareCost, healthcareCost } from '../cashflow/healthcare.ts'
@@ -13,7 +14,7 @@ import type { Amount, TraceData, YearTrace } from '../explain/trace.ts'
 import { dependentsInYear } from '../household/dependents.ts'
 import type { EngineAccount, Prepared } from '../model/prepare.ts'
 import { claimsOf } from '../recommend/claims.ts'
-import { type FilingStatus, federalRules, medicareRules, ssaRules } from '../rules/tables.ts'
+import { type FilingStatus, federalRules, limitRules, medicareRules, ssaRules } from '../rules/tables.ts'
 import { earningsTest } from '../ss/earningsTest.ts'
 import { monthlyBenefit, ownBenefitFactor } from '../ss/ownBenefit.ts'
 import { truncDime } from '../ss/pia.ts'
@@ -93,6 +94,12 @@ export type YearRow = {
   homeEquity?: number
   /** Mortgage payments and carrying costs of the home and kept real estate (included in expenses). */
   housing?: number
+  /** Saving from pay: the household's own contributions and the employer's [FR-BLD-2]. */
+  contributions?: number
+  employerContributions?: number
+  /** Payments on debts other than the mortgage (included in expenses), and what's owed at the year's end. */
+  debtPayments?: number
+  debtBalance?: number
 }
 
 export type PathSummary = {
@@ -208,9 +215,27 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   const loanClosed = new Uint8Array(props.length)
   const deductibleExpenses = prep.expenses.filter((e) => e.deductible)
   const loanBalance = (k: number, m: YM): number => {
-    const mg = props[k]!.mortgage
-    return mg && !loanClosed[k] ? mortgageBalance(mg, m) : 0
+    const pr = props[k]!
+    if (!pr.mortgage || loanClosed[k]) return 0
+    // A mortgage with extra principal or a refinance runs on its own schedule (balances at each year's end).
+    if (pr.mortgageYears) return pr.mortgageYears.get(ymYear(m))?.balance ?? 0
+    return mortgageBalance(pr.mortgage, m)
   }
+  /** Payments (with closing costs) and interest on property k's mortgage in year y. */
+  const mortgageYear = (k: number, y: number): { paid: number; interest: number } => {
+    const pr = props[k]!
+    if (!pr.mortgage || loanClosed[k]) return { paid: 0, interest: 0 }
+    if (pr.mortgageYears) {
+      const b = pr.mortgageYears.get(y)
+      return b ? { paid: b.paid + b.closingCosts, interest: b.interest } : { paid: 0, interest: 0 }
+    }
+    return {
+      paid: mortgagePaidInYear(pr.mortgage, y, prep.baseYM),
+      interest: mortgageInterestInYear(pr.mortgage, y, prep.baseYM),
+    }
+  }
+  // Debts other than the mortgage run month by month on this path's own copy [FR-GOAL-5, FR-GOAL-7].
+  const debtBook = prep.debts.book.clone()
 
   for (let y = prep.baseYear; y <= prep.endYear; y++) {
     const m0 = ym(y, 1)
@@ -591,10 +616,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       housing += (downsized ? pr.carryingReplacement : pr.carrying) * price
       itemizable.propertyTax += (downsized ? pr.propertyTaxReplacement : pr.propertyTax) * price
       if (pr.mortgage && !loanClosed[k]) {
-        housing += mortgagePaidInYear(pr.mortgage, y, prep.baseYM)
-        itemizable.mortgageInterest +=
-          mortgageInterestInYear(pr.mortgage, y, prep.baseYM) *
-          deductibleInterestShare(mortgageBalance(pr.mortgage, m0 - 1))
+        const mg = mortgageYear(k, y)
+        housing += mg.paid
+        itemizable.mortgageInterest += mg.interest * deductibleInterestShare(loanBalance(k, m0 - 1))
       }
       propertyIncome += pr.rent * price
     }
@@ -625,7 +649,38 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       hsaDeposits.push([a, amt])
     }
     expenses += hsaContrib
-    const spending = expenses + healthTotal - hsaMedical
+    // ---- working years: debt payments and saving from pay [FR-BLD-2, FR-BLD-3, FR-GOAL-5, FR-GOAL-7] ----
+    let debtPaid = 0
+    let studentInterest = 0
+    for (const [id, b] of prep.scenario.debts.length > 0 ? debtBook.runYear(y) : []) {
+      debtPaid += b.paid + b.closingCosts
+      if (prep.debts.studentLoans.has(id)) studentInterest += b.interest
+    }
+    expenses += debtPaid
+    let saving: SavingResult | null = null
+    if (prep.contributions.length > 0 && eP.wages + eS.wages + eP.selfEmployment + eS.selfEmployment > 0) {
+      const limFactor = price * (1 + meanInfl) ** (prep.baseYear - limitRules.latestYear)
+      const hsaMonths = BOTH.map((i) => {
+        const death = i === 0 ? deathP : deathS
+        return Math.max(0, Math.min(death, prep.people[i].age.medicareMonth - 1, m11) - m0 + 1)
+      }) as [number, number]
+      saving = savingFromPay({
+        contributions: prep.contributions,
+        year: y,
+        price,
+        ages: [y - P.birthYear, y - S.birthYear],
+        wages: [eP.wages, eS.wages],
+        selfEmployment: [eP.selfEmployment * seFactor, eS.selfEmployment * seFactor],
+        priorWages: [earningsForYear(P.earnings, y - 1, null).wages, earningsForYear(S.earnings, y - 1, null).wages],
+        hsaMonths,
+        family: (deathP >= m0 && deathS >= m0 && prep.people[1].present) || deps.children + deps.others > 0,
+        magiEstimate: magiHistory.get(y - 1) ?? eP.wages + eS.wages,
+        status,
+        limits: limitRules.params(y, limFactor).value,
+      })
+    }
+    // The household's own contributions come out of pay, like spending; employer contributions don't.
+    const spending = expenses + healthTotal - hsaMedical + (saving?.employee ?? 0)
     // Medical costs paid out of pocket (the HSA's share is not deductible).
     itemizable.medical += healthTotal - hsaMedical
 
@@ -643,7 +698,10 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       taxableMax: tmax,
       wagesByPerson: [eP.wages, eS.wages],
       seByPerson: [eP.selfEmployment, eS.selfEmployment],
-      ordinary: reqOrdinaryByPerson[0] + reqOrdinaryByPerson[1] + otherOrdinary - hsaContrib,
+      ordinary:
+        reqOrdinaryByPerson[0] + reqOrdinaryByPerson[1] + otherOrdinary - hsaContrib - (saving?.deductible ?? 0),
+      ...(saving ? { preTax401kByPerson: saving.preTax } : {}),
+      ...(studentInterest > 0 ? { studentLoanInterest: studentInterest } : {}),
       investmentOrdinary: interest + propertyIncome,
       qualifiedDividends: dividends,
       ltcg: realizedGain,
@@ -753,7 +811,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           const carrying = (soldOnce.has(k) ? pr.carryingReplacement : pr.carrying) * price
           if (carrying > 0) out.push({ label: `${pr.label}: carrying costs`, amount: carrying })
           if (pr.mortgage && !loanClosed[k]) {
-            const pay = mortgagePaidInYear(pr.mortgage, y, prep.baseYM)
+            const pay = mortgageYear(k, y).paid
             if (pay > 0) out.push({ label: `${pr.label}: mortgage principal + interest`, amount: pay })
           }
           return out
@@ -809,6 +867,14 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       const taxable = accounts.find((a) => a.kind === 'taxable')
       if (taxable) addToTaxable(taxable, left)
       else if (cash) cash.balance += left
+    }
+    // Saving from pay lands in its accounts before the year's returns (half a year's growth, as other flows).
+    if (saving) {
+      for (const [idx, amt] of saving.deposits) {
+        const a = accounts[idx]!
+        if (a.kind === 'taxable') addToTaxable(a, amt)
+        else a.balance += amt
+      }
     }
     if (solved.shortfall > 1 && depletedYear === null) depletedYear = y
     totalShortfallReal += solved.shortfall / price
@@ -1031,6 +1097,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         homeEquity,
         housing,
         conversions,
+        ...(saving ? { contributions: saving.employee, employerContributions: saving.employer } : {}),
+        ...(prep.scenario.debts.length > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
       })
     }
     price *= 1 + inflAt(y)

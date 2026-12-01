@@ -4,6 +4,8 @@
 // residence, IRC 121; $500k MFJ / $250k single) is a long-term capital gain, and net proceeds go to the taxable
 // account after paying off any mortgage. With a replacement cost (downsizing), the property continues as the cheaper
 // home, with no new mortgage and its own (reduced) carrying costs.
+
+import type { LoanYear } from '../building/loans.ts'
 import type { FilingStatus } from '../rules/tables.ts'
 import type { EngineMortgage } from './mortgage.ts'
 
@@ -14,6 +16,12 @@ export type EngineProperty = {
   primaryResidence: boolean
   /** The home's mortgage (paid off from the sale proceeds), or null. */
   mortgage: EngineMortgage | null
+  /**
+   * The mortgage's yearly payments, interest and year-end balance when it has extra principal, lump sums or
+   * refinances (FR-GOAL-6), in place of the level-payment closed form; the year before the base year holds the
+   * starting balance.
+   */
+  mortgageYears?: Map<number, LoanYear>
   /** Value on the base date (base-date dollars); for inherited property, its value when received. */
   value: number
   /** Cost basis (home only; inherited property is stepped up on receipt). */
