@@ -942,3 +942,27 @@ Goal: the first release to family and friends [FR-PRD-8].
   - P7.9: only spending feeds the plan; the plan keeps modeling taxes, healthcare, personal property taxes and the
     home's costs, and income stays with its own model until Building Years (P8). Goal-linked saving lines
     (FR-BUD-24) wait for goals (P9).
+- **P8 done** (P8.1–P8.7), except the exit step that needs you: in the household's file, enter each adult's pay,
+  retirement month and saving from pay (Building Years › Setup › Work), the debts (Debts) and the saving order
+  (Saving), with the scenario taking its expenses from next year's budget (P7.9). The plan then runs from the budget
+  through both retirements in one simulation. Help pages for the Building Years pages come with the help system
+  (P10). Where the build differs from the plan:
+  - P8.1: the work model belongs to each scenario (Scenario.work), so a job change or a gap is a scenario choice.
+    Wages are projected with the expected inflation, deterministic within a scenario like ssmodel's earnings rows,
+    and replace those rows when pay is entered. The 2026 limits were entered from IRS Notice 2025-67 and Rev. Proc.
+    2025-19; confirm them against the published notices (see `data/rules/irs/limits.json`).
+  - P8.2: the mortgage keeps ssmodel's closed form unless it has extra principal, lump sums or refinances; then it
+    follows its own month-by-month schedule. Refinance closing costs are paid in cash that month.
+  - P8.3: Roth IRA eligibility uses last year's MAGI. Saving lands before the year's returns (half a year's growth).
+  - P8.4: the Building Years logic (saving from pay, the waterfall, the shortfall order) applies only to wages and
+    business income from the work model; projected earnings entered as rows keep ssmodel's behavior, so the golden
+    results are unchanged. A traditional IRA in the waterfall is treated as deductible. The goal steps (pledges,
+    must-have and nice-to-have goals) pass everything on until goals exist (P9). The emergency fund is months of the
+    year's spending (budget essentials come with goals' emergency-fund kind, FR-GOAL-2).
+  - P8.5: business health insurance premiums are deducted, but the premiums themselves stay in the healthcare costs.
+    The safe-harbor suggestion uses last year's federal withholding and estimated payments from the ledger as last
+    year's tax, and this year's estimated AGI for the 110% test.
+  - P8.6: "when retirement becomes affordable" (FR-BLD-5) needs a searched retirement date (FR-RET-8) and is left for
+    later; the Console shows the outcome at the planned dates. Goal levers come with goals (P9).
+  - P8.7: the working years are differential-tested piece by piece (wages, contributions, loans, the waterfall); the
+    reference engine's yearly path still models retirement only.
