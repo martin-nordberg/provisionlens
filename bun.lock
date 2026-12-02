@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "ssmodel",
+      "name": "provisionlens",
       "dependencies": {
         "@fontsource-variable/geist": "^5.3.0",
         "@noble/hashes": "2.4.0",
