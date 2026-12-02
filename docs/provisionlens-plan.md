@@ -741,6 +741,37 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 ---
 
+## P12 — Setup in one place
+
+Goal: every fact about the household and the file is set in the one Setup tab, laid out one way, and nothing needs a
+Save button (D: OQ-UI-15). The inventory of what moved, and the decisions behind it, are in
+`docs/setup-consolidation.md`.
+
+**P12.1 Setup layout with groups**
+- Covers: FR-UI-19, FR-ROLE-10.
+- Steps: a registry of Setup items; a grouped list on the left with a route per item; the ledger and file pages move
+  in; `/setup` opens the last item; Role map is marked while roles have problems.
+
+**P12.2 Plan panels move into Setup**
+- Covers: FR-UI-19, FR-UI-21, FR-UI-25.
+- Steps: ssmodel's panels become the Household, Building and Retiring items (Earnings split into Projected earnings
+  and Earnings history, which also takes the IRMAA lookback); the scenario tabs show across Setup; Building Years and
+  Retiring Years lose their Setup pages, with no redirects; links, help and tests follow.
+
+**P12.3 Accounts and categories: saved when you leave, with Reset**
+- Covers: FR-LED-3, FR-LED-11.
+
+**P12.4 Vendors: saved when you leave, with Reset**
+- Covers: FR-LED-3.
+
+**P12.5 Specs and plan**
+
+**P12.6 Final audit**
+- Done when: every row of the inventory is reachable, and the field labels before and after match except the four
+  panel titles meant to go.
+
+---
+
 ## After the first release
 
 - **States**, one task each with rule data, tests and a worked example: NC, GA, FL, NY, VA, PA, then others as users
@@ -1039,3 +1070,10 @@ Goal: the first release to family and friends [FR-PRD-8].
   - Retiring Years and the other planning pages edit only the file's plan; the status bar shows the file alone;
   - e2e tests put fixture plans (YAML) into a new `.plens` file (`openPlan` in `test/e2e/plensHelpers.ts`). The
     Checquery fixture stays for the change log's format migrations and the ledger parity tests.
+- **P12 done except the audit** (P12.1–P12.5, 2026-12-02). Setup is one tab: Household, Accounting, Building, Retiring and File
+  items in a grouped list, each with its own route, with the scenario tabs on top. Building Years and Retiring Years
+  keep their Consoles and reports. Account and vendor details save when you leave them. Where the build differs from
+  `docs/setup-consolidation.md`:
+  - P12.2: Ctrl+Z also undoes ledger changes on Role map and Paychecks, which edit the ledger.
+  - P12.2: an item that doesn't apply yet (Health care before 50, Inheritances until turned on) keeps its title above
+    the one-line note.

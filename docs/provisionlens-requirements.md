@@ -204,7 +204,8 @@ Added:
   balance (Checquery's domain notes).
 - **FR-LED-3** Pages from Checquery, rewritten in React:
   - the Register for each account, and the Income Log and Expense Log;
-  - account and category trees, and vendors;
+  - account and category trees, and vendors. Their detail forms save when you leave the item, with a Reset button
+    instead of Save; a role change saves at once, confirmed first when it has effects *(D: OQ-UI-15)*;
   - the Balance Sheet and Income Statement (Summary and Details), by period (year, quarter, month);
   - the inline calculator.
   These pages and the new ledger reports are listed in the report catalog (Section 15.2, RPT-LED).
@@ -940,9 +941,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   | **This Year** | budget vs. actual, year-end forecast, cash flow, sinking funds |
   | **Next Year** | budget editor and budget summary, for next year and the year after (FR-BUD-1) |
   | **Goals** | every goal on one timeline, whatever phase it falls in *(D8)*, and a page per goal |
-  | **Building Years** | the Console set to the working years, wages and savings, debt payoff, rent vs. buy, results |
-  | **Retiring Years** | the Console set to retirement; ssmodel's Setup, Results and Compare |
-  | **Setup** | household; accounts, categories and vendors *(D: OQ-UI-12)*; role map (FR-ROLE-10); paycheck templates; import profiles; assumptions; file settings (password, recovery key, backups, file info) |
+  | **Building Years** | the Console set to the working years, saving and limits, debt payoff, rent vs. buy, earliest retirement, results |
+  | **Retiring Years** | the Console set to retirement; ssmodel's Results and Compare |
+  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building** (paycheck templates, saving, debts); **Retiring** (earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
   | **Help** | help pages, glossary, release notes, about (Section 16) |
 
 - **FR-UI-20** **App shell** *(D: OQ-UI-5)*:
@@ -954,9 +955,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - the page area;
   - ssmodel's status bar, plus autosave state, lock state (FR-STO-4) and whether the file is encrypted.
 - **FR-UI-21** **Within a section**, pages are reached from the section tab's menu (FR-UI-20), from links on the
-  section's main page, and from the command palette. ssmodel's Retiring Years views (Console, Setup, Results,
-  Compare) become pages in that menu. Building Years and Retiring Years share one Console, with a phase
-  selector, since both are one simulation *(D: OQ-UI-4)*.
+  section's main page, and from the command palette. ssmodel's Retiring Years views (Console, Results, Compare)
+  become pages in that menu, and its Setup panels become Setup items *(D: OQ-UI-15)*. Building Years and Retiring
+  Years share one Console, with a phase selector, since both are one simulation *(D: OQ-UI-4)*.
 - **FR-UI-22** **Breadcrumbs** appear only as a trail for drill-downs, for example "Past › Income Statement 2026 ›
   Groceries › Register". They are not the main navigation *(D: OQ-UI-7)*.
 - **FR-UI-23** **Addressable pages.** Every page and its main parameters (account, period, scenario, goal) have a route
@@ -968,8 +969,10 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - a vendor to its transactions;
   - a goal to its funding accounts and budget lines;
   - a report amount to the transactions behind it (FR-RPT-3).
-- **FR-UI-25** **Scenario scope.** Scenario tabs appear only on Building Years, Retiring Years and Goals. Past and This
-  Year show recorded facts and are the same in every scenario. Next Year has one budget *(D: OQ-BUD-5)*.
+- **FR-UI-25** **Scenario scope.** Scenario tabs appear only on Building Years, Retiring Years, Goals and Setup
+  (whose plan items edit the active scenario; items the same in every scenario are marked shared *(D: OQ-UI-15)*).
+  Past and This Year show recorded facts and are the same in every scenario. Next Year has one budget
+  *(D: OQ-BUD-5)*.
 - **FR-UI-26** **Search.** The command palette (ssmodel FR-UI-12) also finds accounts, categories, vendors, goals,
   pages, help topics, and transactions by text or amount.
 - **FR-UI-27** **Page templates.** Every page uses one of a few templates, so the app reads as one system:
@@ -1516,6 +1519,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-UI-11 | Brand design | In-house now; designer before any public release | FR-UI-32 |
 | OQ-UI-12 | Where account management lives | Primary-account registers under Past; structure editing under Setup | FR-UI-19 |
 | OQ-UI-13 | Register design | Shared TanStack grid with Checquery keyboard behaviors | FR-UI-31 |
+| OQ-UI-15 | Where the household's facts are set (2026-12-02) | **All in one Setup tab**, in groups (Household, Accounting, Building, Retiring, File), with the scenario tabs; Building and Retiring Years lose their Setup pages. Account and vendor details save when you leave them. Details: `docs/setup-consolidation.md` | FR-UI-19, FR-UI-21, FR-UI-25, FR-LED-3 |
 
 **Reports**
 
