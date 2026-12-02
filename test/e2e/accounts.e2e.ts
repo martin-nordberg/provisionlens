@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
-import { createFile } from './plensHelpers.ts'
+import { createFile, openFile, plensMenu } from './plensHelpers.ts'
 import { untippedLabels } from './tipsCheck.ts'
 
 // FR-LED-1, FR-LED-3, D: OQ-UI-12: Setup › Accounts and categories, and Vendors.
@@ -50,7 +50,7 @@ test('create, rename, move and delete categories and accounts', async ({ page })
   // Rename.
   await select(page, 'Checking')
   await page.getByLabel('Name', { exact: true }).fill('Everyday checking')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Name', { exact: true }).press('Enter') // Enter saves now
   await expect(item(page, 'Everyday checking')).toBeVisible()
   await expect(item(page, 'Checking')).toHaveCount(0)
 
@@ -64,7 +64,7 @@ test('create, rename, move and delete categories and accounts', async ({ page })
   // Move an account to another category.
   await select(page, 'Savings')
   await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Bank' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await select(page, 'Everyday checking') // leaving the account saves it
   await expect(item(page, 'Bank').getByRole('listitem', { name: 'Savings' })).toBeVisible()
 
   // Move a category inside another; it can't go inside itself.
@@ -73,7 +73,7 @@ test('create, rename, move and delete categories and accounts', async ({ page })
     page.getByLabel('Category', { exact: true }).locator('option', { hasText: /^Credit unions$/ }),
   ).toHaveCount(0)
   await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Bank' })
-  await page.getByRole('button', { name: 'Save' }).click()
+  await select(page, 'Everyday checking')
   await expect(item(page, 'Bank').getByRole('listitem', { name: 'Credit unions' })).toBeVisible()
 
   // A category with children can't be deleted; an empty one can.
@@ -100,6 +100,69 @@ test('create, rename, move and delete categories and accounts', async ({ page })
   await addAccount(page, 'Groceries', 'Household')
   await page.reload()
   await expect(page).toHaveURL(/type=EXPENSE/)
+})
+
+test('account details save when you leave them, and Reset puts back what is saved', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await openPage(page, 'Setup', 'Accounts and categories')
+  await addCategory(page, 'Bank')
+  await addAccount(page, 'Checking', 'Bank')
+  await addAccount(page, 'Savings', 'Bank')
+  const name = page.getByLabel('Name', { exact: true })
+  const description = page.getByLabel('Description', { exact: true })
+
+  // Reset puts back the stored values, and is off when nothing has changed.
+  await select(page, 'Checking')
+  const reset = page.getByRole('button', { name: 'Reset' })
+  await expect(reset).toBeDisabled()
+  await name.fill('Something else')
+  await expect(reset).toBeEnabled()
+  await reset.click()
+  await expect(name).toHaveValue('Checking')
+  await expect(reset).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  // Selecting another item saves.
+  await description.fill('Everyday')
+  await select(page, 'Savings')
+  await select(page, 'Checking')
+  await expect(description).toHaveValue('Everyday')
+
+  // Switching the account type saves.
+  await description.fill('Bills and pay')
+  await page.getByRole('navigation', { name: 'Account type' }).getByRole('link', { name: 'Expenses' }).click()
+  await page.getByRole('navigation', { name: 'Account type' }).getByRole('link', { name: 'Assets' }).click()
+  await select(page, 'Checking')
+  await expect(description).toHaveValue('Bills and pay')
+
+  // Going to another Setup item saves.
+  await name.fill('Main checking')
+  await openPage(page, 'Setup', 'Vendors')
+  await openPage(page, 'Setup', 'Accounts and categories')
+  await expect(item(page, 'Main checking')).toBeVisible()
+
+  // An empty name isn't saved: the other changes are, and a notice says so.
+  await select(page, 'Main checking')
+  await name.fill('')
+  await description.fill('Joint')
+  await select(page, 'Savings')
+  await expect(page.getByText('A name can’t be empty, so it stays “Main checking”.')).toBeVisible()
+  await select(page, 'Main checking')
+  await expect(description).toHaveValue('Joint')
+
+  // Ctrl+S saves the draft with the file; closing the file saves it too.
+  await name.fill('Household checking')
+  await page.keyboard.press('Control+s')
+  await expect(item(page, 'Household checking')).toBeVisible()
+  await select(page, 'Household checking')
+  await description.fill('Closed with the file')
+  await plensMenu(page, 'Close file')
+  await openFile(page)
+  await openPage(page, 'Setup', 'Accounts and categories')
+  await select(page, 'Household checking')
+  await expect(description).toHaveValue('Closed with the file')
 })
 
 test('create, rename and delete vendors with default accounts', async ({ page }) => {

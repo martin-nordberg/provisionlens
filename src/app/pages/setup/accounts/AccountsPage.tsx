@@ -1,9 +1,11 @@
 import { Link, useSearch } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, Folder, FolderPlus, Plus, Star } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { ListTreeTemplate } from '@/app/components/templates/templates.tsx'
+import { sameValue, useDraft, useSaveOnLeave } from '@/app/ledger/draft.ts'
 import { runCommand, useAccounts, useCategories, useEditable } from '@/app/ledger/ledgerData.ts'
 import { LEDGER_TIPS } from '@/app/ledger/ledgerTips.ts'
 import { Button } from '@/components/ui/button'
@@ -340,16 +342,49 @@ function DetailPanel({
   const account = selection.kind === 'account' ? accounts.find((a) => a.id === selection.id) : undefined
   const category = selection.kind === 'category' ? categories.find((c) => c.id === selection.id) : undefined
   const item = account ?? category
-  const [name, setName] = useState(item?.name ?? '')
-  const [description, setDescription] = useState(item?.description ?? '')
-  const [parent, setParent] = useState(item?.parentCtgId ?? '')
+  // Name, description, category and role attributes save when you leave the item [D4 of
+  // docs/setup-consolidation.md]; the role and the primary flag save at once.
+  const { draft, latest, set, reset, changed } = useDraft({
+    name: item?.name ?? '',
+    description: item?.description ?? '',
+    parent: item?.parentCtgId ?? '',
+    attrs: { ...(account?.roleAttrs ?? {}) } as Record<string, unknown>,
+  })
   const [confirmDelete, setConfirmDelete] = useState(false)
   // Shown at once, then confirmed by the store (or rolled back if refused).
   const [primary, setPrimary] = useState(account?.isPrimary ?? false)
   const savedRole: RoleId | '' = account?.role ?? category?.defaultRole ?? ''
   const [role, setRole] = useState<RoleId | ''>(savedRole)
-  const [attrs, setAttrs] = useState<Record<string, unknown>>({ ...(account?.roleAttrs ?? {}) })
   const [impact, setImpact] = useState<RoleChangeImpact | null>(null)
+  // The role follows the store (an undo, say) unless a change is waiting to be confirmed.
+  useEffect(() => {
+    if (!impact) setRole(savedRole)
+  }, [savedRole, impact])
+
+  const save = async () => {
+    if (!item) return
+    const draft = latest()
+    const name = draft.name.trim()
+    const patch = {
+      ...(name && name !== item.name ? { name } : {}),
+      ...(draft.description !== item.description ? { description: draft.description } : {}),
+      ...(draft.parent !== item.parentCtgId ? { parentCtgId: draft.parent } : {}),
+    }
+    const attrsChanged = account !== undefined && !sameValue(draft.attrs, account.roleAttrs)
+    if (account && (Object.keys(patch).length > 0 || attrsChanged)) {
+      // Role and attributes always travel together, so undo restores both [FR-LED-11].
+      const rolePatch = attrsChanged ? { role: account.role, roleAttrs: draft.attrs } : {}
+      await runCommand('accounts', 'patchAccount', { id: item.id, ...patch, ...rolePatch })
+    } else if (category && Object.keys(patch).length > 0) {
+      await runCommand('accountCategories', 'patchAccountCategory', { id: item.id, ...patch })
+    }
+    if (!name) {
+      // A name can't be empty: keep the old one and say so [D5].
+      toast.info(`A name can’t be empty, so it stays “${item.name}”.`)
+      set('name', item.name)
+    }
+  }
+  useSaveOnLeave(changed ? JSON.stringify(draft) : null, save)
   if (!item) return <p className="text-muted-foreground text-sm">That item no longer exists.</p>
 
   const kind = selection.kind
@@ -358,36 +393,27 @@ function DetailPanel({
     type,
     category ? categoryAndDescendants(categories, category.id) : new Set(),
   )
-  const roleChanged = role !== savedRole
-  const attrsChanged = account !== undefined && JSON.stringify(attrs) !== JSON.stringify(account.roleAttrs)
-  const changed =
-    name.trim() !== item.name ||
-    description !== item.description ||
-    parent !== item.parentCtgId ||
-    roleChanged ||
-    attrsChanged
 
-  const save = async (confirmed = false) => {
-    if (account && roleChanged && role && !confirmed) {
-      const found = roleChangeImpact(roleAccount(account), role, accounts.map(roleAccount))
-      if (impactNeedsConfirm(found)) return setImpact(found)
-    }
-    setImpact(null)
-    const patch = {
-      id: item.id,
-      ...(name.trim() !== item.name ? { name: name.trim() } : {}),
-      ...(description !== item.description ? { description } : {}),
-      ...(parent !== item.parentCtgId ? { parentCtgId: parent } : {}),
-    }
+  /** A role change saves at once, confirmed first when it has effects [D4]. */
+  const changeRole = async (to: RoleId | '', confirmed = false) => {
     if (account) {
-      // Role and attributes always travel together, so undo restores both [FR-LED-11].
-      const rolePatch = roleChanged || attrsChanged ? { role: role || account.role, roleAttrs: attrs } : {}
-      await runCommand('accounts', 'patchAccount', { ...patch, ...rolePatch })
+      if (!to) return
+      if (!confirmed) {
+        const found = roleChangeImpact(roleAccount(account), to, accounts.map(roleAccount))
+        if (impactNeedsConfirm(found)) {
+          setRole(to)
+          return setImpact(found)
+        }
+      }
+      setImpact(null)
+      setRole(to)
+      const roleAttrs = attrsForRole(to, { ...account.roleAttrs, ...latest().attrs })
+      set('attrs', roleAttrs)
+      if (!(await runCommand('accounts', 'patchAccount', { id: account.id, role: to, roleAttrs }))) setRole(savedRole)
     } else {
-      await runCommand('accountCategories', 'patchAccountCategory', {
-        ...patch,
-        ...(roleChanged ? { defaultRole: role || null } : {}),
-      })
+      setRole(to)
+      if (!(await runCommand('accountCategories', 'patchAccountCategory', { id: item.id, defaultRole: to || null })))
+        setRole(savedRole)
     }
   }
   const remove = async () => {
@@ -403,9 +429,13 @@ function DetailPanel({
     <form
       className="flex flex-col gap-3"
       aria-label={`${kind === 'account' ? 'Account' : 'Category'} details`}
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
+      onSubmit={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        // Enter in a field saves now.
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+          e.preventDefault()
+          void save()
+        }
       }}
     >
       <h3 className="font-medium">{kind === 'account' ? 'Account' : 'Category'}</h3>
@@ -413,7 +443,7 @@ function DetailPanel({
         <TipLabel htmlFor="detail-name" tip={LEDGER_TIPS[`${kind}.name`]}>
           Name
         </TipLabel>
-        <Input id="detail-name" disabled={!editable} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input id="detail-name" disabled={!editable} value={draft.name} onChange={(e) => set('name', e.target.value)} />
       </div>
       <div className="grid gap-1">
         <TipLabel htmlFor="detail-description" tip={LEDGER_TIPS[`${kind}.description`]}>
@@ -422,8 +452,8 @@ function DetailPanel({
         <Input
           id="detail-description"
           disabled={!editable}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          value={draft.description}
+          onChange={(e) => set('description', e.target.value)}
         />
       </div>
       <div className="grid gap-1">
@@ -434,8 +464,8 @@ function DetailPanel({
           id="detail-parent"
           disabled={!editable}
           className="h-8 rounded-md border bg-background px-2 text-sm"
-          value={parent}
-          onChange={(e) => setParent(e.target.value)}
+          value={draft.parent}
+          onChange={(e) => set('parent', e.target.value)}
         >
           {options
             .filter((o) => kind === 'category' || o.id !== acctCtgRootId[type])
@@ -456,35 +486,39 @@ function DetailPanel({
           value={role}
           disabled={!editable}
           {...(kind === 'category' ? { noneLabel: 'None' } : {})}
-          onChange={(r) => {
-            setImpact(null)
-            setRole(r)
-            if (account && r) setAttrs(attrsForRole(r, { ...account.roleAttrs, ...attrs }))
-          }}
+          onChange={(r) => void changeRole(r)}
         />
       </div>
-      {account && role && (
-        <AttrFields
-          role={role}
-          attrs={attrs}
-          onChange={setAttrs}
-          accounts={accounts}
-          selfId={account.id}
-          disabled={!editable}
-        />
-      )}
       {impact && role && (
         <>
           <RoleImpactNotice impact={impact} to={role} />
           <div className="flex gap-2">
-            <Button type="button" size="sm" onClick={() => void save(true)}>
+            <Button type="button" size="sm" onClick={() => void changeRole(role, true)}>
               Change role
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setImpact(null)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setImpact(null)
+                setRole(savedRole)
+              }}
+            >
               Cancel
             </Button>
           </div>
         </>
+      )}
+      {account && role && !impact && (
+        <AttrFields
+          role={role}
+          attrs={draft.attrs}
+          onChange={(a) => set('attrs', a)}
+          accounts={accounts}
+          selfId={account.id}
+          disabled={!editable}
+        />
       )}
       {account && (
         <div className="flex items-center gap-2">
@@ -505,9 +539,10 @@ function DetailPanel({
           </TipLabel>
         </div>
       )}
+      <p className="text-muted-foreground text-xs">Changes are saved when you leave this {kind}.</p>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={!editable || !changed || !name.trim()}>
-          Save
+        <Button type="button" size="sm" variant="outline" disabled={!editable || !changed} onClick={reset}>
+          Reset
         </Button>
         {!confirmDelete ? (
           <Button type="button" size="sm" variant="outline" disabled={!editable} onClick={() => setConfirmDelete(true)}>

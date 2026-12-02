@@ -33,8 +33,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
   // A category's default role goes to new accounts in it.
   await add(page, 'category', 'Property')
   await select(page, 'Property')
-  await page.getByLabel('Default role').selectOption('primary-home')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByLabel('Default role').selectOption('primary-home') // a role saves at once
   await add(page, 'account', 'House', 'Property')
   await expect(item(page, 'House').getByTestId('role-label')).toHaveText('Primary home')
 
@@ -44,7 +43,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
   await page.getByLabel('Cost basis (optional)').fill('250,000')
   await page.getByLabel('Cost basis (optional)').press('Enter') // parses the amount and saves
   await expect(page.getByLabel('Cost basis (optional)')).toHaveValue('$250,000.00')
-  await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeDisabled()
 
   // A mortgage with a rate, a payment and a link to the house.
   await page.getByRole('link', { name: 'Liabilities' }).click()
@@ -61,8 +60,9 @@ test('set roles and attributes, use a category default, and confirm a role chang
   await page.locator('label', { hasText: 'Monthly principal and interest' }).hover()
   await expect(page.getByRole('tooltip')).toContainText('without escrow', { timeout: 10_000 })
   await page.mouse.move(0, 0)
-  await page.getByRole('button', { name: 'Save' }).click()
   await expect(item(page, 'Home loan').getByTestId('role-label')).toHaveText('Mortgage')
+  // Leaving the account saves its attributes.
+  await select(page, 'Loans')
 
   // The values come back from the store.
   await openPage(page, 'Setup', 'Vendors')
@@ -75,8 +75,12 @@ test('set roles and attributes, use a category default, and confirm a role chang
   // Changing the house to a vehicle lists what breaks, and asks first.
   await page.getByRole('link', { name: 'Assets' }).click()
   await select(page, 'House')
+  // Cancel keeps the role.
   await page.getByLabel('Role', { exact: true }).selectOption('vehicle')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('primary-home')
+  await expect(item(page, 'House').getByTestId('role-label')).toHaveText('Primary home')
+  await page.getByLabel('Role', { exact: true }).selectOption('vehicle')
   const notice = page.getByRole('alert').filter({ hasText: 'Change the role to Vehicle?' })
   await expect(notice).toContainText('It drops: cost basis.')
   await expect(notice).toContainText("Home loan links to this account as its secured by, which can't be Vehicle.")

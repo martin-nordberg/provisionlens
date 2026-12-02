@@ -6,6 +6,7 @@ import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { usePlanSync } from '@/app/files/planSync.ts'
 import { flushPlens, hasUnsavedPlens, openPlensHandle, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
+import { savePendingDrafts } from '@/app/ledger/draft.ts'
 import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
 import { usePwa } from '@/app/pwa/usePwa.ts'
 import { Button } from '@/components/ui/button'
@@ -50,10 +51,14 @@ export function AppShell() {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') void flushPlens()
     }
+    // Leaving the page saves any detail form's draft, as far as the browser allows.
+    const onPageHide = () => void savePendingDrafts()
     window.addEventListener('beforeunload', onBeforeUnload)
+    window.addEventListener('pagehide', onPageHide)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload)
+      window.removeEventListener('pagehide', onPageHide)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])

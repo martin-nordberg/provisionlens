@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
+import { savePendingDrafts } from '@/app/ledger/draft.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { type SampleId, sampleById } from '@/samples/definitions.ts'
 import { buildSample } from '@/samples/generate.ts'
@@ -170,6 +171,9 @@ function attachReader(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel): 
 export async function closePlens(): Promise<boolean> {
   const { file } = usePlensFile.getState()
   if (!file || !session) return true
+  // A detail form's unsaved draft goes into the file before it closes.
+  await savePendingDrafts()
+  if (!session) return true
   const client = getStoreClient()
   const { autosaver, lock, channel, cleanups } = session
   let saved = true
@@ -422,9 +426,10 @@ export async function openSample(id: SampleId): Promise<void> {
   }
 }
 
-/** Saves now (the app being hidden, FR-STO-3). */
-export function flushPlens(): Promise<boolean> {
-  return session?.autosaver ? session.autosaver.flush() : Promise.resolve(true)
+/** Saves now (Ctrl+S, the app being hidden, FR-STO-3), with any detail form's unsaved draft. */
+export async function flushPlens(): Promise<boolean> {
+  await savePendingDrafts()
+  return session?.autosaver ? session.autosaver.flush() : true
 }
 
 /** True while changes aren't yet in the user's file. */

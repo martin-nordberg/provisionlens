@@ -19,6 +19,25 @@ async function openSample(page: Page) {
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
 }
 
+/**
+ * The Console dims its results while it computes, a preview and then the full run with a pause between them; check
+ * a page once it has been quiet for a second.
+ */
+async function settled(page: Page) {
+  const busy = async () =>
+    (await page.locator('[aria-busy="true"]').count()) + (await page.getByText(/^(Preview|Full run) \d+%$/).count())
+  await expect
+    .poll(
+      async () => {
+        if ((await busy()) > 0) return false
+        await page.waitForTimeout(1000)
+        return (await busy()) === 0
+      },
+      { timeout: 120_000 },
+    )
+    .toBe(true)
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test(`axe passes on every page (${scheme} theme)`, async ({ page }) => {
     test.setTimeout(600_000)
@@ -30,9 +49,7 @@ for (const scheme of ['light', 'dark'] as const) {
         window.location.hash = hash
       }, to)
       await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible()
-      // The Console dims its results while it computes (a preview, then the full run); check them once it's done.
-      await expect(page.getByText(/^(Preview|Full run) \d+%$/)).toHaveCount(0, { timeout: 120_000 })
-      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 120_000 })
+      await settled(page)
       // Let charts and queries settle, with the pointer off the page (no hover states or chart tooltips).
       await page.mouse.move(0, 0)
       await page.waitForTimeout(400)
