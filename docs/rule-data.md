@@ -9,6 +9,10 @@ published bend points and taxable maximums, so a mistyped AWI value fails the te
 
 ## Annual checklist
 
+This is also the yearly release checklist [FR-PRD-3, D: OQ-PRD-3]: a release with the new year's tables should ship
+by mid-January (see `docs/releasing.md`). A table that's late is projected from last year's with a warning in the app,
+and the status bar shows each table's year.
+
 | When | Publisher | What to update | File |
 |---|---|---|---|
 | Mid-October | SSA COLA fact sheet + Federal Register notice | Next year's COLA, the latest AWI value, taxable maximum, earnings-test limits; check bend points (computed from AWI) | `ssa.json` |
@@ -18,7 +22,8 @@ published bend points and taxable maximums, so a mistyped AWI value fails the te
 | Law changes | Congress / SC DOR | 529 K–12 tuition cap ($20,000 from 2026, P.L. 119-21); whether SC conforms | `irs/education529.json` |
 | October–November | IRS Rev. Proc. (inflation adjustments) | Gift tax annual exclusion | `irs/giftTax.json` (add a year key) |
 | November | CMS | Part B standard premium, Part D base beneficiary premium, IRMAA thresholds and amounts | `medicare.json` (add a year key) |
-| December–January | SC DOR (SC1040 instructions) | Rate schedule (rates may fall under Act 110 triggers), SCIAD amounts and phase-out, retirement and age-65 deductions | `scTax.json` (add a year key) |
+| December–January | SC DOR (SC1040 instructions) | Rate schedule (rates may fall under Act 110 triggers), SCIAD amounts and phase-out, retirement and age-65 deductions | `states/sc.json` (add a year key) |
+| December–January | Each state without an income tax | Confirm it still has none, and whether it levies personal property tax on vehicles | `states/noIncomeTax.json` |
 | Spring | SSA Trustees Report | Depletion dates and payable percentages for the presets; new period life table | `ssa.json` `trusteesPresets`, `lifeTable.json` |
 | January | Damodaran (NYU Stern) + BLS CPI-U | Append last year's S&P 500, T-bill, 10-year Treasury returns and Dec/Dec CPI-U to `data/history/us-annual.csv`, then run `bun scripts/genHistory.ts` | `data/history/us-annual.csv` |
 | As needed | IRS Pub 590-B | Life expectancy tables (changed in 2022 only) and RMD ages | `rmd.json` |

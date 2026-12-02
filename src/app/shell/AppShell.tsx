@@ -17,6 +17,7 @@ import { useSettings } from '@/state/settingsStore.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { CommandPalette } from './CommandPalette.tsx'
 import { FileMenu } from './FileMenu.tsx'
+import { FirstRun } from './FirstRun.tsx'
 import { NewHouseholdDialog } from './NewHouseholdDialog.tsx'
 import { SectionTabs } from './SectionTabs.tsx'
 import { SettingsMenu } from './SettingsMenu.tsx'
@@ -114,6 +115,7 @@ export function AppShell() {
       <PlensDialogs />
       <PlanImportDialog />
       <CommandPalette />
+      <FirstRun />
     </div>
   )
 }

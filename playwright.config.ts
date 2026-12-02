@@ -16,7 +16,13 @@ export default defineConfig({
       testDir: './test/e2e',
       testMatch: '**/*.e2e.ts',
       testIgnore: '**/reportSpeed.e2e.ts',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, baseURL: 'http://localhost:4173' },
+      // Tests start as returning visitors who have seen the first-run disclaimer (FirstRun.tsx); its own test resets it.
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: 'http://localhost:4173',
+        storageState: 'test/e2e/returning.json',
+      },
     },
     {
       // Timings [NFR-RPT-1]: run after the other projects, alone, so other tests don't compete for the CPU.
@@ -24,7 +30,13 @@ export default defineConfig({
       testDir: './test/e2e',
       testMatch: '**/reportSpeed.e2e.ts',
       dependencies: ['chromium', 'browser'],
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, baseURL: 'http://localhost:4173' },
+      // Tests start as returning visitors who have seen the first-run disclaimer (FirstRun.tsx); its own test resets it.
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        baseURL: 'http://localhost:4173',
+        storageState: 'test/e2e/returning.json',
+      },
     },
     {
       // Browser-only store code (SQLite WASM, OPFS, Web Crypto) run in a worker by test/browser/harness.
