@@ -51,11 +51,7 @@ test('the 2027 budget becomes the plan’s expenses; the editor shows the estima
   })
 
   // Setup › Expenses: take them from the budget; groceries come in as Essentials, $10,800 a year.
-  await openPage(page, 'Retiring Years', 'Setup')
-  await page
-    .getByRole('navigation', { name: 'Setup sections' })
-    .getByRole('button', { name: /^Expenses/ })
-    .click()
+  await openPage(page, 'Setup', 'Expenses')
   await page.getByRole('switch', { name: 'Take expenses from the budget' }).click()
   const fromBudget = page.getByRole('region', { name: 'Expenses from the budget' })
   await expect(fromBudget).toContainText('From the 2027 budget')

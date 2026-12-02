@@ -45,7 +45,7 @@ scenarios:
 test('a savings-rate lever moves both phases', async ({ page }) => {
   test.setTimeout(180_000)
   await installFsaMock(page)
-  await openPlan(page, yaml, { params: 'poolSize=2', at: '/retiring/setup' })
+  await openPlan(page, yaml, { params: 'poolSize=2', at: '/setup/family' })
   await openPage(page, 'Building Years', 'Console')
 
   // The Console opens on the working years: saving, debt and net worth.

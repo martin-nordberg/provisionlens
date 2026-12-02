@@ -72,6 +72,8 @@ export function BuildingOutputs({ prep, rows, dim }: { prep: Prepared; rows: rea
   return (
     <section
       aria-label="Working years"
+      // Dimmed and busy while the next result is computed.
+      aria-busy={dim}
       className={cn('grid gap-2 rounded-lg border p-3 transition-opacity', dim && 'opacity-60')}
     >
       <h2 className="font-semibold text-sm">Working years</h2>

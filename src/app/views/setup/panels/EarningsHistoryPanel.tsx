@@ -8,7 +8,6 @@ import { updateFile, useFile, usePrepared } from '@/state/scenario.ts'
 import { personName, presentPeople, type Who } from '../people.ts'
 
 type RecordRow = { year: number; amount: number }
-type ProjRow = { year: number; wages: number; selfEmployment: number }
 
 const recordColumns: GridColumn<RecordRow>[] = [
   {
@@ -34,42 +33,11 @@ const recordColumns: GridColumn<RecordRow>[] = [
   },
 ]
 
-const projColumns: GridColumn<ProjRow>[] = [
-  {
-    id: 'year',
-    header: 'Year',
-    tip: TIPS['earnings.year'],
-    type: 'integer',
-    width: 70,
-    min: 2000,
-    max: 2100,
-    get: (r) => r.year,
-    set: (r, v) => ({ ...r, year: v as number }),
-  },
-  {
-    id: 'wages',
-    header: 'Wages',
-    tip: TIPS['earnings.wages'],
-    type: 'currency',
-    width: 110,
-    min: 0,
-    get: (r) => r.wages,
-    set: (r, v) => ({ ...r, wages: v as number }),
-  },
-  {
-    id: 'se',
-    header: 'Self-employment (net)',
-    tip: TIPS['earnings.selfEmployment'],
-    type: 'currency',
-    width: 140,
-    min: 0,
-    get: (r) => r.selfEmployment,
-    set: (r, v) => ({ ...r, selfEmployment: v as number }),
-  },
-]
-
-/** Earnings [FR-SS-2, FR-INC-1]: the earnings record of each adult not yet claiming, and everyone's projected earnings. */
-export function EarningsPanel() {
+/**
+ * Earnings history [FR-SS-2, FR-HH-2]: the earnings record and SSA statement estimate of each adult not yet claiming,
+ * and the actual MAGI of the two years before the model starts (the IRMAA lookback).
+ */
+export function EarningsHistoryPanel() {
   const file = useFile()
   const prep = usePrepared()
   if (!file) return null
@@ -154,33 +122,35 @@ export function EarningsPanel() {
       </div>
     )
   }
+  const h = file.household
   return (
     <Panel
-      title="Earnings"
-      description="For each adult not yet claiming, paste the earnings table from their my Social Security statement (Year and Taxed Social Security Earnings columns). Then add projected earnings."
+      title="Earnings history"
+      description="For each adult not yet claiming, paste the earnings table from their my Social Security statement (Year and Taxed Social Security Earnings columns)."
     >
       <div className="grid gap-4 md:grid-cols-2">{people.map((who, i) => recordFor(who, i as 0 | 1))}</div>
-      <div className="grid gap-4 md:grid-cols-2">
-        {people.map((who) => {
-          const rows = file.household.people[who]!.earnings
+      <h3 className="font-medium text-xs">IRMAA lookback (actual MAGI before the model starts)</h3>
+      <FieldRow>
+        {[0, 1].map((k) => {
+          const year = String(Number(h.baseDate.slice(0, 4)) - 2 + k)
           return (
-            <div key={who} className="grid content-start gap-1">
-              <h3 className="font-medium text-xs">Projected earnings — {personName(file, who)}</h3>
-              <DataGrid
-                label={`Projected earnings ${who}`}
-                rows={rows}
-                columns={projColumns}
-                newRow={() => ({ year: nextYear(rows, baseYear), wages: 0, selfEmployment: 0 })}
-                onChange={(r) =>
-                  updateFile((f) => {
-                    f.household.people[who]!.earnings = r
-                  })
-                }
-              />
-            </div>
+            <Field
+              key={year}
+              label={`${year} MAGI`}
+              tip={TIPS['household.priorMagi']}
+              type="currency"
+              optional
+              value={h.priorMagi[year]}
+              onCommit={(v) =>
+                updateFile((f) => {
+                  if (v === undefined) delete f.household.priorMagi[year]
+                  else f.household.priorMagi[year] = v as number
+                })
+              }
+            />
           )
         })}
-      </div>
+      </FieldRow>
     </Panel>
   )
 }

@@ -17,7 +17,7 @@ export function DebtPayoffPage() {
     <div className="grid max-w-5xl gap-4 p-4">
       <PageHeader
         title="Debt payoff"
-        description="Debts other than the mortgage under the plan’s payoff strategy (Building Years › Setup › Debts), and the mortgage’s schedule."
+        description="Debts other than the mortgage under the plan’s payoff strategy (Setup › Debts), and the mortgage’s schedule."
       />
       <section aria-label="Debts" className="grid gap-2 rounded-lg border p-3">
         <h2 className="font-semibold text-sm">Debts</h2>

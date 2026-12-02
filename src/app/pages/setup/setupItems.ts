@@ -14,11 +14,47 @@ export interface SetupItem {
   description: string
   /** What the item needs open: the file only, or the file's plan too. */
   needs: 'file' | 'plan'
+  /** A plan item that is the same in every scenario (marked "shared" beside the scenario tabs). */
+  shared?: boolean
 }
 
 export const SETUP_GROUPS: SetupGroup[] = ['Household', 'Accounting', 'Building', 'Retiring', 'File']
 
 export const SETUP_ITEMS: SetupItem[] = [
+  {
+    id: 'family',
+    label: 'Family',
+    group: 'Household',
+    to: '/setup/family',
+    description: 'The adults, dependents, the base date and where you live.',
+    needs: 'plan',
+    shared: true,
+  },
+  {
+    id: 'work',
+    label: 'Work',
+    group: 'Household',
+    to: '/setup/work',
+    description: 'Each adult’s pay, raises, bonuses, retirement month and saving from pay.',
+    needs: 'plan',
+  },
+  {
+    id: 'projectedEarnings',
+    label: 'Projected earnings',
+    group: 'Household',
+    to: '/setup/projected-earnings',
+    description: 'Each adult’s expected wages and self-employment income by year.',
+    needs: 'plan',
+    shared: true,
+  },
+  {
+    id: 'home',
+    label: 'Home',
+    group: 'Household',
+    to: '/setup/home',
+    description: 'The home, its mortgage and costs, and a planned sale.',
+    needs: 'plan',
+  },
   {
     id: 'accounts',
     label: 'Accounts and categories',
@@ -52,6 +88,95 @@ export const SETUP_ITEMS: SetupItem[] = [
     needs: 'file',
   },
   {
+    id: 'saving',
+    label: 'Saving',
+    group: 'Building',
+    to: '/setup/saving',
+    description: 'Where a surplus goes, in order, and where a shortfall comes from.',
+    needs: 'plan',
+  },
+  {
+    id: 'debts',
+    label: 'Debts',
+    group: 'Building',
+    to: '/setup/debts',
+    description: 'Loans and cards, and how extra money pays them down.',
+    needs: 'plan',
+  },
+  {
+    id: 'earningsHistory',
+    label: 'Earnings history',
+    group: 'Retiring',
+    to: '/setup/earnings-history',
+    description: 'The Social Security earnings record, and income for the IRMAA lookback.',
+    needs: 'plan',
+    shared: true,
+  },
+  {
+    id: 'socialSecurity',
+    label: 'Social Security',
+    group: 'Retiring',
+    to: '/setup/social-security',
+    description: 'Benefits being received, claiming dates and the trust fund.',
+    needs: 'plan',
+  },
+  {
+    id: 'investmentAccounts',
+    label: 'Investment accounts',
+    group: 'Retiring',
+    to: '/setup/investment-accounts',
+    description: 'Balances and returns of the plan’s accounts, and inherited IRAs.',
+    needs: 'plan',
+  },
+  {
+    id: 'inheritances',
+    label: 'Inheritances',
+    group: 'Retiring',
+    to: '/setup/inheritances',
+    description: 'Inheritances you expect: when, how much and from whom.',
+    needs: 'plan',
+  },
+  {
+    id: 'income',
+    label: 'Income',
+    group: 'Retiring',
+    to: '/setup/income',
+    description: 'Pensions, annuities and other income.',
+    needs: 'plan',
+  },
+  {
+    id: 'expenses',
+    label: 'Expenses',
+    group: 'Retiring',
+    to: '/setup/expenses',
+    description: 'Spending in retirement, from the budget or entered here.',
+    needs: 'plan',
+  },
+  {
+    id: 'healthCare',
+    label: 'Health care',
+    group: 'Retiring',
+    to: '/setup/health-care',
+    description: 'Coverage before Medicare, Medicare premiums and medical inflation.',
+    needs: 'plan',
+  },
+  {
+    id: 'assumptions',
+    label: 'Assumptions',
+    group: 'Retiring',
+    to: '/setup/assumptions',
+    description: 'Returns, inflation, longevity, future taxes and the simulation.',
+    needs: 'plan',
+  },
+  {
+    id: 'strategy',
+    label: 'Strategy',
+    group: 'Retiring',
+    to: '/setup/strategy',
+    description: 'Withdrawal order, Roth conversions and how the recommendation is chosen.',
+    needs: 'plan',
+  },
+  {
     id: 'file',
     label: 'File settings',
     group: 'File',
@@ -66,7 +191,10 @@ export const setupItemsInOrder = (): SetupItem[] =>
   SETUP_GROUPS.flatMap((g) => SETUP_ITEMS.filter((i) => i.group === g))
 
 /** Where /setup goes when no item was visited this session. */
-export const DEFAULT_SETUP_ITEM = '/setup/accounts'
+export const DEFAULT_SETUP_ITEM = '/setup/family'
 
 export const setupItemAt = (pathname: string): SetupItem | undefined =>
   SETUP_ITEMS.find((i) => i.to === pathname.replace(/(.)\/$/, '$1'))
+
+/** An item's route, by id. */
+export const setupItemTo = (id: string): string => SETUP_ITEMS.find((i) => i.id === id)?.to ?? DEFAULT_SETUP_ITEM

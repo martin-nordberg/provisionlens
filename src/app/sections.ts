@@ -186,7 +186,6 @@ export const sections: SectionDef[] = [
     to: '/building/console',
     pages: [
       { label: 'Console', to: '/building/console', description: 'The working years: saving, debt and net worth.' },
-      { label: 'Setup', to: '/building/setup', description: 'Pay, saving from it, debts and where a surplus goes.' },
       {
         label: 'Saving and limits',
         to: '/building/saving',
@@ -208,7 +207,6 @@ export const sections: SectionDef[] = [
     to: '/retiring/console',
     pages: [
       { label: 'Console', to: '/retiring/console', description: 'Levers, the recommendation and charts.' },
-      { label: 'Setup', to: '/retiring/setup', description: 'The household’s retirement facts and assumptions.' },
       { label: 'Results', to: '/retiring/results', description: 'Year-by-year results and sensitivity.' },
       { label: 'Compare', to: '/retiring/compare', description: 'Scenarios side by side.' },
     ],

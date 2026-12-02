@@ -7,7 +7,7 @@ const minimal = readFileSync(new URL('../fixtures/minimal.yaml', import.meta.url
 
 test('clone, rename and delete scenario tabs', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, minimal, { at: '/retiring/setup' })
+  await openPlan(page, minimal, { at: '/setup/family' })
   const tabs = page.getByRole('tablist', { name: 'Scenarios' })
   await expect(tabs.getByRole('tab')).toHaveCount(1)
   await page.getByRole('button', { name: 'Base case actions' }).click()

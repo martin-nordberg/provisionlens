@@ -91,6 +91,7 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
   return (
     <section
       aria-label="Charts"
+      aria-busy={dim}
       className={cn('grid min-h-0 content-start gap-2 rounded-lg border p-3 transition-opacity', dim && 'opacity-60')}
     >
       <div className="flex flex-wrap items-center gap-1">

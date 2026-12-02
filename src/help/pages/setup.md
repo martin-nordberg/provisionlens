@@ -2,9 +2,12 @@
 
 Everything that describes the household and the file, in one place. The list on the left groups it:
 
+- **Household**: family, work, projected earnings and the home.
 - **Accounting**: accounts and categories, the role map, and vendors.
-- **Building**: paycheck templates.
+- **Building**: paycheck templates, saving and debts.
+- **Retiring**: earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions and strategy.
 - **File**: password, recovery key and backups.
 
-The Setup tab opens the item you last used. An item marked with a dashed circle still needs something: the role map,
-for example, when a required role has no account.
+The scenario tabs at the top choose which [[scenario]] the plan's items change. Items marked **shared** are the same in every scenario, and the Accounting and File items aren't part of the plan.
+
+The Setup tab opens the item you last used. An item marked with a dashed circle still needs something, and **Needed for the Console** lists what the Console still needs.

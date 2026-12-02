@@ -69,7 +69,8 @@ for (const title of titles) {
     await expect(page.getByText(/Groceries/).first()).toBeVisible()
     await openPage(page, 'Goals')
     await expect(page.getByTestId('timeline-row').first()).toBeVisible()
-    await openPage(page, 'Retiring Years', 'Setup')
-    await expect(page.getByText('Some facts are still missing')).toHaveCount(0)
+    await openPage(page, 'Setup', 'Family')
+    await expect(page.getByRole('heading', { name: 'Family', level: 2 })).toBeVisible()
+    await expect(page.getByTestId('completeness')).toHaveCount(0)
   })
 }

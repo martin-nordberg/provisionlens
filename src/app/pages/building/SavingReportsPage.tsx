@@ -60,9 +60,9 @@ export function SavingReportsPage() {
       />
       {working.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          These reports need pay in the work model (Building Years ›{' '}
-          <Link to="/building/setup" className="text-brand hover:underline">
-            Setup
+          These reports need pay in the work model (Setup ›{' '}
+          <Link to="/setup/work" className="text-brand hover:underline">
+            Work
           </Link>
           ).
         </p>

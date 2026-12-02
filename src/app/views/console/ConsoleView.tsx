@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
+import { setupItemTo } from '@/app/pages/setup/setupItems.ts'
 import { Button } from '@/components/ui/button'
 import { explainValue } from '@/engine/explain/explain.ts'
 import type { YearTrace } from '@/engine/explain/trace.ts'
@@ -36,10 +37,14 @@ export function ConsoleView() {
 
 function Incomplete() {
   const navigate = useNavigate()
+  const file = useFile()!
+  const saved = useActiveScenario()!
+  // The first item still missing something, or Family.
+  const first = completeness(file, saved).find((c) => !c.done)?.section ?? 'family'
   return (
     <div className="mx-auto mt-16 max-w-md text-center text-sm">
       <p className="mb-3">Some facts are still missing. The Console needs the items on the Setup checklist.</p>
-      <Button onClick={() => void navigate({ to: '/retiring/setup' })}>Go to Setup</Button>
+      <Button onClick={() => void navigate({ to: setupItemTo(first) as '/setup/file' })}>Go to Setup</Button>
     </div>
   )
 }
@@ -123,6 +128,8 @@ function ConsoleBody() {
         <section
           aria-label="Recommendation"
           hidden={!showRetirement}
+          // Dimmed and busy while the next result is computed.
+          aria-busy={dim}
           className={cn('grid gap-2 rounded-lg border p-3 transition-opacity', dim && 'opacity-60')}
         >
           {rec ? (

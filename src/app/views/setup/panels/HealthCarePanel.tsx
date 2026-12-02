@@ -9,14 +9,14 @@ const coverages = [
   { value: 'aca' as const, label: 'Marketplace (ACA)' },
 ]
 
-export function HealthcarePanel() {
+export function HealthCarePanel() {
   const s = useActiveScenario()
   const file = useFile()
   if (!s || !file) return null
   const h = s.healthcare
   return (
     <Panel
-      title="Healthcare"
+      title="Health care"
       description="Before 65: COBRA at a fixed premium, assumed to last until 65. From 65: Medicare Part B and D premiums (with IRMAA) come from the rule tables. Amounts are in base-date dollars and grow with medical inflation."
     >
       <FieldRow>

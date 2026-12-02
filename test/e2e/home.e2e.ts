@@ -19,8 +19,11 @@ test('a new file: the checklist, and empty states', async ({ page }) => {
   await expect(page.getByTestId('empty-state')).toContainText('No transactions yet')
   await openPage(page, 'Goals')
   await expect(page.getByTestId('empty-state')).toContainText('No plan yet')
-  await openPage(page, 'Retiring Years', 'Setup')
+  await openPage(page, 'Setup', 'Family')
   await expect(page.getByTestId('empty-state')).toContainText('No plan yet')
+  // The file's own items work without a plan.
+  await openPage(page, 'Setup', 'Vendors')
+  await expect(page.getByRole('heading', { name: 'Vendors', level: 2 })).toBeVisible()
 })
 
 test('a sample: most tasks done; dismissing hides the checklist; tiles can be hidden', async ({ page }) => {

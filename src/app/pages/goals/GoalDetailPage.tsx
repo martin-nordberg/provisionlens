@@ -179,25 +179,27 @@ function Outlook({
     },
   ]
   return (
-    <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2" aria-label="Goal outlook">
-      {tiles.map((t) => (
-        <div key={t.id} className="rounded-md border p-2" data-testid={`goal-${t.id}`}>
-          <dt className="text-[11px] text-muted-foreground">{t.label}</dt>
-          <dd className="flex items-center gap-1 font-mono font-semibold text-sm tabular-nums">
-            {'status' in t && t.status && (
-              <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[t.status])} />
-            )}
-            {t.text}
-          </dd>
-        </div>
-      ))}
+    <div className="grid gap-2">
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2" aria-label="Goal outlook">
+        {tiles.map((t) => (
+          <div key={t.id} className="rounded-md border p-2" data-testid={`goal-${t.id}`}>
+            <dt className="text-[11px] text-muted-foreground">{t.label}</dt>
+            <dd className="flex items-center gap-1 font-mono font-semibold text-sm tabular-nums">
+              {'status' in t && t.status && (
+                <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[t.status])} />
+              )}
+              {t.text}
+            </dd>
+          </div>
+        ))}
+      </dl>
       {stats && stats.unpaid > 1 && (
-        <p className="col-span-full text-destructive text-xs" role="status">
+        <p className="text-destructive text-xs" role="status">
           On average {money(stats.unpaid)} of it goes unpaid ({Math.round((1 - stats.paidProb) * 100)}% of outcomes fall
           short).
         </p>
       )}
-    </dl>
+    </div>
   )
 }
 
@@ -1076,7 +1078,7 @@ function KindSettings({
           />
         </FieldRow>
         <p className="text-muted-foreground text-xs">
-          Retiring Years › Setup › Assumptions also offers a real decline in spending per year of retirement.
+          Setup › Assumptions also offers a real decline in spending per year of retirement.
         </p>
       </Panel>
     )
@@ -1136,7 +1138,7 @@ function KindSettings({
     return (
       <Panel
         title="Selling the home"
-        description="This goal presents the home’s sale plan as it is: change the sale date or the next home’s cost in Retiring Years › Setup › Home."
+        description="This goal presents the home’s sale plan as it is: change the sale date or the next home’s cost in Setup › Home."
       >
         <DownsizeReport goal={goal} />
       </Panel>
@@ -1449,7 +1451,7 @@ function KindSettings({
     return (
       <Panel
         title={goal.kind === 'debt-free' ? 'Debt-free date' : 'Debt payoff'}
-        description="When the chosen debts are paid off under the plan’s payoff strategy (Building Years › Setup › Debts), and the extra monthly payment that meets the goal’s date."
+        description="When the chosen debts are paid off under the plan’s payoff strategy (Setup › Debts), and the extra monthly payment that meets the goal’s date."
       >
         <FieldRow>
           {sc.debts.map((debt) => {

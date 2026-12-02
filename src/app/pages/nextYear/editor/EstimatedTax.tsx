@@ -108,8 +108,8 @@ export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetVie
       <div className="mt-2 grid max-w-2xl gap-1">
         {!plan && (
           <p className="text-muted-foreground">
-            Without a plan in this file, the estimate assumes a single filer with no state income tax. Add the household
-            in Retiring Years › Setup for a better one.
+            Without a plan in this file, the estimate assumes a single filer with no state income tax. Set up the
+            household (Setup › Family) for a better one.
           </p>
         )}
         {harbor && (

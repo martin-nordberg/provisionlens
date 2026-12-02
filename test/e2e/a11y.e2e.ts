@@ -30,6 +30,9 @@ for (const scheme of ['light', 'dark'] as const) {
         window.location.hash = hash
       }, to)
       await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible()
+      // The Console dims its results while it computes (a preview, then the full run); check them once it's done.
+      await expect(page.getByText(/^(Preview|Full run) \d+%$/)).toHaveCount(0, { timeout: 120_000 })
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 120_000 })
       // Let charts and queries settle, with the pointer off the page (no hover states or chart tooltips).
       await page.mouse.move(0, 0)
       await page.waitForTimeout(400)

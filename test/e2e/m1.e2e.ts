@@ -16,11 +16,8 @@ async function resultsText(page: Page) {
 // M1 end-to-end [NFR-TEST-4]: open, edit, save, reopen, and the results recompute identically.
 test('edit, save and reopen reproduces the results', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, full, { params: 'autosaveMs=300', at: '/retiring/setup' })
-  await page
-    .getByRole('navigation', { name: 'Setup sections' })
-    .getByRole('button', { name: /^Expenses/ })
-    .click()
+  await openPlan(page, full, { params: 'autosaveMs=300', at: '/setup/family' })
+  await openPage(page, 'Setup', 'Expenses')
   await page.getByLabel('Survivor spending fraction').fill('70%')
   await page.getByLabel('Survivor spending fraction').press('Enter')
   const before = await resultsText(page)

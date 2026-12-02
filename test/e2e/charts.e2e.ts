@@ -11,7 +11,7 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 
 async function openConsole(page: Page) {
   await installFsaMock(page)
-  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
+  await openPlan(page, full, { params: 'poolSize=3', at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 30_000 })
 }

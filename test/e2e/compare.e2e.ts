@@ -11,7 +11,7 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 
 test('compare two scenarios', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
+  await openPlan(page, full, { params: 'poolSize=3', at: '/setup/family' })
   await page.getByRole('button', { name: 'Base case actions' }).click()
   await page.getByRole('menuitem', { name: 'Clone' }).click()
   await openPage(page, 'Retiring Years', 'Compare')

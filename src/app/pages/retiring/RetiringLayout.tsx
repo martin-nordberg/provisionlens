@@ -1,18 +1,16 @@
-import { Link, Outlet } from '@tanstack/react-router'
+import { Outlet } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { EmptyState } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { NoFilePage } from '@/app/pages/home/NoPlensFile.tsx'
+import { NoHousehold } from '@/app/pages/setup/PlanItems.tsx'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { CompareView } from '@/app/views/compare/CompareView.tsx'
 import { ConsoleView } from '@/app/views/console/ConsoleView.tsx'
 import { ResultsView } from '@/app/views/results/ResultsView.tsx'
-import { SetupView } from '@/app/views/setup/SetupView.tsx'
-import { Button } from '@/components/ui/button'
 import { useConsole } from '@/state/consoleStore.ts'
 import { useDocument } from '@/state/documentStore.ts'
 
-// Retiring Years [FR-UI-19, FR-UI-21]: ssmodel's Console, Setup, Results and Compare, with the scenario tabs (only
+// Retiring Years [FR-UI-19, FR-UI-21]: ssmodel's Console, Results and Compare (its Setup is in the Setup tab), with the scenario tabs (only
 // on scenario pages, FR-UI-25). They edit the open .plens file's plan [FR-STO-8].
 
 export function RetiringLayout() {
@@ -22,12 +20,20 @@ export function RetiringLayout() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {hasFile && <ScenarioTabs />}
-      <div className="min-h-0 flex-1 overflow-auto">{hasFile ? <Outlet /> : <NoHousehold />}</div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        {hasFile ? (
+          <Outlet />
+        ) : (
+          <div className="p-4">
+            <NoHousehold />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
 
-export function RetiringView({ view }: { view: 'console' | 'setup' | 'results' | 'compare' }) {
+export function RetiringView({ view }: { view: 'console' | 'results' | 'compare' }) {
   // The shared Console opens on retirement here (on the working years in Building Years) [D: OQ-UI-4].
   const set = useConsole((s) => s.set)
   useEffect(() => {
@@ -36,28 +42,9 @@ export function RetiringView({ view }: { view: 'console' | 'setup' | 'results' |
   switch (view) {
     case 'console':
       return <ConsoleView />
-    case 'setup':
-      return <SetupView />
     case 'results':
       return <ResultsView />
     case 'compare':
       return <CompareView />
   }
-}
-
-/** A file without a plan yet. */
-function NoHousehold() {
-  return (
-    <div className="p-4">
-      <EmptyState
-        title="No plan yet"
-        why="The plan holds your household, work and retirement dates, goals and assumptions. A few questions set it up; your budget supplies the spending."
-        actions={
-          <Button asChild size="sm">
-            <Link to="/onboarding">Set up your household</Link>
-          </Button>
-        }
-      />
-    </div>
-  )
 }

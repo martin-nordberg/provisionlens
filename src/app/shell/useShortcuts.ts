@@ -11,9 +11,12 @@ function inTextField(target: EventTarget | null) {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
 }
 
+/** Setup items that edit the ledger rather than the plan. */
+const LEDGER_SETUP = ['/setup/accounts', '/setup/roles', '/setup/vendors', '/setup/paychecks']
+
 /** Pages whose Ctrl+Z undoes ledger changes. */
 export function isLedgerPage(pathname: string): boolean {
-  return pathname.startsWith('/past') || pathname.startsWith('/setup/accounts') || pathname.startsWith('/setup/vendors')
+  return pathname.startsWith('/past') || LEDGER_SETUP.some((p) => pathname.startsWith(p))
 }
 
 /**

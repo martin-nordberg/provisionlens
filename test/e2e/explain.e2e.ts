@@ -30,7 +30,7 @@ async function explainAndCheck(page: Page, grid: Locator, row: number, header: s
 
 test('explain values in the Results year table', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, full, { at: '/retiring/setup' })
+  await openPlan(page, full, { at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Results')
   const grid = page.getByRole('grid', { name: 'Year-by-year results' })
   await expect(grid).toContainText('2027')
@@ -55,7 +55,7 @@ test('explain values in the Results year table', async ({ page }) => {
 
 test('explain values in the Console detail strip (median path)', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
+  await openPlan(page, full, { params: 'poolSize=3', at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByText('Median path')).toBeVisible({ timeout: 60_000 })
   const strip = page.getByRole('grid', { name: 'Year-by-year strip' })

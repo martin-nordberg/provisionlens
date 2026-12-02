@@ -306,7 +306,7 @@ export function WorkPanel() {
     {
       id: 'health',
       header: 'Health insurance',
-      tip: 'Self-employed health insurance premiums a year, for the deduction (the cost itself is in Healthcare).',
+      tip: 'Self-employed health insurance premiums a year, for the deduction (the cost itself is in Setup › Health care).',
       type: 'currency',
       width: 110,
       min: 0,

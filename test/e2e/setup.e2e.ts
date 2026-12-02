@@ -9,15 +9,30 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 const section = (page: Page, name: string) =>
   page
     .getByRole('navigation', { name: 'Setup sections' })
-    .getByRole('button', { name: new RegExp(`^${name}( \\(incomplete\\))?$`) })
+    .getByRole('link', { name: new RegExp(`^${name}( \\(incomplete\\))?$`) })
 
 test('the Setup tab: grouped items, and it reopens the last one', async ({ page }) => {
   await installFsaMock(page)
   await openPlan(page, full)
   await openPage(page, 'Setup')
   const nav = page.getByRole('navigation', { name: 'Setup sections' })
-  for (const group of ['Accounting', 'Building', 'File'])
+  for (const group of ['Household', 'Accounting', 'Building', 'Retiring', 'File'])
     await expect(nav.getByRole('region', { name: group })).toBeVisible()
+  await expect(nav.getByRole('region', { name: 'Household' }).getByRole('link')).toHaveText([
+    /^Familyshared$/,
+    'Work',
+    /^Projected earningsshared$/,
+    'Home',
+  ])
+  await expect(nav.getByRole('region', { name: 'Building' }).getByRole('link')).toHaveText([
+    'Paychecks',
+    'Saving',
+    'Debts',
+  ])
+  // The plan's items edit the active scenario, so its tabs show across Setup; the file's own items aren't shared.
+  await expect(page.getByRole('tablist', { name: 'Scenarios' })).toBeVisible()
+  await expect(nav.getByRole('region', { name: 'Accounting' })).not.toContainText('shared')
+  await expect(page).toHaveURL(/#\/setup\/family$/)
   await expect(nav.getByRole('region', { name: 'Accounting' }).getByRole('link')).toHaveText([
     'Accounts and categories',
     'Role map',
@@ -37,17 +52,16 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
 
 async function openFull(page: Page) {
   await installFsaMock(page)
-  await openPlan(page, full, { at: '/retiring/setup' })
-  await openPage(page, 'Retiring Years', 'Setup')
+  await openPlan(page, full, { at: '/setup/family' })
 }
 
 test('setup sections show the loaded household', async ({ page }) => {
   await openFull(page)
   await expect(page.getByRole('navigation', { name: 'Setup sections' })).toBeVisible()
-  await section(page, 'Earnings').click()
+  await section(page, 'Earnings history').click()
   await expect(page.getByTestId('pia-summary-person1')).toContainText('Statement cross-check')
   await expect(page.getByRole('grid', { name: 'Earnings record' })).toContainText('1983')
-  await section(page, 'Accounts').click()
+  await section(page, 'Investment accounts').click()
   await expect(page.getByRole('grid', { name: 'Accounts' })).toContainText('$650,000')
   await expect(page.getByRole('grid', { name: 'Inherited IRAs' })).toContainText('1938-07-01')
   await page.screenshot({ path: 'test-results/setup-accounts.png', fullPage: true })
@@ -80,11 +94,11 @@ scenarios:
 
 test('enter a household by hand and it is saved in the file', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, bare, { at: '/retiring/setup' })
+  await openPlan(page, bare, { at: '/setup/family' })
   await expect(page.getByTestId('completeness')).toContainText('At least one account')
 
   // Earnings: FRA estimate and a pasted record.
-  await section(page, 'Earnings').click()
+  await section(page, 'Earnings history').click()
   await page.getByLabel('SSA statement FRA estimate (monthly)').fill('3,150')
   await page.getByLabel('SSA statement FRA estimate (monthly)').press('Enter')
   await page.getByRole('button', { name: 'Add row' }).first().click()
@@ -98,7 +112,7 @@ test('enter a household by hand and it is saved in the file', async ({ page }) =
   await expect(grid).toContainText('$160,200')
 
   // Accounts.
-  await section(page, 'Accounts').click()
+  await section(page, 'Investment accounts').click()
   await page.getByRole('button', { name: 'Add row' }).first().click()
   const accounts = page.getByRole('grid', { name: 'Accounts' })
   await accounts.focus()
@@ -155,11 +169,23 @@ test('undo and redo with the keyboard', async ({ page }) => {
   await expect(page.getByLabel('Survivor spending fraction')).toHaveValue('60%')
 })
 
+test('undo on a ledger item undoes the ledger, not the plan', async ({ page }) => {
+  await openFull(page)
+  await section(page, 'Accounts and categories').click()
+  await page.getByRole('button', { name: 'New category' }).click()
+  await page.getByLabel('New category').fill('Brokerage')
+  await page.getByLabel('New category').press('Enter')
+  const tree = page.getByRole('list', { name: /accounts and categories$/ })
+  await expect(tree.getByRole('listitem', { name: 'Brokerage', exact: true })).toBeVisible()
+  await page.locator('main').click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press('Control+z')
+  await expect(tree.getByRole('listitem', { name: 'Brokerage', exact: true })).toHaveCount(0)
+})
+
 test('M3 panels: add an inheritance with real estate, an annuity, and a home sale', async ({ page }) => {
   const minimal = readFileSync(new URL('../fixtures/minimal.yaml', import.meta.url), 'utf8')
   await installFsaMock(page)
-  await openPlan(page, minimal, { at: '/retiring/setup' })
-  await openPage(page, 'Retiring Years', 'Setup')
+  await openPlan(page, minimal, { at: '/setup/family' })
 
   await section(page, 'Inheritances').click()
   // Inheritances are off until turned on [FR-RET-5].

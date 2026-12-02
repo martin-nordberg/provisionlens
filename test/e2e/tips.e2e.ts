@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
+import { SETUP_ITEMS } from '../../src/app/pages/setup/setupItems.ts'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
 import { openPlan } from './plensHelpers.ts'
@@ -22,26 +23,25 @@ const untipped = (page: Page, root: string) =>
 
 test('every setup input label and column heading has a tooltip', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, full, { at: '/retiring/setup' })
-  await openPage(page, 'Retiring Years', 'Setup')
+  await openPlan(page, full, { at: '/setup/family' })
   const nav = page.getByRole('navigation', { name: 'Setup sections' })
   await expect(nav).toBeVisible()
-  const n = await nav.getByRole('button').count()
-  expect(n).toBeGreaterThan(8)
+  const planItems = SETUP_ITEMS.filter((i) => i.needs === 'plan')
+  expect(planItems.length).toBe(15)
   const missing: string[] = []
-  for (let i = 0; i < n; i++) {
-    await nav.getByRole('button').nth(i).click()
-    const title = (await page.locator('main section h2').first().textContent()) ?? ''
-    for (const t of await untipped(page, 'main')) missing.push(`${title}: ${t}`)
+  for (const item of planItems) {
+    await nav.getByRole('link', { name: new RegExp(`^${item.label}( \\(incomplete\\))?$`) }).click()
+    await expect(page.getByRole('heading', { name: item.label, level: 2 })).toBeVisible()
+    for (const t of await untipped(page, 'main')) missing.push(`${item.label}: ${t}`)
   }
   expect(missing).toEqual([])
 
   // Hovering a label shows its tip; so does a column heading.
-  await nav.getByRole('button', { name: /^Home/ }).click()
+  await nav.getByRole('link', { name: 'Home' }).click()
   await page.getByText('Monthly principal + interest', { exact: true }).hover()
   await expect(page.getByRole('tooltip')).toContainText('extra principal', { timeout: 10_000 })
   await page.screenshot({ path: 'test-results/tip-home.png' })
-  await nav.getByRole('button', { name: /^Accounts/ }).click()
+  await nav.getByRole('link', { name: 'Investment accounts' }).click()
   await page.getByRole('grid', { name: 'Accounts' }).getByText('Return preset', { exact: true }).hover()
   await expect(page.getByRole('tooltip')).toContainText('Moderate 6% / 11%', { timeout: 10_000 })
   await page.screenshot({ path: 'test-results/tip-grid.png' })
@@ -49,7 +49,7 @@ test('every setup input label and column heading has a tooltip', async ({ page }
 
 test('every Console lever has a tooltip', async ({ page }) => {
   await installFsaMock(page)
-  await openPlan(page, full, { params: 'poolSize=2', at: '/retiring/setup' })
+  await openPlan(page, full, { params: 'poolSize=2', at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Console')
   const rail = page.getByRole('complementary', { name: 'Levers' })
   await expect(rail.locator('[data-lever]').first()).toBeVisible()

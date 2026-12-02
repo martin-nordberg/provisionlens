@@ -3,10 +3,14 @@ import { CircleCheck, CircleDashed } from 'lucide-react'
 import { useEffect } from 'react'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useRoleProblemCount } from '@/app/ledger/ledgerData.ts'
+import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
+import { type CheckItem, completeness } from '@/app/views/setup/completeness.ts'
 import { cn } from '@/lib/utils'
+import { useDocument } from '@/state/documentStore.ts'
+import { useActiveScenario, useFile } from '@/state/scenario.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { NoFilePage } from '../home/NoPlensFile.tsx'
-import { DEFAULT_SETUP_ITEM, SETUP_GROUPS, SETUP_ITEMS, setupItemAt } from './setupItems.ts'
+import { DEFAULT_SETUP_ITEM, SETUP_GROUPS, SETUP_ITEMS, setupItemAt, setupItemTo } from './setupItems.ts'
 
 // Setup [FR-UI-19]: everything that describes the household and the file, in one tab. A grouped list of items on the
 // left (the layout of ssmodel's Setup view) and the chosen item on the right; each item has its own route.
@@ -21,13 +25,18 @@ export function SetupLayout() {
   useEffect(() => {
     if (current) setLast(current.to)
   }, [current, setLast])
+  const hasPlan = useDocument((s) => s.file !== null)
   if (!hasFile) return current ? <NoFilePage /> : <NoFilePage title="Setup" description={SETUP_DESCRIPTION} />
   return (
-    <div className="flex h-full min-h-0">
-      <SetupNav current={current?.id} />
-      <main className="min-w-0 flex-1 overflow-auto p-4">
-        <Outlet />
-      </main>
+    <div className="flex h-full min-h-0 flex-col">
+      {/* The plan's items edit the active scenario, so its tabs show across Setup [FR-UI-25]. */}
+      {hasPlan && <ScenarioTabs />}
+      <div className="flex min-h-0 flex-1">
+        <SetupNav current={current?.id} />
+        <main className="min-w-0 flex-1 overflow-auto p-4">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
@@ -38,14 +47,28 @@ export function SetupIndex() {
   return <Navigate to={(last ?? DEFAULT_SETUP_ITEM) as '/setup/file'} replace />
 }
 
+/** The plan's checks before the Console runs [§8.1]; none without a plan. */
+function useChecks(): CheckItem[] {
+  const file = useFile()
+  const scenario = useActiveScenario()
+  return file && scenario ? completeness(file, scenario) : []
+}
+
 /** Which items still need something, by id; an item missing from the map has no check of its own. */
-function useIncomplete(): Record<string, boolean> {
+function useIncomplete(checks: CheckItem[]): Record<string, boolean> {
   const roleProblems = useRoleProblemCount()
-  return { roles: roleProblems > 0 }
+  const hasPlan = useDocument((s) => s.file !== null)
+  const marks: Record<string, boolean> = { roles: roleProblems > 0 }
+  if (hasPlan)
+    for (const item of SETUP_ITEMS)
+      if (item.needs === 'plan') marks[item.id] = checks.some((c) => c.section === item.id && !c.done)
+  return marks
 }
 
 function SetupNav({ current }: { current: string | undefined }) {
-  const incomplete = useIncomplete()
+  const checks = useChecks()
+  const incomplete = useIncomplete(checks)
+  const hasPlan = useDocument((s) => s.file !== null)
   return (
     <nav aria-label="Setup sections" className="w-52 shrink-0 overflow-auto border-r p-2">
       {SETUP_GROUPS.map((group) => {
@@ -78,6 +101,17 @@ function SetupNav({ current }: { current: string | undefined }) {
                         <CircleCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                       )}
                       {item.label}
+                      {hasPlan && item.shared && (
+                        <span
+                          className={cn(
+                            'ml-auto text-[10px]',
+                            item.id === current ? 'text-foreground' : 'text-muted-foreground',
+                          )}
+                          aria-hidden
+                        >
+                          shared
+                        </span>
+                      )}
                     </Link>
                   </li>
                 )
@@ -86,6 +120,28 @@ function SetupNav({ current }: { current: string | undefined }) {
           </section>
         )
       })}
+      {checks.some((c) => !c.done) && (
+        <div className="mt-1 rounded-md border p-2" data-testid="completeness">
+          <h3 className="mb-1 font-medium text-xs">Needed for the Console</h3>
+          <ul className="grid gap-1">
+            {checks.map((c) => (
+              <li
+                key={c.label}
+                className={cn('flex items-start gap-1 text-xs', c.done ? 'text-muted-foreground line-through' : '')}
+              >
+                {c.done ? (
+                  <CircleCheck className="mt-0.5 size-3 shrink-0" />
+                ) : (
+                  <CircleDashed className="mt-0.5 size-3 shrink-0 text-destructive" />
+                )}
+                <Link to={setupItemTo(c.section) as '/setup/file'} className="text-left hover:underline">
+                  {c.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </nav>
   )
 }

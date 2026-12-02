@@ -316,7 +316,7 @@ const inheritedColumns: GridColumn<Inherited>[] = [
   },
 ]
 
-export function AccountsPanel() {
+export function InvestmentAccountsPanel() {
   const s = useActiveScenario()
   if (!s) return null
   const regular = s.accounts.filter((a): a is Regular => a.type !== 'inherited_ira')
@@ -327,7 +327,7 @@ export function AccountsPanel() {
     })
   return (
     <Panel
-      title="Accounts"
+      title="Investment accounts"
       description="Balances on the base date. Returns are nominal annual means before fees; a mean or volatility entered overrides the preset."
     >
       <DataGrid
@@ -377,7 +377,7 @@ function GoalsFunded({ scenario }: { scenario: ScenarioT }) {
           {r.goals.map((g, i) => (
             <span key={g.id}>
               {i > 0 && ', '}
-              <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand hover:underline">
+              <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand underline">
                 {g.name}
               </Link>
             </span>

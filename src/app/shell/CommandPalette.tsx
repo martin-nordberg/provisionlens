@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { closePlens, newPlens, openPlens, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
 import { router } from '@/app/routes.tsx'
 import { sections } from '@/app/sections.ts'
-import { SECTIONS } from '@/app/views/setup/SetupView.tsx'
 import {
   Command,
   CommandDialog,
@@ -92,7 +91,6 @@ function useGroups(): { heading: string; items: Cmd[]; always?: boolean }[] {
   const canPin = useConsole((s) => !!s.result && !s.result.preview)
   const hasBaseline = useConsole((s) => s.baseline !== null)
   const dollars = useSettings((s) => s.dollars)
-  const ui = useUi.getState
   const doc = useDocument.getState
   const active = scenarios.find((s) => s.id === activeId)
 
@@ -147,17 +145,6 @@ function useGroups(): { heading: string; items: Cmd[]; always?: boolean }[] {
           keywords: [page.description],
         })),
       ),
-    },
-    {
-      heading: 'Retirement setup',
-      items: SECTIONS.map((s) => ({
-        id: `setup-${s.id}`,
-        label: s.label,
-        run: () => {
-          ui().setSetupSection(s.id)
-          go('/retiring/setup')
-        },
-      })),
     },
     {
       heading: 'Scenario',

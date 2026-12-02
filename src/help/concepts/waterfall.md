@@ -13,4 +13,4 @@ In a working year, whatever is left after taxes, spending and saving from pay go
 9. extra mortgage principal;
 10. taxable investing.
 
-Change the order in **Building Years › Setup › Saving**. A year that falls short draws savings in the order you set there, and is flagged.
+Change the order in **Setup › Saving**. A year that falls short draws savings in the order you set there, and is flagged.

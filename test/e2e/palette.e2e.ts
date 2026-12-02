@@ -26,10 +26,10 @@ test('the command palette filters and runs commands from each group', async ({ p
   await expect(dialog.getByRole('option', { name: 'Undo' })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  await openPlan(page, minimal, { at: '/retiring/setup' })
+  await openPlan(page, minimal, { at: '/setup/family' })
   await expect(page.getByRole('tablist', { name: 'Scenarios' })).toBeVisible()
 
-  await run(page, 'retirement setup home', 'Home') // Retirement setup panel
+  await run(page, 'setup home', 'Setup: Home') // a Setup item
   await expect(page.getByRole('heading', { name: 'Home', level: 2 })).toBeVisible()
 
   await run(page, 'results', 'Retiring Years: Results') // Go to

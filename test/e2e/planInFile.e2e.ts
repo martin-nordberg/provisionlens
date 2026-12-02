@@ -33,11 +33,7 @@ test('the plan in the .plens file gives the same recommendation when it opens ag
   expect(await recommendation(page)).toBe(first)
 
   // An edit in Setup is written back to the file's plan.
-  await openPage(page, 'Retiring Years', 'Setup')
-  await page
-    .getByRole('navigation', { name: 'Setup sections' })
-    .getByRole('button', { name: /^Household/ })
-    .click()
+  await openPage(page, 'Setup', 'Family')
   await page.getByLabel('Name').first().fill('Jordan')
   await page.getByLabel('Name').first().press('Enter')
   await expect

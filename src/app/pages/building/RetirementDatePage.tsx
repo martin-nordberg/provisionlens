@@ -73,9 +73,7 @@ export function RetirementDatePage() {
         description="For each adult, the earliest year to stop working at which the plan succeeds (no savings shortfall, every must-have goal paid) in at least each share of outcomes, with the other adult retiring as planned."
       />
       {workers.length === 0 && (
-        <p className="text-muted-foreground text-sm">
-          Enter pay in Building Years › Setup › Work to search retirement dates.
-        </p>
+        <p className="text-muted-foreground text-sm">Enter pay in Setup › Work to search retirement dates.</p>
       )}
       {running && !results && <p className="text-muted-foreground text-sm">Searching…</p>}
       {results?.map((r) => {

@@ -86,6 +86,7 @@ import { TransactionsPage } from './pages/past/transactions/TransactionsPage.tsx
 import { RetiringLayout, RetiringView } from './pages/retiring/RetiringLayout.tsx'
 import { AccountsPage, type EditableType, editableTypes } from './pages/setup/accounts/AccountsPage.tsx'
 import { FileSettingsPage } from './pages/setup/FileSettingsPage.tsx'
+import { PlanItemPage } from './pages/setup/PlanItems.tsx'
 import { PaychecksPage } from './pages/setup/paychecks/PaychecksPage.tsx'
 import { RoleMapPage } from './pages/setup/roleMap/RoleMapPage.tsx'
 import { SetupIndex, SetupLayout } from './pages/setup/SetupLayout.tsx'
@@ -101,6 +102,7 @@ import {
   type UpcomingSearch,
 } from './pages/thisYear/ThisYearReports.tsx'
 import type { Crumb } from './shell/Breadcrumbs.tsx'
+import type { SectionId } from './views/setup/completeness.ts'
 
 // Every page has a route [FR-UI-23, D: OQ-UI-6]: hash history, so back/forward, reload and a second window work on a
 // static host. Pages' main parameters (account, period, scenario) are route params or search params.
@@ -462,7 +464,7 @@ const buildingIndex = createRoute({
     throw redirect({ to: '/building/console' })
   },
 })
-const buildingPage = (view: 'console' | 'setup' | 'results') =>
+const buildingPage = (view: 'console' | 'results') =>
   createRoute({ getParentRoute: () => buildingRoute, path: view, component: () => <BuildingView view={view} /> })
 
 const debtPayoffRoute = createRoute({ getParentRoute: () => buildingRoute, path: 'debts', component: DebtPayoffPage })
@@ -490,7 +492,7 @@ const retiringIndex = createRoute({
     throw redirect({ to: '/retiring/console' })
   },
 })
-const retiringPage = (view: 'console' | 'setup' | 'results' | 'compare') =>
+const retiringPage = (view: 'console' | 'results' | 'compare') =>
   createRoute({ getParentRoute: () => retiringRoute, path: view, component: () => <RetiringView view={view} /> })
 
 const importRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past/import', component: ImportPage })
@@ -500,6 +502,8 @@ const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup',
 const setupIndex = createRoute({ getParentRoute: () => setupRoute, path: '/', component: SetupIndex })
 const setupPage = <P extends string>(path: P, component: () => React.ReactNode) =>
   createRoute({ getParentRoute: () => setupRoute, path, component })
+const planRoute = <P extends string>(path: P, id: SectionId) =>
+  createRoute({ getParentRoute: () => setupRoute, path, component: () => <PlanItemPage id={id} /> })
 const accountsRoute = createRoute({
   getParentRoute: () => setupRoute,
   path: 'accounts',
@@ -569,7 +573,6 @@ const routeTree = rootRoute.addChildren([
   buildingRoute.addChildren([
     buildingIndex,
     buildingPage('console'),
-    buildingPage('setup'),
     buildingPage('results'),
     debtPayoffRoute,
     rentVsBuyRoute,
@@ -580,9 +583,24 @@ const routeTree = rootRoute.addChildren([
   setupRoute.addChildren([
     setupIndex,
     accountsRoute,
+    planRoute('family', 'family'),
+    planRoute('work', 'work'),
+    planRoute('projected-earnings', 'projectedEarnings'),
+    planRoute('home', 'home'),
     setupPage('roles', RoleMapPage),
     setupPage('vendors', VendorsPage),
     setupPage('paychecks', PaychecksPage),
+    planRoute('saving', 'saving'),
+    planRoute('debts', 'debts'),
+    planRoute('earnings-history', 'earningsHistory'),
+    planRoute('social-security', 'socialSecurity'),
+    planRoute('investment-accounts', 'investmentAccounts'),
+    planRoute('inheritances', 'inheritances'),
+    planRoute('income', 'income'),
+    planRoute('expenses', 'expenses'),
+    planRoute('health-care', 'healthCare'),
+    planRoute('assumptions', 'assumptions'),
+    planRoute('strategy', 'strategy'),
     setupPage('file', FileSettingsPage),
   ]),
   helpRoute,

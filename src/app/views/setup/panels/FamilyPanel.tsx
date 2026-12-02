@@ -90,8 +90,8 @@ const sexes = [
   { value: 'female' as const, label: 'Female' },
 ]
 
-/** Household facts [FR-HH-1, FR-HH-2]: one or two adults (two are married), the base date and the IRMAA lookback. */
-export function HouseholdPanel() {
+/** Family [FR-HH-1, FR-HH-2]: one or two adults (two are married), the base date, dependents and moves. */
+export function FamilyPanel() {
   const file = useFile()
   if (!file) return null
   const { household: h } = file
@@ -137,7 +137,7 @@ export function HouseholdPanel() {
     )
   }
   return (
-    <Panel title="Household" description="Facts shared by every scenario. Two adults in one file are married.">
+    <Panel title="Family" description="Facts shared by every scenario. Two adults in one file are married.">
       <FieldRow>
         <Field
           label="Base date (month)"
@@ -249,28 +249,6 @@ export function HouseholdPanel() {
         Planned children can have future birth dates. A dependent counts until 18 (24 for a full-time student) unless an
         age is given; they make a single adult head of household and bring the child tax credit.
       </p>
-      <h3 className="font-medium text-xs">IRMAA lookback (actual MAGI before the model starts)</h3>
-      <FieldRow>
-        {[0, 1].map((k) => {
-          const year = String(Number(h.baseDate.slice(0, 4)) - 2 + k)
-          return (
-            <Field
-              key={year}
-              label={`${year} MAGI`}
-              tip={TIPS['household.priorMagi']}
-              type="currency"
-              optional
-              value={h.priorMagi[year]}
-              onCommit={(v) =>
-                updateFile((f) => {
-                  if (v === undefined) delete f.household.priorMagi[year]
-                  else f.household.priorMagi[year] = v as number
-                })
-              }
-            />
-          )
-        })}
-      </FieldRow>
     </Panel>
   )
 }

@@ -53,7 +53,7 @@ export function checklistItems(s: {
       id: 'earnings',
       label: 'Each adult’s earnings record',
       done: s.hasPlan && s.adultsWithoutRecord.length === 0,
-      to: '/retiring/setup',
+      to: '/setup/earnings-history',
       hint: s.adultsWithoutRecord.length
         ? `Missing for ${s.adultsWithoutRecord.join(' and ')}`
         : 'From the SSA statement',
@@ -62,7 +62,7 @@ export function checklistItems(s: {
       id: 'retirement',
       label: 'Retirement dates',
       done: s.hasPlan && s.workingWithoutRetirement.length === 0,
-      to: '/building/setup',
+      to: '/setup/work',
       hint: s.workingWithoutRetirement.length
         ? `Missing for ${s.workingWithoutRetirement.join(' and ')}`
         : 'When each adult plans to stop working',

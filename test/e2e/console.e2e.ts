@@ -12,7 +12,7 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 
 async function openConsole(page: Page) {
   await installFsaMock(page)
-  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
+  await openPlan(page, full, { params: 'poolSize=3', at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 30_000 })
 }
@@ -67,11 +67,7 @@ test('the claim-age lever inspects another date', async ({ page }) => {
 
 test('add a Setup field to the Console', async ({ page }) => {
   await openConsole(page)
-  await openPage(page, 'Retiring Years', 'Setup')
-  await page
-    .getByRole('navigation', { name: 'Setup sections' })
-    .getByRole('button', { name: /^Assumptions/ })
-    .click()
+  await openPage(page, 'Setup', 'Assumptions')
   await page.getByLabel("Heirs' tax rate on IRAs").click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Add to Console' }).click()
   await openPage(page, 'Retiring Years', 'Console')
