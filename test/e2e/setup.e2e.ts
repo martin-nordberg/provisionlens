@@ -50,6 +50,48 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
   await expect(page).toHaveURL(/#\/setup\/file$/)
 })
 
+// P12.6: every row of the inventory in docs/setup-consolidation.md is reachable from the Setup tab.
+const INVENTORY: [item: string, shows: (string | RegExp)[]][] = [
+  ['Family', ['Base date (month)', 'State of residence', 'Dependents', 'Moves']],
+  ['Work', ['Changes to pay', 'Bonuses', 'Saving from pay', 'Business']],
+  ['Projected earnings', ['Projected earnings — Pat']],
+  ['Home', ['We own a home', 'Mortgage', 'Sale']],
+  ['Accounts and categories', ['New category']],
+  ['Role map', ['Roles']],
+  ['Vendors', ['Add vendor']],
+  ['Paychecks', [/^No account has the Wages and salary role yet/]],
+  ['Saving', ['Where a surplus goes', 'Where a shortfall comes from', 'Emergency fund (months)']],
+  ['Debts', ['Extra a month']],
+  ['Earnings history', ['IRMAA lookback (actual MAGI before the model starts)', /^Statement cross-check/]],
+  ['Social Security', ['Planned claiming month', 'Trust fund']],
+  ['Investment accounts', ['Accounts', 'Inherited IRAs']],
+  ['Inheritances', ['Inherited real estate']],
+  ['Income', ['Other income', 'Annuities']],
+  ['Expenses', ['Take expenses from the budget', 'Survivor spending fraction', 'Bequest target (real, after tax)']],
+  ['Health care', ['Medicare (per person)', 'Medical inflation above CPI']],
+  ['Assumptions', ['Returns', 'Inflation (AR(1))', 'Longevity', 'Future federal tax', 'Simulation', 'Other']],
+  ['Strategy', ['Withdrawal strategy', 'Recommendation', 'Roth conversions']],
+  ['File settings', ['Encryption', 'Backup folder']],
+]
+
+test('every item of the old Setup screens is reachable from the Setup tab', async ({ page }) => {
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/setup/family' })
+  const main = page.locator('main')
+  for (const [item, shows] of INVENTORY) {
+    await section(page, item).click()
+    await expect(page.getByRole('heading', { name: item, level: 2 })).toBeVisible()
+    // A heading, label or text, or a table of that name.
+    for (const text of shows)
+      await expect(
+        main
+          .getByText(text, typeof text === 'string' ? { exact: true } : {})
+          .or(main.getByRole('grid', { name: text, exact: true }))
+          .first(),
+      ).toBeVisible()
+  }
+})
+
 async function openFull(page: Page) {
   await installFsaMock(page)
   await openPlan(page, full, { at: '/setup/family' })

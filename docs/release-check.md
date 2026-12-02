@@ -63,7 +63,7 @@ the owner's agreement as a known issue, or a fix, before the first friend instal
 4. **No support email in the app.** Help › About says to email the developer, without an address.
 5. **The household's `.plens` file needs the owner's check:**
    - open it;
-   - finish the Home checklist (roles, Building Years › Setup pay and retirement dates, the budget for next year);
+   - finish the Home checklist (roles, pay and retirement dates in Setup › Work, the budget for next year);
    - choose **Convert to goals** for its one-time expenses;
    - review the Goals page.
 6. **The household's earlier exit steps (P3, P7, P8) are listed in the plan's status section.** They should be done

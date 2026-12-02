@@ -31,7 +31,8 @@ export function SetupLayout() {
     <div className="flex h-full min-h-0 flex-col">
       {/* The plan's items edit the active scenario, so its tabs show across Setup [FR-UI-25]. */}
       {hasPlan && <ScenarioTabs />}
-      <div className="flex min-h-0 flex-1">
+      {/* The list sits on the left, or above the item on a narrow screen. */}
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <SetupNav current={current?.id} />
         <main className="min-w-0 flex-1 overflow-auto p-4">
           <Outlet />
@@ -70,7 +71,10 @@ function SetupNav({ current }: { current: string | undefined }) {
   const incomplete = useIncomplete(checks)
   const hasPlan = useDocument((s) => s.file !== null)
   return (
-    <nav aria-label="Setup sections" className="w-52 shrink-0 overflow-auto border-r p-2">
+    <nav
+      aria-label="Setup sections"
+      className="max-h-48 w-full shrink-0 overflow-auto border-b p-2 md:max-h-none md:w-52 md:border-r md:border-b-0"
+    >
       {SETUP_GROUPS.map((group) => {
         const items = SETUP_ITEMS.filter((i) => i.group === group)
         if (items.length === 0) return null

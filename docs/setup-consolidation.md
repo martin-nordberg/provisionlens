@@ -1,5 +1,8 @@
 # Setup in one place: implementation plan
 
+**Status: done** (P12.1–P12.6, 2026-12-02). See the P12 entry in `docs/provisionlens-plan.md`. This document stays as
+the record of the decisions (OQ-UI-15) and the inventory.
+
 ## Issue
 
 The Setup screens are confusing:

@@ -14,7 +14,7 @@ import { formatCents } from '@/lib/format.ts'
 // The role parts of the account editor [FR-ROLE-5, FR-ROLE-6, FR-ROLE-9]: a role picker grouped by the catalog's
 // sections, the role's attributes as fields, and the list of what a role change affects.
 
-const selectClass = 'h-8 rounded-md border bg-background px-2 text-sm disabled:opacity-50'
+const selectClass = 'h-8 w-full min-w-0 rounded-md border bg-background px-2 text-sm disabled:opacity-50'
 
 /** The roles of one account type, grouped by catalog section; Net Worth's fixed role is never offered. */
 export function RolePicker(props: {

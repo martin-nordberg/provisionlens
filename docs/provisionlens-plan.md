@@ -974,7 +974,7 @@ Save button (D: OQ-UI-15). The inventory of what moved, and the decisions behind
     home's costs, and income stays with its own model until Building Years (P8). Goal-linked saving lines
     (FR-BUD-24) wait for goals (P9).
 - **P8 done** (P8.1–P8.7), except the exit step that needs you: in the household's file, enter each adult's pay,
-  retirement month and saving from pay (Building Years › Setup › Work), the debts (Debts) and the saving order
+  retirement month and saving from pay (now Setup › Work), the debts (Debts) and the saving order
   (Saving), with the scenario taking its expenses from next year's budget (P7.9). The plan then runs from the budget
   through both retirements in one simulation. Help pages for the Building Years pages come with the help system
   (P10). Where the build differs from the plan:
@@ -1070,10 +1070,17 @@ Save button (D: OQ-UI-15). The inventory of what moved, and the decisions behind
   - Retiring Years and the other planning pages edit only the file's plan; the status bar shows the file alone;
   - e2e tests put fixture plans (YAML) into a new `.plens` file (`openPlan` in `test/e2e/plensHelpers.ts`). The
     Checquery fixture stays for the change log's format migrations and the ledger parity tests.
-- **P12 done except the audit** (P12.1–P12.5, 2026-12-02). Setup is one tab: Household, Accounting, Building, Retiring and File
+- **P12 done** (P12.1–P12.6, 2026-12-02). Setup is one tab: Household, Accounting, Building, Retiring and File
   items in a grouped list, each with its own route, with the scenario tabs on top. Building Years and Retiring Years
   keep their Consoles and reports. Account and vendor details save when you leave them. Where the build differs from
   `docs/setup-consolidation.md`:
   - P12.2: Ctrl+Z also undoes ledger changes on Role map and Paychecks, which edit the ledger.
   - P12.2: an item that doesn't apply yet (Health care before 50, Inheritances until turned on) keeps its title above
     the one-line note.
+  - P12.2: "Living expenses" on the Console checklist now counts expenses taken from the budget; before, every
+    sample's Console said facts were missing. With the Consoles rendering, axe found and P12.2–P12.3 fixed a note
+    inside the goal outlook's definition list and the dimmed panels' contrast mid-run (now `aria-busy`).
+  - P12.6: the audit is a test (`setup.e2e.ts`, "every item of the old Setup screens is reachable"). The field labels
+    before and after match except the four panel titles meant to go. On a narrow screen the Setup list sits above the
+    item, and the Role box no longer overflows the account details. Accounts and categories' own tree-and-details
+    split is still cramped at phone width, as before.
