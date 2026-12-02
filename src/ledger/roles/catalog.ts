@@ -290,9 +290,23 @@ const inherited: AttrSpec[] = [
     required: true,
   },
 ]
-const loan = (securedBy: readonly RoleId[], extra: AttrSpec[] = []): AttrSpec[] => [
+/** A loan's scheduled payment: principal and interest, which the budget splits by the amortization. */
+const loanPayment: AttrSpec = {
+  key: 'payment',
+  label: 'Monthly payment',
+  kind: 'money',
+  required: true,
+  tip: 'The scheduled monthly payment: principal and interest only. Add regular extra principal on the budget line.',
+}
+/** A mortgage's: the same, with escrow called out, since the lender's bill usually includes it. */
+const mortgagePayment: AttrSpec = {
+  ...loanPayment,
+  label: 'Monthly principal and interest',
+  tip: 'The scheduled principal and interest from your statement, without escrow: property tax and homeowners insurance are budgeted on their own lines, even when the lender collects them. Add regular extra principal on the budget line.',
+}
+const loan = (securedBy: readonly RoleId[], extra: AttrSpec[] = [], payment = loanPayment): AttrSpec[] => [
   { key: 'rate', label: 'Interest rate', kind: 'rate', required: true },
-  { key: 'payment', label: 'Monthly payment', kind: 'money', required: true },
+  payment,
   { key: 'termMonths', label: 'Term (months)', kind: 'months' },
   { key: 'startDate', label: 'Started on', kind: 'date' },
   {
@@ -620,7 +634,7 @@ const defs: RoleDef[] = [
     section: liab,
     acctType: 'LIABILITY',
     cardinality: 'many',
-    attrs: loan(['primary-home', 'other-real-estate']),
+    attrs: loan(['primary-home', 'other-real-estate'], [], mortgagePayment),
     tax: 'none',
     budget: loanBudget,
     hints: ['mortgage'],

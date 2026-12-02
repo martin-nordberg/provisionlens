@@ -53,10 +53,14 @@ test('set roles and attributes, use a category default, and confirm a role chang
   await select(page, 'Home loan')
   await page.getByLabel('Role').selectOption('mortgage')
   await page.getByLabel('Interest rate').fill('6.25')
-  await page.getByLabel('Monthly payment').fill('2100')
-  await page.getByLabel('Monthly payment').press('Tab')
+  await page.getByLabel('Monthly principal and interest').fill('2100')
+  await page.getByLabel('Monthly principal and interest').press('Tab')
   await page.getByLabel('Secured by (optional)').selectOption({ label: 'House' })
   expect(await untippedLabels(page)).toEqual([])
+  // The payment is principal and interest only; escrow is budgeted on its own lines.
+  await page.locator('label', { hasText: 'Monthly principal and interest' }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('without escrow', { timeout: 10_000 })
+  await page.mouse.move(0, 0)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(item(page, 'Home loan').getByTestId('role-label')).toHaveText('Mortgage')
 
@@ -66,7 +70,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
   await page.getByRole('link', { name: 'Liabilities' }).click()
   await select(page, 'Home loan')
   await expect(page.getByLabel('Interest rate')).toHaveValue('6.25')
-  await expect(page.getByLabel('Monthly payment')).toHaveValue('$2,100.00')
+  await expect(page.getByLabel('Monthly principal and interest')).toHaveValue('$2,100.00')
 
   // Changing the house to a vehicle lists what breaks, and asks first.
   await page.getByRole('link', { name: 'Assets' }).click()
