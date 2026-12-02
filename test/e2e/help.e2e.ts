@@ -13,7 +13,7 @@ test('every page’s help link resolves to its help', async ({ page }) => {
   await installFsaMock(page)
   await page.goto('/?e2e')
   // A sample, so pages show their content rather than their empty states.
-  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   const panel = page.getByTestId('help-panel')
   for (const p of pages) {
@@ -55,7 +55,7 @@ test('explain a budget total and a goal’s reserve [FR-UI-36]', async ({ page }
   test.setTimeout(90_000)
   await installFsaMock(page)
   await page.goto('/?e2e')
-  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => {
     window.location.hash = '/next-year'

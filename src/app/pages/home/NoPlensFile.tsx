@@ -14,14 +14,12 @@ export function NoPlensFile() {
         Open your file to see this page, or start a new one. Your file stays on this computer.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button asChild>
-          <Link to="/onboarding">Set up a new household</Link>
-        </Button>
+        <Button onClick={() => void openPlens()}>Open file…</Button>
         <Button variant="outline" onClick={() => void newPlens()}>
           New file…
         </Button>
-        <Button variant="outline" onClick={() => void openPlens()}>
-          Open file…
+        <Button variant="outline" asChild>
+          <Link to="/onboarding">Set up a new household</Link>
         </Button>
       </div>
       <section aria-label="Try a sample" className="grid gap-2 border-t pt-3">
@@ -44,7 +42,7 @@ export function NoPlensFile() {
             ))}
           </select>
           <Button variant="secondary" onClick={() => void openSample(sample)}>
-            Try a sample
+            Try this sample
           </Button>
         </div>
         <p className="text-xs">{def.story}</p>

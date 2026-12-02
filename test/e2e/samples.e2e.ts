@@ -9,7 +9,7 @@ async function trySample(page: import('@playwright/test').Page, title: string) {
   await page.goto('/?e2e&autosaveMs=300')
   const tryIt = page.getByRole('region', { name: 'Try a sample' })
   await tryIt.getByLabel('Sample household').selectOption({ label: title })
-  await tryIt.getByRole('button', { name: 'Try a sample' }).click()
+  await tryIt.getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
 }
 

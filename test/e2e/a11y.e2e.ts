@@ -15,7 +15,7 @@ async function openSample(page: Page) {
     .getByRole('region', { name: 'Try a sample' })
     .getByLabel('Sample household')
     .selectOption({ label: 'Jordan and Casey: a young family' })
-  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
 }
 

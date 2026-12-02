@@ -27,7 +27,7 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   test.setTimeout(90_000)
   await installFsaMock(page)
   await page.goto('/?e2e')
-  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await openPage(page, 'Home')
   const list = page.getByRole('region', { name: 'Getting started' })
@@ -44,7 +44,7 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   await expect(dashboard.getByRole('heading', { name: 'Net worth' })).toBeHidden()
   // The choice is kept in this browser: a reload (which closes the sample) and the sample again.
   await page.reload()
-  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try a sample' }).click()
+  await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await openPage(page, 'Home')
   const again = page.getByRole('region', { name: 'Dashboard' })
