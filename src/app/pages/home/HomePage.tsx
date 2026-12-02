@@ -14,7 +14,10 @@ export function HomePage() {
   const cmd = useFileCommands()
   return (
     <div className="flex flex-col gap-6 p-4">
-      <PageHeader title="Home" description={file ? file.name : 'Plan and track your household’s finances.'} />
+      <PageHeader
+        title="Home"
+        description={file ? file.name : 'Your household’s money, past to future, in one file.'}
+      />
       {file ? (
         <section aria-label="Home dashboard" className="grid gap-3">
           <Checklist />
@@ -25,13 +28,14 @@ export function HomePage() {
       ) : (
         <NoPlensFile />
       )}
-      {/* The retirement model still uses its own household file until the plan moves into the ProvisionLens file. */}
+      {/* Plans kept as household YAML files (the earlier retirement model's format) still open from here. */}
       <section aria-labelledby="home-retirement" className="flex max-w-xl flex-col gap-2 rounded border p-4">
         <h3 id="home-retirement" className="font-medium">
-          Retirement model
+          Household files (YAML)
         </h3>
         <p className="text-muted-foreground text-sm">
-          Model when to start Social Security, using your savings, taxes, expected expenses and uncertainty.
+          Open or start a retirement plan kept in a household YAML file, the format of the earlier retirement model.
+          Your ProvisionLens file keeps its own plan.
         </p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={cmd.newHousehold}>

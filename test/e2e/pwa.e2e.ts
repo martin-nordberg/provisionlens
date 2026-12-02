@@ -14,12 +14,29 @@ test('manifest is linked and installable', async ({ page, request }) => {
   await page.goto('/')
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
   const manifest = await (await request.get('/manifest.webmanifest')).json()
-  expect(manifest).toMatchObject({ display: 'standalone', start_url: '/', short_name: 'SS Model' })
+  expect(manifest).toMatchObject({
+    display: 'standalone',
+    start_url: '/',
+    name: 'ProvisionLens',
+    short_name: 'ProvisionLens',
+    theme_color: '#1c4f94',
+  })
+  expect(manifest.description).toContain('in one file')
   const sizes = manifest.icons.map((i: { sizes: string; purpose: string }) => `${i.sizes} ${i.purpose}`)
   expect(sizes).toEqual(expect.arrayContaining(['192x192 any', '512x512 any', '512x512 maskable']))
-  for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true)
-  expect(manifest.file_handlers[0].accept['application/yaml']).toContain('.yaml')
-  expect(manifest.file_handlers[1].accept['application/x-provisionlens']).toEqual(['.plens'])
+  for (const icon of manifest.icons) {
+    const res = await request.get(icon.src)
+    expect(res.ok()).toBe(true)
+    // The new icons: PNGs at their stated size, and the SVG mark with its title.
+    if (icon.type === 'image/png') {
+      const bytes = await res.body()
+      expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual(icon.sizes.split('x').map(Number))
+    } else expect(await res.text()).toContain('<title>ProvisionLens</title>')
+  }
+  // .plens is the only file the installed app opens.
+  expect(manifest.file_handlers).toEqual([{ action: '/', accept: { 'application/x-provisionlens': ['.plens'] } }])
+  await expect(page).toHaveTitle('ProvisionLens')
+  await expect(page.getByRole('img', { name: 'ProvisionLens' }).first()).toBeVisible()
 })
 
 // The store worker's SQLite build must be precached, or .plens files can't open offline [NFR-ARCH-7].

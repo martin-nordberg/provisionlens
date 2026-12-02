@@ -18,9 +18,9 @@ export default defineConfig({
       injectRegister: false,
       manifest: {
         id: '/',
-        name: 'Social Security Claiming Model',
-        short_name: 'SS Model',
-        description: 'Models when to claim Social Security retirement benefits for one household.',
+        name: 'ProvisionLens',
+        short_name: 'ProvisionLens',
+        description: 'Your household’s money, past to future, in one file: ledger, budget, goals and retirement plan.',
         start_url: '/',
         scope: '/',
         display: 'standalone',
@@ -32,11 +32,9 @@ export default defineConfig({
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
-        // Double-clicking a household file opens it in the installed app [FR-FILE-9, FR-STO-1].
-        file_handlers: [
-          { action: '/', accept: { 'application/yaml': ['.yaml', '.yml'] } },
-          { action: '/', accept: { 'application/x-provisionlens': ['.plens'] } },
-        ],
+        // Double-clicking a ProvisionLens file opens it in the installed app [FR-STO-1, FR-UI-32]. Household YAML files
+        // are still opened from the File menu.
+        file_handlers: [{ action: '/', accept: { 'application/x-provisionlens': ['.plens'] } }],
         launch_handler: { client_mode: 'focus-existing' },
       },
       workbox: {

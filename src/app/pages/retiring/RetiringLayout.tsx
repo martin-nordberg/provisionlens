@@ -64,7 +64,8 @@ function NoHousehold() {
   return (
     <div className="mx-auto mt-24 flex max-w-md flex-col items-center gap-4 text-center">
       <p className="text-muted-foreground">
-        Model when to start Social Security, using your savings, taxes, expected expenses and uncertainty.
+        Plan retirement: when to claim Social Security, how to draw on savings, and the taxes and Medicare costs along
+        the way. Open your ProvisionLens file, or a household YAML file.
       </p>
       <div className="flex gap-2">
         <Button onClick={cmd.newHousehold}>New household…</Button>

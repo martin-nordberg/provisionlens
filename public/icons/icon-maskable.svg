@@ -1,8 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>ProvisionLens</title>
   <rect width="512" height="512" fill="#1c4f94"/>
-  <g transform="translate(51.2 51.2) scale(.8)">
-    <path d="M120 392h288M120 392V120" stroke="#9ec5f4" stroke-width="20" stroke-linecap="round" fill="none"/>
-    <path d="M136 352C220 340 280 300 312 236s56-92 88-100" stroke="#fff" stroke-width="32" stroke-linecap="round" fill="none"/>
-    <circle cx="312" cy="236" r="36" fill="#fff"/>
+  <g transform="translate(76.8 76.8) scale(0.7)">
+    <path d="M96 400 C176 384 214 336 248 280 S328 160 416 128" stroke="#9ec5f4" stroke-width="24" stroke-linecap="round" fill="none"/>
+    <circle cx="232" cy="296" r="112" stroke="#fff" stroke-width="36" fill="none"/>
+    <path d="M312 376 L392 456" stroke="#fff" stroke-width="44" stroke-linecap="round"/>
+    <circle cx="416" cy="128" r="28" fill="#fff"/>
   </g>
 </svg>

@@ -11,6 +11,7 @@ export function AboutPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-3 p-4">
       <PageHeader title="About ProvisionLens" description={`Version ${__APP_VERSION__}`} />
+      <p className="font-medium text-sm">Your household’s money, past to future, in one file.</p>
       <p className="text-sm">
         ProvisionLens keeps your household’s ledger, budget and long-range plan in one file on your computer. It makes
         no network requests with your data.
