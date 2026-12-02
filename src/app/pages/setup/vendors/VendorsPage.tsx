@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
+import { toast } from 'sonner'
 import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { ListTreeTemplate } from '@/app/components/templates/templates.tsx'
+import { useDraft, useSaveOnLeave } from '@/app/ledger/draft.ts'
 import { runCommand, useAccounts, useCategories, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
 import { LEDGER_TIPS } from '@/app/ledger/ledgerTips.ts'
 import { Button } from '@/components/ui/button'
@@ -197,31 +199,40 @@ function VendorDetail({
   editable: boolean
   onDeleted: () => void
 }) {
-  const [name, setName] = useState<string>(vendor.name)
-  const [description, setDescription] = useState<string>(vendor.description)
-  const [defaultAcctId, setDefaultAcctId] = useState<string>(vendor.defaultAcctId ?? '')
+  // Name, description, default account and bank-file matches save when you leave the vendor [D4, D5 of
+  // docs/setup-consolidation.md]; Active saves at once.
+  const savedPatterns = (vendor.matchPatterns ?? []).join(', ')
+  const { draft, latest, set, reset, changed } = useDraft({
+    name: vendor.name as string,
+    description: vendor.description as string,
+    defaultAcctId: (vendor.defaultAcctId ?? '') as string,
+    patterns: savedPatterns,
+  })
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [active, setActive] = useState(vendor.isActive)
-  const savedPatterns = (vendor.matchPatterns ?? []).join(', ')
-  const [patterns, setPatterns] = useState(savedPatterns)
-  const patternList = patterns
-    .split(',')
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-  const changed =
-    name.trim() !== vendor.name ||
-    description !== vendor.description ||
-    defaultAcctId !== (vendor.defaultAcctId ?? '') ||
-    patternList.join(', ') !== savedPatterns
 
-  const save = () =>
-    runCommand('vendors', 'patchVendor', {
-      id: vendor.id,
-      ...(name.trim() !== vendor.name ? { name: name.trim() } : {}),
-      ...(description !== vendor.description ? { description } : {}),
-      ...(defaultAcctId && defaultAcctId !== vendor.defaultAcctId ? { defaultAcctId } : {}),
+  const save = async () => {
+    const draft = latest()
+    const name = draft.name.trim()
+    const patternList = draft.patterns
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0)
+    const patch = {
+      ...(name && name !== vendor.name ? { name } : {}),
+      ...(draft.description !== vendor.description ? { description: draft.description } : {}),
+      ...(draft.defaultAcctId && draft.defaultAcctId !== vendor.defaultAcctId
+        ? { defaultAcctId: draft.defaultAcctId }
+        : {}),
       ...(patternList.join(', ') !== savedPatterns ? { matchPatterns: patternList } : {}),
-    })
+    }
+    if (Object.keys(patch).length > 0) await runCommand('vendors', 'patchVendor', { id: vendor.id, ...patch })
+    if (!name) {
+      toast.info(`A name can’t be empty, so it stays “${vendor.name}”.`)
+      set('name', vendor.name)
+    }
+  }
+  useSaveOnLeave(changed ? JSON.stringify(draft) : null, save)
   const remove = async () => {
     if (await runCommand('vendors', 'deleteVendor', { id: vendor.id })) onDeleted()
     else setConfirmDelete(false)
@@ -231,9 +242,13 @@ function VendorDetail({
     <form
       aria-label="Vendor details"
       className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save()
+      onSubmit={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        // Enter in a field saves now.
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+          e.preventDefault()
+          void save()
+        }
       }}
     >
       <h3 className="font-medium">Vendor</h3>
@@ -241,7 +256,7 @@ function VendorDetail({
         <TipLabel htmlFor="vendor-name" tip={LEDGER_TIPS['vendor.name']}>
           Name
         </TipLabel>
-        <Input id="vendor-name" disabled={!editable} value={name} onChange={(e) => setName(e.target.value)} />
+        <Input id="vendor-name" disabled={!editable} value={draft.name} onChange={(e) => set('name', e.target.value)} />
       </div>
       <div className="grid gap-1">
         <TipLabel htmlFor="vendor-description" tip={LEDGER_TIPS['vendor.description']}>
@@ -250,8 +265,8 @@ function VendorDetail({
         <Input
           id="vendor-description"
           disabled={!editable}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          value={draft.description}
+          onChange={(e) => set('description', e.target.value)}
         />
       </div>
       <div className="grid gap-1">
@@ -261,8 +276,8 @@ function VendorDetail({
         <AccountSelect
           id="vendor-default"
           options={options}
-          value={defaultAcctId}
-          onChange={setDefaultAcctId}
+          value={draft.defaultAcctId}
+          onChange={(v) => set('defaultAcctId', v)}
           disabled={!editable}
         />
       </div>
@@ -274,8 +289,8 @@ function VendorDetail({
           id="vendor-patterns"
           disabled={!editable}
           placeholder="e.g. KROGER, KROGER FUEL"
-          value={patterns}
-          onChange={(e) => setPatterns(e.target.value)}
+          value={draft.patterns}
+          onChange={(e) => set('patterns', e.target.value)}
         />
       </div>
       <div className="flex items-center gap-2">
@@ -295,9 +310,10 @@ function VendorDetail({
           Active
         </TipLabel>
       </div>
+      <p className="text-muted-foreground text-xs">Changes are saved when you leave this vendor.</p>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={!editable || !changed || !name.trim()}>
-          Save
+        <Button type="button" size="sm" variant="outline" disabled={!editable || !changed} onClick={reset}>
+          Reset
         </Button>
         {!confirmDelete ? (
           <Button type="button" size="sm" variant="outline" disabled={!editable} onClick={() => setConfirmDelete(true)}>

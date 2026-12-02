@@ -185,10 +185,43 @@ test('create, rename and delete vendors with default accounts', async ({ page })
   await row.getByRole('button', { name: 'Corner Grocer' }).click()
   const details = page.getByRole('form', { name: 'Vendor details' })
   await details.getByLabel('Name').fill('Corner Market')
-  await details.getByRole('button', { name: 'Save' }).click()
+  await details.getByLabel('Name').press('Enter') // Enter saves now
   await expect(page.getByRole('row', { name: /Corner Market/ })).toBeVisible()
   await details.getByLabel('Active').uncheck()
   await expect(page.getByRole('row', { name: /Corner Market/ })).toContainText('Inactive')
+  await expect(details.getByRole('button', { name: 'Save' })).toHaveCount(0)
+
+  // Changes save when you leave the vendor; Reset puts back what's saved.
+  await page.getByLabel('New vendor').fill('Gas Co')
+  await page.getByRole('button', { name: 'Add vendor' }).click()
+  await page
+    .getByRole('row', { name: /Corner Market/ })
+    .getByRole('button', { name: 'Corner Market' })
+    .click()
+  await details.getByLabel('Matches in bank files').fill('CORNER MKT')
+  await expect(details.getByRole('button', { name: 'Reset' })).toBeEnabled()
+  await details.getByLabel('Description').fill('Throwaway')
+  await details.getByRole('button', { name: 'Reset' }).click()
+  await expect(details.getByLabel('Matches in bank files')).toHaveValue('')
+  await details.getByLabel('Matches in bank files').fill('CORNER MKT')
+  await page
+    .getByRole('row', { name: /Gas Co/ })
+    .getByRole('button', { name: 'Gas Co' })
+    .click()
+  await page
+    .getByRole('row', { name: /Corner Market/ })
+    .getByRole('button', { name: 'Corner Market' })
+    .click()
+  await expect(details.getByLabel('Matches in bank files')).toHaveValue('CORNER MKT')
+  // An empty name isn't saved, and a notice says so.
+  await details.getByLabel('Name').fill('')
+  await openPage(page, 'Setup', 'Role map')
+  await expect(page.getByText('A name can’t be empty, so it stays “Corner Market”.')).toBeVisible()
+  await openPage(page, 'Setup', 'Vendors')
+  await page
+    .getByRole('row', { name: /Corner Market/ })
+    .getByRole('button', { name: 'Corner Market' })
+    .click()
 
   expect(await untippedLabels(page)).toEqual([])
   await details.getByRole('button', { name: 'Delete…' }).click()
