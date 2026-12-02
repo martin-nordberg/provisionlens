@@ -58,6 +58,10 @@ These were open questions. The user answered them on 2026-12-02.
   - Plan-wide items carry the "shared" badge, as Household does today: Family, Projected earnings and Earnings
     history.
   - Accounting and File items carry no badge.
+  - *Changed after P12 (user, 2026-12-02):* no badges in the list. Each plan item's title ends "(all scenarios)"
+    (Family, Projected earnings, Earnings history, Social Security) or "(this scenario)" (the rest). On Social
+    Security only the Trust fund heading says "(this scenario)", since each adult's benefit and claiming month are
+    the household's.
   - FR-UI-25 adds Setup to the pages with scenario tabs.
 - **D2 What `/setup` shows.** `/setup` opens the last Setup item visited, or Family when there is none. The
   Overview tiles go. `setup.md` becomes the help for the Setup tab as a whole.
@@ -111,7 +115,8 @@ These also move with the panels:
   marks on items. Its `section` targets change: `household` becomes Family, `earnings` becomes Earnings history,
   and `accounts` becomes Investment accounts.
 - **Life-stage notes** (`lifeStageNote`, `LifeStage`): Health care and Inheritances.
-- **The "shared" badge** marks the plan-wide items (D1).
+- **The "shared" badge** marks the plan-wide items (D1); now "(all scenarios)" or "(this scenario)" in each plan item's
+  title.
 - **Scenario tabs** (`ScenarioTabs`): they move from the Building Years and Retiring Years Setup pages to the Setup
   tab (D1).
 - **Right-click › Add to Console** on panel fields: it must keep working from the new pages

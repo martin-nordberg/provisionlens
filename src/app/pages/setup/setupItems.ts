@@ -14,7 +14,7 @@ export interface SetupItem {
   description: string
   /** What the item needs open: the file only, or the file's plan too. */
   needs: 'file' | 'plan'
-  /** A plan item that is the same in every scenario (marked "shared" beside the scenario tabs). */
+  /** A plan item that is the same in every scenario: its title says "(all scenarios)", others "(this scenario)". */
   shared?: boolean
 }
 
@@ -119,6 +119,8 @@ export const SETUP_ITEMS: SetupItem[] = [
     to: '/setup/social-security',
     description: 'Benefits being received, claiming dates and the trust fund.',
     needs: 'plan',
+    // Each adult's benefit and claiming month are the household's; only the trust fund is per scenario.
+    shared: true,
   },
   {
     id: 'investmentAccounts',

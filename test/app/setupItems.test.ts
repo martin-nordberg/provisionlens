@@ -38,11 +38,12 @@ describe('Setup items', () => {
     expect([...plan].sort()).toEqual([...new Set(Object.values(MOVED).flat())].sort())
   })
 
-  test('only plan-wide items are marked shared', () => {
+  test('only plan-wide items say "(all scenarios)"', () => {
     expect(SETUP_ITEMS.filter((i) => i.shared).map((i) => i.id)).toEqual([
       'family',
       'projectedEarnings',
       'earningsHistory',
+      'socialSecurity',
     ])
   })
 

@@ -1,5 +1,5 @@
 // Form fields that parse and format like grid cells [FR-UI-4]. Values commit on blur or Enter.
-import { type ReactNode, useEffect, useId, useState } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useId, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -248,11 +248,29 @@ export function Panel({
   )
 }
 
-/** A Setup item's title and description, as every Setup page starts. */
+/** Whether a Setup plan item is the same in every scenario or belongs to the active one; none outside the plan. */
+export type PlanScope = 'all' | 'this'
+export const PlanScopeContext = createContext<PlanScope | null>(null)
+
+/** " (all scenarios)" or " (this scenario)" after a plan item's title or heading. */
+export function ScopeNote({ scope }: { scope: PlanScope | null }) {
+  if (!scope) return null
+  return (
+    <span className="font-normal text-muted-foreground">
+      {scope === 'all' ? ' (all scenarios)' : ' (this scenario)'}
+    </span>
+  )
+}
+
+/** A Setup item's title and description, as every Setup page starts. Plan items say which scenarios they apply to. */
 export function PanelHeader({ title, description }: { title: string; description?: ReactNode }) {
+  const scope = useContext(PlanScopeContext)
   return (
     <header>
-      <h2 className="font-semibold text-sm">{title}</h2>
+      <h2 className="font-semibold text-sm">
+        {title}
+        <ScopeNote scope={scope} />
+      </h2>
       {description && <p className="text-muted-foreground text-xs">{description}</p>}
     </header>
   )

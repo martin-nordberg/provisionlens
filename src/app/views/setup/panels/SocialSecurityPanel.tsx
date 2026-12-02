@@ -1,4 +1,4 @@
-import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
+import { Field, FieldRow, Panel, ScopeNote, SelectField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { formatCurrency } from '@/app/components/grid/parse.ts'
 import { TIPS } from '@/app/tips.ts'
@@ -144,7 +144,10 @@ export function SocialSecurityPanel() {
       description="For each adult: not yet claiming (benefits come from the earnings record), or already claiming (the PIA is derived from the current benefit)."
     >
       {presentPeople(file).map((who, i) => person(who, i as 0 | 1))}
-      <h3 className="font-medium text-xs">Trust fund</h3>
+      <h3 className="font-medium text-xs">
+        Trust fund
+        <ScopeNote scope="this" />
+      </h3>
       <FieldRow>
         <SelectField
           label="Benefit cut"

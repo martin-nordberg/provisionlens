@@ -970,7 +970,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - a goal to its funding accounts and budget lines;
   - a report amount to the transactions behind it (FR-RPT-3).
 - **FR-UI-25** **Scenario scope.** Scenario tabs appear only on Building Years, Retiring Years, Goals and Setup
-  (whose plan items edit the active scenario; items the same in every scenario are marked shared *(D: OQ-UI-15)*).
+  (whose plan items edit the active scenario; each plan item's title ends "(all scenarios)" or "(this scenario)"
+  *(D: OQ-UI-15)*).
   Past and This Year show recorded facts and are the same in every scenario. Next Year has one budget
   *(D: OQ-BUD-5)*.
 - **FR-UI-26** **Search.** The command palette (ssmodel FR-UI-12) also finds accounts, categories, vendors, goals,

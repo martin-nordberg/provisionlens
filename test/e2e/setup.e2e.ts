@@ -19,9 +19,9 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
   for (const group of ['Household', 'Accounting', 'Building', 'Retiring', 'File'])
     await expect(nav.getByRole('region', { name: group })).toBeVisible()
   await expect(nav.getByRole('region', { name: 'Household' }).getByRole('link')).toHaveText([
-    /^Familyshared$/,
+    'Family',
     'Work',
-    /^Projected earningsshared$/,
+    'Projected earnings',
     'Home',
   ])
   await expect(nav.getByRole('region', { name: 'Building' }).getByRole('link')).toHaveText([
@@ -29,9 +29,18 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
     'Saving',
     'Debts',
   ])
-  // The plan's items edit the active scenario, so its tabs show across Setup; the file's own items aren't shared.
+  // The plan's items edit the active scenario, so its tabs show across Setup; each plan item's title says whether it
+  // is the same in every scenario. The file's own items say neither.
   await expect(page.getByRole('tablist', { name: 'Scenarios' })).toBeVisible()
-  await expect(nav.getByRole('region', { name: 'Accounting' })).not.toContainText('shared')
+  await expect(page.getByRole('heading', { name: 'Family (all scenarios)', level: 2 })).toBeVisible()
+  await nav.getByRole('link', { name: 'Work' }).click()
+  await expect(page.getByRole('heading', { name: 'Work (this scenario)', level: 2 })).toBeVisible()
+  await nav.getByRole('link', { name: /^Social Security/ }).click()
+  await expect(page.getByRole('heading', { name: 'Social Security (all scenarios)', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trust fund (this scenario)', level: 3 })).toBeVisible()
+  await nav.getByRole('link', { name: 'Role map' }).click()
+  await expect(page.getByRole('heading', { name: 'Role map', exact: true, level: 2 })).toBeVisible()
+  await nav.getByRole('link', { name: 'Family' }).click()
   await expect(page).toHaveURL(/#\/setup\/family$/)
   await expect(nav.getByRole('region', { name: 'Accounting' }).getByRole('link')).toHaveText([
     'Accounts and categories',
@@ -63,7 +72,7 @@ const INVENTORY: [item: string, shows: (string | RegExp)[]][] = [
   ['Saving', ['Where a surplus goes', 'Where a shortfall comes from', 'Emergency fund (months)']],
   ['Debts', ['Extra a month']],
   ['Earnings history', ['IRMAA lookback (actual MAGI before the model starts)', /^Statement cross-check/]],
-  ['Social Security', ['Planned claiming month', 'Trust fund']],
+  ['Social Security', ['Planned claiming month', /^Trust fund/]],
   ['Investment accounts', ['Accounts', 'Inherited IRAs']],
   ['Inheritances', ['Inherited real estate']],
   ['Income', ['Other income', 'Annuities']],

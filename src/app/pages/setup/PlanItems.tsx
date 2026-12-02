@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { PanelHeader } from '@/app/components/fields.tsx'
+import { PanelHeader, PlanScopeContext } from '@/app/components/fields.tsx'
 import { EmptyState } from '@/app/components/templates/templates.tsx'
 import type { SectionId } from '@/app/views/setup/completeness.ts'
 import { AssumptionsPanel } from '@/app/views/setup/panels/AssumptionsPanel.tsx'
@@ -50,10 +50,13 @@ export function PlanItemPage({ id }: { id: SectionId }) {
   const scenario = useActiveScenario()
   if (!file || !scenario) return <NoHousehold />
   const Panel = PANELS[id]
+  const shared = SETUP_ITEMS.find((i) => i.id === id)?.shared
   return (
-    <LifeStage key={id} title={setupItemLabel(id)} note={lifeStageNote(file, scenario, id)}>
-      <Panel />
-    </LifeStage>
+    <PlanScopeContext.Provider value={shared ? 'all' : 'this'}>
+      <LifeStage key={id} title={setupItemLabel(id)} note={lifeStageNote(file, scenario, id)}>
+        <Panel />
+      </LifeStage>
+    </PlanScopeContext.Provider>
   )
 }
 

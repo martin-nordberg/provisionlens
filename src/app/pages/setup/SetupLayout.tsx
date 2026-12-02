@@ -69,7 +69,6 @@ function useIncomplete(checks: CheckItem[]): Record<string, boolean> {
 function SetupNav({ current }: { current: string | undefined }) {
   const checks = useChecks()
   const incomplete = useIncomplete(checks)
-  const hasPlan = useDocument((s) => s.file !== null)
   return (
     <nav
       aria-label="Setup sections"
@@ -105,17 +104,6 @@ function SetupNav({ current }: { current: string | undefined }) {
                         <CircleCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                       )}
                       {item.label}
-                      {hasPlan && item.shared && (
-                        <span
-                          className={cn(
-                            'ml-auto text-[10px]',
-                            item.id === current ? 'text-foreground' : 'text-muted-foreground',
-                          )}
-                          aria-hidden
-                        >
-                          shared
-                        </span>
-                      )}
                     </Link>
                   </li>
                 )

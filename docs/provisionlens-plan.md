@@ -1084,3 +1084,5 @@ Save button (D: OQ-UI-15). The inventory of what moved, and the decisions behind
     before and after match except the four panel titles meant to go. On a narrow screen the Setup list sits above the
     item, and the Role box no longer overflows the account details. Accounts and categories' own tree-and-details
     split is still cramped at phone width, as before.
+  - After P12: no "shared" badges in the Setup list; each plan item's title ends "(all scenarios)" or "(this
+    scenario)" instead, and Social Security counts as all scenarios apart from its Trust fund.
