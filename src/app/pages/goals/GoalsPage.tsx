@@ -130,7 +130,7 @@ export function GoalsPage() {
         />
       </dl>
       {items.length > 0 ? (
-        <div className={cn('transition-opacity', running && 'opacity-70')}>
+        <div aria-busy={running}>
           <GoalTimeline
             items={items}
             from={prep.baseYear}

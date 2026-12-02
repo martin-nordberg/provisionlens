@@ -109,7 +109,7 @@ function NetWorthTile() {
             </span>
           )}
           {series.length > 1 && (
-            <span className="block h-8" aria-hidden>
+            <span className="block h-8" role="img" aria-label="Net worth over the last twelve months">
               <ResponsiveContainer width="100%" height={32}>
                 <LineChart data={series}>
                   <Line dataKey="netWorth" stroke="var(--chart-1)" dot={false} isAnimationActive={false} />

@@ -109,7 +109,7 @@ export function inline(text: string, keyBase = ''): ReactNode[] {
         <a
           key={key}
           href={href}
-          className="text-brand hover:underline"
+          className="text-brand underline underline-offset-2"
           {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
         >
           {inline(mm[1]!, key)}

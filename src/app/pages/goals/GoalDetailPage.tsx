@@ -306,7 +306,7 @@ function Funding({ goal, scenario }: { goal: GoalT; scenario: ScenarioT }) {
                 <Link
                   to="/past/register/$acctId"
                   params={{ acctId: a.ledgerAcctId }}
-                  className="text-brand hover:underline"
+                  className="text-brand underline underline-offset-2"
                 >
                   {a.label ?? goal.funding[i]}
                 </Link>
@@ -320,7 +320,7 @@ function Funding({ goal, scenario }: { goal: GoalT; scenario: ScenarioT }) {
         </ul>
       )}
       <p className="text-xs">
-        <Link to="/next-year" className="text-brand hover:underline">
+        <Link to="/next-year" className="text-brand underline underline-offset-2">
           Budget lines
         </Link>{' '}
         that pay into a funding account count toward the goal.
@@ -1495,7 +1495,7 @@ function KindSettings({
           {...(goal.date ? { target: { date: goal.date, strategy: d.strategy } } : {})}
         />
         <p className="text-xs">
-          <Link to="/building/debts" className="text-brand hover:underline">
+          <Link to="/building/debts" className="text-brand underline underline-offset-2">
             Debt payoff
           </Link>{' '}
           shows every debt and the mortgage.
@@ -1615,7 +1615,7 @@ function KindSettings({
         </FieldRow>
         {goal.kind === 'house' && (
           <p className="text-xs">
-            <Link to="/building/rent-vs-buy" className="text-brand hover:underline">
+            <Link to="/building/rent-vs-buy" className="text-brand underline underline-offset-2">
               Rent vs. buy
             </Link>{' '}
             compares this purchase with renting.
@@ -1782,7 +1782,7 @@ function IndependencePanel({ goal }: { goal: GoalT }) {
         </ChartFrame>
       )}
       <p className="text-xs">
-        <Link to="/building/retirement-date" className="text-brand hover:underline">
+        <Link to="/building/retirement-date" className="text-brand underline underline-offset-2">
           Earliest retirement
         </Link>{' '}
         searches each adult’s retirement year.

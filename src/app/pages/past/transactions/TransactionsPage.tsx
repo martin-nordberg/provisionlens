@@ -117,7 +117,7 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
       }
       grid={
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-muted text-left text-muted-foreground text-xs">
+          <thead className="sticky top-0 bg-muted text-left text-foreground text-xs">
             <tr>
               <th className="px-2 py-1 font-normal">Date</th>
               <th className="px-2 py-1 font-normal">Vendor</th>

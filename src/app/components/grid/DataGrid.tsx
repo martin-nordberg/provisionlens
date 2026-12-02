@@ -182,7 +182,7 @@ export function DataGrid<R>({
     setEditingState(e)
   }
   const [message, setMessage] = useState<string | null>(null)
-  const gridRef = useRef<HTMLDivElement>(null)
+  const gridRef = useRef<HTMLTableElement>(null)
   const gridId = useId()
 
   const nRows = rows.length
@@ -420,21 +420,23 @@ export function DataGrid<R>({
 
   return (
     <div className="grid gap-1">
-      {/* biome-ignore lint/a11y/useSemanticElements: an ARIA grid needs a focusable container for keyboard control */}
       <div
-        ref={gridRef}
-        role="grid"
-        aria-label={label}
-        aria-activedescendant={nRows > 0 ? `${gridId}-${active.r}-${active.c}` : undefined}
-        tabIndex={0}
-        onKeyDown={onGridKey}
-        onCopy={onCopy}
-        onPaste={onPaste}
-        onMouseLeave={() => onRowHover?.(null)}
-        className="group overflow-auto rounded-md border font-mono text-xs tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="group overflow-auto rounded-md border font-mono text-xs tabular-nums focus-within:ring-2 focus-within:ring-ring/50"
         style={{ maxHeight }}
       >
-        <table className="w-max min-w-full border-collapse">
+        <table
+          ref={gridRef}
+          onMouseLeave={() => onRowHover?.(null)}
+          // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the table is the grid (ARIA allows it), so its rows and cells are the grid's own [NFR-UI-3]
+          role="grid"
+          aria-label={label}
+          aria-activedescendant={nRows > 0 ? `${gridId}-${active.r}-${active.c}` : undefined}
+          tabIndex={0}
+          onKeyDown={onGridKey}
+          onCopy={onCopy}
+          onPaste={onPaste}
+          className="w-max min-w-full border-collapse outline-none"
+        >
           <thead className="sticky top-0 z-10 bg-muted">
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
