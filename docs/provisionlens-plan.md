@@ -769,7 +769,7 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 ---
 
-## Implementation status (2026-11-30)
+## Implementation status (2026-12-01)
 
 - **P0 done** (P0.1–P0.4). Gate: continue as planned; see `docs/benchmarks.md`. Confirmed on the real household file:
   it decrypts, replays and matches Checquery's balances, and opens in about 0.4 s.
@@ -1016,3 +1016,16 @@ Goal: the first release to family and friends [FR-PRD-8].
     and in a few places in the app. The axe accessibility half of NFR-TEST-18 is left for P11.
   - P10.6: diagnostics scrub error messages of names, file names, amounts, dates and numbers; there's no support
     address in the app yet (the About page says to email the developer).
+- **P11 done except hosting** (P11.1–P11.5). The app is ready for its first release apart from where it's hosted.
+  The gaps for the owner to agree as known issues are in `docs/release-check.md`. Where the build differs from the plan:
+  - P11.1: the brand is in-house (D: OQ-UI-11): a lens mark, the wordmark and the tagline. The PNG icons are
+    rendered from the SVGs by `scripts/icons.ts`.
+  - P11.2: axe (WCAG 2.1 A/AA) runs on every page in both themes, with sample S2 open. Chart SVGs are excluded,
+    though their tooltips are checked. Keyboard reach is checked two ways: no visible control is out of the tab
+    order (roving groups aside), and the main workflows are run by keyboard alone.
+  - P11.3: hosting and the CI deploy are deferred (owner's decision), so the done-when check isn't met. The
+    first-run disclaimer, `docs/releasing.md` and the yearly checklist are done.
+  - P11.4: the package and docs are renamed. The GitHub repository rename and archiving Checquery are the owner's
+    to do; CI's check under the new name waits for that.
+  - P11.5: the household's YAML plan was checked with the current engine. Its `.plens` file needs the owner's
+    review (gap 5). Inheritances are now off until turned on at any age (FR-RET-5).
