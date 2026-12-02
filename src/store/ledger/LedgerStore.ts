@@ -11,7 +11,7 @@ import { exclusiveAsyncTransaction } from '@/store/driver/DbDriver.ts'
 import type { MaterializedStore } from '@/store/materialized/MaterializedStore.ts'
 
 /**
- * The live, queryable facade over one open .checquery file: an ActionLog (durable, encrypted, append-only) plus
+ * The live, queryable facade over one open .plens file: an ActionLog (durable, encrypted, append-only) plus
  * a MaterializedStore (in-memory current-state cache), combined so that every write goes to both and every read
  * comes from the store -- see documentation/ledger-store.md.
  *

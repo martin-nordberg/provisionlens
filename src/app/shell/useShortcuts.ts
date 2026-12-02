@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
-import { useFileCommands } from '@/app/files/useFileCommands.ts'
+import { flushPlens, newPlens, openPlens, savePlensCopy } from '@/app/files/plensFile.ts'
 import { router } from '@/app/routes.tsx'
 import { useDocument } from '@/state/documentStore.ts'
 import { redoLedger, undoLedger } from '@/state/ledgerUndo.ts'
@@ -16,9 +16,11 @@ export function isLedgerPage(pathname: string): boolean {
   return pathname.startsWith('/past') || pathname.startsWith('/setup/accounts') || pathname.startsWith('/setup/vendors')
 }
 
-/** Global keyboard shortcuts [FR-FILE-1, FR-UI-12, FR-UI-13]. Browsers reserve Ctrl+N, so New is Ctrl+Alt+N. */
+/**
+ * Global keyboard shortcuts [FR-UI-12, FR-UI-13]. Browsers reserve Ctrl+N, so New is Ctrl+Alt+N. The file saves
+ * itself; Ctrl+S saves it now.
+ */
 export function useShortcuts() {
-  const cmd = useFileCommands()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // F1: this page's help in the side panel [FR-HLP-8].
@@ -35,13 +37,13 @@ export function useShortcuts() {
         ui.setPaletteOpen(!ui.paletteOpen)
       } else if (key === 's') {
         e.preventDefault()
-        void (e.shiftKey ? cmd.saveAs() : cmd.save())
+        void (e.shiftKey ? savePlensCopy() : flushPlens())
       } else if (key === 'o') {
         e.preventDefault()
-        void cmd.open()
+        void openPlens()
       } else if (key === 'n' && e.altKey) {
         e.preventDefault()
-        cmd.newHousehold()
+        void newPlens()
       } else if ((key === 'z' || key === 'y') && !inTextField(e.target)) {
         e.preventDefault()
         const redo = key === 'y' || e.shiftKey
@@ -56,5 +58,5 @@ export function useShortcuts() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [cmd])
+  }, [])
 }

@@ -2,7 +2,6 @@ import { Field, FieldRow, Panel, SwitchField } from '@/app/components/fields.tsx
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { TIPS } from '@/app/tips.ts'
 import type { ExpenseItemT } from '@/schema/model.ts'
-import { useDocument } from '@/state/documentStore.ts'
 import { updateScenario, useActiveScenario, useBudgetPlanFor, useFile } from '@/state/scenario.ts'
 import { includedColumn, isExcluded } from './includedColumn.ts'
 
@@ -114,7 +113,6 @@ const columns: GridColumn<ExpenseItemT>[] = [
 export function ExpensesPanel() {
   const s = useActiveScenario()
   const file = useFile()
-  const fromPlens = useDocument((d) => d.source === 'plens')
   if (!s || !file) return null
   const newRow = (): ExpenseItemT => ({
     label: 'New expense',
@@ -159,23 +157,21 @@ export function ExpensesPanel() {
           }
         />
       </FieldRow>
-      {fromPlens && (
-        <FieldRow>
-          <SwitchField
-            label="Take expenses from the budget"
-            tip="Next year's budget becomes year 1 of the plan, and the year after's draft year 2; later years grow by each group's indexing. Your entered expenses stay for switching back."
-            checked={s.expensesFrom === 'budget'}
-            onChange={(on) =>
-              updateScenario(
-                (d) => {
-                  d.expensesFrom = on ? 'budget' : undefined
-                },
-                on ? 'Take expenses from the budget' : 'Use entered expenses',
-              )
-            }
-          />
-        </FieldRow>
-      )}
+      <FieldRow>
+        <SwitchField
+          label="Take expenses from the budget"
+          tip="Next year's budget becomes year 1 of the plan, and the year after's draft year 2; later years grow by each group's indexing. Your entered expenses stay for switching back."
+          checked={s.expensesFrom === 'budget'}
+          onChange={(on) =>
+            updateScenario(
+              (d) => {
+                d.expensesFrom = on ? 'budget' : undefined
+              },
+              on ? 'Take expenses from the budget' : 'Use entered expenses',
+            )
+          }
+        />
+      </FieldRow>
       {s.expensesFrom === 'budget' && <BudgetExpenses year={Number(file.household.baseDate.slice(0, 4))} />}
       <h3 className="font-medium text-xs">
         Nondiscretionary expenses{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}

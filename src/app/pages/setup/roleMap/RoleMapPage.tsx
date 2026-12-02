@@ -17,7 +17,7 @@ import { roleAccount } from '../accounts/AccountsPage.tsx'
 
 // Setup › Role map [FR-ROLE-10]: each role with the accounts that fill it; missing required roles and duplicates
 // of "one" roles, each with a fix; generic-role accounts whose names suggest a specific role, for the user to
-// confirm (also the role step after converting a Checquery file, FR-MIG-1); missing facts and bad links, which
+// confirm; missing facts and bad links, which
 // open the account editor.
 
 export function RoleMapPage() {

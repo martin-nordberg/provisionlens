@@ -1073,8 +1073,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 - **FR-STO-8** **Long-range plan storage:** the household's planning inputs (household, scenarios, assumptions,
   goals) are stored as one versioned JSON document in a table, validated by Zod. Links to ledger entities (account
   IDs) are by ID *(D: OQ-STO-6)*. Budget lines are change-log entities (FR-BUD-5).
-- **FR-STO-9** **YAML** stays as an import/export format for the planning document, for test fixtures, golden files
-  and worked examples. It is not the storage format.
+- **FR-STO-9** ~~**YAML** as an import/export format for the planning document~~. *Removed 2026-12-02*: the
+  household's plan moved into its `.plens` file, so the app neither opens, imports nor exports YAML. Test fixtures,
+  goldens and dev scripts still write plans as YAML (`src/schema/yamlio.ts`).
 - **FR-STO-10** Browsers without the File System Access API or OPFS get the "Chromium-based browser required"
   message (ssmodel FR-FILE-7), with no fallback *(D5)*.
 
@@ -1105,6 +1106,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 ---
 
 ## 14. Migration (FR-MIG)
+
+*Done and removed 2026-12-02:* the household's one `.checquery` file and its ssmodel YAML plan are now its `.plens`
+file, so FR-MIG-1 and FR-MIG-2 were taken out of the app, as FR-MIG-1 planned. They are kept below as a record.
 
 - **FR-MIG-1** **Convert the household's `.checquery` file**, once *(D: OQ-STO-7)*. Only one such file exists, so this
   is a one-time tool, removed after the conversion:

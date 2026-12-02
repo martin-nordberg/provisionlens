@@ -1,4 +1,4 @@
-import { Document, isMap, isScalar, isSeq, LineCounter, type Node, parseDocument } from 'yaml'
+import { type Document, isMap, isScalar, isSeq, LineCounter, type Node, parseDocument } from 'yaml'
 import type { ZodError } from 'zod'
 import { migrate } from './migrations.ts'
 import { CURRENT_SCHEMA_VERSION, HouseholdFile } from './model.ts'
@@ -10,14 +10,17 @@ export type ParseResult =
       ok: true
       value: HouseholdFile
       doc: Document
-      /** The file was on an older schema version and was migrated; saving writes the new version. */
+      /** The file was on an older schema version and was migrated. */
       migrated: boolean
       /** Messages from migrations about anything that needs the user's attention. */
       notes: string[]
     }
   | { ok: false; errors: FileError[]; doc?: Document }
 
-/** Parse, migrate and validate a household YAML file [FR-FILE-2..4]. */
+// A plan written as YAML, for test fixtures, benchmarks and dev scripts: the app itself keeps plans only in the .plens
+// file (src/store/plan/planDocument.ts), and neither imports nor exports YAML.
+
+/** Parse, migrate and validate a plan written as YAML, with located errors. */
 export function parseHouseholdYaml(text: string): ParseResult {
   const lineCounter = new LineCounter()
   const doc = parseDocument(text, { lineCounter, prettyErrors: false })
@@ -104,56 +107,4 @@ function formatPath(path: PropertyKey[]): string {
     (acc, p) => (typeof p === 'number' ? `${acc}[${p}]` : acc ? `${acc}.${String(p)}` : String(p)),
     '',
   )
-}
-
-/**
- * Serialize a household file. When the document it was loaded from is given, values are merged into that document
- * so comments and key order on unchanged parts survive the round trip.
- */
-export function serializeHouseholdYaml(value: HouseholdFile, doc?: Document): string {
-  const target = doc ? doc.clone() : new Document()
-  if (!doc) {
-    target.contents = target.createNode(value) as typeof target.contents
-  } else {
-    mergeInto(target, [], value)
-  }
-  return target.toString({ lineWidth: 0 })
-}
-
-type Path = (string | number)[]
-
-function mergeInto(doc: Document, path: Path, value: unknown): void {
-  const node = path.length === 0 ? doc.contents : doc.getIn(path, true)
-  if (Array.isArray(value)) {
-    if (isSeq(node) && node.items.length === value.length) {
-      for (const [i, v] of value.entries()) mergeInto(doc, [...path, i], v)
-    } else {
-      setNode(doc, path, value)
-    }
-    return
-  }
-  if (value !== null && typeof value === 'object') {
-    if (!isMap(node)) {
-      setNode(doc, path, value)
-      return
-    }
-    const obj = value as Record<string, unknown>
-    for (const pair of [...node.items]) {
-      const key = isScalar(pair.key) ? String(pair.key.value) : String(pair.key)
-      if (!(key in obj) || obj[key] === undefined) doc.deleteIn([...path, key])
-    }
-    for (const [k, v] of Object.entries(obj)) {
-      if (v === undefined) continue
-      if (node.has(k)) mergeInto(doc, [...path, k], v)
-      else doc.setIn([...path, k], doc.createNode(v))
-    }
-    return
-  }
-  if (isScalar(node) && node.value === value) return
-  setNode(doc, path, value)
-}
-
-function setNode(doc: Document, path: Path, value: unknown) {
-  if (path.length === 0) doc.contents = doc.createNode(value) as typeof doc.contents
-  else doc.setIn(path, doc.createNode(value))
 }

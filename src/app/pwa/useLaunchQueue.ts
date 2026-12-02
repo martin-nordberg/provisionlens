@@ -1,16 +1,12 @@
-// Opens a file the OS launched the installed app with [FR-FILE-9, FR-STO-1]: household YAML or a .plens file.
+// Opens a .plens file the OS launched the installed app with [FR-STO-1, FR-UI-32].
 import { useEffect } from 'react'
 
-export function useLaunchQueue(
-  openHandle: (handle: FileSystemFileHandle) => Promise<void>,
-  openPlensHandle: (handle: FileSystemFileHandle) => Promise<void>,
-) {
+export function useLaunchQueue(openPlensHandle: (handle: FileSystemFileHandle) => Promise<void>) {
   useEffect(() => {
     if (!window.launchQueue) return
     window.launchQueue.setConsumer((params) => {
       const handle = params.files.find((f): f is FileSystemFileHandle => f.kind === 'file')
-      if (!handle) return
-      void (handle.name.toLowerCase().endsWith('.plens') ? openPlensHandle(handle) : openHandle(handle))
+      if (handle) void openPlensHandle(handle)
     })
-  }, [openHandle, openPlensHandle])
+  }, [openPlensHandle])
 }

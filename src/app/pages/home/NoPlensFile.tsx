@@ -4,24 +4,24 @@ import { newPlens, openPlens, openSample } from '@/app/files/plensFile.ts'
 import { Button } from '@/components/ui/button'
 import { SAMPLES, type SampleId } from '@/samples/definitions.ts'
 
-/** Shown where a page needs a ProvisionLens file and none is open: open one, start one, or try a sample [FR-HLP-2]. */
+/** Shown where a page needs a file and none is open: open one, start one, or try a sample [FR-HLP-2]. */
 export function NoPlensFile() {
   const [sample, setSample] = useState<SampleId>('S2')
   const def = SAMPLES.find((s) => s.id === sample)!
   return (
     <div className="flex max-w-xl flex-col gap-4 rounded border p-4">
       <p className="text-muted-foreground text-sm">
-        Open your ProvisionLens file to see this page, or start a new one. Your file stays on this computer.
+        Open your file to see this page, or start a new one. Your file stays on this computer.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button asChild>
           <Link to="/onboarding">Set up a new household</Link>
         </Button>
         <Button variant="outline" onClick={() => void newPlens()}>
-          New ProvisionLens file…
+          New file…
         </Button>
         <Button variant="outline" onClick={() => void openPlens()}>
-          Open ProvisionLens file…
+          Open file…
         </Button>
       </div>
       <section aria-label="Try a sample" className="grid gap-2 border-t pt-3">

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { parseHouseholdYaml, serializeHouseholdYaml } from '@/schema/yamlio.ts'
+import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 const fixture = (name: string) => Bun.file(new URL(`../fixtures/${name}`, import.meta.url)).text()
 
@@ -108,15 +108,6 @@ describe('migration from schema version 1', () => {
     expect(r.notes[0]).toMatch(/Base case.*"Mortgage"/)
   })
 
-  test('saving a migrated file keeps its comments and writes the new version', async () => {
-    const r = mustParse(await v1())
-    const out = serializeHouseholdYaml(r.value, r.doc)
-    expect(out).toMatch(/^schemaVersion: 4/m)
-    expect(out).not.toMatch(/mortgageExpense/)
-    expect(out).toMatch(/# from SSA statement/)
-    expect(mustParse(out).migrated).toBe(false)
-  })
-
   test('a current file is not migrated', async () => {
     const r = mustParse(await fixture('full.yaml'))
     expect(r.migrated).toBe(false)
@@ -146,47 +137,11 @@ describe('migration from schema version 2', () => {
     expect(mg).toEqual({ balance: 92340, asOf: '2026-12', rate: 0.0375, payment: 1799.99 })
     expect(r.notes.length).toBe(1)
     expect(r.notes[0]).toMatch(/Base case.*\$1799\.99.*2031-08/)
-    const out = serializeHouseholdYaml(r.value, r.doc)
-    expect(out).not.toMatch(/payoff/)
-    expect(out).toMatch(/payment: 1799.99/)
-  })
-})
-
-describe('serializeHouseholdYaml', () => {
-  test('full fixture round-trips with comments kept', async () => {
-    const text = await fixture('full.yaml')
-    const r = mustParse(text)
-    const out = serializeHouseholdYaml(r.value, r.doc)
-    expect(out).toContain('# from SSA statement')
-    expect(out).toContain('# IRMAA lookback')
-    const again = mustParse(out)
-    expect(again.value).toEqual(r.value)
-    // Stable on the second pass.
-    expect(serializeHouseholdYaml(again.value, again.doc)).toBe(out)
-  })
-
-  test('edits are merged without losing other comments', async () => {
-    const r = mustParse(await fixture('full.yaml'))
-    const v = structuredClone(r.value)
-    const ss = v.household.people.person2!.ss
-    if (ss.status === 'claiming') ss.currentMonthly = 1500
-    v.scenarios[0]!.expenses.items.pop()
-    const out = serializeHouseholdYaml(v, r.doc)
-    expect(out).toContain('# PIA derived from these')
-    const again = mustParse(out)
-    expect(again.value.household.people.person2?.ss).toMatchObject({ currentMonthly: 1500 })
-    expect(again.value.scenarios[0]!.expenses.items.length).toBe(1)
-  })
-
-  test('serializes without a source document', async () => {
-    const r = mustParse(await fixture('minimal.yaml'))
-    const out = serializeHouseholdYaml(r.value)
-    expect(mustParse(out).value).toEqual(r.value)
   })
 })
 
 describe('migration from schema version 3 [FR-HH-1, FR-HH-3]', () => {
-  test('Primary and Spouse become Person 1 (not claiming) and Person 2 (claiming), comments kept', async () => {
+  test('Primary and Spouse become Person 1 (not claiming) and Person 2 (claiming)', async () => {
     const r = mustParse(await fixture('v3/full.yaml'))
     expect(r.migrated).toBe(true)
     const people = r.value.household.people
@@ -210,13 +165,7 @@ describe('migration from schema version 3 [FR-HH-1, FR-HH-3]', () => {
       'joint',
     ])
     expect(s.healthcare.pre65.person2.cobraMonthly).toBe(1150)
-    const out = serializeHouseholdYaml(r.value, r.doc)
-    expect(out).toMatch(/^schemaVersion: 4/m)
-    expect(out).toContain('person1:')
-    expect(out).not.toMatch(/\bprimary:/)
-    expect(out).toContain('# from SSA statement')
-    expect(out).toContain('# PIA derived from these')
-    expect(mustParse(out).value).toEqual(r.value)
+    expect(r.value.schemaVersion).toBe(4)
   })
 
   test('the migrated file is the current fixture, apart from the names', async () => {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 // Installable, offline-capable app [NFR-ARCH-7, FR-FILE-9].
 
@@ -46,7 +47,7 @@ test('the service worker precaches SQLite WASM', async ({ request }) => {
 })
 
 test('runs offline once loaded', async ({ page, context }) => {
-  await installFsaMock(page, { 'full.yaml': full })
+  await installFsaMock(page)
   await page.goto('/?poolSize=2')
   // The first load installs the service worker; it controls the page from the next navigation.
   await page.evaluate(() => navigator.serviceWorker.ready)
@@ -56,8 +57,9 @@ test('runs offline once loaded', async ({ page, context }) => {
   await context.setOffline(true)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Home', level: 2 })).toBeVisible()
-  // Opening a household and running the Monte Carlo needs the engine worker chunk, which must come from the cache.
-  await page.getByRole('button', { name: 'Open…' }).click()
+  // Creating a file, opening its plan and running the Monte Carlo need the worker chunks, which must come from the
+  // cache.
+  await openPlan(page, full, { params: 'poolSize=2' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 30_000 })
 })

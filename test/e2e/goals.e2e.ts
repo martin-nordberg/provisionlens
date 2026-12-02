@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 // P9.2 [FR-UI-19, RPT-BLD-1, RPT-BLD-2, RPT-BLD-7, FR-UI-24]: add a goal on the Goals page, see it on the timeline
 // with its status, and open its page.
@@ -46,9 +47,8 @@ scenarios:
 
 test('add a goal, see it on the timeline and open its page', async ({ page }) => {
   test.setTimeout(120_000)
-  await installFsaMock(page, { 'goals.yaml': yaml })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, yaml, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
 
   const timeline = page.getByRole('region', { name: 'Goal timeline' })
@@ -88,9 +88,8 @@ test('add a goal, see it on the timeline and open its page', async ({ page }) =>
 
 test('a flexible goal finds its earliest affordable date; goal levers show in the Console', async ({ page }) => {
   test.setTimeout(120_000)
-  await installFsaMock(page, { 'goals.yaml': yaml })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, yaml, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   await page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'Boat', exact: true }).click()
   const found = page.getByTestId('earliest-date')
@@ -113,9 +112,8 @@ test('a college goal from a preset, funded by a 529', async ({ page }) => {
       '      - { id: brokerage, type: taxable, balance: 40000 }',
       '      - { id: brokerage, type: taxable, balance: 40000 }\n      - { id: edu, label: Ava 529, type: education_529, balance: 15000 }',
     )
-  await installFsaMock(page, { 'goals.yaml': withChild })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, withChild, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   const add = page.getByRole('region', { name: 'Add a goal' })
   await add.getByLabel('Kind').selectOption({ label: 'College' })
@@ -143,9 +141,8 @@ test('rent vs. buy: the full plan as a pair of scenarios, and the quick comparis
       '    simulation: { paths: 300 }',
       '      - { id: home, kind: house, name: First home, amount: 380000, date: 2030-04, funding: [fund], house: { rentLine: Rent } }\n    simulation: { paths: 300 }',
     )
-  await installFsaMock(page, { 'goals.yaml': buyer })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, buyer, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Building Years', 'Rent vs. buy')
   await expect(page.getByTestId('rvb-quick-break-even')).toContainText(
     /Buying (is ahead after \d+ years?|doesn’t catch up)/,
@@ -166,9 +163,8 @@ test('a debt-free goal reports the extra payment needed; Debt payoff compares st
     '    goals:\n',
     '    debts:\n      - { label: Car, kind: auto, balance: 18000, asOf: 2026-12, rate: 0.07, payment: 450 }\n      - { label: Card, kind: credit-card, balance: 6000, asOf: 2026-12, rate: 0.22, payment: 180 }\n    goals:\n      - { id: free, kind: debt-free, name: Debt-free, date: 2029-12, debtFree: { includeMortgage: false } }\n',
   )
-  await installFsaMock(page, { 'goals.yaml': owing })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, owing, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   await page
     .getByRole('region', { name: 'Goal timeline' })
@@ -192,9 +188,8 @@ test('family goals: a new child from the form, a career break’s report, gifts 
     '    goals:\n',
     '    goals:\n      - { id: brk, kind: career-break, name: Leave, date: 2030-01, end: 2030-12, careerBreak: { cut: 1 } }\n      - { id: help, kind: adult-children, name: Help the kids, gifts: [{ child: Ava, date: 2031-05, amount: 25000 }] }\n',
   )
-  await installFsaMock(page, { 'goals.yaml': fam })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, fam, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   const add = page.getByRole('region', { name: 'Add a goal' })
   await add.getByLabel('Kind').selectOption({ label: 'New child or adoption' })
@@ -215,9 +210,8 @@ test('family goals: a new child from the form, a career break’s report, gifts 
 
 test('a home repair reserve from the form, with its components and steady funding', async ({ page }) => {
   test.setTimeout(120_000)
-  await installFsaMock(page, { 'goals.yaml': yaml })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, yaml, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   const add = page.getByRole('region', { name: 'Add a goal' })
   await add.getByLabel('Kind').selectOption({ label: 'Home repair reserve' })
@@ -239,9 +233,8 @@ test('financial independence and the earliest retirement date', async ({ page })
     '    goals:\n',
     '    goals:\n      - { id: fi, kind: financial-independence, name: Independence, date: 2045-01 }\n',
   )
-  await installFsaMock(page, { 'goals.yaml': fi })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, fi, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   await page
     .getByRole('region', { name: 'Goal timeline' })
@@ -263,9 +256,8 @@ test('gift bunching compared with giving yearly', async ({ page }) => {
     '    goals:\n',
     '    goals:\n      - { id: tithe, kind: gift-bunching, name: Church, amount: 12000, date: 2027-01, end: 2032-12, deductible: charity, bunching: { years: 3 } }\n',
   )
-  await installFsaMock(page, { 'goals.yaml': give })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, give, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   await page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'Church', exact: true }).click()
   const table = page.getByRole('table', { name: 'Bunching compared' })
@@ -275,11 +267,12 @@ test('gift bunching compared with giving yearly', async ({ page }) => {
 
 test('a child’s own account and a sabbatical trip', async ({ page }) => {
   test.setTimeout(120_000)
-  await installFsaMock(page, {
-    'goals.yaml': yaml.replace('  people:\n', '  dependents:\n    - { name: Ava, birthDate: 2016-04-01 }\n  people:\n'),
-  })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(
+    page,
+    yaml.replace('  people:\n', '  dependents:\n    - { name: Ava, birthDate: 2016-04-01 }\n  people:\n'),
+    { params: 'poolSize=2', at: '/retiring/setup' },
+  )
   await openPage(page, 'Goals')
   const add = page.getByRole('region', { name: 'Add a goal' })
   await add.getByLabel('Kind').selectOption({ label: 'Child’s own account' })
@@ -302,9 +295,8 @@ test('ssmodel’s one-time expenses become goals in one step', async ({ page }) 
     '        - { label: Living, annual: 60000, start: 2027-01 }',
     '        - { label: Living, annual: 60000, start: 2027-01 }\n        - { label: Roof, annual: 25000, start: 2031-05, oneTime: true }',
   )
-  await installFsaMock(page, { 'goals.yaml': old })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, old, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Goals')
   const offer = page.getByRole('region', { name: 'Convert to goals' })
   await expect(offer).toContainText('Roof')
@@ -326,9 +318,8 @@ test('whole-life reports, saving and limits, and Compare with goals', async ({ p
       '      - { id: cash, type: cash, balance: 20000 }',
       '      - { id: k401, type: traditional_401k, owner: person1, balance: 30000, currentEmployer: true }\n      - { id: cash, type: cash, balance: 20000 }',
     )
-  await installFsaMock(page, { 'goals.yaml': saver })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, saver, { params: 'poolSize=2', at: '/retiring/setup' })
 
   await openPage(page, 'Goals', 'Whole life')
   await expect(page.getByRole('figure', { name: 'Net worth, past and future' })).toBeVisible()

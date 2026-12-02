@@ -9,11 +9,9 @@ import { getStoreClient, StoreError } from '@/state/storeClient.ts'
 import { Autosaver, type AutosaveStatus } from '@/store/file/autosave.ts'
 import { readRollingBackup, saveRollingBackup, writeFolderBackup } from '@/store/file/backup.ts'
 import { FileChannel } from '@/store/file/broadcast.ts'
-import { pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
+import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
 import type { OpenBy } from '@/store/ledger/ledgerFile.ts'
-import { pickChecquery } from './convertChecquery.ts'
-import { ensurePermission } from './fileAccess.ts'
 import { forgetRecent, getStored, putStored, type RecentFile, rememberRecent } from './recentFiles.ts'
 
 // The open .plens file [FR-STO-1 … FR-STO-4, FR-STO-7]: New, Open…, Close, Save a copy… and recent files, with the
@@ -33,8 +31,6 @@ export type Prompt = { id: number } & (
       error: string | null
       /** The dialog's title; "Open <name>" when omitted. */
       title?: string
-      /** Offer the recovery key instead (not for a Checquery file, which has none). */
-      allowRecovery?: boolean
       resolve: (answer: Unlock | null) => void
     }
   | { kind: 'set-password'; title: string; description: string; resolve: (password: string | null) => void }
@@ -141,7 +137,7 @@ async function attachWriter(file: Omit<OpenPlens, 'readOnly'>, lock: FileLock, c
   // The file is saved at once (below), so it shows as pending until then, never "Saved" before the first save.
   autosaver.noteChange()
   usePlensFile.setState({ file: { ...file, readOnly: false }, autosave: autosaver.current })
-  await rememberRecent(file.handle!, 'plens')
+  await rememberRecent(file.handle!)
   // Record this device in the file and save, with any new, recovered or migrated content [FR-STO-4].
   await markOpen()
   await autosaver.flush()
@@ -287,7 +283,7 @@ export async function openPlensHandle(handle: FileSystemFileHandle): Promise<voi
       })
       if (!opened) return reader.close()
       attachReader(file, reader)
-      await rememberRecent(handle, 'plens')
+      await rememberRecent(handle)
       toast.info(`${handle.name} is open for editing in another window, so it opened read-only here.`)
       return
     }
@@ -355,7 +351,7 @@ export async function openRecentPlens(recent: RecentFile): Promise<void> {
   try {
     await recent.handle.getFile()
   } catch {
-    await forgetRecent(recent.handle, 'plens')
+    await forgetRecent(recent.handle)
     toast.error(`${recent.name} is no longer available.`)
     return
   }
@@ -375,7 +371,7 @@ export async function savePlensCopy(): Promise<void> {
   try {
     // A plan edit still waiting to be written back goes into the copy too.
     const doc = useDocument.getState()
-    if (doc.source === 'plens' && doc.dirty && doc.file) {
+    if (doc.dirty && doc.file) {
       await getStoreClient().request('planPut', { doc: doc.file })
       useDocument.setState({ dirty: false })
     }
@@ -575,66 +571,5 @@ export async function saveRollingBackupAs(name: string): Promise<void> {
     toast.success(`Saved the backup as ${handle.name}`)
   } catch (err) {
     toast.error(`Could not save the backup: ${errorText(err)}`)
-  }
-}
-
-/**
- * File › Convert a Checquery file… [FR-MIG-1]: asks for the .checquery file, its password and where to save the new
- * .plens file; converts it (the original is never modified) and opens the new file, showing its new recovery key.
- */
-export async function convertChecqueryFile(): Promise<void> {
-  if (!(await closePlens())) return
-  const source = await pickChecquery()
-  if (!source) return
-  const client = getStoreClient()
-  try {
-    const bytes = await readBytes(source)
-    const baseName = source.name.replace(/\.checquery$/i, '')
-    let error: string | null = null
-    let opened: Awaited<ReturnType<typeof client.request<'convertChecquery'>>> | null = null
-    while (!opened) {
-      const answer = await ask<Extract<Prompt, { kind: 'password' }>>({
-        kind: 'password',
-        name: source.name,
-        title: `Convert ${source.name}`,
-        allowRecovery: false,
-        error,
-      })
-      if (answer === null || 'recoveryWords' in answer) return
-      const busy = toast.loading(`Converting ${source.name}…`)
-      try {
-        opened = await client.request('convertChecquery', {
-          bytes: bytes.slice(),
-          password: answer.password,
-          deviceName: deviceName(),
-        })
-      } catch (err) {
-        if (!(err instanceof StoreError && err.code === 'wrong-password')) throw err
-        error = 'That password is not right. Try again.'
-      } finally {
-        toast.dismiss(busy)
-      }
-    }
-    // The browser shows a file picker only right after a click, and the conversion takes a while, so the picker
-    // opens from this dialog's button.
-    const save = await ask<Extract<Prompt, { kind: 'confirm' }>>({
-      kind: 'confirm',
-      title: `Save the converted file`,
-      description: `${source.name} is converted (and unchanged). Choose where to save the new ProvisionLens file.`,
-      action: 'Save as…',
-    })
-    const target = save ? await pickPlensToSave(`${baseName}.plens`) : null
-    if (!target) {
-      await client.request('close', { keepWorkingCopy: false })
-      return
-    }
-    const lock = await tryLockFile(opened.fileId)
-    if (!lock) throw new Error('the new file is locked by another tab')
-    const file = { name: target.name, handle: target, fileId: opened.fileId, encrypted: opened.encrypted }
-    await attachWriter(file, lock, new FileChannel(opened.fileId))
-    if (opened.recoveryWords) await showRecoveryKey(opened.recoveryWords)
-    toast.success(`Converted ${source.name} to ${target.name}`)
-  } catch (err) {
-    toast.error(`Could not convert ${source.name}: ${errorText(err)}`)
   }
 }

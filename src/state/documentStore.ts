@@ -1,8 +1,6 @@
 import { applyPatches, enablePatches, type Patch, produce, produceWithPatches } from 'immer'
-import type { Document } from 'yaml'
 import { create } from 'zustand'
 import { type HouseholdFile, Scenario, type ScenarioT } from '@/schema/model.ts'
-import { type FileError, parseHouseholdYaml, serializeHouseholdYaml } from '@/schema/yamlio.ts'
 
 enablePatches()
 
@@ -13,38 +11,27 @@ type Change = { layer: 'file' | 'overrides'; patches: Patch[]; inverse: Patch[];
 
 const UNDO_LIMIT = 200
 
+/**
+ * The open .plens file's plan [FR-STO-8], as Retiring Years and the other planning pages edit it. Edits are written
+ * back to the file shortly after they're made (src/app/files/planSync.ts).
+ */
 export type DocumentState = {
   file: HouseholdFile | null
-  /**
-   * Where the plan lives [FR-STO-8]: a household YAML file (saved through File › Save), or the open .plens file's
-   * planning document (saved automatically, src/app/files/planSync.ts).
-   */
-  source: 'yaml' | 'plens'
-  /** Document the file was loaded from; merged into on save so comments survive [FR-FILE-2]. */
-  yamlDoc: Document | null
-  handle: FileSystemFileHandle | null
-  name: string
+  /** Edited since it was last written back to the file. */
   dirty: boolean
-  loadErrors: FileError[] | null
-  /** Migration notes from the last load (an older file version was upgraded). */
+  /** Migration notes from the last load (an older plan version was upgraded). */
   loadNotes: string[]
   activeScenarioId: string | null
   overrides: Overrides
   undoStack: Change[]
   redoStack: Change[]
 
-  newFile(file: HouseholdFile): void
   /** Opens the .plens file's plan; `dirty` when it was migrated and needs writing back. */
-  loadPlan(file: HouseholdFile, name: string, notes: string[], migrated: boolean): void
-  /** Returns true if the text parsed; otherwise loadErrors is set and the current file is kept. */
-  loadText(text: string, handle: FileSystemFileHandle | null, name: string): boolean
-  serialize(): string
-  markSaved(handle: FileSystemFileHandle, name: string): void
+  loadPlan(file: HouseholdFile, notes: string[], migrated: boolean): void
   update(recipe: (draft: HouseholdFile) => void, label?: string): void
   undo(): void
   redo(): void
   close(): void
-  clearLoadErrors(): void
   setActiveScenario(id: string): void
 
   // what-if layer
@@ -98,12 +85,7 @@ export function withOverrides(s: ScenarioT, ov: Record<string, unknown> | undefi
 
 const initial = {
   file: null,
-  source: 'yaml' as 'yaml' | 'plens',
-  yamlDoc: null,
-  handle: null,
-  name: 'Untitled.yaml',
   dirty: false,
-  loadErrors: null,
   loadNotes: [],
   activeScenarioId: null,
   overrides: {},
@@ -130,50 +112,14 @@ export const useDocument = create<DocumentState>()((set, get) => {
   return {
     ...initial,
 
-    newFile(file) {
-      set({ ...initial, file, dirty: true, activeScenarioId: file.scenarios[0]?.id ?? null })
-    },
-
-    loadPlan(file, name, notes, migrated) {
+    loadPlan(file, notes, migrated) {
       set({
         ...initial,
         file,
-        source: 'plens',
-        name,
         dirty: migrated,
         loadNotes: notes,
         activeScenarioId: file.scenarios[0]?.id ?? null,
       })
-    },
-
-    loadText(text, handle, name) {
-      const r = parseHouseholdYaml(text)
-      if (!r.ok) {
-        set({ loadErrors: r.errors })
-        return false
-      }
-      set({
-        ...initial,
-        file: r.value,
-        yamlDoc: r.doc,
-        handle,
-        name,
-        // An upgraded file is unsaved until written back in the new version.
-        dirty: r.migrated,
-        loadNotes: r.notes,
-        activeScenarioId: r.value.scenarios[0]?.id ?? null,
-      })
-      return true
-    },
-
-    serialize() {
-      const { file, yamlDoc } = get()
-      if (!file) throw new Error('no document')
-      return serializeHouseholdYaml(file, yamlDoc ?? undefined)
-    },
-
-    markSaved(handle, name) {
-      set({ handle, name, dirty: false })
     },
 
     update(recipe, label) {
@@ -214,10 +160,6 @@ export const useDocument = create<DocumentState>()((set, get) => {
 
     close() {
       set({ ...initial })
-    },
-
-    clearLoadErrors() {
-      set({ loadErrors: null })
     },
 
     setActiveScenario(id) {

@@ -19,7 +19,8 @@ Social Security claiming model (ssmodel): its specs (`docs/requirements.md`, IDs
 ## Layout
 
 - `src/engine/` — pure TypeScript calculation engine. **No React/DOM imports.** Testable with `bun test`.
-- `src/schema/` — Zod schemas (source of truth for input types), YAML I/O, migrations.
+- `src/schema/` — Zod schemas (source of truth for input types), migrations, and a YAML reader for fixtures and
+  scripts (the app keeps plans only in `.plens` files).
 - `src/worker/` — engine worker pool and protocol; the store worker (`store.worker.ts`) and its protocol.
 - `src/ledger/` — ledger domain ported from Checquery (Zod schemas, service interfaces). Amounts are integer cents.
 - `src/store/` — storage, no React: driver interface (`bun:sqlite` in tests, SQLite WASM in the worker), change log,

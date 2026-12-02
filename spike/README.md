@@ -24,12 +24,6 @@ build, the unit tests or the e2e suite.
 
 ## Converting the real file (P2.9)
 
-`spike/checquery/convertParity.ts` converts the real `.checquery` file with ProvisionLens's converter and checks
-that the converted statements match Checquery's own, for every year-end since 2000, every calendar year and today.
-It prints only counts, timings and pass/fail (differences by key, never amounts), and only reads the original:
-
-```sh
-read -rs SPIKE_CHECQUERY_PASSWORD && export SPIKE_CHECQUERY_PASSWORD && bun spike/checquery/convertParity.ts; unset SPIKE_CHECQUERY_PASSWORD
-```
-
-To convert it for use, open the app and choose File › Convert a Checquery file….
+The household's `.checquery` file was converted on 2026-11-24 with File › Convert a Checquery file…, after
+`spike/checquery/convertParity.ts` showed the converted statements matched Checquery's own. Both were then removed
+from the app and the spike (2026-12-02).

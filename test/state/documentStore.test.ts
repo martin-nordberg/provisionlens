@@ -1,13 +1,16 @@
 import { beforeEach, expect, test } from 'bun:test'
+import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 import { useDocument } from '@/state/documentStore.ts'
 
-const minimal = await Bun.file(new URL('../fixtures/minimal.yaml', import.meta.url)).text()
+const parsed = parseHouseholdYaml(await Bun.file(new URL('../fixtures/minimal.yaml', import.meta.url)).text())
+if (!parsed.ok) throw new Error('minimal.yaml does not parse')
+const minimal = parsed.value
+const load = () => useDocument.getState().loadPlan(minimal, [], false)
 
 beforeEach(() => useDocument.getState().close())
 
 test('load, update, undo, redo', () => {
-  const doc = useDocument.getState()
-  expect(doc.loadText(minimal, null, 'minimal.yaml')).toBe(true)
+  load()
   expect(useDocument.getState().dirty).toBe(false)
   useDocument.getState().update((d) => {
     d.household.baseDate = '2028-01'
@@ -20,23 +23,10 @@ test('load, update, undo, redo', () => {
   expect(useDocument.getState().file?.household.baseDate).toBe('2028-01')
 })
 
-test('a failed load keeps the current file and records errors', () => {
-  useDocument.getState().loadText(minimal, null, 'minimal.yaml')
-  expect(useDocument.getState().loadText('schemaVersion: 1\n', null, 'bad.yaml')).toBe(false)
-  expect(useDocument.getState().name).toBe('minimal.yaml')
-  expect(useDocument.getState().loadErrors?.length).toBeGreaterThan(0)
-})
-
-test('serialize keeps comments', () => {
-  useDocument.getState().loadText(minimal, null, 'minimal.yaml')
-  expect(useDocument.getState().serialize()).toContain('# Minimal synthetic household')
-})
-
 import { withOverrides } from '@/state/documentStore.ts'
 
 test('what-if overrides: set, undo, apply, reset', () => {
-  const d = useDocument.getState()
-  d.loadText(minimal, null, 'minimal.yaml')
+  load()
   const id = useDocument.getState().activeScenarioId!
   useDocument.getState().setOverride('assumptions.inflation.mean', 0.04)
   expect(useDocument.getState().overrides[id]).toEqual({ 'assumptions.inflation.mean': 0.04 })
@@ -57,7 +47,7 @@ test('what-if overrides: set, undo, apply, reset', () => {
 })
 
 test('save what-ifs as a new scenario', () => {
-  useDocument.getState().loadText(minimal, null, 'minimal.yaml')
+  load()
   useDocument.getState().setOverride('expenses.survivorFraction', 0.6)
   useDocument.getState().saveOverridesAsScenario('Lower survivor spending')
   const st = useDocument.getState()
@@ -68,7 +58,7 @@ test('save what-ifs as a new scenario', () => {
 })
 
 test('scenario tabs: add, clone, rename, move, delete', () => {
-  useDocument.getState().loadText(minimal, null, 'minimal.yaml')
+  load()
   const base = useDocument.getState().file!.scenarios[0]!.id
   useDocument.getState().cloneScenario(base)
   useDocument.getState().addScenario()

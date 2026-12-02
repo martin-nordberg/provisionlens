@@ -15,11 +15,8 @@ export function scrub(message: string): string {
       .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '‹email›')
       .replace(/[“"'‘][^”"'’]*[”"'’]/g, '‹text›')
       // A file name after the verbs the app's messages use ("Could not open Our family.plens: …"), spaces and all.
-      .replace(
-        /\b(open|save|create|copy|import|as)\s+[^:;\n]*?\.(plens|yaml|yml|csv|ofx|qfx|checquery)\b/gi,
-        '$1 ‹file›',
-      )
-      .replace(/[^\s/\\]+\.(plens|yaml|yml|csv|ofx|qfx|checquery)\b/gi, '‹file›')
+      .replace(/\b(open|save|create|copy|import|as)\s+[^:;\n]*?\.(plens|csv|ofx|qfx)\b/gi, '$1 ‹file›')
+      .replace(/[^\s/\\]+\.(plens|csv|ofx|qfx)\b/gi, '‹file›')
       .replace(/\$\s?[\d,]+(\.\d+)?/g, '‹amount›')
       .replace(/\b\d{4}-\d{2}(-\d{2})?\b/g, '‹date›')
       .replace(/\b\d[\d,.]*\b/g, '‹n›')

@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8')
 
 test('results table, dollars toggle and CSV export', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Results')
   const grid = page.getByRole('grid', { name: 'Year-by-year results' })
   await expect(grid).toContainText('2027')
@@ -36,9 +36,8 @@ test('results table, dollars toggle and CSV export', async ({ page }) => {
 })
 
 test('withdrawal schedule view', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Results')
   await page.getByRole('radio', { name: 'Withdrawal schedule' }).click()
   const grid = page.getByRole('grid', { name: 'Year-by-year results' })
@@ -49,9 +48,8 @@ test('withdrawal schedule view', async ({ page }) => {
 test('sensitivity view', async ({ page }) => {
   test.setTimeout(240_000)
   const light = full.replace('paths: 5000', 'paths: 300')
-  await installFsaMock(page, { 'full.yaml': light })
-  await page.goto('/?poolSize=3')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, light, { params: 'poolSize=3', at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Results')
   await page.getByRole('radio', { name: 'Sensitivity' }).click()
   await page.getByRole('button', { name: 'Run sensitivity' }).click()
@@ -63,17 +61,15 @@ test('sensitivity view', async ({ page }) => {
 })
 
 test('warnings panel lists projected rule tables', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/retiring/setup' })
   await page.getByRole('button', { name: /^Warnings:/ }).click()
   await expect(page.getByTestId('warnings')).toContainText('IRS tax brackets: published through 2026')
 })
 
 test('display settings: dark theme, compact numbers, persisted in the browser', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/retiring/setup' })
   await page.getByRole('button', { name: 'Display settings' }).click()
   await page.getByRole('menuitemradio', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)

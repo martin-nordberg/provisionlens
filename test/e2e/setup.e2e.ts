@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { installFsaMock, readDisk } from './fsaMock.ts'
+import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan, storedPlan } from './plensHelpers.ts'
 
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8')
 
@@ -11,9 +12,8 @@ const section = (page: Page, name: string) =>
     .getByRole('button', { name: new RegExp(`^${name}( \\(incomplete\\))?$`) })
 
 async function openFull(page: Page) {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Setup')
 }
 
@@ -44,16 +44,19 @@ test('setup sections show the loaded household', async ({ page }) => {
   await expect(page.getByLabel('Property tax reduction')).toHaveCount(0) // no replacement home
 })
 
-test('enter a household by hand and save it', async ({ page }) => {
+// A household with only the facts the schema requires, as the guided setup's first questions give.
+const bare = `schemaVersion: 4
+household:
+  people:
+    person1: { birthDate: 1961-05-14, sex: male, ss: { status: not_claiming } }
+    person2: { birthDate: 1963-02-02, sex: female, ss: { status: claiming, currentMonthly: 1400, claimedDate: 2025-03 } }
+scenarios:
+  - { id: base, name: Base case }
+`
+
+test('enter a household by hand and it is saved in the file', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/')
-  await page.getByRole('button', { name: 'New household…' }).click()
-  await page.getByLabel('Person 1 birth date').fill('1961-05-14')
-  await page.getByLabel('Person 2 birth date').fill('1963-02-02')
-  await page.getByLabel('Person 2 current monthly benefit ($)').fill('1400')
-  await page.getByLabel('Person 2 claimed (month)').fill('2025-03')
-  await page.getByRole('button', { name: 'Create' }).click()
-  await openPage(page, 'Retiring Years', 'Setup')
+  await openPlan(page, bare, { at: '/retiring/setup' })
   await expect(page.getByTestId('completeness')).toContainText('At least one account')
 
   // Earnings: FRA estimate and a pasted record.
@@ -99,15 +102,21 @@ test('enter a household by hand and save it', async ({ page }) => {
   // Nothing left to enter: the checklist hides.
   await expect(page.getByTestId('completeness')).toHaveCount(0)
 
-  await page.keyboard.press('Control+Shift+S')
-  await expect(page.getByTestId('status-file')).toHaveText('saved.yaml')
-  const saved = (await readDisk(page, 'saved.yaml')) ?? ''
-  expect(saved).toContain('fraEstimateMonthly: 3150')
-  expect(saved).toContain('amount: 160200')
-  expect(saved).toContain('balance: 650000')
-  expect(saved).toContain('label: Living')
-  expect(saved).toMatch(/discretionary:\n\s+- label: Travel/)
-  expect(saved).toContain('annual: 72000')
+  type Saved = {
+    household: { people: { person1: { ss: { fraEstimateMonthly?: number }; earnings?: { amount: number }[] } } }
+    scenarios: {
+      accounts: { balance: number }[]
+      expenses: { items: { label: string; annual: number }[]; discretionary: { label: string }[] }
+    }[]
+  }
+  await expect
+    .poll(async () => ((await storedPlan(page)) as Saved).scenarios[0]?.expenses.discretionary.map((e) => e.label))
+    .toEqual(['Travel'])
+  const saved = (await storedPlan(page)) as Saved
+  expect(saved.household.people.person1.ss.fraEstimateMonthly).toBe(3150)
+  expect(JSON.stringify(saved.household)).toContain('"amount":160200')
+  expect(saved.scenarios[0]!.accounts.map((a) => a.balance)).toEqual([650000])
+  expect(saved.scenarios[0]!.expenses.items).toMatchObject([{ label: 'Living', annual: 72000 }])
 })
 
 test('undo and redo with the keyboard', async ({ page }) => {
@@ -124,9 +133,8 @@ test('undo and redo with the keyboard', async ({ page }) => {
 
 test('M3 panels: add an inheritance with real estate, an annuity, and a home sale', async ({ page }) => {
   const minimal = readFileSync(new URL('../fixtures/minimal.yaml', import.meta.url), 'utf8')
-  await installFsaMock(page, { 'minimal.yaml': minimal })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, minimal, { at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Setup')
 
   await section(page, 'Inheritances').click()
@@ -150,12 +158,10 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
   await page.getByLabel('Value today').fill('450k')
   await page.getByLabel('Value today').press('Enter')
 
-  await page.keyboard.press('Control+s')
-  // The save is asynchronous: wait for it to reach the file.
-  await expect.poll(async () => (await readDisk(page, 'minimal.yaml')) ?? '').toContain('value: 450000')
-  const saved = (await readDisk(page, 'minimal.yaml')) ?? ''
-  expect(saved).toContain("label: Mother's estate")
-  expect(saved).toContain('label: Property')
-  expect(saved).toContain('label: Annuity')
-  expect(saved).toContain('value: 450000')
+  // The plan is written back to the file shortly after each edit.
+  await expect.poll(async () => JSON.stringify(await storedPlan(page))).toContain('"value":450000')
+  const saved = JSON.stringify(await storedPlan(page))
+  expect(saved).toContain('"label":"Mother\'s estate"')
+  expect(saved).toContain('"label":"Property"')
+  expect(saved).toContain('"label":"Annuity"')
 })

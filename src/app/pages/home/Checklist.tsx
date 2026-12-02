@@ -87,7 +87,7 @@ export function Checklist() {
   const transactions = useStoreQuery(client, 'transactions', 'countTransactionsAll').data
   const imported = useStoreQuery(client, 'transactions', 'countImportedTransactions').data
   const budgets = useStoreQuery(client, 'budgets', 'findBudgetsAll').data
-  const plan = useDocument((s) => (s.source === 'plens' ? s.file : null))
+  const plan = useDocument((s) => s.file)
   const [dismissed, setDismissed] = useState(() => (file ? readDismissed(file.fileId) : false))
   if (!file || transactions === undefined || imported === undefined || !budgets) return null
   const real = accounts.filter((a) => a.id !== NET_WORTH)

@@ -1,5 +1,5 @@
-// Recent files: FileSystemFileHandles persisted in IndexedDB [FR-FILE-6, FR-STO-1]. Household YAML files and
-// ProvisionLens files keep separate lists (`kind`).
+// Recent files: FileSystemFileHandles persisted in IndexedDB [FR-STO-1], with other handles kept alongside (the
+// backup folder).
 
 const DB = 'provisionlens'
 /** The database's name before the app was renamed; its entries are copied over once, then it is deleted. */
@@ -8,8 +8,8 @@ const STORE = 'recentFiles'
 const MAX = 8
 
 export type RecentFile = { name: string; handle: FileSystemFileHandle; openedAt: number }
-export type RecentKind = 'yaml' | 'plens'
-const keyOf = (kind: RecentKind) => (kind === 'yaml' ? 'list' : 'plens')
+/** The key of the recent-files list. */
+const LIST = 'plens'
 
 let opening: Promise<IDBDatabase> | undefined
 
@@ -52,7 +52,8 @@ async function migrateLegacy(db: IDBDatabase): Promise<void> {
         req.onsuccess = () => {
           const c = req.result
           if (!c) return resolve()
-          entries.push([c.key, c.value])
+          // 'list' held household YAML files, which the app no longer opens.
+          if (c.key !== 'list') entries.push([c.key, c.value])
           c.continue()
         }
         req.onerror = () => reject(req.error)
@@ -100,34 +101,34 @@ export async function putStored(key: string, value: unknown): Promise<void> {
   }
 }
 
-export async function listRecent(kind: RecentKind = 'yaml'): Promise<RecentFile[]> {
+export async function listRecent(): Promise<RecentFile[]> {
   try {
-    return ((await withStore('readonly', (s) => s.get(keyOf(kind)))) as RecentFile[] | undefined) ?? []
+    return ((await withStore('readonly', (s) => s.get(LIST))) as RecentFile[] | undefined) ?? []
   } catch {
     return []
   }
 }
 
-export async function rememberRecent(handle: FileSystemFileHandle, kind: RecentKind = 'yaml'): Promise<RecentFile[]> {
-  const current = await listRecent(kind)
+export async function rememberRecent(handle: FileSystemFileHandle): Promise<RecentFile[]> {
+  const current = await listRecent()
   const kept: RecentFile[] = []
   for (const r of current) {
     if (!(await r.handle.isSameEntry(handle))) kept.push(r)
   }
   const next = [{ name: handle.name, handle, openedAt: Date.now() }, ...kept].slice(0, MAX)
   try {
-    await withStore('readwrite', (s) => s.put(next, keyOf(kind)))
+    await withStore('readwrite', (s) => s.put(next, LIST))
   } catch {
     // Storage may be unavailable (private window); recent files are a convenience only.
   }
   return next
 }
 
-export async function forgetRecent(handle: FileSystemFileHandle, kind: RecentKind = 'yaml'): Promise<void> {
-  const current = await listRecent(kind)
+export async function forgetRecent(handle: FileSystemFileHandle): Promise<void> {
+  const current = await listRecent()
   const kept: RecentFile[] = []
   for (const r of current) if (!(await r.handle.isSameEntry(handle))) kept.push(r)
   try {
-    await withStore('readwrite', (s) => s.put(kept, keyOf(kind)))
+    await withStore('readwrite', (s) => s.put(kept, LIST))
   } catch {}
 }

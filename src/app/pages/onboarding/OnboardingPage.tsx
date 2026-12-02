@@ -511,7 +511,7 @@ function BudgetStep({ onDone }: { onDone: () => void }) {
 
 function GoalsStep({ onDone }: { onDone: () => void }) {
   const answers = useOnboarding((s) => s.answers)
-  const hasPlan = useDocument((s) => s.source === 'plens' && s.file !== null)
+  const hasPlan = useDocument((s) => s.file !== null)
   const accounts = useAccounts()
   const savings = accounts.find((a) => a.role === 'savings')
   const [suggested] = useState(() => suggestedGoals(answers, savings ? 'savings' : null))

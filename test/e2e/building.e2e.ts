@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 // P8.6 [FR-BLD-5, FR-BLD-6, FR-UI-21, D: OQ-UI-4]: the shared Console for the working years: a savings-rate lever
 // moves the outcome in both phases, against a pinned baseline.
@@ -43,9 +44,8 @@ scenarios:
 
 test('a savings-rate lever moves both phases', async ({ page }) => {
   test.setTimeout(180_000)
-  await installFsaMock(page, { 'building.yaml': yaml })
-  await page.goto('/?e2e&poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, yaml, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Building Years', 'Console')
 
   // The Console opens on the working years: saving, debt and net worth.

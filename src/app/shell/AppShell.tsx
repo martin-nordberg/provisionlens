@@ -1,16 +1,13 @@
-import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
+import { Outlet } from '@tanstack/react-router'
 import { CircleHelp } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
-import { PlanImportDialog } from '@/app/files/importYaml.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { usePlanSync } from '@/app/files/planSync.ts'
 import { flushPlens, hasUnsavedPlens, openPlensHandle, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
-import { useFileCommands } from '@/app/files/useFileCommands.ts'
 import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
 import { usePwa } from '@/app/pwa/usePwa.ts'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { useDocument } from '@/state/documentStore.ts'
 import { useSettings } from '@/state/settingsStore.ts'
@@ -18,7 +15,6 @@ import { useUi } from '@/state/uiStore.ts'
 import { CommandPalette } from './CommandPalette.tsx'
 import { FileMenu } from './FileMenu.tsx'
 import { FirstRun } from './FirstRun.tsx'
-import { NewHouseholdDialog } from './NewHouseholdDialog.tsx'
 import { SectionTabs } from './SectionTabs.tsx'
 import { SettingsMenu } from './SettingsMenu.tsx'
 import { StatusBar } from './StatusBar.tsx'
@@ -33,20 +29,14 @@ export function AppShell() {
   useShortcuts()
   useWhatsNew()
   usePwa()
-  const { openHandle } = useFileCommands()
-  useLaunchQueue(openHandle, openPlensHandle)
+  useLaunchQueue(openPlensHandle)
   useDisplaySettings()
   useSettings((s) => s.numberFormat)
-  useYamlNavigation()
-  const name = useDocument((s) => s.name)
-  const dirty = useDocument((s) => s.dirty)
-  const hasFile = useDocument((s) => s.file !== null)
-  const plens = usePlensFile((s) => s.file)
+  const fileName = usePlensFile((s) => s.file?.name)
 
   useEffect(() => {
-    const parts = [plens?.name, hasFile ? `${dirty ? '• ' : ''}${name}` : null].filter(Boolean)
-    document.title = parts.length > 0 ? `${parts.join(' · ')} — ProvisionLens` : 'ProvisionLens'
-  }, [name, dirty, hasFile, plens])
+    document.title = fileName ? `${fileName} — ProvisionLens` : 'ProvisionLens'
+  }, [fileName])
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -103,7 +93,6 @@ export function AppShell() {
           <CircleHelp className="size-4" />
         </Button>
       </header>
-      <LoadErrors />
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 overflow-auto">
           <Outlet />
@@ -111,51 +100,10 @@ export function AppShell() {
         <HelpPanel />
       </div>
       <StatusBar />
-      <NewHouseholdDialog />
       <PlensDialogs />
-      <PlanImportDialog />
       <CommandPalette />
       <FirstRun />
     </div>
-  )
-}
-
-/** Opening or creating a household YAML file goes to Retiring Years › Setup, where it is edited. */
-function useYamlNavigation() {
-  // Only a household YAML file: a .plens file's plan loads behind whatever page is open.
-  const hasFile = useDocument((s) => s.file !== null && s.source === 'yaml')
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const navigate = useNavigate()
-  const had = useRef(hasFile)
-  useEffect(() => {
-    // The onboarding wizard writes the plan itself and stays where it is.
-    const stay = pathname.startsWith('/retiring') || pathname.startsWith('/onboarding')
-    if (hasFile && !had.current && !stay) void navigate({ to: '/retiring/setup' })
-    had.current = hasFile
-  }, [hasFile, pathname, navigate])
-}
-
-function LoadErrors() {
-  const errors = useDocument((s) => s.loadErrors)
-  const clear = useDocument((s) => s.clearLoadErrors)
-  if (!errors) return null
-  return (
-    <Alert variant="destructive" className="m-2 w-auto">
-      <AlertTitle>The file could not be opened</AlertTitle>
-      <AlertDescription>
-        <ul className="list-disc pl-4">
-          {errors.slice(0, 20).map((e) => (
-            <li key={`${e.path}-${e.line}-${e.message}`}>
-              {e.line !== undefined && `line ${e.line}: `}
-              {e.path && <code>{e.path}</code>} {e.message}
-            </li>
-          ))}
-        </ul>
-        <Button variant="outline" size="sm" className="mt-2" onClick={clear}>
-          Dismiss
-        </Button>
-      </AlertDescription>
-    </Alert>
   )
 }
 

@@ -68,8 +68,8 @@ export function engineAccountFor(a: LedgerSnapshot['accounts'][number], balance:
 
 /**
  * The scenario's accounts with the ledger's: linked entries take the ledger's balance when `balanceFrom` is 'ledger'
- * (otherwise the entered balance is an override, as imported from YAML); ledger accounts in modeled roles that the scenario doesn't mention join with default
- * assumptions; unlinked entries stay as planned accounts. Accounts whose ledger account is gone are dropped.
+ * (otherwise the entered balance is an override); ledger accounts in modeled roles that the scenario doesn't
+ * mention join with default assumptions; unlinked entries stay as planned accounts. Accounts whose ledger account is gone are dropped.
  */
 export function scenarioAccountsFromLedger(s: ScenarioT, ledger: LedgerSnapshot): AccountT[] {
   const byId = new Map(ledger.accounts.map((a) => [a.id as string, a]))

@@ -32,8 +32,7 @@ export default defineConfig({
           { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
-        // Double-clicking a ProvisionLens file opens it in the installed app [FR-STO-1, FR-UI-32]. Household YAML files
-        // are still opened from the File menu.
+        // Double-clicking a .plens file opens it in the installed app [FR-STO-1, FR-UI-32].
         file_handlers: [{ action: '/', accept: { 'application/x-provisionlens': ['.plens'] } }],
         launch_handler: { client_mode: 'focus-existing' },
       },

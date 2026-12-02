@@ -1,8 +1,7 @@
 // Command palette [FR-UI-12]: Ctrl/Cmd+K opens a searchable list of file, view, scenario, Setup-panel, Console and
 // display commands. Commands are built from the stores, so the list always matches the current document.
 import { useState } from 'react'
-import { usePlensFile } from '@/app/files/plensFile.ts'
-import { useFileCommands } from '@/app/files/useFileCommands.ts'
+import { closePlens, newPlens, openPlens, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
 import { router } from '@/app/routes.tsx'
 import { sections } from '@/app/sections.ts'
 import { SECTIONS } from '@/app/views/setup/SetupView.tsx'
@@ -34,7 +33,7 @@ export function CommandPalette() {
   const open = useUi((s) => s.paletteOpen)
   const setOpen = useUi((s) => s.setPaletteOpen)
   const hasFile = useDocument((s) => s.file !== null)
-  const groups = useGroups(hasFile)
+  const groups = useGroups()
   const hasPlens = usePlensFile((s) => s.file !== null)
   const [query, setQuery] = useState('')
   return (
@@ -83,8 +82,8 @@ export function CommandPalette() {
   )
 }
 
-function useGroups(hasFile: boolean): { heading: string; items: Cmd[]; always?: boolean }[] {
-  const cmd = useFileCommands()
+function useGroups(): { heading: string; items: Cmd[]; always?: boolean }[] {
+  const hasPlens = usePlensFile((s) => s.file !== null)
   const scenarios = useDocument((s) => s.file?.scenarios ?? NO_SCENARIOS)
   const activeId = useDocument((s) => s.activeScenarioId)
   const hasOverrides = useDocument((s) => Object.keys(s.overrides[s.activeScenarioId ?? ''] ?? {}).length > 0)
@@ -125,13 +124,12 @@ function useGroups(hasFile: boolean): { heading: string; items: Cmd[]; always?: 
       heading: 'File',
       always: true,
       items: [
-        { id: 'new', label: 'New household…', shortcut: 'Ctrl+Alt+N', run: cmd.newHousehold },
-        { id: 'open', label: 'Open…', shortcut: 'Ctrl+O', run: () => void cmd.open() },
-        ...(hasFile
+        { id: 'new', label: 'New file…', shortcut: 'Ctrl+Alt+N', run: () => void newPlens() },
+        { id: 'open', label: 'Open file…', shortcut: 'Ctrl+O', run: () => void openPlens() },
+        ...(hasPlens
           ? [
-              { id: 'save', label: 'Save', shortcut: 'Ctrl+S', run: () => void cmd.save() },
-              { id: 'saveAs', label: 'Save as…', shortcut: 'Ctrl+Shift+S', run: () => void cmd.saveAs() },
-              { id: 'close', label: 'Close', run: cmd.close },
+              { id: 'saveCopy', label: 'Save a copy…', shortcut: 'Ctrl+Shift+S', run: () => void savePlensCopy() },
+              { id: 'close', label: 'Close file', run: () => void closePlens() },
             ]
           : []),
       ],

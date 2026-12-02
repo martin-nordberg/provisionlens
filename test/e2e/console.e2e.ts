@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { installFsaMock, readDisk } from './fsaMock.ts'
+import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan, storedPlan } from './plensHelpers.ts'
 
 // A lighter run for tests: 600 paths.
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8').replace(
@@ -10,9 +11,8 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 )
 
 async function openConsole(page: Page) {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/?poolSize=3')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 30_000 })
 }
@@ -31,12 +31,14 @@ test('a lever creates a what-if; apply writes it to the scenario', async ({ page
   await thumb.focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page.getByRole('tablist', { name: 'Scenarios' })).toContainText('1 what-if')
-  await expect(page.getByTestId('status-file')).toHaveText('full.yaml')
+  // A what-if isn't written to the file's plan; applying it is.
+  const survivor = async () =>
+    ((await storedPlan(page)) as { scenarios: { expenses: { survivorFraction: number } }[] } | null)?.scenarios[0]
+      ?.expenses.survivorFraction
+  expect(await survivor()).toBe(0.75)
   await page.getByRole('button', { name: 'Apply to scenario' }).click()
   await expect(page.getByRole('tablist', { name: 'Scenarios' })).not.toContainText('what-if')
-  await expect(page.getByTestId('status-file')).toHaveText('full.yaml • modified')
-  await page.keyboard.press('Control+s')
-  expect(await readDisk(page, 'full.yaml')).toContain('survivorFraction: 0.7')
+  await expect.poll(survivor).toBe(0.7)
 })
 
 test('reset and undo of what-ifs', async ({ page }) => {

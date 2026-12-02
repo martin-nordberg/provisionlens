@@ -345,18 +345,6 @@ export const TIPS = {
     "Claiming month whose year-by-year results are shown. It starts at the recommended date; choosing another doesn't change the recommendation.",
   'view.realEstateFor':
     'Which inheritance the real estate table below belongs to. Each property arrives with that inheritance.',
-
-  // ---------- New household dialog ----------
-  'new.person1Birth':
-    'Exact birth date of the first adult. It sets full retirement age, the claiming window and Medicare at 65.',
-  'new.person1Sex':
-    'Picks the male or female SSA life table for the chance of dying each year. It has no other effect.',
-  'new.person2Birth': 'Exact birth date of a spouse, if there is one. Leave it blank for a household of one adult.',
-  'new.person2Sex': 'Picks the male or female SSA life table for the spouse. It has no other effect.',
-  'new.person2Monthly':
-    'If the spouse already collects Social Security: the current monthly benefit on their own record, before any Medicare premium. Blank if not claiming yet.',
-  'new.person2Claimed':
-    'If the spouse already collects Social Security: the month it started. With the birth date, it gives their full-retirement-age benefit (PIA).',
 } as const
 
 export type TipKey = keyof typeof TIPS

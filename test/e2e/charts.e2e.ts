@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8').replace(
   'paths: 5000',
@@ -9,9 +10,8 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 )
 
 async function openConsole(page: Page) {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/?poolSize=3')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 30_000 })
 }
@@ -61,8 +61,8 @@ test('layout menu hides a chart tab (saved in the browser)', async ({ page }) =>
   await page.keyboard.press('Escape')
   const charts = page.getByRole('region', { name: 'Charts' })
   await expect(charts.getByRole('tab', { name: 'Taxes' })).toHaveCount(0)
-  await page.reload()
-  await page.getByRole('button', { name: 'Open…' }).click()
+  // The layout is kept in the browser: it applies to the next file opened too.
+  await openPlan(page, full, { params: 'poolSize=3' })
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByRole('region', { name: 'Charts' }).getByRole('tab', { name: 'Taxes' })).toHaveCount(0)
 })

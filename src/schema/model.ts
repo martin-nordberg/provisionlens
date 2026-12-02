@@ -110,8 +110,8 @@ export const Household = z.object({
 // ---------- scenario: accounts ----------
 
 /**
- * The plan's link to a ledger account [FR-STO-8, FR-MIG-2], and where its starting balance comes from: the entered
- * `balance` (the default, as in a YAML file), or the ledger's balance at the base date (FR-LED-6, P6.3).
+ * The plan's link to a ledger account [FR-STO-8], and where its starting balance comes from: the entered `balance`
+ * (the default), or the ledger's balance at the base date (FR-LED-6, P6.3).
  */
 const ledgerLink = {
   ledgerAcctId: z.string().optional(),
@@ -974,7 +974,7 @@ export const Scenario = z.object({
   trustFund: TrustFund,
   /**
    * Which ledger accounts the plan uses [FR-LED-5]: every account in a modeled role ('all', the default), or only the
-   * accounts listed here and linked by ID ('linked': a plan imported from YAML keeps exactly its accounts).
+   * accounts listed here and linked by ID ('linked': the plan keeps exactly its accounts).
    */
   ledgerAccounts: z.enum(['all', 'linked']).optional(),
   /**

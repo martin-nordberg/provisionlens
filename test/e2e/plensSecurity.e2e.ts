@@ -11,7 +11,7 @@ test('the recovery key opens the file, and then a new password is set', async ({
   const words = await createFile(page, 'correct horse')
   expect(new Set(words).size).toBeGreaterThan(12)
   await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
-  await plensMenu(page, 'Close ProvisionLens file')
+  await plensMenu(page, 'Close file')
   await expect(page.getByTestId('status-plens')).toHaveCount(0)
 
   // The password is forgotten.
@@ -28,7 +28,7 @@ test('the recovery key opens the file, and then a new password is set', async ({
   await page.getByLabel('Confirm new password').fill('battery staple')
   await page.getByRole('button', { name: 'Set password' }).click()
   await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Saved')
-  await plensMenu(page, 'Close ProvisionLens file')
+  await plensMenu(page, 'Close file')
 
   // The old password no longer works; the new one and the recovery key both do.
   await openFile(page, 'correct horse')
@@ -52,7 +52,7 @@ test('backups: a dated copy a day in the backup folder, and one per close in the
   await page.keyboard.press('Escape')
 
   await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
-  await plensMenu(page, 'Close ProvisionLens file')
+  await plensMenu(page, 'Close file')
   await expect
     .poll(() => readFolder(page, 'Backups'))
     .toEqual([expect.stringMatching(/^Household \d{4}-\d{2}-\d{2}\.plens$/)])
@@ -60,7 +60,7 @@ test('backups: a dated copy a day in the backup folder, and one per close in the
   // A second close the same day adds a browser backup but no second folder copy.
   await openFile(page)
   await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted')
-  await plensMenu(page, 'Close ProvisionLens file')
+  await plensMenu(page, 'Close file')
   await expect(page.getByTestId('status-plens')).toHaveCount(0)
   expect(await readFolder(page, 'Backups')).toHaveLength(1)
 
@@ -90,7 +90,7 @@ test('encryption can be turned off with a warning, and on again with a new recov
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': plain ?? [] })
   await page2.goto('/?e2e')
-  await plensMenu(page2, 'Open ProvisionLens file…')
+  await plensMenu(page2, 'Open file…')
   await page2.getByRole('button', { name: 'Open anyway' }).click()
   await expect(page2.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted')
   await context.close()

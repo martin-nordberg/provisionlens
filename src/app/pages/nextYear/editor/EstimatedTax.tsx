@@ -19,7 +19,7 @@ import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 
 export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetView }) {
   const accounts = useAccounts()
-  const plan = useDocument((s) => (s.source === 'plens' ? s.file : null))
+  const plan = useDocument((s) => s.file)
   const est = useMemo(() => {
     const h = plan?.household
     const year = budget.year

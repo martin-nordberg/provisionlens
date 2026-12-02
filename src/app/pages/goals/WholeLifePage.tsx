@@ -32,7 +32,6 @@ import { givingSections } from '@/ledger/reports/giving.ts'
 import { columnAmounts } from '@/ledger/reports/grouping.ts'
 import { recentMonths, yearRanges } from '@/ledger/reports/multiPeriod.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
-import { useDocument } from '@/state/documentStore.ts'
 import { useEffectivePrepared } from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { PageHeader } from '../PageHeader.tsx'
@@ -53,7 +52,6 @@ export function WholeLifePage() {
   const detail = useGoalResults((s) => s.detail)
   const running = useGoalResults((s) => s.status === 'running')
   const dollars = useSettings((s) => s.dollars)
-  const fromPlens = useDocument((s) => s.source === 'plens')
   if (!prep) return null
   const rows = detail?.pctPaths[50]?.rows ?? null
   return (
@@ -62,11 +60,7 @@ export function WholeLifePage() {
         title="Whole life"
         description={`Past and future on one timeline: recorded amounts as they were, projections in ${dollarsLabel(dollars)} (the display setting).`}
       />
-      {fromPlens ? (
-        <LifeNetWorth prep={prep} dollars={dollars} />
-      ) : (
-        <LifeNetWorthPlanOnly prep={prep} dollars={dollars} />
-      )}
+      <LifeNetWorth prep={prep} dollars={dollars} />
       {running && !detail && <p className="text-muted-foreground text-sm">Simulating…</p>}
       {rows && (
         <>
@@ -91,7 +85,7 @@ export function WholeLifePage() {
               ['irmaa', 'IRMAA', 'var(--series-4)'],
             ]}
           />
-          <PastAndPlanned prep={prep} dollars={dollars} rows={rows} fromPlens={fromPlens} />
+          <PastAndPlanned prep={prep} dollars={dollars} rows={rows} />
         </>
       )}
     </div>
@@ -107,18 +101,6 @@ function milestones(prep: Prepared) {
       .slice(0, 6)
       .map((t) => ({ year: t.start, name: t.goal.name })),
   }
-}
-
-/** The projected fan alone, for a plan without a ledger (a household YAML file). */
-function LifeNetWorthPlanOnly({ prep, dollars }: { prep: Prepared; dollars: Dollars }) {
-  return (
-    <NetWorthChart
-      prep={prep}
-      dollars={dollars}
-      past={[]}
-      note="This plan has no ledger, so only the projection shows."
-    />
-  )
 }
 
 function LifeNetWorth({ prep, dollars }: { prep: Prepared; dollars: Dollars }) {
@@ -274,17 +256,15 @@ function PastAndPlanned({
   prep,
   dollars,
   rows,
-  fromPlens,
 }: {
   prep: Prepared
   dollars: Dollars
   rows: NonNullable<ReturnType<typeof useGoalResults.getState>['detail']>['pctPaths'][50]['rows']
-  fromPlens: boolean
 }) {
   const ledger = useLedger()
   const today = todayIso()
   const lastPast = Math.min(Number(today.slice(0, 4)), prep.baseYear - 1)
-  const ranges = useMemo(() => (fromPlens ? yearRanges(lastPast, PAST_YEARS, today) : []), [fromPlens, lastPast, today])
+  const ranges = useMemo(() => yearRanges(lastPast, PAST_YEARS, today), [lastPast, today])
   const totals = useRangeTotalsOrEmpty(ranges, { byVendor: true })
   const actual = useMemo(() => {
     if (ranges.length === 0 || totals.length === 0) return []

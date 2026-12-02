@@ -46,6 +46,14 @@ export async function writeBytes(handle: FileSystemFileHandle, bytes: Uint8Array
   }
 }
 
+/** Re-acquires read/write permission for a handle restored from IndexedDB (a recent file, the backup folder). */
+export async function ensurePermission(handle: FileSystemFileHandle): Promise<boolean> {
+  const opts = { mode: 'readwrite' as const }
+  if (!handle.queryPermission || !handle.requestPermission) return true
+  if ((await handle.queryPermission(opts)) === 'granted') return true
+  return (await handle.requestPermission(opts)) === 'granted'
+}
+
 /** True when this browser has what .plens files need: file pickers and the origin-private file system [FR-STO-10]. */
 export function isPlensSupported(): boolean {
   return (

@@ -769,7 +769,7 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 ---
 
-## Implementation status (2026-12-01)
+## Implementation status (2026-12-02)
 
 - **P0 done** (P0.1–P0.4). Gate: continue as planned; see `docs/benchmarks.md`. Confirmed on the real household file:
   it decrypts, replays and matches Checquery's balances, and opens in about 0.4 s.
@@ -1029,3 +1029,13 @@ Goal: the first release to family and friends [FR-PRD-8].
     to do; CI's check under the new name waits for that.
   - P11.5: the household's YAML plan was checked with the current engine. Its `.plens` file needs the owner's
     review (gap 5). Inheritances are now off until turned on at any age (FR-RET-5).
+- **After P11: one kind of file** (2026-12-02). The household's Checquery file and its ssmodel YAML plan are both in
+  its `.plens` file, so the app now handles only `.plens` files:
+  - removed: File › Convert a Checquery file… (FR-MIG-1), Import household YAML into this file… and Export plan as
+    YAML… (FR-MIG-2, FR-STO-9), and the household YAML file commands (New household…, Open…, Save, Save as…, Close,
+    recent households), with their dialogs, the converter and the store worker's `convertChecquery`;
+  - the File menu is New file…, Open file…, Open recent, Save a copy…, File settings… and Close file. Ctrl+O, Ctrl+Alt+N
+    and Ctrl+Shift+S are open, new and save a copy; Ctrl+S saves now;
+  - Retiring Years and the other planning pages edit only the file's plan; the status bar shows the file alone;
+  - e2e tests put fixture plans (YAML) into a new `.plens` file (`openPlan` in `test/e2e/plensHelpers.ts`). The
+    Checquery fixture stays for the change log's format migrations and the ledger parity tests.

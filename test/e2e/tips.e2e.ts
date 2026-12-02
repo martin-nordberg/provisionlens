@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 // Every data-input label and editable grid column heading has a (shadcn) tooltip.
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8').replace(
@@ -20,9 +21,8 @@ const untipped = (page: Page, root: string) =>
   })
 
 test('every setup input label and column heading has a tooltip', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Setup')
   const nav = page.getByRole('navigation', { name: 'Setup sections' })
   await expect(nav).toBeVisible()
@@ -48,9 +48,8 @@ test('every setup input label and column heading has a tooltip', async ({ page }
 })
 
 test('every Console lever has a tooltip', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/?poolSize=2')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { params: 'poolSize=2', at: '/retiring/setup' })
   await openPage(page, 'Retiring Years', 'Console')
   const rail = page.getByRole('complementary', { name: 'Levers' })
   await expect(rail.locator('[data-lever]').first()).toBeVisible()

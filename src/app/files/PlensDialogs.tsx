@@ -27,7 +27,7 @@ function NewPasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'new-pa
     <Dialog open onOpenChange={(open) => !open && prompt.resolve(null)}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New ProvisionLens file</DialogTitle>
+          <DialogTitle>New file</DialogTitle>
           <DialogDescription>
             The file is encrypted with a password. If you forget it, the data can't be recovered.
           </DialogDescription>
@@ -129,13 +129,9 @@ function PasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'password'
           )}
           {prompt.error && <p className="text-destructive text-xs">{prompt.error}</p>}
           <DialogFooter className="sm:justify-between">
-            {prompt.allowRecovery === false ? (
-              <span />
-            ) : (
-              <Button type="button" variant="link" className="px-0" onClick={() => setUseRecovery(!useRecovery)}>
-                {useRecovery ? 'Use the password' : 'Forgot the password? Use the recovery key'}
-              </Button>
-            )}
+            <Button type="button" variant="link" className="px-0" onClick={() => setUseRecovery(!useRecovery)}>
+              {useRecovery ? 'Use the password' : 'Forgot the password? Use the recovery key'}
+            </Button>
             <Button type="submit" disabled={!ready}>
               Open
             </Button>

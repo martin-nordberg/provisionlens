@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { parse } from 'yaml'
 import { setPickers } from './fsaMock.ts'
 
 // Shared steps for the .plens e2e tests.
@@ -18,7 +19,7 @@ export async function plensMenu(page: Page, item: string) {
 /** Creates Household.plens; with a password, confirms the recovery key and returns its words. */
 export async function createFile(page: Page, password: string | undefined): Promise<string[]> {
   await setPickers(page, { save: 'Household.plens' })
-  await plensMenu(page, 'New ProvisionLens file…')
+  await plensMenu(page, 'New file…')
   if (password === undefined) {
     await page.getByRole('button', { name: 'Create without encryption…' }).click()
   } else {
@@ -45,7 +46,7 @@ export async function createFile(page: Page, password: string | undefined): Prom
 /** Opens Household.plens from the File menu, answering the password prompt if `password` is given. */
 export async function openFile(page: Page, password?: string): Promise<void> {
   await setPickers(page, { open: 'Household.plens' })
-  await plensMenu(page, 'Open ProvisionLens file…')
+  await plensMenu(page, 'Open file…')
   if (password !== undefined) {
     await page.getByLabel('Password').fill(password)
     await page.getByRole('button', { name: 'Open' }).click()
@@ -62,4 +63,35 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
     },
     [fn, args] as const,
   )
+}
+
+/**
+ * Opens the app (`/?e2e`, plus `params`) with a new, unencrypted Household.plens whose plan is `yaml`, a fixture
+ * plan written as YAML, then goes to the page at `at` (a route). Install the file-system mock first.
+ */
+export async function openPlan(page: Page, yaml: string, { params = '', at }: { params?: string; at?: string } = {}) {
+  // The store worker validates the plan (and fills in defaults) as it stores it.
+  const doc = parse(yaml) as unknown
+  await page.goto(`/?e2e${params ? `&${params}` : ''}`)
+  await createFile(page, undefined)
+  await page.evaluate(async (doc) => {
+    const w = window as unknown as {
+      provisionlensStore: { request(command: string, req: unknown): Promise<unknown> }
+      provisionlensLoadPlan(): Promise<boolean>
+    }
+    await w.provisionlensStore.request('planPut', { doc })
+    await w.provisionlensLoadPlan()
+  }, doc)
+  if (at) await page.evaluate((route) => window.location.assign(`#${route}`), at)
+}
+
+/** The plan stored in the open file. */
+export async function storedPlan(page: Page): Promise<Record<string, unknown> | null> {
+  return page.evaluate(async () => {
+    const w = window as unknown as {
+      provisionlensStore: { request(command: string, req: unknown): Promise<{ doc: unknown } | null> }
+    }
+    const stored = await w.provisionlensStore.request('planGet', {})
+    return (stored?.doc ?? null) as Record<string, unknown> | null
+  })
 }

@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { installFsaMock, setPickers } from './fsaMock.ts'
+import { installFsaMock } from './fsaMock.ts'
 import { id, ids, seed } from './ledgerSeed.ts'
 import { openPage } from './nav.ts'
-import { createFile, plensMenu, store } from './plensHelpers.ts'
+import { openPlan, store } from './plensHelpers.ts'
 
 // P7.9 [FR-BUD-23, FR-BUD-25, FR-TAX-12]: the budget as the plan's year 1, and the estimated tax beside withholding.
 
@@ -14,14 +14,9 @@ const yaml = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 
 test('the 2027 budget becomes the plan’s expenses; the editor shows the estimated tax', async ({ page }) => {
   test.setTimeout(120_000)
-  await installFsaMock(page, { 'full.yaml': yaml })
-  await page.goto('/?e2e&poolSize=2')
-  await createFile(page, undefined)
+  await installFsaMock(page)
+  await openPlan(page, yaml, { params: 'poolSize=2' })
   await seed(page)
-  await setPickers(page, { open: 'full.yaml' })
-  await plensMenu(page, 'Import household YAML into this file…')
-  await page.getByRole('dialog', { name: 'Import full.yaml' }).getByRole('button', { name: 'Import' }).click()
-  await expect(page.getByText(/Imported the plan from full\.yaml/)).toBeVisible()
 
   const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)
   await c('accounts', 'patchAccount', { id: ids.salary, role: 'wages' })

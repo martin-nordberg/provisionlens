@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
+import { openPlan } from './plensHelpers.ts'
 
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8').replace(
   'paths: 5000',
@@ -9,9 +10,8 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 )
 
 test('compare two scenarios', async ({ page }) => {
-  await installFsaMock(page, { 'full.yaml': full })
-  await page.goto('/?poolSize=3')
-  await page.getByRole('button', { name: 'Open…' }).click()
+  await installFsaMock(page)
+  await openPlan(page, full, { params: 'poolSize=3', at: '/retiring/setup' })
   await page.getByRole('button', { name: 'Base case actions' }).click()
   await page.getByRole('menuitem', { name: 'Clone' }).click()
   await openPage(page, 'Retiring Years', 'Compare')

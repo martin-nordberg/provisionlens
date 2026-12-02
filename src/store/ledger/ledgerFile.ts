@@ -157,7 +157,7 @@ export function writeOpenBy(db: DbDriver, openBy: OpenBy | null): void {
 export function inspectLedgerFile(db: DbDriver): LedgerFileInfo {
   const fileId = metaTableExists(db) ? getMetaValue(db, 'file_id') : null
   if (!fileId || !getMetaValue(db, 'node_id')) {
-    throw new LedgerFileError('not-a-ledger-file', 'This is not a ProvisionLens or Checquery file (missing metadata).')
+    throw new LedgerFileError('not-a-ledger-file', 'This is not a ProvisionLens file (missing metadata).')
   }
   const schemaVersion = readSchemaVersion(db)
   if (schemaVersion > latestKnownVersion) {
@@ -197,7 +197,7 @@ export interface OpenLedgerOptions {
 }
 
 /**
- * Opens an existing ledger file (ProvisionLens or Checquery): checks it, verifies the password, migrates it (only
+ * Opens an existing ledger file: checks it, verifies the password, migrates it (only
  * with `allowMigration`, since a migrated file can't be opened by an older build [FR-STO-7]), replays the log into
  * the materialized store and records the session's origin.
  */

@@ -30,24 +30,20 @@ export function updateFile(recipe: (f: HouseholdFile) => void, label?: string) {
   useDocument.getState().update(recipe, label)
 }
 
-/**
- * The ledger's accounts and balances the day before the plan's base date, when the plan is the .plens file's
- * (FR-LED-6); null otherwise or until they arrive.
- */
+/** The ledger's accounts and balances the day before the plan's base date (FR-LED-6); null until they arrive. */
 function useLedgerSnapshot(file: HouseholdFile | null): LedgerSnapshot | null {
-  const fromPlens = useDocument((s) => s.source === 'plens')
   const asOf = balanceDate(file?.household.baseDate ?? '2027-01')
   const client = getStoreClient()
   const accounts = useStoreQuery(client, 'accounts', 'findAccountsAll').data
   const rows = useStoreQuery(client, 'transactions', 'findAccountBalancesAsOf', asOf as IsoDate).data
   return useMemo(() => {
-    if (!fromPlens || !accounts || !rows) return null
+    if (!accounts || !rows) return null
     const type = new Map(accounts.map((a) => [a.id as string, a.acctType]))
     const balances = new Map(
       rows.map((r) => [r.acctId as string, (type.get(r.acctId) === 'LIABILITY' ? -1 : 1) * (r.debit - r.credit)]),
     )
     return { accounts, balances, asOf }
-  }, [fromPlens, accounts, rows, asOf])
+  }, [accounts, rows, asOf])
 }
 
 /**
