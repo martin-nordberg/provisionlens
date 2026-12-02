@@ -5,7 +5,7 @@ import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog
 import { SelectField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { formatCurrency } from '@/app/components/grid/parse.ts'
-import { ACTIVE_TOGGLE } from '@/app/components/toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
@@ -28,7 +28,7 @@ export function DollarsToggle() {
     <ToggleGroup
       type="single"
       size="sm"
-      variant="outline"
+      className={TOGGLE_GROUP}
       value={dollars}
       onValueChange={(v) => v && set({ dollars: v as 'real' | 'nominal' })}
       aria-label="Dollars"
@@ -112,7 +112,7 @@ export function ResultsView() {
         <ToggleGroup
           type="single"
           size="sm"
-          variant="outline"
+          className={TOGGLE_GROUP}
           value={table}
           onValueChange={(v) => v && setTable(v as 'years' | 'schedule' | 'sensitivity')}
           aria-label="Table"

@@ -6,7 +6,7 @@ import { useEffect, useId, useState } from 'react'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { TIP_TRIGGER, Tip } from '../Tip.tsx'
-import { ACTIVE_TOGGLE } from '../toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '../toggleStyle.ts'
 
 export type LeverProps = {
   label: string
@@ -202,11 +202,10 @@ export function SegmentedLever<T extends string>({
       <ToggleGroup
         type="single"
         size="sm"
-        variant="outline"
         aria-label={label}
         value={value}
         onValueChange={(v) => v && onChange(v as T)}
-        className="w-full"
+        className={cn(TOGGLE_GROUP, 'w-full')}
       >
         {options.map((o) => (
           <ToggleGroupItem

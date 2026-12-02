@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { type PeriodKind, periodKindOf, resolvePeriod, shiftCalendarPeriod } from '@/ledger/reports/periods.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
-import { cn } from '@/lib/utils'
 import { TipLabel } from '../TipLabel.tsx'
 
 // A report's period [FR-RPT-2, D: OQ-RPT-7]: a calendar year, quarter or month (with previous and next), this year
@@ -66,17 +66,14 @@ export function ReportPeriodPicker({
       <TipLabel htmlFor="report-period" tip={tip}>
         {label}
       </TipLabel>
-      <nav id="report-period" aria-label="Period length" className="flex flex-wrap rounded-md border p-0.5">
+      <nav id="report-period" aria-label="Period length" className={TOGGLE_GROUP}>
         {offered.map((k) => (
           <button
             key={k.kind}
             type="button"
             aria-pressed={k.kind === kind}
             onClick={() => k.kind !== kind && onChange(convertPeriodSpec(period, k.kind, today))}
-            className={cn(
-              'rounded px-2 py-0.5 text-sm',
-              k.kind === kind ? 'bg-accent font-medium' : 'text-muted-foreground',
-            )}
+            className={toggleItem()}
           >
             {k.label}
           </button>

@@ -1,7 +1,8 @@
 // Shared chart frame [FR-OUT-8]: title, legend (identity never by color alone), and a table view of the same data.
 import { type ReactNode, useState } from 'react'
-import { ACTIVE_TOGGLE } from '@/app/components/toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { cn } from '@/lib/utils'
 
 export type LegendItem = { label: string; color: string; dashed?: boolean; band?: boolean }
 
@@ -55,8 +56,7 @@ export function ChartFrame({
         <ToggleGroup
           type="single"
           size="sm"
-          variant="outline"
-          className="ml-auto"
+          className={cn(TOGGLE_GROUP, 'ml-auto')}
           value={asTable ? 'table' : 'chart'}
           onValueChange={(v) => v && setAsTable(v === 'table')}
           aria-label={`${title} view`}

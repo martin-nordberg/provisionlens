@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { ListTreeTemplate } from '@/app/components/templates/templates.tsx'
+import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { sameValue, useDraft, useSaveOnLeave } from '@/app/ledger/draft.ts'
 import { runCommand, useAccounts, useCategories, useEditable } from '@/app/ledger/ledgerData.ts'
 import { LEDGER_TIPS } from '@/app/ledger/ledgerTips.ts'
@@ -88,17 +89,14 @@ function AccountsEditor({ type, initialSelect }: { type: EditableType; initialSe
       label={`${acctCtgRootName[type]} tree`}
       toolbar={
         <>
-          <nav aria-label="Account type" className="flex rounded-md border p-0.5">
+          <nav aria-label="Account type" className={TOGGLE_GROUP}>
             {editableTypes.map((t) => (
               <Link
                 key={t}
                 to="/setup/accounts"
                 search={{ type: t }}
                 aria-current={t === type ? 'page' : undefined}
-                className={cn(
-                  'rounded px-2 py-0.5 text-sm',
-                  t === type ? 'bg-accent font-medium' : 'text-muted-foreground hover:text-foreground',
-                )}
+                className={toggleItem()}
               >
                 {acctCtgRootName[t]}
               </Link>

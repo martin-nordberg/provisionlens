@@ -1,4 +1,4 @@
-import { ACTIVE_TOGGLE } from '@/app/components/toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { householdOutputs } from '@/engine/building/outputs.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
@@ -21,7 +21,7 @@ export function PhaseSelector({ prep }: { prep: Prepared }) {
     <ToggleGroup
       type="single"
       size="sm"
-      variant="outline"
+      className={TOGGLE_GROUP}
       value={phase}
       onValueChange={(v) => v && set({ phase: v as Phase })}
       aria-label="Phase"

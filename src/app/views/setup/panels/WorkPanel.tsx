@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Field, FieldRow, Panel } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
-import { ACTIVE_TOGGLE } from '@/app/components/toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { cn } from '@/lib/utils'
 import type { BusinessT, PlanContributionT, ScenarioT, WorkT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
 
@@ -323,11 +324,10 @@ export function WorkPanel() {
         <ToggleGroup
           type="single"
           size="sm"
-          variant="outline"
           value={key}
           onValueChange={(v) => v && setWho(v as Key)}
           aria-label="Adult"
-          className="justify-self-start"
+          className={cn(TOGGLE_GROUP, 'justify-self-start')}
         >
           <ToggleGroupItem value="person1" className={ACTIVE_TOGGLE}>
             {names.person1}

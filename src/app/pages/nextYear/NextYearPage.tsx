@@ -1,8 +1,8 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useBudgets } from '@/app/budget/budgetData.ts'
+import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import type { Budget } from '@/ledger/budget/Budget.ts'
-import { cn } from '@/lib/utils'
 import { NoPlensFile } from '../home/NoPlensFile.tsx'
 import { PageHeader } from '../PageHeader.tsx'
 import { BudgetEditor } from './editor/BudgetEditor.tsx'
@@ -34,22 +34,21 @@ function NextYearBudgets({ year }: { year: number }) {
   const budget = budgets.find((b) => b.year === year)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div role="tablist" aria-label="Budget year" className="flex items-center gap-1">
-        {[...nextYears(), ...(nextYears().includes(year) ? [] : [year])].map((y, i) => (
-          <button
-            key={y}
-            type="button"
-            role="tab"
-            aria-selected={y === year}
-            className={cn(
-              'rounded-md px-3 py-1 text-sm',
-              y === year ? 'bg-muted font-medium' : 'text-muted-foreground',
-            )}
-            onClick={() => void navigate({ to: '/next-year', search: { year: y } })}
-          >
-            {y} {i === 0 ? '(next year)' : i === 1 ? '(the year after)' : ''}
-          </button>
-        ))}
+      <div className="flex items-center gap-2">
+        <div role="tablist" aria-label="Budget year" className={TOGGLE_GROUP}>
+          {[...nextYears(), ...(nextYears().includes(year) ? [] : [year])].map((y, i) => (
+            <button
+              key={y}
+              type="button"
+              role="tab"
+              aria-selected={y === year}
+              className={toggleItem()}
+              onClick={() => void navigate({ to: '/next-year', search: { year: y } })}
+            >
+              {y} {i === 0 ? '(next year)' : i === 1 ? '(the year after)' : ''}
+            </button>
+          ))}
+        </div>
         {budget && <BudgetStatus budget={budget} />}
       </div>
       {budget ? <BudgetEditor key={budget.id} budget={budget} /> : <StartBudget key={year} year={year} />}

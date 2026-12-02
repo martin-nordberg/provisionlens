@@ -29,6 +29,7 @@ import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
 import { SpanSelect } from '@/app/components/report/SpanSelect.tsx'
 import { useReportTrail, useSetSearch } from '@/app/components/report/useReport.ts'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
+import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -99,17 +100,14 @@ function Spending() {
         <>
           <ReportPeriodPicker period={search.period} onChange={(period) => set({ period })} tip={REPORT_TIPS.period} />
           <GroupSelect value={search.group} onChange={(group) => set({ group, ctg: undefined })} />
-          <nav aria-label="Chart" className="flex rounded-md border p-0.5">
+          <nav aria-label="Chart" className={TOGGLE_GROUP}>
             {(['bars', 'treemap'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={(v === 'treemap') === (raw.view === 'treemap')}
                 onClick={() => set({ view: v === 'treemap' ? 'treemap' : undefined })}
-                className={cn(
-                  'rounded px-2 py-0.5 text-sm capitalize',
-                  (v === 'treemap') === (raw.view === 'treemap') ? 'bg-accent font-medium' : 'text-muted-foreground',
-                )}
+                className={toggleItem('capitalize')}
               >
                 {v}
               </button>

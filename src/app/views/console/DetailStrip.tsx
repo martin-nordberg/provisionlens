@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
-import { ACTIVE_TOGGLE } from '@/app/components/toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PATH_PERCENTILES, type PathPercentile } from '@/engine/sim/monteCarlo.ts'
 import type { YearRow } from '@/engine/sim/path.ts'
@@ -94,7 +94,7 @@ export function DetailStrip({
           <ToggleGroup
             type="single"
             size="sm"
-            variant="outline"
+            className={TOGGLE_GROUP}
             value={String(path.pct)}
             onValueChange={(v) => v && onPct(Number(v) as PathPercentile)}
             aria-label="Path by after-tax estate percentile"

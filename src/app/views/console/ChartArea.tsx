@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, LayoutGrid } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ClaimCurveChart, FanChart, IncomeChart, TaxChart } from '@/app/components/charts/ConsoleCharts.tsx'
-import { ACTIVE_TOGGLE } from '@/app/components/toggleStyle.ts'
+import { ACTIVE_TOGGLE, TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -13,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
-import { toggleVariants } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { YM } from '@/engine/core/dates.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
@@ -95,7 +94,7 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
       className={cn('grid min-h-0 content-start gap-2 rounded-lg border p-3 transition-opacity', dim && 'opacity-60')}
     >
       <div className="flex flex-wrap items-center gap-1">
-        <div role="tablist" aria-label="Chart" className="flex gap-1">
+        <div role="tablist" aria-label="Chart" className={TOGGLE_GROUP}>
           {charts.map((c) => (
             <button
               key={c.id}
@@ -104,7 +103,7 @@ export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | nu
               aria-selected={c.id === current}
               data-state={c.id === current ? 'on' : 'off'}
               onClick={() => setTab(c.id)}
-              className={cn(toggleVariants({ variant: 'outline', size: 'sm' }), ACTIVE_TOGGLE)}
+              className={toggleItem()}
             >
               {CHART_LABELS[c.id]}
             </button>

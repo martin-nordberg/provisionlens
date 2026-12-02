@@ -9,6 +9,7 @@ import { printTitle, type ReportSearch, withDefaults } from '@/app/components/re
 import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
 import { useLedger, useRangeTotalsOrEmpty, useReportTrail, useSetSearch } from '@/app/components/report/useReport.ts'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
+import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
 import { reportCsvRows } from '@/ledger/reports/csv.ts'
@@ -19,7 +20,6 @@ import { resolvePeriod } from '@/ledger/reports/periods.ts'
 import { incomeStatementEntries } from '@/ledger/reports/statements.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
-import { cn } from '@/lib/utils'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
@@ -181,7 +181,7 @@ function IncomeStatement() {
           <GroupSelect value={search.group} onChange={(group) => set({ group })} />
           <HideZeroToggle value={search.hideZero} onChange={(hideZero) => set({ hideZero })} />
           {mode === 'one' && (
-            <nav aria-label="View" className="flex rounded-md border p-0.5">
+            <nav aria-label="View" className={TOGGLE_GROUP}>
               {(['summary', 'details'] as const).map((v) => (
                 <button
                   key={v}
@@ -190,10 +190,7 @@ function IncomeStatement() {
                   disabled={byVendor && v === 'details'}
                   title={byVendor && v === 'details' ? 'Details are listed under accounts, not vendors.' : undefined}
                   onClick={() => set({ view: v === 'details' ? 'details' : undefined })}
-                  className={cn(
-                    'rounded px-2 py-0.5 text-sm capitalize disabled:opacity-50',
-                    (v === 'details') === details ? 'bg-accent font-medium' : 'text-muted-foreground',
-                  )}
+                  className={toggleItem('capitalize')}
                 >
                   {v}
                 </button>

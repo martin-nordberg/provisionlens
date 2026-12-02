@@ -24,6 +24,7 @@ import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
 import { SpanSelect } from '@/app/components/report/SpanSelect.tsx'
 import { useLedger, useRangeTotalsOrEmpty, useReportTrail, useSetSearch } from '@/app/components/report/useReport.ts'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
+import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { netWorthRanges } from '@/ledger/reports/charts.ts'
 import { deriveCells, type LabeledRange, rangeColumns } from '@/ledger/reports/columns.ts'
@@ -270,17 +271,14 @@ function SavingsRate() {
             tip={REPORT_TIPS.period}
             kinds={['year']}
           />
-          <nav aria-label="By" className="flex rounded-md border p-0.5">
+          <nav aria-label="By" className={TOGGLE_GROUP}>
             {(['month', 'year'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={(v === 'year') === byYear}
                 onClick={() => set({ by: v === 'year' ? 'year' : undefined })}
-                className={cn(
-                  'rounded px-2 py-0.5 text-sm',
-                  (v === 'year') === byYear ? 'bg-accent font-medium' : 'text-muted-foreground',
-                )}
+                className={toggleItem()}
               >
                 {v === 'month' ? 'By month' : 'By year'}
               </button>
