@@ -130,6 +130,8 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
   await openPage(page, 'Retiring Years', 'Setup')
 
   await section(page, 'Inheritances').click()
+  // Inheritances are off until turned on [FR-RET-5].
+  await page.getByTestId('life-stage').getByRole('button', { name: 'Turn on' }).click()
   await page.getByRole('button', { name: 'Add row' }).first().click()
   const grid = page.getByRole('grid', { name: 'Inheritances' })
   await grid.focus()

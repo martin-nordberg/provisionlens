@@ -42,7 +42,7 @@ export const SECTIONS: Section[] = [
 
 /**
  * Sections that don't apply yet at the household's ages are collapsed with a one-line explanation, not hidden
- * [FR-UI-35, D: OQ-UI-3]: Medicare for adults under 50, and inheritances (when none is entered) under 45.
+ * [FR-UI-35, D: OQ-UI-3]: Medicare for adults under 50; inheritances, when none is entered, are off until turned on.
  */
 export function lifeStageNote(file: HouseholdFile, scenario: ScenarioT, section: SectionId): string | null {
   const base = Number(file.household.baseDate.slice(0, 4))
@@ -51,8 +51,11 @@ export function lifeStageNote(file: HouseholdFile, scenario: ScenarioT, section:
   if (section === 'healthcare' && oldest < 50) {
     return 'Medicare starts at 65, years from now. Coverage before Medicare is set here when you need it.'
   }
-  if (section === 'inheritances' && oldest < 45 && scenario.inheritances.length === 0) {
-    return 'Expected inheritances are rarely part of a plan at this age. Add one here if you expect it.'
+  // Inheritances stay hidden until turned on, at any age [FR-RET-5, D: OQ-RET-4].
+  if (section === 'inheritances' && scenario.inheritances.length === 0) {
+    return oldest < 45
+      ? 'Expected inheritances are rarely part of a plan at this age. Turn this on if you expect one.'
+      : 'Turn this on if you expect an inheritance: when and how much, and from whom.'
   }
   return null
 }
@@ -64,7 +67,7 @@ function LifeStage({ note, children }: { note: string | null; children: React.Re
     <div className="flex max-w-xl flex-col items-start gap-2 rounded-md border p-3 text-sm" data-testid="life-stage">
       <p className="text-muted-foreground">{note}</p>
       <Button size="sm" variant="outline" onClick={() => setShown(true)}>
-        Show this section
+        {note.includes('Turn this on') ? 'Turn on' : 'Show this section'}
       </Button>
     </div>
   )
