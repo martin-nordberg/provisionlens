@@ -31,6 +31,10 @@ test('accept a suggested role, then fix the missing required roles it brings', a
   await store(page, 'command', 'accounts', 'patchAccount', { id: ids.salary, roleAttrs: { owner: 'person1' } })
   const problems = page.getByRole('region', { name: 'Problems' })
   await expect(problems.getByRole('listitem')).toHaveCount(4)
+  // Setup's list marks the role map while it has problems [D8 of docs/setup-consolidation.md].
+  await expect(
+    page.getByRole('navigation', { name: 'Setup sections' }).getByRole('link', { name: 'Role map (incomplete)' }),
+  ).toHaveAttribute('aria-current', 'page')
   const federal = problems.getByRole('listitem').filter({ hasText: 'The household needs a Federal income tax account' })
   await federal.getByLabel('Use').selectOption({ label: 'Federal' })
   await federal.getByRole('button', { name: 'Make it Federal income tax' }).click()

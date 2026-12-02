@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
+import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { ListTreeTemplate } from '@/app/components/templates/templates.tsx'
-import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useCategories, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
 import { LEDGER_TIPS } from '@/app/ledger/ledgerTips.ts'
 import { Button } from '@/components/ui/button'
@@ -13,18 +13,15 @@ import type { Account } from '@/ledger/accounts/Account.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
 import { genVndrId } from '@/ledger/vendors/VndrId.ts'
 import { cn } from '@/lib/utils'
-import { NoPlensFile } from '../../home/NoPlensFile.tsx'
-import { PageHeader } from '../../PageHeader.tsx'
 
 // Setup › Vendors [FR-LED-1, FR-LED-3]: who you pay and who pays you, each with an optional default account that
 // new transactions with the vendor are filed to (List or tree template).
 
 export function VendorsPage() {
-  const file = usePlensFile((s) => s.file)
   return (
-    <div className="flex h-full flex-col p-4">
-      <PageHeader title="Vendors" description="Who you pay and who pays you, with each one’s default account." />
-      {file ? <VendorsEditor /> : <NoPlensFile />}
+    <div className="flex h-full flex-col gap-3">
+      <PanelHeader title="Vendors" description="Who you pay and who pays you, with each one’s default account." />
+      <VendorsEditor />
     </div>
   )
 }

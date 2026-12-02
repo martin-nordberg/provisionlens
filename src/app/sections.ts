@@ -1,6 +1,8 @@
 // The app's sections and their pages [FR-UI-19, FR-UI-21]: the source for the section tabs and their menus, the
 // command palette's "Go to" commands, and section main pages' links. Routes are in routes.tsx.
 
+import { setupItemsInOrder } from './pages/setup/setupItems.ts'
+
 export type SectionId = 'home' | 'past' | 'thisYear' | 'nextYear' | 'goals' | 'building' | 'retiring' | 'setup' | 'help'
 
 export interface PageDef {
@@ -9,6 +11,8 @@ export interface PageDef {
   to: string
   /** One line for the section's main page and the palette. */
   description: string
+  /** A heading the page is listed under in the tab's menu. */
+  group?: string
 }
 
 export interface SectionDef {
@@ -16,7 +20,7 @@ export interface SectionDef {
   label: string
   /** The section's main page (where clicking the tab goes). */
   to: string
-  /** Pages in the tab's menu, main page first. */
+  /** Pages in the tab's menu, main page first (Setup has no main page of its own). */
   pages: PageDef[]
 }
 
@@ -213,22 +217,8 @@ export const sections: SectionDef[] = [
     id: 'setup',
     label: 'Setup',
     to: '/setup',
-    pages: [
-      { label: 'Overview', to: '/setup', description: 'Everything that describes the household and the file.' },
-      {
-        label: 'Accounts and categories',
-        to: '/setup/accounts',
-        description: 'Every account, filed in categories, by type.',
-      },
-      { label: 'Role map', to: '/setup/roles', description: 'What each account is, and what’s missing.' },
-      {
-        label: 'Paychecks',
-        to: '/setup/paychecks',
-        description: 'Paycheck templates, and entering a paycheck in one click.',
-      },
-      { label: 'Vendors', to: '/setup/vendors', description: 'Who you pay and who pays you, with default accounts.' },
-      { label: 'File settings', to: '/setup/file', description: 'Password, recovery key and backups.' },
-    ],
+    // The Setup tab opens the last item visited; its menu lists the items by group.
+    pages: setupItemsInOrder().map((i) => ({ label: i.label, to: i.to, description: i.description, group: i.group })),
   },
   {
     id: 'help',

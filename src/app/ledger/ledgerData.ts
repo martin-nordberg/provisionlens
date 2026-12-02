@@ -1,7 +1,9 @@
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import type { AccountCategory } from '@/ledger/accountCategories/AccountCategory.ts'
 import type { Account } from '@/ledger/accounts/Account.ts'
+import { validateRoles } from '@/ledger/roles/validate.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
+import { useDocument } from '@/state/documentStore.ts'
 import { runLedgerCommand } from '@/state/ledgerUndo.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import type { CommandInput, CommandMethod, Entity } from '@/worker/storeProtocol.ts'
@@ -38,4 +40,20 @@ export function runCommand<E extends Exclude<Entity, 'origins' | 'reports'>, M e
   input: CommandInput<E, M>,
 ): Promise<boolean> {
   return runLedgerCommand(entity, method, input)
+}
+
+/** How many role-map problems the file's accounts have [FR-ROLE-10]: the Home checklist and Setup's Role map mark. */
+export function useRoleProblemCount(): number {
+  const accounts = useAccounts()
+  const plan = useDocument((s) => s.file)
+  return validateRoles(
+    accounts.map((a) => ({
+      id: a.id as string,
+      name: a.name as string,
+      acctType: a.acctType,
+      role: a.role as string,
+      attrs: (a.roleAttrs ?? {}) as never,
+    })),
+    { adults: plan?.household.people.person2 ? 2 : 1, stateIncomeTax: (plan?.household.state ?? 'SC') === 'SC' },
+  ).length
 }

@@ -64,7 +64,7 @@ export function NoFilePage({ title, description }: { title?: string; description
     const i = section.pages.findIndex((p) => p.to === pathname)
     if (i >= 0) {
       const page = section.pages[i]!
-      found = { title: i === 0 ? section.label : page.label, description: page.description }
+      found = { title: page.to === section.to ? section.label : page.label, description: page.description }
       break
     }
   }

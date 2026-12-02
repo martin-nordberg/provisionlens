@@ -1,8 +1,8 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
-import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useEditable } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
 import type { Account } from '@/ledger/accounts/Account.ts'
@@ -17,8 +17,6 @@ import {
 import { roleCatalog } from '@/ledger/roles/catalog.ts'
 import { genTxnId } from '@/ledger/transactions/TxnId.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
-import { NoPlensFile } from '../../home/NoPlensFile.tsx'
-import { PageHeader } from '../../PageHeader.tsx'
 import { AmountField, DateField } from '../../past/register/registerFields.tsx'
 
 // Setup › Paychecks [FR-LED-10, D: OQ-LED-6, D: OQ-ROLE-6]: a template per wages account (gross pay, what's
@@ -26,11 +24,10 @@ import { AmountField, DateField } from '../../past/register/registerFields.tsx'
 // template is a role attribute of the wages account, so it's saved, undone and backed up with the account.
 
 export function PaychecksPage() {
-  const file = usePlensFile((s) => s.file)
   return (
-    <div className="flex h-full flex-col overflow-auto p-4">
-      <PageHeader title="Paychecks" description="Paycheck templates, and entering a paycheck in one click." />
-      {file ? <Paychecks /> : <NoPlensFile />}
+    <div className="flex h-full flex-col gap-3">
+      <PanelHeader title="Paychecks" description="Paycheck templates, and entering a paycheck in one click." />
+      <Paychecks />
     </div>
   )
 }

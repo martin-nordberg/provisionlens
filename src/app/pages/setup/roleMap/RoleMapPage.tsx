@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
+import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
-import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useCategories, useEditable } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,8 +11,6 @@ import { attrsForRole } from '@/ledger/roles/attributes.ts'
 import { type Owner, type RoleDef, type RoleId, roleCatalog, roles } from '@/ledger/roles/catalog.ts'
 import { type RoleSuggestion, suggestRoles } from '@/ledger/roles/suggest.ts'
 import { type RoleIssue, validateRoles } from '@/ledger/roles/validate.ts'
-import { NoPlensFile } from '../../home/NoPlensFile.tsx'
-import { PageHeader } from '../../PageHeader.tsx'
 import { roleAccount } from '../accounts/AccountsPage.tsx'
 
 // Setup › Role map [FR-ROLE-10]: each role with the accounts that fill it; missing required roles and duplicates
@@ -21,11 +19,10 @@ import { roleAccount } from '../accounts/AccountsPage.tsx'
 // open the account editor.
 
 export function RoleMapPage() {
-  const file = usePlensFile((s) => s.file)
   return (
-    <div className="flex h-full flex-col overflow-auto p-4">
-      <PageHeader title="Role map" description="What each account is, and what’s missing." />
-      {file ? <RoleMap /> : <NoPlensFile />}
+    <div className="flex h-full flex-col gap-3">
+      <PanelHeader title="Role map" description="What each account is, and what’s missing." />
+      <RoleMap />
     </div>
   )
 }

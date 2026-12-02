@@ -11,6 +11,30 @@ const section = (page: Page, name: string) =>
     .getByRole('navigation', { name: 'Setup sections' })
     .getByRole('button', { name: new RegExp(`^${name}( \\(incomplete\\))?$`) })
 
+test('the Setup tab: grouped items, and it reopens the last one', async ({ page }) => {
+  await installFsaMock(page)
+  await openPlan(page, full)
+  await openPage(page, 'Setup')
+  const nav = page.getByRole('navigation', { name: 'Setup sections' })
+  for (const group of ['Accounting', 'Building', 'File'])
+    await expect(nav.getByRole('region', { name: group })).toBeVisible()
+  await expect(nav.getByRole('region', { name: 'Accounting' }).getByRole('link')).toHaveText([
+    'Accounts and categories',
+    'Role map',
+    'Vendors',
+  ])
+  await nav.getByRole('link', { name: 'Vendors' }).click()
+  await expect(page).toHaveURL(/#\/setup\/vendors$/)
+  await expect(page.getByRole('heading', { name: 'Vendors', level: 2 })).toBeVisible()
+  await openPage(page, 'Past')
+  await openPage(page, 'Setup')
+  await expect(page).toHaveURL(/#\/setup\/vendors$/)
+  await expect(nav.getByRole('link', { name: 'Vendors' })).toHaveAttribute('aria-current', 'page')
+  // The tab's menu lists the items under their groups.
+  await openPage(page, 'Setup', 'File settings')
+  await expect(page).toHaveURL(/#\/setup\/file$/)
+})
+
 async function openFull(page: Page) {
   await installFsaMock(page)
   await openPlan(page, full, { at: '/retiring/setup' })

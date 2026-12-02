@@ -1,9 +1,9 @@
 import { Link, useSearch } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight, Folder, FolderPlus, Plus, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { ListTreeTemplate } from '@/app/components/templates/templates.tsx'
-import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useCategories, useEditable } from '@/app/ledger/ledgerData.ts'
 import { LEDGER_TIPS } from '@/app/ledger/ledgerTips.ts'
 import { Button } from '@/components/ui/button'
@@ -26,8 +26,6 @@ import { type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 import { type RoleChangeImpact, roleChangeImpact } from '@/ledger/roles/impact.ts'
 import type { RoleAccount } from '@/ledger/roles/validate.ts'
 import { cn } from '@/lib/utils'
-import { NoPlensFile } from '../../home/NoPlensFile.tsx'
-import { PageHeader } from '../../PageHeader.tsx'
 import { AccountsExchange } from './AccountsExchange.tsx'
 import { AttrFields, impactNeedsConfirm, RoleImpactNotice, RolePicker } from './RoleFields.tsx'
 
@@ -52,11 +50,10 @@ type Selection = { kind: 'category' | 'account'; id: string } | null
 type Adding = { parentId: string; kind: 'category' | 'account' } | null
 
 export function AccountsPage() {
-  const file = usePlensFile((s) => s.file)
   return (
-    <div className="flex h-full flex-col p-4">
-      <PageHeader title="Accounts and categories" description="Every account, filed in categories, by type." />
-      {file ? <AccountsEditorForType /> : <NoPlensFile />}
+    <div className="flex h-full flex-col gap-3">
+      <PanelHeader title="Accounts and categories" description="Every account, filed in categories, by type." />
+      <AccountsEditorForType />
     </div>
   )
 }

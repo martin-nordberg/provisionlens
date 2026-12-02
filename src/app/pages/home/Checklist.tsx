@@ -1,9 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { usePlensFile } from '@/app/files/plensFile.ts'
-import { useAccounts } from '@/app/ledger/ledgerData.ts'
+import { useAccounts, useRoleProblemCount } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
-import { validateRoles } from '@/ledger/roles/validate.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 
@@ -83,6 +82,7 @@ const readDismissed = (fileId: string) => {
 export function Checklist() {
   const file = usePlensFile((s) => s.file)
   const accounts = useAccounts()
+  const roleProblems = useRoleProblemCount()
   const client = getStoreClient()
   const transactions = useStoreQuery(client, 'transactions', 'countTransactionsAll').data
   const imported = useStoreQuery(client, 'transactions', 'countImportedTransactions').data
@@ -91,16 +91,6 @@ export function Checklist() {
   const [dismissed, setDismissed] = useState(() => (file ? readDismissed(file.fileId) : false))
   if (!file || transactions === undefined || imported === undefined || !budgets) return null
   const real = accounts.filter((a) => a.id !== NET_WORTH)
-  const roleProblems = validateRoles(
-    accounts.map((a) => ({
-      id: a.id as string,
-      name: a.name as string,
-      acctType: a.acctType,
-      role: a.role as string,
-      attrs: (a.roleAttrs ?? {}) as never,
-    })),
-    { adults: plan?.household.people.person2 ? 2 : 1, stateIncomeTax: (plan?.household.state ?? 'SC') === 'SC' },
-  ).length
   const people = plan
     ? [plan.household.people.person1, plan.household.people.person2].filter((p) => p !== undefined)
     : []

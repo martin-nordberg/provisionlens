@@ -88,7 +88,7 @@ import { AccountsPage, type EditableType, editableTypes } from './pages/setup/ac
 import { FileSettingsPage } from './pages/setup/FileSettingsPage.tsx'
 import { PaychecksPage } from './pages/setup/paychecks/PaychecksPage.tsx'
 import { RoleMapPage } from './pages/setup/roleMap/RoleMapPage.tsx'
-import { SetupPage } from './pages/setup/SetupPage.tsx'
+import { SetupIndex, SetupLayout } from './pages/setup/SetupLayout.tsx'
 import { VendorsPage } from './pages/setup/vendors/VendorsPage.tsx'
 import { BudgetVsActualPage, type BudgetVsActualSearch, periodChoices } from './pages/thisYear/BudgetVsActualPage.tsx'
 import { ThisYearCashFlowPage } from './pages/thisYear/CashFlowPage.tsx'
@@ -493,16 +493,16 @@ const retiringIndex = createRoute({
 const retiringPage = (view: 'console' | 'setup' | 'results' | 'compare') =>
   createRoute({ getParentRoute: () => retiringRoute, path: view, component: () => <RetiringView view={view} /> })
 
-const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup', component: SetupPage })
-const fileSettingsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'setup/file',
-  component: FileSettingsPage,
-})
+const importRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past/import', component: ImportPage })
 
+// Setup [FR-UI-19]: one layout with a grouped list of items; /setup opens the last item visited.
+const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup', component: SetupLayout })
+const setupIndex = createRoute({ getParentRoute: () => setupRoute, path: '/', component: SetupIndex })
+const setupPage = <P extends string>(path: P, component: () => React.ReactNode) =>
+  createRoute({ getParentRoute: () => setupRoute, path, component })
 const accountsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'setup/accounts',
+  getParentRoute: () => setupRoute,
+  path: 'accounts',
   component: AccountsPage,
   validateSearch: (search: Record<string, unknown>): { type: EditableType; select?: string } => ({
     type: editableTypes.includes(search.type as EditableType) ? (search.type as EditableType) : 'ASSET',
@@ -510,14 +510,6 @@ const accountsRoute = createRoute({
     ...(typeof search.select === 'string' ? { select: search.select } : {}),
   }),
 })
-const importRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past/import', component: ImportPage })
-const roleMapRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/roles', component: RoleMapPage })
-const paychecksRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'setup/paychecks',
-  component: PaychecksPage,
-})
-const vendorsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup/vendors', component: VendorsPage })
 
 const helpRoute = createRoute({ getParentRoute: () => rootRoute, path: 'help', component: HelpPage })
 const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: 'help/about', component: AboutPage })
@@ -584,19 +576,15 @@ const routeTree = rootRoute.addChildren([
     retirementDateRoute,
     savingReportsRoute,
   ]),
-  retiringRoute.addChildren([
-    retiringIndex,
-    retiringPage('console'),
-    retiringPage('setup'),
-    retiringPage('results'),
-    retiringPage('compare'),
+  retiringRoute.addChildren([retiringIndex, retiringPage('console'), retiringPage('results'), retiringPage('compare')]),
+  setupRoute.addChildren([
+    setupIndex,
+    accountsRoute,
+    setupPage('roles', RoleMapPage),
+    setupPage('vendors', VendorsPage),
+    setupPage('paychecks', PaychecksPage),
+    setupPage('file', FileSettingsPage),
   ]),
-  setupRoute,
-  roleMapRoute,
-  paychecksRoute,
-  fileSettingsRoute,
-  accountsRoute,
-  vendorsRoute,
   helpRoute,
   helpDocRoute,
   aboutRoute,

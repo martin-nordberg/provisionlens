@@ -40,7 +40,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
 
   // Role attributes: a cost basis typed as an amount.
   await select(page, 'House')
-  await expect(page.getByLabel('Role')).toHaveValue('primary-home')
+  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('primary-home')
   await page.getByLabel('Cost basis (optional)').fill('250,000')
   await page.getByLabel('Cost basis (optional)').press('Enter') // parses the amount and saves
   await expect(page.getByLabel('Cost basis (optional)')).toHaveValue('$250,000.00')
@@ -51,7 +51,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
   await add(page, 'category', 'Loans')
   await add(page, 'account', 'Home loan', 'Loans')
   await select(page, 'Home loan')
-  await page.getByLabel('Role').selectOption('mortgage')
+  await page.getByLabel('Role', { exact: true }).selectOption('mortgage')
   await page.getByLabel('Interest rate').fill('6.25')
   await page.getByLabel('Monthly principal and interest').fill('2100')
   await page.getByLabel('Monthly principal and interest').press('Tab')
@@ -75,7 +75,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
   // Changing the house to a vehicle lists what breaks, and asks first.
   await page.getByRole('link', { name: 'Assets' }).click()
   await select(page, 'House')
-  await page.getByLabel('Role').selectOption('vehicle')
+  await page.getByLabel('Role', { exact: true }).selectOption('vehicle')
   await page.getByRole('button', { name: 'Save' }).click()
   const notice = page.getByRole('alert').filter({ hasText: 'Change the role to Vehicle?' })
   await expect(notice).toContainText('It drops: cost basis.')

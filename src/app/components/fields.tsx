@@ -242,12 +242,19 @@ export function Panel({
 }) {
   return (
     <section className="grid gap-3">
-      <header>
-        <h2 className="font-semibold text-sm">{title}</h2>
-        {description && <p className="text-muted-foreground text-xs">{description}</p>}
-      </header>
+      <PanelHeader title={title} description={description} />
       {children}
     </section>
+  )
+}
+
+/** A Setup item's title and description, as every Setup page starts. */
+export function PanelHeader({ title, description }: { title: string; description?: ReactNode }) {
+  return (
+    <header>
+      <h2 className="font-semibold text-sm">{title}</h2>
+      {description && <p className="text-muted-foreground text-xs">{description}</p>}
+    </header>
   )
 }
 

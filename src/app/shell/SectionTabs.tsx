@@ -1,5 +1,6 @@
 import { Link, useRouterState } from '@tanstack/react-router'
 import { ChevronDown } from 'lucide-react'
+import { Fragment } from 'react'
 import { SavedViewLink, useSavedViews } from '@/app/components/report/SavedViews.tsx'
 import { sectionOf, sections } from '@/app/sections.ts'
 import { phaseHue } from '@/app/theme/tokens.ts'
@@ -52,10 +53,15 @@ export function SectionTabs() {
                   <ChevronDown className="size-3.5" aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-56">
-                  {section.pages.map((page) => (
-                    <DropdownMenuItem key={page.to} asChild>
-                      <Link to={page.to as '/'}>{page.label}</Link>
-                    </DropdownMenuItem>
+                  {section.pages.map((page, i) => (
+                    <Fragment key={page.to}>
+                      {page.group && page.group !== section.pages[i - 1]?.group && (
+                        <DropdownMenuLabel className="text-muted-foreground text-xs">{page.group}</DropdownMenuLabel>
+                      )}
+                      <DropdownMenuItem asChild>
+                        <Link to={page.to as '/'}>{page.label}</Link>
+                      </DropdownMenuItem>
+                    </Fragment>
                   ))}
                   {views.length > 0 && (
                     <>
