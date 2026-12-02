@@ -3,7 +3,7 @@ import { attrProblems, type RoleAttrs } from '@/ledger/roles/attributes.ts'
 import { isRoleId, type Owner, type RoleDef, type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 
 // Validating a household's roles [FR-ROLE-3, FR-ROLE-10, NFR-TEST-15]: every account's role fits its type and its
-// attributes fit the role; "one" roles have at most one account and per-person roles one per person; the roles
+// attributes fit the role; "one" roles have at most one account and per-person roles one per person (or, for payroll taxes, one shared account); the roles
 // the household needs are present; required facts are filled in; links point at accounts in the right roles.
 // Problems are reported, never refused: the role map and the warnings panel show them [D: OQ-ROLE-5].
 
@@ -156,7 +156,19 @@ export function validateRoles(
         role,
       })
     }
-    if (def.cardinality === 'per-person') {
+    if (def.cardinality === 'shared-or-per-person') {
+      const shared = accts.filter((a) => a.attrs.owner !== 'person1' && a.attrs.owner !== 'person2')
+      if (shared.length > 1) {
+        issues.push({
+          code: 'duplicate',
+          severity: 'error',
+          message: `${def.label} is one shared account or one per person, but ${names(shared)} are all shared.`,
+          acctIds: shared.map((a) => a.id),
+          role,
+        })
+      }
+    }
+    if (def.cardinality === 'per-person' || def.cardinality === 'shared-or-per-person') {
       for (const who of ['person1', 'person2'] as const) {
         const theirs = accts.filter((a) => a.attrs.owner === who)
         if (theirs.length > 1) {
@@ -174,8 +186,15 @@ export function validateRoles(
   }
 
   // Required roles: Net Worth always; each earner's payroll taxes; income taxes once anyone earns.
+  // A shared account (no owner, or joint) of a shared-or-per-person role covers everyone.
+  const sharable = (role: RoleId) => roleCatalog[role].cardinality === 'shared-or-per-person'
   const has = (role: RoleId, who?: Owner) =>
-    (holders.get(role) ?? []).some((a) => who === undefined || a.attrs.owner === who)
+    (holders.get(role) ?? []).some(
+      (a) =>
+        who === undefined ||
+        a.attrs.owner === who ||
+        (sharable(role) && a.attrs.owner !== 'person1' && a.attrs.owner !== 'person2'),
+    )
   const missing = (role: RoleId, why: string, who?: Owner) => {
     if (has(role, who)) return
     const label = roleCatalog[role].label

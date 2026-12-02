@@ -11,7 +11,8 @@ import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 // rates are fractions (0.065 for 6.5%), dates are ISO dates.
 
 /** How many accounts may hold a role [FR-ROLE-3]. */
-export type Cardinality = 'one' | 'per-person' | 'many'
+/** `shared-or-per-person`: one household account (owner blank or joint), or one per person [D: OQ-ROLE-5]. */
+export type Cardinality = 'one' | 'per-person' | 'shared-or-per-person' | 'many'
 
 /** How an income or expense line behaves after the budget year [FR-LED-7, FR-BUD-23]. */
 export type PlanningGroup =
@@ -238,6 +239,11 @@ const owner = (required = true, allowJoint = false): AttrSpec => ({
   required,
   tip: 'Whose account this is. Retirement accounts and per-person roles belong to one person.',
 })
+/** Payroll tax withheld: one account for the household, or one per person to see each person's withholding. */
+const sharedOwner: AttrSpec = {
+  ...owner(false, true),
+  tip: "Whose withholding this account holds. Leave it blank (or Joint) for one account shared by the household, or set a person to keep each person's withholding apart.",
+}
 const beneficiary: AttrSpec = {
   key: 'beneficiary',
   label: 'For',
@@ -883,8 +889,8 @@ const defs: RoleDef[] = [
     id: 'social-security-tax',
     label: 'Social Security tax',
     section: taxes,
-    cardinality: 'per-person',
-    attrs: [owner()],
+    cardinality: 'shared-or-per-person',
+    attrs: [sharedOwner],
     planningGroup: 'taxes',
     indexing: 'none',
     tax: 'social-security-tax',
@@ -894,8 +900,8 @@ const defs: RoleDef[] = [
     id: 'medicare-tax',
     label: 'Medicare tax',
     section: taxes,
-    cardinality: 'per-person',
-    attrs: [owner()],
+    cardinality: 'shared-or-per-person',
+    attrs: [sharedOwner],
     planningGroup: 'taxes',
     indexing: 'none',
     tax: 'medicare-tax',

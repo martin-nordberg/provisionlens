@@ -242,8 +242,9 @@ in the tree.
     (ssmodel Section 3.4).
 - **FR-ROLE-3** **Cardinality:**
   - **one per household:** exactly one account, for example federal income tax;
-  - **one per person:** for example Social Security tax withheld, Medicare tax withheld, Social Security benefits
-    received;
+  - **one per person:** for example Social Security benefits received;
+  - **one shared or one per person:** Social Security tax withheld and Medicare tax withheld, either in one household
+    account or kept apart by person *(D: OQ-ROLE-5)*;
   - **many:** for example checking accounts, traditional IRAs, 401(k)s, credit cards, and wage accounts (one per
     job).
   Which roles are required depends on the household. For example, each adult with wages needs a Social Security
@@ -261,7 +262,7 @@ in the tree.
   | **Asset: property** | primary home; other real estate (second home); vehicle; money owed to the household; other asset |
   | **Liability** | mortgage; home equity loan or HELOC; federal student loan; private student loan; auto loan; credit card; personal or family loan; other liability |
   | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension; annuity; gifts received; inheritance received; tax refund; other taxable income; other non-taxable income |
-  | **Expense: taxes** | federal income tax (one); state income tax (one) *(D: OQ-ROLE-5)*; Social Security tax (per person); Medicare tax (per person); self-employment tax (per person); estimated tax payments, federal and state; property tax (linked to a home); personal property tax (linked to a vehicle or other property) |
+  | **Expense: taxes** | federal income tax (one); state income tax (one) *(D: OQ-ROLE-5)*; Social Security tax (one shared, or one per person); Medicare tax (one shared, or one per person); self-employment tax (per person); estimated tax payments, federal and state; property tax (linked to a home); personal property tax (linked to a vehicle or other property) |
   | **Expense: housing** | rent; mortgage interest (linked to a mortgage); home insurance; HOA dues; home maintenance and repairs; utilities |
   | **Expense: healthcare** | health insurance premiums (pre-tax or after-tax); Medicare premiums (per person); medical out-of-pocket |
   | **Expense: family and education** | childcare; tuition and education |
@@ -1384,7 +1385,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-ROLE-2 | Who defines roles? | A fixed catalog in the app | FR-ROLE-2 |
 | OQ-ROLE-3 | Accounts that don't exist yet | Planned accounts in the plan only, linked to real accounts once opened | FR-ROLE-11 |
 | OQ-ROLE-4 | A 401(k) with traditional and Roth money | Two ledger accounts, one per role | FR-ROLE-12 |
-| OQ-ROLE-5 | Tax account granularity | Federal and state income tax one per household; Social Security and Medicare tax one per person each | FR-ROLE-3, FR-ROLE-4 |
+| OQ-ROLE-5 | Tax account granularity | Federal and state income tax one per household; Social Security and Medicare tax one shared account or one per person each (revised 2026-12-02: nothing reads the split yet) | FR-ROLE-3, FR-ROLE-4 |
 | OQ-ROLE-6 | Employer contributions in the ledger | Recorded as income (employer contributions role) through the paycheck template | FR-ROLE-4 |
 | OQ-ROLE-7 | Where role attributes live | Facts on the account; assumptions (returns, fees, glide paths) in plan scenarios | FR-ROLE-5 |
 | OQ-ROLE-8 | Emergency fund: a role or a goal? | A goal or earmark on any cash account, not a role | FR-ROLE-4 |

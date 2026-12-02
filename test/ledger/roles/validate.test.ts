@@ -53,6 +53,17 @@ describe('validating roles', () => {
     expect(issues).toEqual([expect.objectContaining({ code: 'duplicate', role: 'medicare-tax', owner: 'person1' })])
   })
 
+  test('payroll tax accounts can be one shared account instead of one per person [D: OQ-ROLE-5]', () => {
+    const perPerson = (a: RoleAccount) => a.role === 'social-security-tax' || a.role === 'medicare-tax'
+    const base = household().filter((a) => !perPerson(a))
+    // Owner blank or joint: one account covers both earners.
+    expect(validateRoles([...base, acct('social-security-tax'), acct('medicare-tax', { owner: 'joint' })])).toEqual([])
+    // A second shared account is a duplicate.
+    const two = validateRoles([...base, acct('social-security-tax'), acct('social-security-tax'), acct('medicare-tax')])
+    expect(two).toEqual([expect.objectContaining({ code: 'duplicate', role: 'social-security-tax' })])
+    expect(two[0]?.owner).toBeUndefined()
+  })
+
   test('each wage earner needs Social Security and Medicare tax accounts; earners need income tax accounts', () => {
     const accts = [netWorth, acct('wages', { owner: 'person2' })]
     const issues = validateRoles(accts)

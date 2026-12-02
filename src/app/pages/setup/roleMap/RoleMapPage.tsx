@@ -307,7 +307,14 @@ function RoleTable({ accounts, showEmpty }: { accounts: Account[]; showEmpty: bo
                 {role.generic && <span className="text-muted-foreground text-xs"> (generic)</span>}
               </td>
               <td className="py-1 pr-3 text-muted-foreground text-xs">
-                {role.cardinality === 'one' ? 'One' : role.cardinality === 'per-person' ? 'One per person' : 'Any'}
+                {
+                  {
+                    one: 'One',
+                    'per-person': 'One per person',
+                    'shared-or-per-person': 'One shared, or one per person',
+                    many: 'Any',
+                  }[role.cardinality]
+                }
               </td>
               <td className="py-1">
                 {(holders.get(role.id) ?? []).map((a, i) => (
