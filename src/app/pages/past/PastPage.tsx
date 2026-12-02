@@ -3,7 +3,7 @@ import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories } from '@/app/ledger/ledgerData.ts'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
 import { formatCents } from '@/lib/format.ts'
-import { NoPlensFile } from '../home/NoPlensFile.tsx'
+import { NoFilePage } from '../home/NoPlensFile.tsx'
 import { PageHeader } from '../PageHeader.tsx'
 import { SectionLinks } from '../SectionLinks.tsx'
 import { RegisterLink, useBalances } from './RegistersPage.tsx'
@@ -11,18 +11,13 @@ import { RegisterLink, useBalances } from './RegistersPage.tsx'
 /** Past: registers and reports of what has happened [FR-UI-19], with shortcuts to the primary accounts. */
 export function PastPage() {
   const file = usePlensFile((s) => s.file)
+  if (!file) return <NoFilePage title="Past" description="Registers and reports of what has happened." />
   return (
     <div className="flex flex-col gap-4 p-4">
       <PageHeader title="Past" description="Registers and reports of what has happened." />
-      {file ? (
-        <>
-          <PrimaryAccounts />
-          <SavedViewsList />
-          <SectionLinks section="past" />
-        </>
-      ) : (
-        <NoPlensFile />
-      )}
+      <PrimaryAccounts />
+      <SavedViewsList />
+      <SectionLinks section="past" />
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { Link, Outlet } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { EmptyState } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
-import { NoPlensFile } from '@/app/pages/home/NoPlensFile.tsx'
+import { NoFilePage } from '@/app/pages/home/NoPlensFile.tsx'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { CompareView } from '@/app/views/compare/CompareView.tsx'
 import { ConsoleView } from '@/app/views/console/ConsoleView.tsx'
@@ -17,6 +17,8 @@ import { useDocument } from '@/state/documentStore.ts'
 
 export function RetiringLayout() {
   const hasFile = useDocument((s) => s.file !== null)
+  const hasPlens = usePlensFile((s) => s.file !== null)
+  if (!hasPlens) return <NoFilePage />
   return (
     <div className="flex h-full min-h-0 flex-col">
       {hasFile && <ScenarioTabs />}
@@ -43,14 +45,8 @@ export function RetiringView({ view }: { view: 'console' | 'setup' | 'results' |
   }
 }
 
+/** A file without a plan yet. */
 function NoHousehold() {
-  const plens = usePlensFile((s) => s.file !== null)
-  if (!plens)
-    return (
-      <div className="p-4">
-        <NoPlensFile />
-      </div>
-    )
   return (
     <div className="p-4">
       <EmptyState

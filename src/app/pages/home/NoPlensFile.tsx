@@ -1,8 +1,10 @@
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { useState } from 'react'
 import { newPlens, openPlens, openSample } from '@/app/files/plensFile.ts'
+import { sections } from '@/app/sections.ts'
 import { Button } from '@/components/ui/button'
 import { SAMPLES, type SampleId } from '@/samples/definitions.ts'
+import { PageHeader } from '../PageHeader.tsx'
 
 /** Shown where a page needs a file and none is open: open one, start one, or try a sample [FR-HLP-2]. */
 export function NoPlensFile() {
@@ -47,6 +49,29 @@ export function NoPlensFile() {
         </div>
         <p className="text-xs">{def.story}</p>
       </section>
+    </div>
+  )
+}
+
+/**
+ * A whole page with no file open, laid out like every other page: its title and description, then how to start.
+ * Without a title, the page is looked up in the section list (a section's main page takes the section's name).
+ */
+export function NoFilePage({ title, description }: { title?: string; description?: string }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname.replace(/(.)\/$/, '$1') })
+  let found: { title: string; description: string } | undefined
+  for (const section of sections) {
+    const i = section.pages.findIndex((p) => p.to === pathname)
+    if (i >= 0) {
+      const page = section.pages[i]!
+      found = { title: i === 0 ? section.label : page.label, description: page.description }
+      break
+    }
+  }
+  return (
+    <div className="flex h-full flex-col overflow-auto p-4">
+      <PageHeader title={title ?? found?.title ?? 'ProvisionLens'} description={description ?? found?.description} />
+      <NoPlensFile />
     </div>
   )
 }

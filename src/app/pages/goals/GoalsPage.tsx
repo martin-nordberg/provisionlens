@@ -2,6 +2,7 @@ import { Link, Outlet } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
 import { EmptyState } from '@/app/components/templates/templates.tsx'
+import { usePlensFile } from '@/app/files/plensFile.ts'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,7 @@ import { cn } from '@/lib/utils'
 import type { GoalKindT, GoalT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
+import { NoFilePage } from '../home/NoPlensFile.tsx'
 import { PageHeader } from '../PageHeader.tsx'
 import { GoalTimeline, STATUS_CLASS } from './GoalTimeline.tsx'
 import { GOAL_KINDS, kindOptions, newGoalId, whenText } from './goalKinds.ts'
@@ -34,7 +36,9 @@ import { useGoalResults, useGoalRunner } from './useGoalRunner.ts'
 
 export function GoalsLayout() {
   const hasFile = useDocument((s) => s.file !== null)
+  const hasPlens = usePlensFile((s) => s.file !== null)
   useGoalRunner()
+  if (!hasPlens) return <NoFilePage />
   return (
     <div className="flex h-full min-h-0 flex-col">
       {hasFile && <ScenarioTabs />}
