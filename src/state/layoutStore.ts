@@ -22,7 +22,9 @@ export const CHART_LABELS: Record<ChartId, string> = {
 
 type Layout = { tiles: { id: TileId; visible: boolean }[]; charts: { id: ChartId; visible: boolean }[] }
 
-const KEY = 'ssmodel.layout'
+const KEY = 'provisionlens.layout'
+/** Read once if the new key is absent; the app was called ssmodel before. */
+const LEGACY_KEY = 'ssmodel.layout'
 const defaults: Layout = {
   tiles: (Object.keys(TILE_LABELS) as TileId[]).map((id) => ({ id, visible: id !== 'depleted' })),
   charts: (Object.keys(CHART_LABELS) as ChartId[]).map((id) => ({ id, visible: true })),
@@ -30,7 +32,7 @@ const defaults: Layout = {
 
 function load(): Layout {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Layout | null
+    const v = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY) ?? 'null') as Layout | null
     if (!v || !Array.isArray(v.tiles) || !Array.isArray(v.charts)) return defaults
     const known = <T extends string>(xs: { id: T; visible: boolean }[], all: T[]) => [
       ...xs.filter((x) => all.includes(x.id)),

@@ -1,7 +1,9 @@
 // Recent files: FileSystemFileHandles persisted in IndexedDB [FR-FILE-6, FR-STO-1]. Household YAML files and
 // ProvisionLens files keep separate lists (`kind`).
 
-const DB = 'ssmodel'
+const DB = 'provisionlens'
+/** The database's name before the app was renamed; its entries are copied over once, then it is deleted. */
+const LEGACY_DB = 'ssmodel'
 const STORE = 'recentFiles'
 const MAX = 8
 
@@ -9,13 +11,64 @@ export type RecentFile = { name: string; handle: FileSystemFileHandle; openedAt:
 export type RecentKind = 'yaml' | 'plens'
 const keyOf = (kind: RecentKind) => (kind === 'yaml' ? 'list' : 'plens')
 
+let opening: Promise<IDBDatabase> | undefined
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  opening ??= new Promise<{ db: IDBDatabase; created: boolean }>((resolve, reject) => {
+    let created = false
     const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE)
-    req.onsuccess = () => resolve(req.result)
+    req.onupgradeneeded = (e) => {
+      req.result.createObjectStore(STORE)
+      created = e.oldVersion === 0
+    }
+    req.onsuccess = () => resolve({ db: req.result, created })
     req.onerror = () => reject(req.error)
   })
+    .then(async ({ db, created }) => {
+      if (created) await migrateLegacy(db)
+      return db
+    })
+    .catch((e) => {
+      opening = undefined
+      throw e
+    })
+  return opening
+}
+
+/** Copies the recent files and stored handles from the legacy database, then deletes it. */
+async function migrateLegacy(db: IDBDatabase): Promise<void> {
+  try {
+    const names = (await indexedDB.databases()).map((d) => d.name)
+    if (!names.includes(LEGACY_DB)) return
+    const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open(LEGACY_DB)
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+    const entries: [IDBValidKey, unknown][] = []
+    if (legacy.objectStoreNames.contains(STORE)) {
+      await new Promise<void>((resolve, reject) => {
+        const req = legacy.transaction(STORE, 'readonly').objectStore(STORE).openCursor()
+        req.onsuccess = () => {
+          const c = req.result
+          if (!c) return resolve()
+          entries.push([c.key, c.value])
+          c.continue()
+        }
+        req.onerror = () => reject(req.error)
+      })
+    }
+    legacy.close()
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite')
+      for (const [k, v] of entries) tx.objectStore(STORE).put(v, k)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    })
+    indexedDB.deleteDatabase(LEGACY_DB)
+  } catch {
+    // Recent files are a convenience; start empty if the copy fails.
+  }
 }
 
 async function withStore<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {

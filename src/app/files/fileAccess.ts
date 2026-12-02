@@ -17,7 +17,7 @@ function isAbort(e: unknown) {
 /** Returns null when the user cancels the picker. */
 export async function pickAndOpen(): Promise<OpenedFile | null> {
   try {
-    const [handle] = await window.showOpenFilePicker!({ types, id: 'ssmodel' })
+    const [handle] = await window.showOpenFilePicker!({ types, id: 'provisionlens' })
     if (!handle) return null
     return await readHandle(handle)
   } catch (e) {
@@ -40,7 +40,7 @@ export async function writeHandle(handle: FileSystemFileHandle, text: string): P
 /** Returns null when the user cancels the picker. */
 export async function pickSaveTarget(suggestedName: string): Promise<FileSystemFileHandle | null> {
   try {
-    return await window.showSaveFilePicker!({ types, suggestedName, id: 'ssmodel' })
+    return await window.showSaveFilePicker!({ types, suggestedName, id: 'provisionlens' })
   } catch (e) {
     if (isAbort(e)) return null
     throw e

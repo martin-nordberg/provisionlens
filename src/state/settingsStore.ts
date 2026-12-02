@@ -42,7 +42,9 @@ export interface SavedView {
   pinMenu: boolean
 }
 
-const KEY = 'ssmodel.settings'
+const KEY = 'provisionlens.settings'
+/** Read once if the new key is absent; the app was called ssmodel before. */
+const LEGACY_KEY = 'ssmodel.settings'
 const defaults: Settings = {
   dollars: 'real',
   stewardship: true,
@@ -58,7 +60,7 @@ const defaults: Settings = {
 
 function load(): Settings {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY) ?? '{}') }
   } catch {
     return defaults
   }
