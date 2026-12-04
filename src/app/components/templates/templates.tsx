@@ -12,21 +12,27 @@ export function ListTreeTemplate({
   list,
   detail,
   label,
+  listClassName,
+  detailClassName,
 }: {
   toolbar?: ReactNode
   list: ReactNode
   detail?: ReactNode
   label: string
+  /** Extra classes for the list column, such as a maximum width. */
+  listClassName?: string
+  /** Extra classes for the detail panel, such as a different width. */
+  detailClassName?: string
 }) {
   return (
     <div data-template="list-tree" className="flex min-h-0 flex-1 flex-col gap-2">
       {toolbar && <div className="flex flex-wrap items-center gap-2">{toolbar}</div>}
       <div className="flex min-h-0 flex-1 gap-3">
-        <section aria-label={label} className="min-w-0 flex-1 overflow-auto">
+        <section aria-label={label} className={cn('min-w-0 flex-1 overflow-auto', listClassName)}>
           {list}
         </section>
         {detail && (
-          <aside aria-label="Details" className="w-80 shrink-0 overflow-auto rounded border p-3">
+          <aside aria-label="Details" className={cn('w-80 shrink-0 overflow-auto rounded border p-3', detailClassName)}>
             {detail}
           </aside>
         )}

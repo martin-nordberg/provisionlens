@@ -49,6 +49,10 @@ export function shortRoleLabel(role: RoleId): string {
 export const editableTypes = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE'] as const
 export type EditableType = (typeof editableTypes)[number]
 
+// The tree's columns: the Role and Actions columns have fixed widths so they line up under their headings.
+const ROLE_COL = 'w-48 shrink-0 truncate pr-2 text-left'
+const ACTIONS_COL = 'flex w-16 shrink-0 items-center gap-1'
+
 type Selection = { kind: 'category' | 'account'; id: string } | null
 type Adding = { parentId: string; kind: 'category' | 'account' } | null
 
@@ -87,6 +91,8 @@ function AccountsEditor({ type, initialSelect }: { type: EditableType; initialSe
   return (
     <ListTreeTemplate
       label={`${acctCtgRootName[type]} tree`}
+      listClassName="max-w-3xl"
+      detailClassName="w-96"
       toolbar={
         <>
           <nav aria-label="Account type" className={TOGGLE_GROUP}>
@@ -114,31 +120,41 @@ function AccountsEditor({ type, initialSelect }: { type: EditableType; initialSe
         </>
       }
       list={
-        <ul aria-label={`${acctCtgRootName[type]} accounts and categories`} className="text-sm">
-          {adding?.parentId === acctCtgRootId[type] && (
-            <NewItemRow type={type} adding={adding} depth={0} onDone={() => setAdding(null)} />
-          )}
-          {tree.map((node) => (
-            <TreeRow
-              key={node.kind === 'category' ? node.category.id : node.account.id}
-              node={node}
-              depth={0}
-              type={type}
-              selection={selection}
-              onSelect={setSelection}
-              adding={adding}
-              setAdding={setAdding}
-              collapsed={collapsed}
-              toggle={toggle}
-              editable={editable}
-            />
-          ))}
-          {tree.length === 0 && !adding && (
-            <li className="p-2 text-muted-foreground">
-              No {acctCtgRootName[type].toLowerCase()} yet. Start with a category, such as “Bank” or “Household”.
-            </li>
-          )}
-        </ul>
+        <>
+          <div
+            aria-hidden
+            className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background py-1 pr-1 pl-1 font-medium text-muted-foreground text-xs"
+          >
+            <span className="flex-1">Account</span>
+            <span className={ROLE_COL}>Role</span>
+            <span className={ACTIONS_COL}>Actions</span>
+          </div>
+          <ul aria-label={`${acctCtgRootName[type]} accounts and categories`} className="text-sm">
+            {adding?.parentId === acctCtgRootId[type] && (
+              <NewItemRow type={type} adding={adding} depth={0} onDone={() => setAdding(null)} />
+            )}
+            {tree.map((node) => (
+              <TreeRow
+                key={node.kind === 'category' ? node.category.id : node.account.id}
+                node={node}
+                depth={0}
+                type={type}
+                selection={selection}
+                onSelect={setSelection}
+                adding={adding}
+                setAdding={setAdding}
+                collapsed={collapsed}
+                toggle={toggle}
+                editable={editable}
+              />
+            ))}
+            {tree.length === 0 && !adding && (
+              <li className="p-2 text-muted-foreground">
+                No {acctCtgRootName[type].toLowerCase()} yet. Start with a category, such as “Bank” or “Household”.
+              </li>
+            )}
+          </ul>
+        </>
       }
       detail={
         // Only once the item has loaded, so the panel's fields start from its values.
@@ -179,28 +195,38 @@ function TreeRow(props: {
     return (
       <li aria-label={a.name} data-selected={selected || undefined}>
         <div className={cn('flex items-center gap-1 rounded py-0.5 pr-1', selected && 'bg-accent')} style={pad}>
-          <span className="w-4" />
-          <button
-            type="button"
-            className="flex-1 truncate text-left hover:underline"
-            onClick={() => onSelect({ kind: 'account', id: a.id })}
-          >
-            {a.name}
-          </button>
-          {!roleCatalog[a.role].generic && (
-            <span className="truncate text-muted-foreground text-xs" data-testid="role-label">
+          <span className="w-4 shrink-0" />
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <button
+              type="button"
+              className="truncate text-left hover:underline"
+              onClick={() => onSelect({ kind: 'account', id: a.id })}
+            >
+              {a.name}
+            </button>
+            {a.isPrimary && <Star className="size-3.5 shrink-0 fill-current text-warning" aria-label="Primary" />}
+          </span>
+          {roleCatalog[a.role].generic ? (
+            <span className={ROLE_COL} />
+          ) : (
+            <span
+              className={cn(ROLE_COL, 'text-muted-foreground text-xs')}
+              title={shortRoleLabel(a.role)}
+              data-testid="role-label"
+            >
               {shortRoleLabel(a.role)}
             </span>
           )}
-          {a.isPrimary && <Star className="size-3.5 fill-current text-warning" aria-label="Primary" />}
-          <Link
-            to="/past/register/$acctId"
-            params={{ acctId: a.id }}
-            aria-label={`${a.name} register`}
-            className="text-muted-foreground text-xs hover:text-foreground hover:underline"
-          >
-            Register
-          </Link>
+          <span className={ACTIONS_COL}>
+            <Link
+              to="/past/register/$acctId"
+              params={{ acctId: a.id }}
+              aria-label={`${a.name} register`}
+              className="text-muted-foreground text-xs hover:text-foreground hover:underline"
+            >
+              Register
+            </Link>
+          </span>
         </div>
       </li>
     )
@@ -226,28 +252,31 @@ function TreeRow(props: {
         >
           {c.name}
         </button>
-        {editable && (
-          <>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-6"
-              aria-label={`Add account to ${c.name}`}
-              onClick={() => setAdding({ parentId: c.id, kind: 'account' })}
-            >
-              <Plus className="size-3.5" />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-6"
-              aria-label={`Add category to ${c.name}`}
-              onClick={() => setAdding({ parentId: c.id, kind: 'category' })}
-            >
-              <FolderPlus className="size-3.5" />
-            </Button>
-          </>
-        )}
+        <span className={ROLE_COL} />
+        <span className={ACTIONS_COL}>
+          {editable && (
+            <>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-6"
+                aria-label={`Add account to ${c.name}`}
+                onClick={() => setAdding({ parentId: c.id, kind: 'account' })}
+              >
+                <Plus className="size-3.5" />
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-6"
+                aria-label={`Add category to ${c.name}`}
+                onClick={() => setAdding({ parentId: c.id, kind: 'category' })}
+              >
+                <FolderPlus className="size-3.5" />
+              </Button>
+            </>
+          )}
+        </span>
       </div>
       {(open || adding?.parentId === c.id) && (
         <ul>
