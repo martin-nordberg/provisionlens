@@ -39,12 +39,13 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   await list.getByRole('button', { name: 'Dismiss' }).click()
   await expect(list).toBeHidden()
 
+  // The dashboard's tiles; the Past links below them have a "Net Worth" group heading.
   const dashboard = page.getByRole('region', { name: 'Dashboard' })
-  await expect(dashboard.getByRole('heading', { name: 'Net worth' })).toBeVisible()
+  await expect(dashboard.getByRole('heading', { name: 'Net worth', exact: true })).toBeVisible()
   await expect(dashboard.getByRole('heading', { name: 'Goals' })).toBeVisible()
   await page.getByRole('button', { name: 'Customize tiles' }).click()
   await page.getByRole('group', { name: 'Tiles shown' }).getByLabel('Net worth').uncheck()
-  await expect(dashboard.getByRole('heading', { name: 'Net worth' })).toBeHidden()
+  await expect(dashboard.getByRole('heading', { name: 'Net worth', exact: true })).toBeHidden()
   // The choice is kept in this browser: a reload (which closes the sample) and the sample again.
   await page.reload()
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
@@ -52,5 +53,5 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   await openPage(page, 'Home')
   const again = page.getByRole('region', { name: 'Dashboard' })
   await expect(again.getByRole('heading', { name: 'Goals' })).toBeVisible()
-  await expect(again.getByRole('heading', { name: 'Net worth' })).toHaveCount(0)
+  await expect(again.getByRole('heading', { name: 'Net worth', exact: true })).toHaveCount(0)
 })
