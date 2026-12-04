@@ -2,6 +2,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { Flag } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { RegisterIcon } from '@/app/components/pageIcons.tsx'
 import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useCategories, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
@@ -37,7 +38,7 @@ export function RegisterPage() {
     <Register />
   ) : (
     <div className="p-4">
-      <PageHeader title="Register" />
+      <PageHeader title="Register" icon={RegisterIcon} />
       <NoPlensFile />
     </div>
   )
@@ -69,7 +70,7 @@ function Register() {
   if (!account) {
     return (
       <div className="p-4">
-        <PageHeader title="Register" />
+        <PageHeader title="Register" icon={RegisterIcon} />
         <p className="text-muted-foreground text-sm">
           {accounts.length === 0 ? 'Loading…' : 'That account doesn’t exist.'}
         </p>
@@ -81,6 +82,7 @@ function Register() {
   return (
     <div className="flex h-full flex-col p-4">
       <PageHeader
+        icon={RegisterIcon}
         title={accountCategoryPath(account, categories)}
         description={
           hasBalance

@@ -1,6 +1,35 @@
 // The app's sections and their pages [FR-UI-19, FR-UI-21]: the source for the section tabs and their menus, the
 // command palette's "Go to" commands, and section main pages' links. Routes are in routes.tsx.
 
+import {
+  Banknote,
+  CalendarRange,
+  ChartCandlestick,
+  ChartColumn,
+  ChartLine,
+  CircleCheckBig,
+  CreditCard,
+  HandHeart,
+  History,
+  Import,
+  Inbox,
+  Landmark,
+  type LucideIcon,
+  PiggyBank,
+  Search,
+  ShoppingCart,
+  Sigma,
+  Split,
+  TrendingUp,
+} from 'lucide-react'
+import {
+  BalanceSheetIcon,
+  ExpenseLogIcon,
+  IncomeLogIcon,
+  IncomeStatementIcon,
+  RegisterIcon,
+  VendorsIcon,
+} from './components/pageIcons.tsx'
 import { setupItemsInOrder } from './pages/setup/setupItems.ts'
 
 export type SectionId = 'home' | 'past' | 'thisYear' | 'nextYear' | 'goals' | 'building' | 'retiring' | 'setup' | 'help'
@@ -13,6 +42,8 @@ export interface PageDef {
   description: string
   /** A heading the page is listed under in the tab's menu. */
   group?: string
+  /** Shown on the page's tile on the section's main page and left of the page's title. */
+  icon?: LucideIcon
 }
 
 export interface SectionDef {
@@ -37,70 +68,140 @@ export const sections: SectionDef[] = [
     to: '/past',
     pages: [
       { label: 'Overview', to: '/past', description: 'Registers and reports of what has happened.' },
-      { label: 'Registers', to: '/past/registers', description: 'Every account’s transactions, by search or list.' },
-      { label: 'Income Log', to: '/past/income-log', description: 'Each income account’s transactions.' },
-      { label: 'Expense Log', to: '/past/expense-log', description: 'Each expense account’s transactions.' },
-      { label: 'Balance Sheet', to: '/past/balance-sheet', description: 'What you own and owe, and net worth.' },
-      { label: 'Income Statement', to: '/past/income-statement', description: 'Income and spending for a period.' },
-      { label: 'Net Worth', to: '/past/net-worth', description: 'Assets, liabilities and net worth by month.' },
+      {
+        label: 'Registers',
+        to: '/past/registers',
+        icon: RegisterIcon,
+        description: 'Every account’s transactions, by search or list.',
+      },
+      {
+        label: 'Income Log',
+        to: '/past/income-log',
+        icon: IncomeLogIcon,
+        description: 'Each income account’s transactions.',
+      },
+      {
+        label: 'Expense Log',
+        to: '/past/expense-log',
+        icon: ExpenseLogIcon,
+        description: 'Each expense account’s transactions.',
+      },
+      {
+        label: 'Balance Sheet',
+        to: '/past/balance-sheet',
+        icon: BalanceSheetIcon,
+        description: 'What you own and owe, and net worth.',
+      },
+      {
+        label: 'Income Statement',
+        to: '/past/income-statement',
+        icon: IncomeStatementIcon,
+        description: 'Income and spending for a period.',
+      },
+      {
+        label: 'Net Worth',
+        to: '/past/net-worth',
+        icon: ChartLine,
+        description: 'Assets, liabilities and net worth by month.',
+      },
       {
         label: 'Balance History',
         to: '/past/balance-history',
+        icon: History,
         description: 'An account’s balance by month, with its balance checks.',
       },
-      { label: 'Spending', to: '/past/spending', description: 'Where the money went, by category.' },
+      {
+        label: 'Spending',
+        to: '/past/spending',
+        icon: ShoppingCart,
+        description: 'Where the money went, by category.',
+      },
       {
         label: 'Category Trend',
         to: '/past/category-trend',
+        icon: TrendingUp,
         description: 'Chosen categories month by month, with averages.',
       },
       {
         label: 'Income vs. Spending',
         to: '/past/income-vs-spending',
+        icon: ChartColumn,
         description: 'Each month’s income and spending, and the difference.',
       },
       {
         label: 'Year over Year',
         to: '/past/year-over-year',
+        icon: CalendarRange,
         description: 'Each category this year against earlier years.',
       },
       {
         label: 'Monthly Averages',
         to: '/past/monthly-averages',
+        icon: Sigma,
         description: 'Each category’s average and median month.',
       },
-      { label: 'Cash Flow', to: '/past/cash-flow', description: 'Income and spending, and where the difference went.' },
-      { label: 'Savings Rate', to: '/past/savings-rate', description: 'What you saved, as a share of income.' },
+      {
+        label: 'Cash Flow',
+        to: '/past/cash-flow',
+        icon: Banknote,
+        description: 'Income and spending, and where the difference went.',
+      },
+      {
+        label: 'Savings Rate',
+        to: '/past/savings-rate',
+        icon: PiggyBank,
+        description: 'What you saved, as a share of income.',
+      },
       {
         label: 'Investment Change',
         to: '/past/investments',
+        icon: ChartCandlestick,
         description: 'Contributions, withdrawals and market change per account.',
       },
-      { label: 'Money Flow', to: '/past/money-flow', description: 'Income through to spending and saving.' },
-      { label: 'Debt', to: '/past/debt', description: 'Balances owed, payoff progress and interest paid.' },
-      { label: 'Tax Summary', to: '/past/tax-summary', description: 'The year’s totals by tax role.' },
+      {
+        label: 'Money Flow',
+        to: '/past/money-flow',
+        icon: Split,
+        description: 'Income through to spending and saving.',
+      },
+      {
+        label: 'Debt',
+        to: '/past/debt',
+        icon: CreditCard,
+        description: 'Balances owed, payoff progress and interest paid.',
+      },
+      { label: 'Tax Summary', to: '/past/tax-summary', icon: Landmark, description: 'The year’s totals by tax role.' },
       {
         label: 'Vendors',
         to: '/past/vendor-report',
+        icon: VendorsIcon,
         description: 'Top vendors in a period, and one vendor’s history.',
       },
-      { label: 'Giving', to: '/past/giving', description: 'Giving by recipient and year, deductible or not.' },
+      {
+        label: 'Giving',
+        to: '/past/giving',
+        icon: HandHeart,
+        description: 'Giving by recipient and year, deductible or not.',
+      },
       {
         label: 'Review queue',
         to: '/past/review',
+        icon: Inbox,
         description: 'Transactions and balance checks that need a look.',
       },
       {
         label: 'Transaction search',
         to: '/past/transactions',
+        icon: Search,
         description: 'Find transactions by date, account, vendor, amount or words.',
       },
       {
         label: 'Balance checks',
         to: '/past/balance-checks',
+        icon: CircleCheckBig,
         description: 'Statement balances, and whether each register agrees.',
       },
-      { label: 'Import', to: '/past/import', description: 'Bank and card files into an account.' },
+      { label: 'Import', to: '/past/import', icon: Import, description: 'Bank and card files into an account.' },
     ],
   },
   {
@@ -247,4 +348,10 @@ export function sectionOf(pathname: string): SectionDef {
       } as Record<string, SectionId>
     )[first] ?? 'home'
   return sections.find((s) => s.id === id)!
+}
+
+/** The icon of the page at a route path, if it has one. */
+export function pageIcon(path: string): LucideIcon | undefined {
+  for (const s of sections) for (const p of s.pages) if (p.to === path && p.icon) return p.icon
+  return undefined
 }

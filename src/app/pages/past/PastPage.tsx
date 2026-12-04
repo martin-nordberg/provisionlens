@@ -15,9 +15,12 @@ export function PastPage() {
   return (
     <div className="flex flex-col gap-4 p-4">
       <PageHeader title="Past" description="Registers and reports of what has happened." />
-      <PrimaryAccounts />
       <SavedViewsList />
-      <SectionLinks section="past" />
+      {/* The tiles, with the primary accounts beside them on a wide screen and below them on a narrow one. */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <SectionLinks section="past" className="lg:flex-1" />
+        <PrimaryAccounts />
+      </div>
     </div>
   )
 }
@@ -28,7 +31,7 @@ function PrimaryAccounts() {
   const balances = useBalances()
   const primary = accounts.filter((a) => a.isPrimary)
   return (
-    <section aria-label="Primary accounts" className="max-w-xl">
+    <section aria-label="Primary accounts" className="w-full max-w-xl lg:w-96 lg:shrink-0">
       <h3 className="mb-1 font-medium">Primary accounts</h3>
       {primary.length === 0 ? (
         <p className="text-muted-foreground text-sm">

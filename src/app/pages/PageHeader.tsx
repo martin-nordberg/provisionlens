@@ -1,22 +1,36 @@
+import { useRouterState } from '@tanstack/react-router'
+import type { LucideIcon } from 'lucide-react'
+import { pageIcon } from '@/app/sections.ts'
 import { Breadcrumbs, type Crumb } from '@/app/shell/Breadcrumbs.tsx'
 
-/** A page's title row, with the drill-down trail above it when there is one [FR-UI-22]. */
+/**
+ * A page's title row, with the drill-down trail above it when there is one [FR-UI-22]. The page's icon (from its
+ * entry in sections.ts, or `icon`) goes left of the title, as on its tile [FR-UI-21].
+ */
 export function PageHeader({
   title,
   description,
   trail,
   actions,
+  icon,
 }: {
   title: string
   description?: string
   trail?: Crumb[]
   actions?: React.ReactNode
+  /** For a page whose route isn't in sections.ts, such as one account's register. */
+  icon?: LucideIcon
 }) {
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const Icon = icon ?? pageIcon(path)
   return (
     <header className="mb-3 flex flex-wrap items-end gap-3">
       <div className="min-w-0">
         {trail && trail.length > 0 && <Breadcrumbs trail={trail} current={title} />}
-        <h2 className="font-semibold text-base">{title}</h2>
+        <h2 className="flex items-center gap-1.5 font-semibold text-base">
+          {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+          {title}
+        </h2>
         {description && <p className="text-muted-foreground text-xs">{description}</p>}
       </div>
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
