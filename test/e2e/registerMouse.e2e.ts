@@ -25,13 +25,19 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   const editor = page.getByRole('group', { name: 'New transaction' })
   await expect(editor.getByLabel('Number')).toHaveAttribute('placeholder', 'Check #')
   await expect(editor.getByLabel('Vendor')).toHaveAttribute('placeholder', 'Who you paid, or who paid you')
-  await expect(editor.getByLabel('Account', { exact: true })).toHaveAttribute('placeholder', 'Category, e.g. Groceries')
-  await expect(editor.getByLabel('Payment')).toHaveAttribute('placeholder', 'Money out')
-  await expect(editor.getByLabel('Deposit')).toHaveAttribute('placeholder', 'Money in')
+  await expect(editor.getByLabel('Line 1 account')).toHaveAttribute('placeholder', 'Category, e.g. Groceries')
+  // A line's amounts, as Checquery worded them for a bank account.
+  await expect(editor.getByLabel('Line 1 Payment')).toHaveAttribute('placeholder', 'Expense')
+  await expect(editor.getByLabel('Line 1 Deposit')).toHaveAttribute('placeholder', 'Income')
+  // The register's own account heads the lines, with the total worked out from them.
+  await expect(editor.getByTestId('register-line')).toHaveText('Assets : Bank : Checking')
   await editor.getByLabel('Date', { exact: true }).fill('2026-01-05')
   await editor.getByLabel('Vendor').fill('Corner Grocer')
-  await editor.getByLabel('Payment').fill('50')
-  await editor.getByRole('button', { name: 'Add' }).click()
+  await editor.getByLabel('Line 1 Payment').fill('50')
+  await editor.getByLabel('Line 1 Payment').blur()
+  await expect(editor.getByTestId('register-line')).toHaveText('Assets : Bank : Checking$50.00')
+  await expect(editor.getByLabel('Line 1 Deposit')).toBeDisabled()
+  await editor.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(rows(page)).toHaveCount(1)
   // Account comes before Vendor or description.
   await expect(page.getByRole('columnheader')).toHaveText([
@@ -53,7 +59,7 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   const at = (await pencil.boundingBox())!
   await pencil.click()
   const edit = page.getByRole('group', { name: 'Edit transaction' })
-  await expect(edit.getByLabel('Payment')).toHaveValue('50.00')
+  await expect(edit.getByLabel('Line 1 Payment')).toHaveValue('50.00')
   await expect(edit.getByRole('button', { name: 'Delete…' })).toBeVisible()
   await edit.getByRole('button', { name: 'Cancel' }).click()
   await expect(edit).toHaveCount(0)
@@ -97,10 +103,7 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await expect(rows(page).first().locator('td')).toHaveCount(await page.getByRole('columnheader').count())
   await page.getByRole('button', { name: 'New transaction' }).click()
   const expense = page.getByRole('group', { name: 'New transaction' })
-  await expect(expense.getByLabel('Account', { exact: true })).toHaveAttribute(
-    'placeholder',
-    'Paid from, e.g. Credit card',
-  )
-  await expect(expense.getByLabel('Spent')).toHaveAttribute('placeholder', 'Expense')
-  await expect(expense.getByLabel('Refund')).toHaveAttribute('placeholder', 'Refund')
+  await expect(expense.getByLabel('Line 1 account')).toHaveAttribute('placeholder', 'Paid from, e.g. Credit card')
+  await expect(expense.getByLabel('Line 1 Spent')).toHaveAttribute('placeholder', 'Expense')
+  await expect(expense.getByLabel('Line 1 Refund')).toHaveAttribute('placeholder', 'Refund')
 })

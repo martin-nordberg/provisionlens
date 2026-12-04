@@ -25,14 +25,13 @@ test('a split edit is undone and redone', async ({ page }) => {
   const paycheck = rows(page).nth(1)
   await expect(paycheck).toContainText('$3,000.00')
 
-  // Edit the split paycheck: $3,200 = $4,200 salary − $1,000 tax.
+  // Edit the split paycheck: $4,200 salary less $1,000 tax is a $3,200 deposit.
   await grid.focus()
   await page.keyboard.press('End')
   await page.keyboard.press('Enter')
   const edit = page.getByRole('group', { name: 'Edit transaction' })
-  await edit.getByLabel('Line 1 amount').fill('4200')
-  await edit.getByLabel('Deposit').fill('3200')
-  await edit.getByLabel('Deposit').press('Enter')
+  await edit.getByLabel('Line 1 Deposit').fill('4200')
+  await edit.getByLabel('Line 1 Deposit').press('Enter')
   await expect(edit).toHaveCount(0)
   await expect(paycheck).toContainText('$3,200.00')
 

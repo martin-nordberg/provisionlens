@@ -4,10 +4,17 @@ import type { Account } from '@/ledger/accounts/Account.ts'
 import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 import type { BalanceAssertion } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
 import { buildRegisterLines, buildRegisterRows, splitLabel } from '@/ledger/transactions/register.ts'
-import { draftEntries, draftProblem, type RegisterDraft, toRegisterDraft } from '@/ledger/transactions/registerDraft.ts'
+import {
+  entriesFor,
+  lineAmountPlaceholders,
+  linesOf,
+  linesProblem,
+  ownLine,
+} from '@/ledger/transactions/registerDraft.ts'
 import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 
-// FR-LED-3: the register (from Checquery's buildRegisterLineItems/buildRegisterRows tests) and the plain-entry draft.
+// FR-LED-3: the register (from Checquery's buildRegisterLineItems/buildRegisterRows tests) and the register's
+// transaction draft (Checquery's useTransactionRowForm).
 
 const acct = (id: string, name: string, acctType: AcctTypeStr) => ({ id, name, acctType }) as unknown as Account
 const accounts = [
@@ -83,101 +90,76 @@ describe('buildRegisterLines', () => {
   })
 })
 
-describe('register drafts', () => {
-  test('a simple withdrawal and a split paycheck read as plain amounts', () => {
+describe('register drafts (Checquery: the register account balances the other lines)', () => {
+  test("the register account's line balances the others", () => {
+    // A paycheck deposited to checking: $4,000 salary (credit) less $1,000 federal tax (debit) is a $3,000 debit.
     expect(
-      toRegisterDraft(
-        txn('2026-01-05', [
-          ['groceries', 5000, 0],
-          ['checking', 0, 5000],
-        ]),
-        'checking',
-        'ASSET',
-      ),
-    ).toEqual({ increase: false, total: 5000, lines: [{ acctId: 'groceries', amount: 5000 }] })
-    expect(
-      toRegisterDraft(
-        txn('2026-01-01', [
-          ['checking', 300000, 0],
-          ['salary', 0, 400000],
-          ['taxes', 100000, 0],
-        ]),
-        'checking',
-        'ASSET',
-      ),
-    ).toEqual({
-      increase: true,
-      total: 300000,
-      lines: [
-        { acctId: 'salary', amount: 400000 },
-        { acctId: 'taxes', amount: -100000 },
-      ],
-    })
+      ownLine([
+        { debit: 0, credit: 400000 },
+        { debit: 100000, credit: 0 },
+      ]),
+    ).toEqual({ debit: 300000, credit: 0 })
+    // A $50 grocery purchase from checking: the groceries debit makes a $50 credit to checking.
+    expect(ownLine([{ debit: 5000, credit: 0 }])).toEqual({ debit: 0, credit: 5000 })
+    expect(ownLine([])).toEqual({ debit: 0, credit: 0 })
   })
 
-  test('a draft becomes balanced entries', () => {
-    const paycheck: RegisterDraft = {
-      increase: true,
-      total: 300000,
-      lines: [
-        { acctId: 'salary', amount: 400000 },
-        { acctId: 'taxes', amount: -100000 },
+  test('lines from a transaction and back to entries', () => {
+    const txn = {
+      entries: [
+        { acctId: 'checking', debit: 300000, credit: 0 },
+        { acctId: 'salary', debit: 0, credit: 400000 },
+        { acctId: 'federal', debit: 100000, credit: 0 },
       ],
-    }
-    expect(draftEntries(paycheck, 'checking', 'ASSET')).toEqual([
-      { acctId: 'checking', debit: 300000, credit: 0 },
+    } as unknown as Transaction
+    const lines = linesOf(txn, 'checking')
+    expect(lines).toEqual([
       { acctId: 'salary', debit: 0, credit: 400000 },
-      { acctId: 'taxes', debit: 100000, credit: 0 },
+      { acctId: 'federal', debit: 100000, credit: 0 },
     ])
-    // A credit card charge: the liability increases.
-    expect(
-      draftEntries(
-        { increase: true, total: 2500, lines: [{ acctId: 'groceries', amount: 2500 }] },
-        'visa',
-        'LIABILITY',
-      ),
-    ).toEqual([
-      { acctId: 'visa', debit: 0, credit: 2500 },
-      { acctId: 'groceries', debit: 2500, credit: 0 },
-    ])
+    expect(entriesFor('checking', lines)).toEqual(txn.entries as never)
   })
 
-  test('problems are named', () => {
-    expect(draftProblem({ increase: false, total: 0, lines: [] })).toBe('Enter an amount.')
-    expect(draftProblem({ increase: false, total: 100, lines: [{ acctId: '', amount: 100 }] })).toBe(
-      'Choose an account for every line.',
-    )
-    expect(draftProblem({ increase: false, total: 100, lines: [{ acctId: 'a', amount: 90 }] })).toContain(
-      'short by 10 cents',
-    )
-    expect(draftProblem({ increase: false, total: 100, lines: [{ acctId: 'a', amount: 100 }] })).toBeNull()
+  test("why lines can't be saved", () => {
+    const line = (acctId: string, debit: number, credit: number) => ({ acctId, debit, credit })
+    expect(linesProblem([], 'me')).toBe('Choose an account and enter an amount.')
+    expect(linesProblem([line('', 0, 0)], 'me')).toBe('Choose an account and enter an amount.')
+    expect(linesProblem([line('', 100, 0)], 'me')).toBe('Choose an account for every line.')
+    expect(linesProblem([line('a', 0, 0)], 'me')).toBe('Enter an amount on every line.')
+    expect(linesProblem([line('a', -100, 0)], 'me')).toContain('negative')
+    expect(linesProblem([line('a', 100, 100)], 'me')).toBe('A line has a debit or a credit, not both.')
+    expect(linesProblem([line('a', 100, 0), line('a', 0, 50)], 'me')).toBe('An account is on more than one line.')
+    expect(linesProblem([line('me', 100, 0)], 'me')).toBe('A line can’t be this register’s own account.')
+    expect(linesProblem([line('a', 100, 0), line('b', 0, 100)], 'me')).toBe('The lines add up to zero.')
+    expect(linesProblem([line('a', 100, 0), line('', 0, 0)], 'me')).toBeNull()
   })
 
-  test('entries → draft → entries is the identity for balanced two-sided transactions', () => {
-    const types: AcctTypeStr[] = ['ASSET', 'LIABILITY', 'INCOME', 'EXPENSE']
+  test('entries are always in balance, and lines → entries → lines is the identity', () => {
     fc.assert(
       fc.property(
-        fc.constantFrom(...types),
-        fc.boolean(),
         fc.array(
-          fc.integer({ min: -100000, max: 100000 }).filter((x) => x !== 0),
-          { minLength: 1, maxLength: 4 },
+          fc.tuple(fc.boolean(), fc.integer({ min: 1, max: 1_000_000 })).map(([debit, cents]) => ({
+            debit: debit ? cents : 0,
+            credit: debit ? 0 : cents,
+          })),
+          { minLength: 1, maxLength: 5 },
         ),
-        (type, increase, amounts) => {
-          const total = amounts.reduce((a, b) => a + b, 0)
-          if (total <= 0) return true
-          const draft: RegisterDraft = {
-            increase,
-            total,
-            lines: amounts.map((amount, i) => ({ acctId: `a${i}`, amount })),
-          }
-          const entries = draftEntries(draft, 'me', type)
+        (sides) => {
+          const lines = sides.map((x, i) => ({ acctId: `a${i}`, ...x }))
+          const entries = entriesFor('me', lines)
           const debits = entries.reduce((s, e) => s + e.debit, 0)
           const credits = entries.reduce((s, e) => s + e.credit, 0)
-          const back = toRegisterDraft({ entries } as unknown as Transaction, 'me', type)
-          return debits === credits && JSON.stringify(back) === JSON.stringify(draft)
+          const back = linesOf({ entries } as unknown as Transaction, 'me')
+          return debits === credits && JSON.stringify(back) === JSON.stringify(lines)
         },
       ),
     )
+  })
+
+  test("a line's placeholders follow the register's account type (Checquery's entryAmountPlaceholders)", () => {
+    expect(lineAmountPlaceholders('ASSET')).toEqual({ debit: 'Expense', credit: 'Income' })
+    expect(lineAmountPlaceholders('LIABILITY')).toEqual({ debit: 'Purchase', credit: 'Payment' })
+    expect(lineAmountPlaceholders('INCOME')).toEqual({ debit: 'Income', credit: 'Refund' })
+    expect(lineAmountPlaceholders('EXPENSE')).toEqual({ debit: 'Refund', credit: 'Expense' })
   })
 })

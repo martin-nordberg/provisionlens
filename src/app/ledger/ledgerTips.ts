@@ -35,16 +35,14 @@ export const LEDGER_TIPS = {
   'txn.code': 'An optional check number or reference code.',
   'txn.vendor': 'Who you paid or who paid you. Picking a vendor fills in its default account.',
   'txn.description': 'A note about the transaction. Needed when there is no vendor.',
-  'txn.account': 'Where the money came from or went: an expense or income account, or another account for a transfer.',
-  'txn.amount':
-    'The amount. You can type arithmetic, such as 45.50 + 4.50, and it is worked out when you leave the field.',
   'txn.review': 'Marks the transaction to check later; it appears on the review list.',
-  'split.account': 'The account this part of the amount belongs to.',
+  'split.account':
+    'The other account on this line: an expense or income account, or another account for a transfer. Add a line to split.',
   'check.date': 'The date of the statement. The check compares the balance at the end of this day.',
   'check.balance':
     'The balance the statement shows. The register marks the check as confirmed when its own balance agrees, or shows the difference.',
   'split.amount':
-    'This line’s share of the amount. Use a negative amount for a part going the other way, such as taxes taken from a paycheck.',
+    'This line’s amount, in one column or the other (never negative). The register account’s total works itself out. Arithmetic such as 45.50 + 4.50 works.',
 } as const
 
 export type LedgerTipKey = keyof typeof LEDGER_TIPS

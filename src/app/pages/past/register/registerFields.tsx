@@ -34,16 +34,13 @@ export function amountLabelsFor(acctType: AcctTypeStr, view: 'plain' | 'accounti
 
 /**
  * The row editor's placeholders [FR-UI-31], by the register's own account type, as in Checquery: what each field is
- * for, and what each amount column means for this account (Checquery's entryAmountPlaceholders, worded for the
- * register's own side).
+ * for. A line's amounts use lineAmountPlaceholders (registerDraft.ts).
  */
 export interface FieldPlaceholders {
   code: string
   vendor: string
   description: string
   account: string
-  increase: string
-  decrease: string
 }
 
 export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
@@ -54,8 +51,6 @@ export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
         vendor: 'Who you paid, or who paid you',
         description: 'What it was for',
         account: 'Category, e.g. Groceries',
-        increase: 'Money in',
-        decrease: 'Money out',
       }
     case 'LIABILITY':
       return {
@@ -63,8 +58,6 @@ export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
         vendor: 'Where you bought it',
         description: 'What it was for',
         account: 'Category, or the account paying it',
-        increase: 'Purchase',
-        decrease: 'Payment',
       }
     case 'INCOME':
       return {
@@ -72,8 +65,6 @@ export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
         vendor: 'Who paid you',
         description: 'What it was for',
         account: 'Where it went, e.g. Checking',
-        increase: 'Income',
-        decrease: 'Refund',
       }
     case 'EXPENSE':
       return {
@@ -81,8 +72,6 @@ export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
         vendor: 'Who you paid',
         description: 'What it was for',
         account: 'Paid from, e.g. Credit card',
-        increase: 'Expense',
-        decrease: 'Refund',
       }
     case 'EQUITY':
       return {
@@ -90,8 +79,6 @@ export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
         vendor: 'Vendor',
         description: 'What it was for',
         account: 'Account',
-        increase: 'Increase',
-        decrease: 'Decrease',
       }
   }
 }
@@ -106,9 +93,27 @@ interface FieldProps {
   className?: string
   /** A hint shown while the field is empty. */
   placeholder?: string
+  /** Label for assistive technology only (a heading row above names the column instead). */
+  hideLabel?: boolean
 }
 
-function FieldLabel({ htmlFor, label, tip }: { htmlFor: string; label: string; tip: string }) {
+function FieldLabel({
+  htmlFor,
+  label,
+  tip,
+  hidden,
+}: {
+  htmlFor: string
+  label: string
+  tip: string
+  hidden?: boolean
+}) {
+  if (hidden)
+    return (
+      <label htmlFor={htmlFor} className="sr-only">
+        {label}
+      </label>
+    )
   return (
     <Tip tip={tip}>
       <label htmlFor={htmlFor} className={cn(TIP_TRIGGER, 'block w-fit text-[11px] text-muted-foreground')}>
@@ -190,11 +195,14 @@ export function AmountField({
   allowNegative,
   autoFocus,
   placeholder,
+  hideLabel,
+  disabled,
 }: FieldProps & {
   cents: number | null
   onChange: (cents: number | null) => void
   allowNegative?: boolean
   autoFocus?: boolean
+  disabled?: boolean
 }) {
   const ref = useRef<HTMLInputElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: focuses once, when the editor opens
@@ -225,13 +233,14 @@ export function AmountField({
   }
   return (
     <div className={className}>
-      <FieldLabel htmlFor={id} label={label} tip={tip} />
+      <FieldLabel htmlFor={id} label={label} tip={tip} hidden={hideLabel} />
       <input
         id={id}
         ref={ref}
-        className={cn(inputClass, 'text-right')}
+        className={cn(inputClass, 'text-right disabled:bg-muted disabled:opacity-60')}
         value={text}
         inputMode="decimal"
+        disabled={disabled}
         placeholder={placeholder}
         aria-invalid={error !== null}
         aria-description={tip}
@@ -255,12 +264,13 @@ export function ListField({
   invalid,
   className,
   placeholder,
+  hideLabel,
 }: FieldProps & { value: string; onChange: (text: string) => void; options: string[]; invalid?: boolean }) {
   const id = useId()
   const listId = `${id}-list`
   return (
     <div className={className}>
-      <FieldLabel htmlFor={id} label={label} tip={tip} />
+      <FieldLabel htmlFor={id} label={label} tip={tip} hidden={hideLabel} />
       <input
         id={id}
         list={listId}

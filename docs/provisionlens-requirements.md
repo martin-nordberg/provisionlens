@@ -1299,8 +1299,11 @@ place, and reference pages.
 - **FR-HLP-5** **Empty states.** A page with no data explains what belongs there and why it matters, offers the
   action that fills it (import, add, start from a template), and links to its help page.
 - **FR-HLP-6** **Plain ledger entry.** Double-entry stays the model, but beginners need not see debits and credits.
-  A setting chooses the plain view (the default) or the accounting view. The plain view shows signed amounts with
-  plain labels ("spent", "received", "payment", "charge"), and transfers as "from" and "to" *(D: OQ-HLP-6)*.
+  A setting chooses the plain view (the default) or the accounting view. The plain view shows amounts with plain
+  labels ("spent", "received", "payment", "charge"), and transfers as "from" and "to" *(D: OQ-HLP-6)*. In a
+  register's row editor, as in Checquery, the register's own account heads the lines with the total that balances
+  them; each line has an account and an amount in one column or the other (debit and credit in the accounting view),
+  never negative, and "Add line" splits a transaction at any time.
 
 ### 16.2 Help in place
 

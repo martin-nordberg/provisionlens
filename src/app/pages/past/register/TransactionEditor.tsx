@@ -1,4 +1,4 @@
-import { Plus, Split, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react'
 import { TIP_TRIGGER, Tip } from '@/app/components/Tip.tsx'
 import { runCommand } from '@/app/ledger/ledgerData.ts'
@@ -9,7 +9,15 @@ import type { AccountCategory } from '@/ledger/accountCategories/AccountCategory
 import { accountFullPath } from '@/ledger/accountCategories/accountTree.ts'
 import type { Account } from '@/ledger/accounts/Account.ts'
 import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
-import { draftEntries, draftProblem, type RegisterDraft, toRegisterDraft } from '@/ledger/transactions/registerDraft.ts'
+import { isDebitNormal } from '@/ledger/transactions/register.ts'
+import {
+  type EntryLine,
+  entriesFor,
+  lineAmountPlaceholders,
+  linesOf,
+  linesProblem,
+  ownLine,
+} from '@/ledger/transactions/registerDraft.ts'
 import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 import { genTxnId } from '@/ledger/transactions/TxnId.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
@@ -17,9 +25,11 @@ import { formatCents } from '@/lib/format.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { AmountField, amountLabelsFor, DateField, fieldPlaceholders, ListField, TextField } from './registerFields.tsx'
 
-// The register's row editor [FR-LED-3, FR-UI-31]: keyboard-first, in tab order (date, cleared, code, vendor,
-// description, account or split lines, amounts, review). Enter saves; Escape cancels. A vendor fills in its default
-// account. Splits allocate the amount to several accounts, with signed lines.
+// The register's row editor [FR-LED-3, FR-UI-31], as Checquery's: keyboard-first, in tab order (date, cleared,
+// number, vendor, description, then the lines). The register's own account comes first, read-only, with the total
+// that balances the other lines; each other line has an account and a debit or a credit (the other column is
+// disabled once one has a value). "Add line" makes a split at any time. Enter saves; Escape cancels. A vendor fills in
+// its default account.
 
 export interface EditorProps {
   acctId: string
@@ -35,19 +45,45 @@ export interface EditorProps {
   onCancel: () => void
 }
 
+type Side = 'debit' | 'credit'
+
 interface Line {
   key: number
   account: string // the account's path label, as typed
-  amount: number | null
+  debit: number | null
+  credit: number | null
+}
+
+/** One of the two amount columns: its heading, and which side the register's line and the other lines show in it. */
+interface Column {
+  label: string
+  own: Side
+  line: Side
 }
 
 let nextKey = 1
+const blankLine = (): Line => ({ key: nextKey++, account: '', debit: null, credit: null })
+const other = (side: Side): Side => (side === 'debit' ? 'credit' : 'debit')
 
 export function TransactionEditor(props: EditorProps) {
   const { acctId, acctType, txn, accounts, categories, vendors, defaultDate, onSaved, onCancel } = props
   const ledgerView = useSettings((st) => st.ledgerView)
-  const labels = amountLabelsFor(acctType, ledgerView)
   const hint = fieldPlaceholders(acctType)
+  const linePlaceholder = lineAmountPlaceholders(acctType)
+  // The accounting view shows Debit and Credit, each line on its own side. The plain view uses the register's own
+  // column names (Payment and Deposit, say): each line sits in the column it adds to, so the total is their sum.
+  const columns = useMemo<Column[]>(() => {
+    if (ledgerView === 'accounting')
+      return [
+        { label: 'Debit', own: 'debit', line: 'debit' },
+        { label: 'Credit', own: 'credit', line: 'credit' },
+      ]
+    const labels = amountLabelsFor(acctType, 'plain')
+    return labels.order.map((which) => {
+      const own: Side = (which === 'increase') === isDebitNormal(acctType) ? 'debit' : 'credit'
+      return { label: labels[which], own, line: other(own) }
+    })
+  }, [ledgerView, acctType])
   const pathOf = useMemo(() => {
     const m = new Map(accounts.map((a) => [a.id as string, accountFullPath(a, categories)]))
     return (id: string) => m.get(id) ?? ''
@@ -69,55 +105,52 @@ export function TransactionEditor(props: EditorProps) {
     [vendors, txn],
   )
 
-  const initial: RegisterDraft = txn ? toRegisterDraft(txn, acctId, acctType) : { increase: false, total: 0, lines: [] }
   const [postDate, setPostDate] = useState<string>(txn?.postDate ?? defaultDate)
   const [clearedDate, setClearedDate] = useState<string>(txn?.clearedDate ?? '')
   const [code, setCode] = useState<string>(txn?.code ?? '')
   const [vendor, setVendor] = useState<string>(vendors.find((v) => v.id === txn?.vndrId)?.name ?? '')
   const [description, setDescription] = useState<string>(txn?.description ?? '')
-  const [decrease, setDecrease] = useState<number | null>(txn && !initial.increase ? initial.total : null)
-  const [increase, setIncrease] = useState<number | null>(txn && initial.increase ? initial.total : null)
-  const [lines, setLines] = useState<Line[]>(
-    initial.lines.length > 0
-      ? initial.lines.map((l) => ({ key: nextKey++, account: pathOf(l.acctId), amount: l.amount }))
-      : [{ key: nextKey++, account: '', amount: null }],
-  )
-  const [split, setSplit] = useState(initial.lines.length > 1)
+  const [lines, setLines] = useState<Line[]>(() => {
+    const existing = txn ? linesOf(txn, acctId) : []
+    return existing.length > 0
+      ? existing.map((l) => ({
+          key: nextKey++,
+          account: pathOf(l.acctId),
+          debit: l.debit || null,
+          credit: l.credit || null,
+        }))
+      : [blankLine()]
+  })
   const [review, setReview] = useState<boolean>(txn?.needsReview ?? false)
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const remove = async () => {
-    if (txn && (await runCommand('transactions', 'deleteTransaction', { id: txn.id }))) onCancel()
-  }
   const containerRef = useRef<HTMLFieldSetElement>(null)
-  /** Focuses a split line's account field (the Split and Add line buttons move focus, keyboard-first). */
+  /** Focuses a line's account field (Add line moves focus, keyboard-first). */
   const focusLine = (index: number) =>
     setTimeout(() => containerRef.current?.querySelector<HTMLInputElement>(`[data-line="${index}"] input`)?.focus(), 0)
 
-  const total = increase ?? decrease ?? 0
-  const allocated = lines.reduce((s, l) => s + (l.amount ?? 0), 0)
+  // The register's own line balances the others: computed, never typed.
+  const own = ownLine(lines.map((l) => ({ debit: l.debit ?? 0, credit: l.credit ?? 0 })))
+
+  const remove = async () => {
+    if (txn && (await runCommand('transactions', 'deleteTransaction', { id: txn.id }))) onCancel()
+  }
 
   const pickVendor = (text: string) => {
     setVendor(text)
     const v = vendors.find((x) => x.name.toLowerCase() === text.trim().toLowerCase())
-    // Picking a vendor fills its default account into an empty account field [FR-UI-31].
-    if (v?.defaultAcctId && !split && !lines[0]?.account) {
+    // Picking a vendor fills its default account into an empty first line [FR-UI-31].
+    if (v?.defaultAcctId && lines.length === 1 && !lines[0]!.account) {
       setLines([{ ...lines[0]!, account: pathOf(v.defaultAcctId) }])
     }
   }
 
   const setLine = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
-
-  const startSplit = () => {
-    setSplit(true)
-    setLines((ls) => [
-      { ...ls[0]!, amount: ls[0]!.amount ?? (total || null) },
-      { key: nextKey++, account: '', amount: total ? total - (ls[0]!.amount ?? total) || null : null },
-    ])
-    focusLine(1)
-  }
+  /** A debit or a credit, never both: a value on one side clears the other. */
+  const setAmount = (key: number, side: Side, cents: number | null) =>
+    setLine(key, cents === null ? { [side]: null } : { [side]: cents, [other(side)]: null })
 
   const save = async () => {
     if (saving) return
@@ -125,20 +158,19 @@ export function TransactionEditor(props: EditorProps) {
     const v = vendorText ? vendors.find((x) => x.name.toLowerCase() === vendorText.toLowerCase()) : undefined
     if (vendorText && !v) return setProblem(`There is no vendor named “${vendorText}”. Add it on Setup › Vendors.`)
     if (!v && !description.trim()) return setProblem('Enter a vendor or a description.')
-    const draftLines = (split ? lines : [{ ...lines[0]!, amount: total }]).filter((l) => l.account.trim() || l.amount)
-    const unknown = draftLines.find((l) => l.account.trim() && !idOfPath(l.account))
+    const unknown = lines.find((l) => l.account.trim() && !idOfPath(l.account))
     if (unknown) return setProblem(`There is no account “${unknown.account}”. Pick one from the list.`)
-    const draft: RegisterDraft = {
-      increase: increase !== null,
-      total,
-      lines: draftLines.map((l) => ({ acctId: idOfPath(l.account) ?? '', amount: l.amount ?? 0 })),
-    }
-    const issue = draftProblem(draft)
+    const entryLines: EntryLine[] = lines.map((l) => ({
+      acctId: idOfPath(l.account) ?? '',
+      debit: l.debit ?? 0,
+      credit: l.credit ?? 0,
+    }))
+    const issue = linesProblem(entryLines, acctId)
     if (issue) return setProblem(issue)
     if (clearedDate && clearedDate < postDate) return setProblem('The cleared date can’t be before the date.')
     setProblem(null)
     setSaving(true)
-    const entries = draftEntries(draft, acctId, acctType)
+    const entries = entriesFor(acctId, entryLines)
     const ok = txn
       ? await runCommand('transactions', 'patchTransaction', {
           id: txn.id,
@@ -181,6 +213,8 @@ export function TransactionEditor(props: EditorProps) {
     }
   }
 
+  // Account, the two amount columns, and room for each line's remove button: the same grid for every row.
+  const row = 'grid grid-cols-[1fr_8rem_8rem_1.75rem] items-center gap-2'
   return (
     <fieldset
       ref={containerRef}
@@ -221,102 +255,83 @@ export function TransactionEditor(props: EditorProps) {
           placeholder={hint.description}
         />
       </div>
-      <div className="grid grid-cols-[1fr_8rem_8rem_auto] items-end gap-2">
-        {split ? (
-          <fieldset className="col-span-1 grid gap-1" aria-label="Split lines">
-            {lines.map((l, i) => (
-              <div key={l.key} data-line={i} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
-                <ListField
-                  label={`Line ${i + 1} account`}
-                  tip={LEDGER_TIPS['split.account']}
-                  value={l.account}
-                  onChange={(t) => setLine(l.key, { account: t })}
-                  options={accountOptions}
-                  invalid={!!l.account.trim() && !idOfPath(l.account)}
-                  placeholder={hint.account}
-                />
+      {/* The lines, as a two-column ledger: this register's account (its total) first, then the lines. */}
+      <fieldset aria-label="Lines" className="grid gap-1">
+        <div className={`${row} text-[11px] text-muted-foreground`}>
+          <Tip tip={LEDGER_TIPS['split.account']}>
+            <span className={`${TIP_TRIGGER} w-fit`}>Account</span>
+          </Tip>
+          {columns.map((c) => (
+            <Tip key={c.label} tip={LEDGER_TIPS['split.amount']}>
+              <span className={`${TIP_TRIGGER} ml-auto w-fit`}>{c.label}</span>
+            </Tip>
+          ))}
+          <span />
+        </div>
+        <div className={row} data-testid="register-line">
+          <div className="h-7 truncate rounded border bg-muted px-1.5 text-sm leading-7">{pathOf(acctId)}</div>
+          {columns.map((c) => (
+            <div key={c.label} className="h-7 px-1.5 text-right text-sm tabular-nums leading-7">
+              {own[c.own] ? formatCents(own[c.own]) : ''}
+            </div>
+          ))}
+          <span />
+        </div>
+        {lines.map((l, i) => (
+          <div key={l.key} data-line={i} className={row}>
+            <ListField
+              label={`Line ${i + 1} account`}
+              hideLabel
+              tip={LEDGER_TIPS['split.account']}
+              value={l.account}
+              onChange={(t) => setLine(l.key, { account: t })}
+              options={accountOptions}
+              invalid={!!l.account.trim() && !idOfPath(l.account)}
+              placeholder={hint.account}
+            />
+            {columns.map((c) => {
+              const otherSide = l[other(c.line)]
+              return (
                 <AmountField
-                  label={`Line ${i + 1} amount`}
+                  key={c.label}
+                  label={`Line ${i + 1} ${c.label}`}
+                  hideLabel
                   tip={LEDGER_TIPS['split.amount']}
-                  cents={l.amount}
-                  onChange={(c) => setLine(l.key, { amount: c })}
-                  allowNegative
-                  placeholder="Amount, − to reverse"
+                  cents={l[c.line]}
+                  onChange={(cents) => setAmount(l.key, c.line, cents)}
+                  disabled={otherSide !== null}
+                  placeholder={otherSide !== null ? '' : linePlaceholder[c.line]}
                 />
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-7"
-                  aria-label={`Remove line ${i + 1}`}
-                  disabled={lines.length <= 1}
-                  onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              </div>
-            ))}
-            <div className="flex items-center gap-3 text-xs">
+              )
+            })}
+            {lines.length > 1 ? (
               <Button
                 type="button"
-                size="sm"
+                size="icon"
                 variant="ghost"
-                onClick={() => {
-                  setLines((ls) => [...ls, { key: nextKey++, account: '', amount: null }])
-                  focusLine(lines.length)
-                }}
+                className="size-7"
+                aria-label={`Remove line ${i + 1}`}
+                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
               >
-                <Plus className="size-3.5" /> Add line
+                <X className="size-3.5" />
               </Button>
-              <span className="tabular-nums text-muted-foreground" data-testid="split-remaining">
-                {allocated === total ? 'Balanced' : `Remaining ${formatCents(total - allocated)}`}
-              </span>
-            </div>
-          </fieldset>
-        ) : (
-          <ListField
-            label="Account"
-            tip={LEDGER_TIPS['txn.account']}
-            value={lines[0]?.account ?? ''}
-            onChange={(t) => setLine(lines[0]!.key, { account: t })}
-            options={accountOptions}
-            invalid={!!lines[0]?.account.trim() && !idOfPath(lines[0]!.account)}
-            placeholder={hint.account}
-          />
-        )}
-        {labels.order.map((which) =>
-          which === 'decrease' ? (
-            <AmountField
-              key={which}
-              label={labels.decrease}
-              tip={LEDGER_TIPS['txn.amount']}
-              cents={decrease}
-              placeholder={hint.decrease}
-              onChange={(c) => {
-                setDecrease(c)
-                if (c !== null) setIncrease(null)
-              }}
-            />
-          ) : (
-            <AmountField
-              key={which}
-              label={labels.increase}
-              tip={LEDGER_TIPS['txn.amount']}
-              cents={increase}
-              placeholder={hint.increase}
-              onChange={(c) => {
-                setIncrease(c)
-                if (c !== null) setDecrease(null)
-              }}
-            />
-          ),
-        )}
-        <div className="flex items-center gap-2 pb-1">
-          {!split && (
-            <Button type="button" size="sm" variant="outline" onClick={startSplit}>
-              <Split className="size-3.5" /> Split
-            </Button>
-          )}
+            ) : (
+              <span />
+            )}
+          </div>
+        ))}
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setLines((ls) => [...ls, blankLine()])
+              focusLine(lines.length)
+            }}
+          >
+            <Plus className="size-3.5" /> Add line
+          </Button>
           <span className="flex items-center gap-1">
             <Checkbox id="txn-review" checked={review} onCheckedChange={(c) => setReview(c === true)} />
             <Tip tip={LEDGER_TIPS['txn.review']}>
@@ -326,7 +341,7 @@ export function TransactionEditor(props: EditorProps) {
             </Tip>
           </span>
         </div>
-      </div>
+      </fieldset>
       <div className="flex items-center gap-2">
         <Button type="button" size="sm" disabled={saving} onClick={() => void save()}>
           {txn ? 'Save' : 'Add'}
