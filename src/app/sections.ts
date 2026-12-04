@@ -130,6 +130,19 @@ export const sections: SectionDef[] = [
     pages: [{ label: 'Dashboard', to: '/', description: 'Where things stand, and what needs attention.' }],
   },
   {
+    id: 'setup',
+    label: 'Setup',
+    to: '/setup',
+    // The Setup tab opens the last item visited; its menu lists the items by group.
+    pages: setupItemsInOrder().map((i) => ({
+      label: i.label,
+      to: i.to,
+      description: i.description,
+      group: i.group,
+      icon: setupIcons[i.id],
+    })),
+  },
+  {
     id: 'past',
     label: 'Past',
     to: '/past',
@@ -416,19 +429,6 @@ export const sections: SectionDef[] = [
       { label: 'Results', to: '/retiring/results', icon: Rows3, description: 'Year-by-year results and sensitivity.' },
       { label: 'Compare', to: '/retiring/compare', icon: Columns2, description: 'Scenarios side by side.' },
     ],
-  },
-  {
-    id: 'setup',
-    label: 'Setup',
-    to: '/setup',
-    // The Setup tab opens the last item visited; its menu lists the items by group.
-    pages: setupItemsInOrder().map((i) => ({
-      label: i.label,
-      to: i.to,
-      description: i.description,
-      group: i.group,
-      icon: setupIcons[i.id],
-    })),
   },
   {
     id: 'help',

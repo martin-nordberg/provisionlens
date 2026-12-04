@@ -932,18 +932,18 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 
 ### 11.1 Information architecture
 
-- **FR-UI-19** **Top-level navigation** follows the timeline *(D: OQ-UI-1)*:
+- **FR-UI-19** **Top-level navigation** follows the timeline *(D: OQ-UI-1)*, after Home and Setup:
 
   | Section | Pages |
   |---|---|
   | **Home** | dashboard (FR-UI-34), getting-started checklist (FR-HLP-4), review queue (RPT-LED-18) |
+  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building** (paycheck templates, saving, debts); **Retiring** (earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
   | **Past** | registers for primary accounts (Checquery's primary-account shortcuts), registers for other accounts by search or list, Income Log, Expense Log, Balance Sheet, Income Statement, the other ledger reports (RPT-LED), transaction search, import |
   | **This Year** | budget vs. actual, year-end forecast, cash flow, sinking funds |
   | **Next Year** | budget editor and budget summary, for next year and the year after (FR-BUD-1) |
   | **Goals** | every goal on one timeline, whatever phase it falls in *(D8)*, and a page per goal |
   | **Building Years** | the Console set to the working years, saving and limits, debt payoff, rent vs. buy, earliest retirement, results |
   | **Retiring Years** | the Console set to retirement; ssmodel's Results and Compare |
-  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building** (paycheck templates, saving, debts); **Retiring** (earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
   | **Help** | help pages, glossary, release notes, about (Section 16) |
 
 - **FR-UI-20** **App shell** *(D: OQ-UI-5)*:
