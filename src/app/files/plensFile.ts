@@ -539,14 +539,24 @@ let backupFolderHandle: FileSystemDirectoryHandle | null | undefined
 async function backupFolder(): Promise<FileSystemDirectoryHandle | null> {
   if (backupFolderHandle === undefined) {
     backupFolderHandle = (await getStored<FileSystemDirectoryHandle>('backupFolder')) ?? null
+    useBackupFolder.setState({ name: backupFolderHandle?.name ?? null })
   }
   return backupFolderHandle
+}
+
+/** The backup folder's name for pages (Setup marks File settings until one is chosen); undefined until read. */
+export const useBackupFolder = create<{ name: string | null | undefined }>()(() => ({ name: undefined }))
+
+/** Reads the backup folder once, so useBackupFolder has its name. */
+export function loadBackupFolder(): void {
+  void backupFolder()
 }
 
 export async function chooseBackupFolder(): Promise<string | null> {
   try {
     const folder = await window.showDirectoryPicker!({ id: 'plens-backups', mode: 'readwrite' })
     backupFolderHandle = folder
+    useBackupFolder.setState({ name: folder.name })
     await putStored('backupFolder', folder)
     return folder.name
   } catch (e) {
@@ -558,6 +568,7 @@ export async function chooseBackupFolder(): Promise<string | null> {
 
 export async function stopBackupFolder(): Promise<void> {
   backupFolderHandle = null
+  useBackupFolder.setState({ name: null })
   await putStored('backupFolder', undefined)
 }
 

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
-import { installFsaMock } from './fsaMock.ts'
+import { installFsaMock, setPickers } from './fsaMock.ts'
 import { openPage } from './nav.ts'
-import { openPlan, storedPlan } from './plensHelpers.ts'
+import { createFile, openPlan, storedPlan } from './plensHelpers.ts'
 
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8')
 
@@ -265,4 +265,20 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
   expect(saved).toContain('"label":"Mother\'s estate"')
   expect(saved).toContain('"label":"Property"')
   expect(saved).toContain('"label":"Annuity"')
+})
+
+test('the ledger items and File settings are marked until they have what they need', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await setPickers(page, {})
+  await openPage(page, 'Setup', 'File settings')
+  const nav = page.getByRole('navigation', { name: 'Setup sections' })
+  // A new file has the starter accounts, but no vendors, no paycheck template and no backup folder.
+  await expect(nav.getByRole('link', { name: 'Accounts and categories', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Vendors (incomplete)' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'Paychecks (incomplete)' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: 'File settings (incomplete)' })).toBeVisible()
+  await page.getByRole('button', { name: 'Choose backup folder…' }).click()
+  await expect(nav.getByRole('link', { name: 'File settings', exact: true })).toBeVisible()
 })

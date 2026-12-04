@@ -2,7 +2,7 @@ import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
 import { CircleCheck, CircleDashed } from 'lucide-react'
 import { useEffect } from 'react'
 import { PageIconContext } from '@/app/components/fields.tsx'
-import { usePlensFile } from '@/app/files/plensFile.ts'
+import { loadBackupFolder, useBackupFolder, usePlensFile } from '@/app/files/plensFile.ts'
 import { useRoleProblemCount } from '@/app/ledger/ledgerData.ts'
 import { pageIcon } from '@/app/sections.ts'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
@@ -10,6 +10,7 @@ import { type CheckItem, completeness } from '@/app/views/setup/completeness.ts'
 import { cn } from '@/lib/utils'
 import { useDocument } from '@/state/documentStore.ts'
 import { useActiveScenario, useFile } from '@/state/scenario.ts'
+import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { NoFilePage } from '../home/NoPlensFile.tsx'
 import { DEFAULT_SETUP_ITEM, SETUP_GROUPS, SETUP_ITEMS, setupItemAt, setupItemTo } from './setupItems.ts'
@@ -63,7 +64,22 @@ function useChecks(): CheckItem[] {
 function useIncomplete(checks: CheckItem[]): Record<string, boolean> {
   const roleProblems = useRoleProblemCount()
   const hasPlan = useDocument((s) => s.file !== null)
+  const accounts = useStoreQuery(getStoreClient(), 'accounts', 'findAccountsAll').data
+  const vendors = useStoreQuery(getStoreClient(), 'vendors', 'findVendorsAll').data
+  const backups = useBackupFolder((s) => s.name)
+  useEffect(loadBackupFolder, [])
   const marks: Record<string, boolean> = { roles: roleProblems > 0 }
+  // File settings need a backup folder chosen [FR-STO-6].
+  if (backups !== undefined) marks.file = backups === null
+  // The ledger items need something to be in them; no mark until the ledger has loaded.
+  if (accounts) {
+    marks.accounts = accounts.length === 0
+    // Paychecks are set up when every wages account has a template with its gross pay.
+    const wages = accounts.filter((a) => a.role === 'wages')
+    marks.paychecks =
+      wages.length === 0 || wages.some((a) => !((a.roleAttrs.paycheck as { gross?: number } | undefined)?.gross ?? 0))
+  }
+  if (vendors) marks.vendors = vendors.length === 0
   if (hasPlan)
     for (const item of SETUP_ITEMS)
       if (item.needs === 'plan') marks[item.id] = checks.some((c) => c.section === item.id && !c.done)
