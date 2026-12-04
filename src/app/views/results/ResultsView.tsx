@@ -21,6 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatYM } from '@/engine/core/dates.ts'
 import { explainValue } from '@/engine/explain/explain.ts'
 import type { YearTrace } from '@/engine/explain/trace.ts'
+import { readinessByYear } from '@/engine/goals/independence.ts'
 import { describeClaim, fraKey, leadClaim } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import type { YearRow } from '@/engine/sim/path.ts'
@@ -106,11 +107,17 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
       !prep
         ? []
         : shownTable === 'years'
-          ? yearColumns(prep.accounts, { phase, handOff: hand, goals: prep.goals })
+          ? yearColumns(prep.accounts, {
+              phase,
+              handOff: hand,
+              goals: prep.goals,
+              names: [prep.people[0].name, prep.people[1].name],
+              readiness: building && hand !== null && result?.rows ? readinessByYear(prep, result.rows, hand) : null,
+            })
           : shownTable === 'limits'
             ? limitColumns(result?.rows ?? [], [prep.people[0].name, prep.people[1].name], hand)
             : scheduleColumns(prep.accounts, hand),
-    [prep, shownTable, phase, hand, result],
+    [prep, shownTable, phase, hand, result, building],
   )
 
   if (!prep) return <p className="p-4 text-muted-foreground">The household could not be prepared; check Setup.</p>

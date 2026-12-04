@@ -1,10 +1,10 @@
 import type { HouseholdFile } from '../../schema/model.ts'
 import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
-import { prepare } from '../model/prepare.ts'
+import { type Prepared, prepare } from '../model/prepare.ts'
 import { claimsOf, fraKey } from '../recommend/claims.ts'
 import { runDeterministic } from '../sim/deterministic.ts'
 import { drawContext, drawPath } from '../sim/monteCarlo.ts'
-import { runPath } from '../sim/path.ts'
+import { runPath, type YearRow } from '../sim/path.ts'
 
 // Financial independence and the retirement date [FR-GOAL-20, FR-RET-8, D: OQ-BLD-20, D: OQ-BLD-26, RPT-BLD-9,
 // RPT-RET-3].
@@ -40,6 +40,42 @@ export function withRetirementAt(
   }
 }
 
+/** The savings' expected return, weighted by balance, after fees and inflation (at least zero). */
+export function expectedRealReturn(prep: Prepared): number {
+  const infl = prep.scenario.assumptions.inflation.mean
+  let bal = 0
+  let weighted = 0
+  for (const a of prep.accounts) {
+    bal += a.balance
+    weighted += a.balance * (a.mean - a.fee)
+  }
+  return Math.max(0, (1 + (bal > 0 ? weighted / bal : infl)) / (1 + infl) - 1)
+}
+
+/** A year's spending and taxes less income other than investments (today's dollars): what savings must cover. */
+export const netSpending = (r: YearRow): number =>
+  (r.expenses + r.healthcare + r.totalTax - r.ss[0] - r.ss[1] - r.otherIncome - r.earnings) / r.price
+
+/** What retirement needs at `fromYear` (today's dollars): each later year's net spending, discounted to then. */
+export function retirementNeed(rows: readonly YearRow[], fromYear: number, realRate: number): number {
+  let required = 0
+  for (const r of rows) if (r.year >= fromYear) required += netSpending(r) / (1 + realRate) ** (r.year - fromYear)
+  return required
+}
+
+/**
+ * Retirement readiness each working year [FR-GOAL-20, RPT-BLD-9, D: OQ-UI-16]: liquid savings at the year's end as a
+ * share of what retirement needs at the planned hand-off, both in today's dollars. 100% means the savings would cover
+ * retirement from then on, on this path.
+ */
+export function readinessByYear(prep: Prepared, rows: readonly YearRow[], handOff: number): Map<number, number> {
+  const need = retirementNeed(rows, handOff, expectedRealReturn(prep))
+  const out = new Map<number, number>()
+  if (need <= 0) return out
+  for (const r of rows) if (r.year <= handOff) out.set(r.year, r.liquid / r.price / need)
+  return out
+}
+
 export interface FiResult {
   /** Assets needed at the date (today's dollars). */
   required: number
@@ -58,20 +94,9 @@ export function fiAnalysis(file: HouseholdFile, scenarioId: string, date: YM): F
   const prep = prepare(withRetirementAt(file, scenarioId, formatYM(date)), scenarioId)
   const claim = fraKey(prep)
   const rows = runDeterministic(prep, claim).rows!
-  const infl = prep.scenario.assumptions.inflation.mean
-  // The savings' expected return, weighted by balance, after fees and inflation (at least zero).
-  let bal = 0
-  let weighted = 0
-  for (const a of prep.accounts) {
-    bal += a.balance
-    weighted += a.balance * (a.mean - a.fee)
-  }
-  const realRate = Math.max(0, (1 + (bal > 0 ? weighted / bal : infl)) / (1 + infl) - 1)
+  const realRate = expectedRealReturn(prep)
   const dy = ymYear(date)
-  const net = (r: (typeof rows)[number]) =>
-    (r.expenses + r.healthcare + r.totalTax - r.ss[0] - r.ss[1] - r.otherIncome - r.earnings) / r.price
-  let required = 0
-  for (const r of rows) if (r.year >= dy) required += net(r) / (1 + realRate) ** (r.year - dy)
+  const required = retirementNeed(rows, dy, realRate)
   const first = rows.find((r) => r.year === (date % 12 === 0 ? dy : dy + 1))
   const ruleOfThumb = first ? (25 * (first.expenses + first.healthcare)) / first.price : 0
   const before = planRows.find((r) => r.year === dy - 1)
@@ -84,7 +109,7 @@ export function fiAnalysis(file: HouseholdFile, scenarioId: string, date: YM): F
   const endYear = Math.max(half, ssStart)
   let need = 0
   for (const r of rows)
-    if (r.year >= dy && r.year < endYear) need += Math.max(0, net(r)) / (1 + realRate) ** (r.year - dy)
+    if (r.year >= dy && r.year < endYear) need += Math.max(0, netSpending(r)) / (1 + realRate) ** (r.year - dy)
   let accessible = 0
   const src = before ?? planRows[0]!
   for (const a of asPlanned.accounts)

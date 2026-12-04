@@ -49,17 +49,23 @@ test('Building Years columns: saving and net worth, empty columns hidden, groups
   await openPage(page, 'Building Years', 'Results')
   const grid = page.getByRole('grid', { name: 'Year-by-year results' })
   for (const h of [
+    'Wages, Sam',
     'Your contributions',
     'Employer contributions',
     'Total saved',
     'Savings rate',
     'Debt payments',
+    'Interest paid',
+    'Tax saved by pre-tax saving',
+    'Retirement readiness',
     'Net worth',
   ])
     await expect(grid.getByRole('columnheader', { name: h, exact: true })).toBeAttached()
   // Nothing in these years: no goals or mortgage in this plan.
   await expect(grid.getByRole('columnheader', { name: 'Goal spending' })).toHaveCount(0)
   await expect(grid.getByRole('columnheader', { name: 'Mortgage owed' })).toHaveCount(0)
+  await expect(grid.getByRole('columnheader', { name: 'Self-employment profit' })).toHaveCount(0)
+  await expect(grid.getByRole('columnheader', { name: 'Earnings', exact: true })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Columns' }).click()
   await expect(page.getByRole('menuitem', { name: 'Goal spending (none in these years)' })).toBeVisible()

@@ -119,6 +119,21 @@ export type YearRow = {
   allocations?: Partial<Record<string, number>>
   /** In a working year: each adult's use of the deferral, IRA and HSA limits (RPT-BLD-8). */
   limits?: LimitUse[]
+  // Plans with working years only (ssmodel's rows stay as they were) [FR-BLD-5, D: OQ-UI-16]:
+  /** Each adult's wages, and net self-employment profit [FR-BLD-1, FR-BLD-8]. */
+  wages?: [number, number]
+  seProfit?: [number, number]
+  /** The self-employment tax (part of payrollTax) [FR-BLD-9]. */
+  seTax?: number
+  /** Interest paid on the mortgages and on other debts [FR-GOAL-5, FR-GOAL-6]. */
+  mortgageInterest?: number
+  debtInterest?: number
+  /**
+   * Traditional saving that lowered the year's taxable income (401(k) deferrals, deductible contributions, HSA deposits
+   * and the waterfall's deductible steps), and how much lower the federal and state tax was for it. Recorded rows only.
+   */
+  preTaxSaving?: number
+  taxSavedByPreTax?: number
 }
 
 export interface LimitUse {
@@ -739,6 +754,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       itemizable.medical += d.medical
       realizedGain += d.gain
     }
+    let mortgageInterestPaid = 0
     for (const [k, pr] of props.entries()) {
       if (!owned[k]) continue
       const downsized = soldOnce.has(k)
@@ -756,6 +772,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       if (pathMortgage[k] && !loanClosed[k]) {
         const mg = mortgageYear(k, y)
         housing += mg.paid
+        mortgageInterestPaid += mg.interest
         itemizable.mortgageInterest += mg.interest * deductibleInterestShare(loanBalance(k, m0 - 1))
       }
       propertyIncome += pr.rent * price
@@ -790,8 +807,10 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // ---- working years: debt payments and saving from pay [FR-BLD-2, FR-BLD-3, FR-GOAL-5, FR-GOAL-7] ----
     let debtPaid = 0
     let studentInterest = 0
+    let debtInterest = 0
     for (const [id, b] of prep.debts.labels.size > 0 ? debtBook.runYear(y) : []) {
       debtPaid += b.paid + b.closingCosts
+      debtInterest += b.interest
       if (prep.debts.studentLoans.has(id)) studentInterest += b.interest
     }
     expenses += debtPaid
@@ -1069,6 +1088,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     let waterfallOwn = 0
     let waterfallEmployer = 0
     let contrib529 = 0
+    // The waterfall's deductible steps, by person (traditional accounts): they lower the year's taxable income.
+    const waterfallDeductions: [number, number] = [0, 0]
     // Where the year's surplus went by step, and how much went to each account (RPT-BLD-3, RPT-BLD-8).
     const allocByStep: Partial<Record<string, number>> = {}
     const waterfallTo = new Map<number, number>()
@@ -1176,6 +1197,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       // The deductible steps lower the year's tax.
       finalDelta.ordinaryByPerson[0] -= result.deductions[0]
       finalDelta.ordinaryByPerson[1] -= result.deductions[1]
+      waterfallDeductions[0] = result.deductions[0]
+      waterfallDeductions[1] = result.deductions[1]
       extraTax -= result.taxSaved
       // Contributions to a 529 come off state taxable income where the state allows it (SC: in full) [FR-GOAL-3].
       if (contrib529 > 0) {
@@ -1286,6 +1309,40 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       retirementByPerson[1] + finalDelta.ordinaryByPerson[1],
     ])
     const finalTax = { total: solved.tax.total + extraTax, magi: fedRes.magi }
+    // What traditional saving saved in tax this year: the year's federal and state tax again with it added back to
+    // taxable income [FR-BLD-2, D: OQ-UI-16]. Only for recorded rows of plans with working years.
+    const workPlan = hasWork(P.work) || hasWork(S.work)
+    const preTaxSaving =
+      (saving ? saving.preTax[0] + saving.preTax[1] + saving.deductible : 0) +
+      hsaContrib +
+      waterfallDeductions[0] +
+      waterfallDeductions[1]
+    let taxSavedByPreTax = 0
+    if (rows && workPlan && preTaxSaving > 0.5) {
+      const retirement: [number, number] = [
+        retirementByPerson[0] + finalDelta.ordinaryByPerson[0],
+        retirementByPerson[1] + finalDelta.ordinaryByPerson[1],
+      ]
+      const stateNow = stateEval
+      const ltcgNow = finalDelta.ltcg + realizedGain
+      const without = federalEvaluator(
+        {
+          ...fedInputBase,
+          ordinary: fedInputBase.ordinary + (saving?.deductible ?? 0) + hsaContrib,
+          preTax401kByPerson: [0, 0],
+          itemized: { ...itemizable },
+          stateIncomeTax: (agi, tss) => stateNow(agi, tss, ltcgNow, retirement).tax,
+        },
+        fedParams,
+      )(
+        finalDelta.ordinaryByPerson[0] +
+          finalDelta.ordinaryByPerson[1] +
+          waterfallDeductions[0] +
+          waterfallDeductions[1],
+        finalDelta.ltcg,
+      )
+      taxSavedByPreTax = Math.max(0, without.total + without.stateTax - (fedRes.total + fedRes.stateTax))
+    }
     magiHistory.set(y, finalTax.magi)
     const beforeReturns = td ? accounts.map((a) => a.balance) : null
     if (td) {
@@ -1413,6 +1470,17 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           : {}),
         ...(prep.debts.labels.size > 0 ? { debtPayments: debtPaid, debtBalance: debtBook.totalBalance() } : {}),
         ...(goals ? { goals: goals.yearRows() } : {}),
+        ...(workPlan
+          ? {
+              wages: [eP.wages, eS.wages] as [number, number],
+              seProfit: [eP.selfEmployment, eS.selfEmployment] as [number, number],
+              seTax: fedRes.seTax,
+              mortgageInterest: mortgageInterestPaid,
+              debtInterest,
+              preTaxSaving,
+              taxSavedByPreTax,
+            }
+          : {}),
         ...(working && saving && yearLimits
           ? {
               allocations: allocByStep,

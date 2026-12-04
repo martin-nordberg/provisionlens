@@ -7,8 +7,8 @@ import { itemizedDeduction } from '../tax/itemized.ts'
 import { type ScParams, scIncomeAdjustedDeduction } from '../tax/state/sc.ts'
 import type { TraceData } from './trace.ts'
 
-/** `unit` marks lines that are not dollar amounts (counts, or a note with no value). */
-export type ExplainLine = { label: string; value: number; note?: string; unit?: 'count' | 'none' }
+/** `unit` marks lines that are not dollar amounts (counts, shares such as 0.42 for 42%, or a note with no value). */
+export type ExplainLine = { label: string; value: number; note?: string; unit?: 'count' | 'share' | 'none' }
 export type ExplainSection = {
   title: string
   lines: ExplainLine[]
@@ -16,7 +16,8 @@ export type ExplainSection = {
   /** Lines add up to the total (otherwise the total follows from a formula given in its note). */
   additive: boolean
 }
-export type Explanation = { title: string; value: number; sections: ExplainSection[] }
+/** `unit` is the value's, when it is not dollars. */
+export type Explanation = { title: string; value: number; unit?: ExplainLine['unit']; sections: ExplainSection[] }
 
 // Dollar amounts inside notes are tokens, so the UI formats them like the values (today's or nominal dollars).
 const money = (x: number) => `\u27e6${x}\u27e7`

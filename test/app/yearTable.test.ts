@@ -9,6 +9,7 @@ import {
   yearColumns,
 } from '@/app/views/results/yearTable.ts'
 import { netWorthOf } from '@/engine/building/outputs.ts'
+import { readinessByYear } from '@/engine/goals/independence.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import type { YearRow } from '@/engine/sim/path.ts'
@@ -38,7 +39,8 @@ test('working years: no retirement-only columns, and the hand-off year is marked
   const prep = prepare(r.value)
   const ids = yearColumns(prep.accounts, { phase: 'working', handOff: 2057 }).map((c) => c.id)
   for (const gone of ['irmaa', 'rmd', 'short', 'w0']) expect(ids).not.toContain(gone)
-  expect(ids).toContain('earnings')
+  expect(ids).toContain('wagesP')
+  expect(ids).not.toContain('earnings')
   const all = yearColumns(prep.accounts).map((c) => c.id)
   expect(all).toContain('rmd')
   const res = runDeterministic(prep, prep.people[0].age.fraMonth)
@@ -156,4 +158,34 @@ test('limits used: each adult and limit, what was put in and the share of the li
   expect(cols.find((c) => c.id === 'deferral0Limit')!.value(first)).toBe(d.limit)
   // No limits after retirement.
   expect(share.value(res.rows!.at(-1)!)).toBe('')
+})
+
+// P13.4: the columns on the new engine fields.
+test('working years: wages per adult, self-employment, interest, tax saved and readiness', async () => {
+  const r = parseHouseholdYaml(await Bun.file(new URL('../fixtures/working.yaml', import.meta.url)).text())
+  if (!r.ok) throw new Error('fixture')
+  const prep = prepare(r.value)
+  const res = runDeterministic(prep, prep.people[0].age.fraMonth)
+  const readiness = readinessByYear(prep, res.rows!, 2057)
+  const cols = yearColumns(prep.accounts, {
+    phase: 'working',
+    handOff: 2057,
+    names: ['Sam', 'Pat'],
+    readiness,
+  })
+  const ids = cols.map((c) => c.id)
+  expect(ids).not.toContain('earnings')
+  for (const id of ['wagesP', 'wagesS', 'seProfit', 'interest', 'seTax', 'taxSaved', 'readiness'])
+    expect(ids).toContain(id)
+  const col = (id: string) => cols.find((c) => c.id === id)!
+  const first = res.rows![0]!
+  expect(col('wagesP').header).toBe('Wages, Sam')
+  expect(col('wagesP').value(first)).toBeCloseTo(first.earnings, 6)
+  expect(col('interest').value(first)).toBeGreaterThan(0)
+  expect(col('interest').explain!(first)!.value).toBeCloseTo(Number(col('interest').value(first)), 6)
+  expect(col('taxSaved').value(first)).toBeGreaterThan(0)
+  expect(col('readiness').value(first)).toBe(readiness.get(2027)!)
+  expect(col('readiness').explain!(first)!.unit).toBe('share')
+  // Readiness is for the working years only.
+  expect(col('readiness').value(res.rows!.at(-1)!)).toBe('')
 })

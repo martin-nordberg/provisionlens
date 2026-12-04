@@ -12,8 +12,14 @@ export function ExplainDialog({ state, real, onClose }: { state: ExplainState; r
     const s = `$${Math.round(Math.abs(v)).toLocaleString('en-US')}`
     return v < -0.5 ? `−${s}` : s
   }
-  const fmt = (l: ExplainLine) =>
-    l.unit === 'none' ? '' : l.unit === 'count' ? String(Math.round(l.value * 100) / 100) : dollars(l.value)
+  const fmt = (l: Pick<ExplainLine, 'value' | 'unit'>) =>
+    l.unit === 'none'
+      ? ''
+      : l.unit === 'count'
+        ? String(Math.round(l.value * 100) / 100)
+        : l.unit === 'share'
+          ? `${Math.round(l.value * 1000) / 10}%`
+          : dollars(l.value)
   const note = (n: string) => formatNote(n, dollars)
   return (
     <Dialog open={!!state} onOpenChange={(o) => !o && onClose()}>
@@ -22,7 +28,7 @@ export function ExplainDialog({ state, real, onClose }: { state: ExplainState; r
           <>
             <DialogHeader>
               <DialogTitle>
-                {e.title}: {fmt({ label: '', value: e.value })}
+                {e.title}: {fmt({ value: e.value, unit: e.unit })}
               </DialogTitle>
               <DialogDescription id="explain-desc">
                 {state.source}, {real ? "today's dollars" : 'nominal dollars'}.

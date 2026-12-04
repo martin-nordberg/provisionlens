@@ -91,7 +91,11 @@ const SURPLUS_STEPS: { id: string; header: string; steps: [string, string][] }[]
  * The working years' own columns [FR-BLD-5, D: OQ-UI-16]: saving, where the surplus went, debt, goals, children's
  * accounts and net worth, all from fields the engine already records in each year row.
  */
-function workingColumns(goals: readonly { name: string }[]): YearColumn[] {
+function workingColumns(
+  goals: readonly { name: string }[],
+  names: readonly [string, string],
+  readiness: ReadonlyMap<number, number> | null,
+): YearColumn[] {
   const money = (
     id: string,
     header: string,
@@ -108,7 +112,21 @@ function workingColumns(goals: readonly { name: string }[]): YearColumn[] {
   // What the household itself puts into retirement accounts, the HSA and goals, from pay and from the surplus; the
   // rest of what's saved is the employer's, and the emergency fund and taxable investing.
   const otherSaving = (r: YearRow) => (r.saved ?? 0) - (r.contributions ?? 0) - (r.employerContributions ?? 0)
+  const perPerson = (title: string, v: (r: YearRow) => readonly [number, number] | undefined) => (r: YearRow) =>
+    sumOf(title, [
+      { label: names[0], value: v(r)?.[0] ?? 0 },
+      { label: names[1], value: v(r)?.[1] ?? 0 },
+    ])
   return [
+    money('wagesP', `Wages, ${names[0]}`, 'Income', (r) => r.wages?.[0] ?? 0),
+    money('wagesS', `Wages, ${names[1]}`, 'Income', (r) => r.wages?.[1] ?? 0),
+    money(
+      'seProfit',
+      'Self-employment profit',
+      'Income',
+      (r) => (r.seProfit?.[0] ?? 0) + (r.seProfit?.[1] ?? 0),
+      perPerson('Self-employment profit', (r) => r.seProfit),
+    ),
     money('own', 'Your contributions', 'Saving', (r) => r.contributions ?? 0),
     money('employer', 'Employer contributions', 'Saving', (r) => r.employerContributions ?? 0),
     money(
@@ -150,9 +168,84 @@ function workingColumns(goals: readonly { name: string }[]): YearColumn[] {
     money('debtPay', 'Debt payments', 'Debt', (r) => r.debtPayments ?? 0),
     money('debtOwed', 'Debt owed', 'Debt', (r) => r.debtBalance ?? 0),
     money('mortgageOwed', 'Mortgage owed', 'Debt', (r) => r.mortgageBalance ?? 0),
+    money(
+      'interest',
+      'Interest paid',
+      'Debt',
+      (r) => (r.mortgageInterest ?? 0) + (r.debtInterest ?? 0),
+      (r) =>
+        sumOf('Interest paid', [
+          { label: 'Mortgage interest', value: r.mortgageInterest ?? 0 },
+          { label: 'Interest on loans and cards', value: r.debtInterest ?? 0 },
+        ]),
+    ),
+    money('seTax', 'Self-employment tax', 'Tax', (r) => r.seTax ?? 0),
+    money(
+      'taxSaved',
+      'Tax saved by pre-tax saving',
+      'Tax',
+      (r) => r.taxSavedByPreTax ?? 0,
+      (r) => ({
+        title: 'Tax saved by pre-tax saving',
+        value: r.taxSavedByPreTax ?? 0,
+        sections: [
+          {
+            title: 'Traditional saving lowers taxable income',
+            lines: [
+              {
+                label: 'Saved before tax',
+                value: r.preTaxSaving ?? 0,
+                note: '401(k) deferrals, deductible contributions, HSA deposits and traditional waterfall steps',
+              },
+            ],
+            total: {
+              label: 'Federal and state tax saved',
+              value: r.taxSavedByPreTax ?? 0,
+              note: 'the year’s tax with that saving added back, less the tax as it is',
+            },
+            additive: false,
+          },
+        ],
+      }),
+    ),
     money('goalPaid', 'Goal spending', 'Goals', (r) => goalSum(r, 'paid'), perGoal('Goal spending', 'paid')),
     money('goalReserve', 'Goal reserves', 'Goals', (r) => goalSum(r, 'reserve'), perGoal('Goal reserves', 'reserve')),
     money('children', "Children's accounts", 'Year-end balances', (r) => r.childAccounts ?? 0),
+    {
+      id: 'readiness',
+      header: 'Retirement readiness',
+      group: 'Year-end balances',
+      money: false,
+      percent: true,
+      value: (r) => readiness?.get(r.year) ?? '',
+      explain: (r) => {
+        const share = readiness?.get(r.year)
+        if (share === undefined || share <= 0) return null
+        // Shown in today's dollars like the rest of the table: nominal here, divided by the row's price on display.
+        const savings = r.liquid
+        const need = r.liquid / share
+        return {
+          title: 'Retirement readiness',
+          value: share,
+          unit: 'share',
+          sections: [
+            {
+              title: 'Savings against what retirement needs',
+              lines: [
+                { label: 'Liquid savings at the year’s end', value: savings },
+                {
+                  label: 'What retirement needs when it starts',
+                  value: need,
+                  note: 'each retired year’s spending and taxes, less Social Security and other income, discounted at the savings’ expected real return',
+                },
+              ],
+              total: { label: 'Share of the need saved', value: share, unit: 'share' },
+              additive: false,
+            },
+          ],
+        }
+      },
+    },
     money('netWorth', 'Net worth', 'Year-end balances', netWorthOf, (r) =>
       sumOf('Net worth', [
         { label: 'Total liquid', value: r.liquid },
@@ -170,7 +263,15 @@ export function yearColumns(
     phase = 'retirement',
     handOff = null,
     goals = [],
-  }: { phase?: ResultsPhase; handOff?: number | null; goals?: readonly { name: string }[] } = {},
+    names = ['Person 1', 'Person 2'],
+    readiness = null,
+  }: {
+    phase?: ResultsPhase
+    handOff?: number | null
+    goals?: readonly { name: string }[]
+    names?: readonly [string, string]
+    readiness?: ReadonlyMap<number, number> | null
+  } = {},
 ): YearColumn[] {
   const money = (id: string, header: string, group: string, value: (r: YearRow) => number): YearColumn => ({
     id,
@@ -218,7 +319,11 @@ export function yearColumns(
   if (phase !== 'working') return cols
   // Building Years: the working years' columns, grouped in WORKING_GROUPS order (stable within a group).
   const order = (c: YearColumn) => (WORKING_GROUPS as readonly string[]).indexOf(c.group)
-  return [...cols.filter((c) => !retirementOnly(c.id)), ...workingColumns(goals)]
+  // Earnings show as each adult's wages and self-employment profit instead.
+  return [
+    ...cols.filter((c) => !retirementOnly(c.id) && c.id !== 'earnings'),
+    ...workingColumns(goals, names, readiness),
+  ]
     .map((c, i) => ({ c, i }))
     .sort((a, b) => order(a.c) - order(b.c) || a.i - b.i)
     .map(({ c }) => c)

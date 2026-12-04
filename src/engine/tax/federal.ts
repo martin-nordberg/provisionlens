@@ -93,6 +93,8 @@ export type FederalTaxResult = {
   incomeTax: number
   /** Employee FICA plus SE tax plus additional Medicare tax. */
   payrollTax: number
+  /** The self-employment tax alone (part of payrollTax) [FR-BLD-9]. */
+  seTax: number
   /** Premium tax credit for marketplace coverage (refundable). */
   premiumTaxCredit: number
   /** Income tax plus payroll tax, less the refundable credits. */
@@ -275,6 +277,7 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     r.refundableCredit = refundableCredit
     r.incomeTax = incomeTax
     r.payrollTax = pay.tax
+    r.seTax = pay.seTax
     r.premiumTaxCredit = ptc
     r.total = incomeTax + pay.tax - refundableCredit - ptc
     r.marginalRate = out ? 0 : marginalRate(ordinaryTaxable, brackets)
