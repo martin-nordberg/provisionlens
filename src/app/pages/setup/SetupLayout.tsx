@@ -2,6 +2,7 @@ import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
 import { CircleCheck, CircleDashed } from 'lucide-react'
 import { useEffect } from 'react'
 import { PageIconContext } from '@/app/components/fields.tsx'
+import { ExclamationIcon } from '@/app/components/pageIcons.tsx'
 import { loadBackupFolder, useBackupFolder, usePlensFile } from '@/app/files/plensFile.ts'
 import { useRoleProblemCount } from '@/app/ledger/ledgerData.ts'
 import { pageIcon } from '@/app/sections.ts'
@@ -99,10 +100,12 @@ function SetupNav({ current }: { current: string | undefined }) {
         if (items.length === 0) return null
         return (
           <section key={group} aria-label={group} className="mb-3">
-            <h3 className="px-2 pb-0.5 font-medium text-[11px] text-brand uppercase tracking-wide">{group}</h3>
+            <h3 className="px-2 pb-0.5 font-medium text-brand text-xs">{group}</h3>
             <ul className="grid gap-0.5">
               {items.map((item) => {
                 const check = incomplete[item.id]
+                // The item's own icon, as in the Setup tab's menu, and a red "!" after it while it needs something.
+                const Icon = pageIcon(item.to)
                 return (
                   <li key={item.id}>
                     <Link
@@ -110,17 +113,24 @@ function SetupNav({ current }: { current: string | undefined }) {
                       aria-current={item.id === current ? 'page' : undefined}
                       aria-label={check ? `${item.label} (incomplete)` : undefined}
                       className={cn(
-                        'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-muted',
+                        'flex w-full items-center gap-1.5 rounded-md px-2 py-1 text-left text-xs hover:bg-muted',
                         item.id === current && 'bg-muted font-medium',
                       )}
                     >
-                      {check === undefined ? (
-                        <span className="size-3.5 shrink-0" aria-hidden />
-                      ) : check ? (
-                        <CircleDashed className="size-3.5 shrink-0 text-destructive" aria-hidden />
+                      {Icon ? (
+                        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                       ) : (
-                        <CircleCheck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className="size-4 shrink-0" aria-hidden />
                       )}
+                      <span className="-mx-1 flex w-3 shrink-0 justify-center" aria-hidden>
+                        {check && (
+                          <ExclamationIcon
+                            className="size-3.5 text-destructive"
+                            strokeWidth={3}
+                            data-testid="incomplete"
+                          />
+                        )}
+                      </span>
                       {item.label}
                     </Link>
                   </li>
