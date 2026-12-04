@@ -62,7 +62,7 @@ test('enter, split, edit and delete transactions by keyboard only', async ({ pag
   await key(page, 'Enter') // commits the amount (now balanced) and saves
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).nth(1)).toContainText('Paycheck')
-  await expect(rows(page).nth(1)).toContainText('Split')
+  await expect(rows(page).nth(1)).toContainText('-- Split --')
   await expect(rows(page).nth(1)).toContainText('$3,000.00')
   await expect(rows(page).nth(0)).toContainText('$2,950.00') // running balance after the purchase
 

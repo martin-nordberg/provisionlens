@@ -33,6 +33,19 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await editor.getByLabel('Payment').fill('50')
   await editor.getByRole('button', { name: 'Add' }).click()
   await expect(rows(page)).toHaveCount(1)
+  // Account comes before Vendor or description.
+  await expect(page.getByRole('columnheader')).toHaveText([
+    '',
+    'Date',
+    'Number',
+    'Account',
+    'Vendor or description',
+    'Payment',
+    'Deposit',
+    'Balance',
+    'Confirm',
+    'Review',
+  ])
   await page.getByRole('group', { name: 'New transaction' }).getByRole('button', { name: 'Cancel' }).click()
 
   // The pencil opens the transaction; Delete… in the editor would remove it.
@@ -46,7 +59,7 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Confirm the balance of −$50.00 on Jan 5, 2026' }).click()
   const check = page.locator('tr[data-check]')
   await expect(check).toHaveAttribute('data-check', 'confirmed')
-  await expect(check.locator('td').nth(3)).toContainText('Balance confirmed: −$50.00')
+  await expect(check.locator('td').nth(4)).toContainText('Balance confirmed: −$50.00')
   await expect(page.getByRole('checkbox', { name: /^Confirm the balance/ })).toHaveCount(0)
 
   // The pencil edits the check: a different statement balance puts it out of balance; then delete it.

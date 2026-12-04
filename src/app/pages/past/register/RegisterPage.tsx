@@ -185,8 +185,8 @@ function RegisterGrid({
       { id: 'edit', header: '' },
       { id: 'date', header: 'Date' },
       { id: 'code', header: 'Number' },
-      { id: 'payee', header: 'Vendor or description' },
       { id: 'account', header: 'Account' },
+      { id: 'payee', header: 'Vendor or description' },
       ...labels.order.map((which) => ({ id: which, header: labels[which] })),
       ...(hasBalance
         ? [
@@ -379,6 +379,7 @@ function RegisterGrid({
                       className={cn(
                         'border-b px-2 py-1 font-normal',
                         ['increase', 'decrease', 'balance'].includes(h.column.id) && 'text-right',
+                        h.column.id === 'confirm' && 'text-center',
                       )}
                     >
                       {flexRender(h.column.columnDef.header, h.getContext())}
@@ -484,8 +485,9 @@ function RegisterGrid({
                           </td>
                           <td className="px-2 py-1">{formatDate(r.assertion.assertionDate)}</td>
                           <td />
-                          {/* Under "Vendor or description", across the account and amount columns. */}
-                          <td colSpan={2 + labels.order.length} className="px-2 py-1">
+                          <td />
+                          {/* Under "Vendor or description", across the amount columns. */}
+                          <td colSpan={1 + labels.order.length} className="px-2 py-1">
                             {r.matches
                               ? `Balance confirmed: ${formatCents(r.assertion.balance)}`
                               : `Out of balance: the statement says ${formatCents(r.assertion.balance)}, ${formatCents(Math.abs(r.difference))} ${r.difference > 0 ? 'more' : 'less'} than the register`}
@@ -495,7 +497,9 @@ function RegisterGrid({
                             {r.matches ? (
                               <Check className="mx-auto size-3.5 text-favorable" aria-label="Matches the register" />
                             ) : (
-                              <span aria-hidden>!</span>
+                              <span aria-hidden className="block text-center font-semibold">
+                                !
+                              </span>
                             )}
                           </td>
                           <td />
@@ -534,13 +538,13 @@ function RegisterGrid({
                         </td>
                         <td className="px-2 py-1 tabular-nums">{formatDate(line.date)}</td>
                         <td className="px-2 py-1">{line.txn.code}</td>
+                        <td className="px-2 py-1">{line.offsetLabel}</td>
                         <td className="px-2 py-1">
                           {line.vendorName ?? line.txn.description}
                           {line.vendorName && line.txn.description && (
                             <span className="text-muted-foreground"> · {line.txn.description}</span>
                           )}
                         </td>
-                        <td className="px-2 py-1">{line.offsetLabel}</td>
                         {labels.order.map((which) => (
                           <td key={which} className="px-2 py-1 text-right tabular-nums">
                             {which === 'increase'
@@ -555,6 +559,8 @@ function RegisterGrid({
                               {editable && endOfDay.has(i) && !checkedDates.has(line.date) && (
                                 <Checkbox
                                   checked={false}
+                                  // Centered, and plain to see on a selected row's tint.
+                                  className="mx-auto border-muted-foreground bg-background"
                                   aria-label={`Confirm the balance of ${formatCents(line.balance)} on ${formatDate(line.date)}`}
                                   title="Check when a statement shows this balance"
                                   onClick={(e) => e.stopPropagation()}

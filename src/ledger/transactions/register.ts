@@ -37,7 +37,7 @@ export type RegisterRow =
       difference: number
     }
 
-export const splitLabel = 'Split'
+export const splitLabel = '-- Split --'
 
 /**
  * The register's lines, newest first. Ordered (and the balance accumulated) by transaction date, keeping the
