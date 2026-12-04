@@ -1,8 +1,10 @@
 import { Link, Navigate, Outlet, useRouterState } from '@tanstack/react-router'
 import { CircleCheck, CircleDashed } from 'lucide-react'
 import { useEffect } from 'react'
+import { PageIconContext } from '@/app/components/fields.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useRoleProblemCount } from '@/app/ledger/ledgerData.ts'
+import { pageIcon } from '@/app/sections.ts'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { type CheckItem, completeness } from '@/app/views/setup/completeness.ts'
 import { cn } from '@/lib/utils'
@@ -35,7 +37,9 @@ export function SetupLayout() {
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         <SetupNav current={current?.id} />
         <main className="min-w-0 flex-1 overflow-auto p-4">
-          <Outlet />
+          <PageIconContext.Provider value={current ? (pageIcon(current.to) ?? null) : null}>
+            <Outlet />
+          </PageIconContext.Provider>
         </main>
       </div>
     </div>

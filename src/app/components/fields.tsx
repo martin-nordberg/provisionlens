@@ -1,4 +1,5 @@
 // Form fields that parse and format like grid cells [FR-UI-4]. Values commit on blur or Enter.
+import type { LucideIcon } from 'lucide-react'
 import { createContext, type ReactNode, useContext, useEffect, useId, useState } from 'react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
@@ -243,10 +244,14 @@ export function Panel({
   return (
     <section className="grid gap-3">
       <PanelHeader title={title} description={description} />
-      {children}
+      {/* Only the page's own title shows its icon, not panels inside it. */}
+      <PageIconContext.Provider value={null}>{children}</PageIconContext.Provider>
     </section>
   )
 }
+
+/** The icon of the page a panel is the whole of (a Setup item), shown left of its title [FR-UI-21]. */
+export const PageIconContext = createContext<LucideIcon | null>(null)
 
 /** Whether a Setup plan item is the same in every scenario or belongs to the active one; none outside the plan. */
 export type PlanScope = 'all' | 'this'
@@ -265,9 +270,11 @@ export function ScopeNote({ scope }: { scope: PlanScope | null }) {
 /** A Setup item's title and description, as every Setup page starts. Plan items say which scenarios they apply to. */
 export function PanelHeader({ title, description }: { title: string; description?: ReactNode }) {
   const scope = useContext(PlanScopeContext)
+  const Icon = useContext(PageIconContext)
   return (
     <header>
       <h2 className="font-semibold text-sm">
+        {Icon && <Icon className="mr-1.5 inline size-4 align-[-0.2em]" aria-hidden />}
         {title}
         <ScopeNote scope={scope} />
       </h2>
