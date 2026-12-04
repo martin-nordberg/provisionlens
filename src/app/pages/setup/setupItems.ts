@@ -2,7 +2,7 @@
 // command palette (through sections.ts), and the help coverage test. Components are mapped in SetupLayout.tsx, so
 // this module stays free of React.
 
-export type SetupGroup = 'Household' | 'Accounting' | 'Building' | 'Retiring' | 'File'
+export type SetupGroup = 'Household' | 'Accounting' | 'Building Years' | 'Retiring Years' | 'File'
 
 export interface SetupItem {
   id: string
@@ -18,7 +18,7 @@ export interface SetupItem {
   shared?: boolean
 }
 
-export const SETUP_GROUPS: SetupGroup[] = ['Household', 'Accounting', 'Building', 'Retiring', 'File']
+export const SETUP_GROUPS: SetupGroup[] = ['Household', 'Accounting', 'Building Years', 'Retiring Years', 'File']
 
 export const SETUP_ITEMS: SetupItem[] = [
   {
@@ -82,7 +82,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'paychecks',
     label: 'Paychecks',
-    group: 'Building',
+    group: 'Building Years',
     to: '/setup/paychecks',
     description: 'Paycheck templates, and entering a paycheck in one click.',
     needs: 'file',
@@ -90,7 +90,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'saving',
     label: 'Saving',
-    group: 'Building',
+    group: 'Building Years',
     to: '/setup/saving',
     description: 'Where a surplus goes, in order, and where a shortfall comes from.',
     needs: 'plan',
@@ -98,7 +98,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'debts',
     label: 'Debts',
-    group: 'Building',
+    group: 'Building Years',
     to: '/setup/debts',
     description: 'Loans and cards, and how extra money pays them down.',
     needs: 'plan',
@@ -106,7 +106,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'earningsHistory',
     label: 'Earnings history',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/earnings-history',
     description: 'The Social Security earnings record, and income for the IRMAA lookback.',
     needs: 'plan',
@@ -115,7 +115,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'socialSecurity',
     label: 'Social Security',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/social-security',
     description: 'Benefits being received, claiming dates and the trust fund.',
     needs: 'plan',
@@ -125,7 +125,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'investmentAccounts',
     label: 'Investment accounts',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/investment-accounts',
     description: 'Balances and returns of the plan’s accounts, and inherited IRAs.',
     needs: 'plan',
@@ -133,7 +133,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'inheritances',
     label: 'Inheritances',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/inheritances',
     description: 'Inheritances you expect: when, how much and from whom.',
     needs: 'plan',
@@ -141,7 +141,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'income',
     label: 'Income',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/income',
     description: 'Pensions, annuities and other income.',
     needs: 'plan',
@@ -149,7 +149,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'expenses',
     label: 'Expenses',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/expenses',
     description: 'Spending in retirement, from the budget or entered here.',
     needs: 'plan',
@@ -157,7 +157,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'healthCare',
     label: 'Health care',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/health-care',
     description: 'Coverage before Medicare, Medicare premiums and medical inflation.',
     needs: 'plan',
@@ -165,7 +165,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'assumptions',
     label: 'Assumptions',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/assumptions',
     description: 'Returns, inflation, longevity, future taxes and the simulation.',
     needs: 'plan',
@@ -173,7 +173,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'strategy',
     label: 'Strategy',
-    group: 'Retiring',
+    group: 'Retiring Years',
     to: '/setup/strategy',
     description: 'Withdrawal order, Roth conversions and how the recommendation is chosen.',
     needs: 'plan',

@@ -16,7 +16,7 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
   await openPlan(page, full)
   await openPage(page, 'Setup')
   const nav = page.getByRole('navigation', { name: 'Setup sections' })
-  for (const group of ['Household', 'Accounting', 'Building', 'Retiring', 'File'])
+  for (const group of ['Household', 'Accounting', 'Building Years', 'Retiring Years', 'File'])
     await expect(nav.getByRole('region', { name: group })).toBeVisible()
   await expect(nav.getByRole('region', { name: 'Household' }).getByRole('link')).toHaveText([
     'Family',
@@ -24,7 +24,7 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
     'Projected earnings',
     'Home',
   ])
-  await expect(nav.getByRole('region', { name: 'Building' }).getByRole('link')).toHaveText([
+  await expect(nav.getByRole('region', { name: 'Building Years' }).getByRole('link')).toHaveText([
     'Paychecks',
     'Saving',
     'Debts',

@@ -99,9 +99,7 @@ function SetupNav({ current }: { current: string | undefined }) {
         if (items.length === 0) return null
         return (
           <section key={group} aria-label={group} className="mb-3">
-            <h3 className="px-2 pb-0.5 font-medium text-[11px] text-muted-foreground uppercase tracking-wide">
-              {group}
-            </h3>
+            <h3 className="px-2 pb-0.5 font-medium text-[11px] text-brand uppercase tracking-wide">{group}</h3>
             <ul className="grid gap-0.5">
               {items.map((item) => {
                 const check = incomplete[item.id]

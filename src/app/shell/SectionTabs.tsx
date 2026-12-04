@@ -63,7 +63,7 @@ export function SectionTabs() {
                   {section.pages.map((page, i) => (
                     <Fragment key={page.to}>
                       {page.group && page.group !== section.pages[i - 1]?.group && (
-                        <DropdownMenuLabel className="text-muted-foreground text-xs">{page.group}</DropdownMenuLabel>
+                        <DropdownMenuLabel className="text-brand text-xs">{page.group}</DropdownMenuLabel>
                       )}
                       <DropdownMenuItem asChild>
                         <Link to={page.to as '/'}>

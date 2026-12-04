@@ -944,7 +944,7 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   | Section | Pages |
   |---|---|
   | **Home** | dashboard (FR-UI-34), getting-started checklist (FR-HLP-4), review queue (RPT-LED-18) |
-  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building** (paycheck templates, saving, debts); **Retiring** (earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
+  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building Years** (paycheck templates, saving, debts); **Retiring Years** (earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
   | **Past** | registers for primary accounts (Checquery's primary-account shortcuts), registers for other accounts by search or list, Income Log, Expense Log, Balance Sheet, Income Statement, the other ledger reports (RPT-LED), transaction search, import |
   | **This Year** | budget vs. actual, year-end forecast, cash flow, sinking funds |
   | **Next Year** | budget editor and budget summary, for next year and the year after (FR-BUD-1) |
