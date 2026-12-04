@@ -829,7 +829,7 @@ in `docs/results-by-phase.md`.
 
 ---
 
-## Implementation status (2026-12-02)
+## Implementation status (2026-12-04)
 
 - **P0 done** (P0.1–P0.4). Gate: continue as planned; see `docs/benchmarks.md`. Confirmed on the real household file:
   it decrypts, replays and matches Checquery's balances, and opens in about 0.4 s.
@@ -1115,3 +1115,17 @@ in `docs/results-by-phase.md`.
     split is still cramped at phone width, as before.
   - After P12: no "shared" badges in the Setup list; each plan item's title ends "(all scenarios)" or "(this
     scenario)" instead, and Social Security counts as all scenarios apart from its Trust fund.
+- **P13 done** (P13.1–P13.5, 2026-12-04). Building Years › Results and Retiring Years › Results each show their own
+  phase, with the hand-off year in both, marked. Building Years has 26 new columns, its own tiles and a Limits used
+  tab. Where the build differs from `docs/results-by-phase.md`:
+  - P13.2: "Saved from pay" is **Your contributions**. The engine's `contributions` field counts what the household
+    puts into retirement accounts, the HSA and goals from pay *and* from the surplus, so the label says what it holds.
+    Total saved's breakdown is your contributions, the employer's, and the emergency fund and taxable investing.
+  - P13.2: the surplus columns include the employer's match on the waterfall's extra deferrals, as RPT-BLD-3 does.
+  - P13.2: all-zero columns are hidden on both pages; the Columns menu (Building Years only) keeps its hidden groups
+    in the display settings.
+  - P13.4: tax saved by pre-tax saving re-evaluates the year's federal and state tax with the traditional saving added
+    back, in recorded rows only (Monte Carlo paths don't pay for it). The QBI amount and 529 state deductions are left
+    as they were. Retirement readiness uses FR-GOAL-20's need (each retired year's net spending, discounted at the
+    savings' expected real return), now shared with `fiAnalysis`.
+  - P13.4: new year-row fields are only on plans with a work model, so ssmodel's goldens are unchanged.

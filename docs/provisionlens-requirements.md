@@ -643,8 +643,12 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
     date it is reached, the required contribution to be on track, and a status (on track, at risk, off track);
   - **for the household:** net worth over time (median and bands), savings rate, debt-free date, and when
     retirement becomes affordable.
-  - **year by year:** Building Years › Results shows the working years' income, saving, where the surplus went, debt,
-    goals, taxes and net worth, with a tab for limits used *(D: OQ-UI-16)*.
+  - **year by year:** Building Years › Results shows the working years (through the hand-off year): each adult's
+    wages and self-employment profit; your contributions, the employer's, total saved, the savings rate and what was
+    drawn from savings; the surplus by waterfall step; debt payments, what's owed and interest paid; goal spending and
+    reserves; taxes, self-employment tax and the tax saved by pre-tax saving; balances, children's accounts, net worth
+    and retirement readiness (FR-GOAL-20's need). Tiles sum up the working years, and a tab shows limits used
+    (RPT-BLD-8) *(D: OQ-UI-16)*.
 
   When the surplus can't fund every goal, each goal shows what it would need. Suggested changes come later
   *(D: OQ-BLD-21)*. The charts and tables are listed in the report catalog (Section 15.2, RPT-BLD and RPT-LIFE).

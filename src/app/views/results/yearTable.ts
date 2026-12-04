@@ -28,6 +28,8 @@ export type YearColumn = {
   money: boolean
   /** A share (0.12 for 12%), not dollars; '' when there is none. */
   percent?: boolean
+  /** The column heading's tooltip. */
+  tip?: string
   value: (r: YearRow) => number | string
   /** A breakdown of the value from the row itself, for columns that add up other values [FR-UI-14]. */
   explain?: (r: YearRow) => Explanation | null
@@ -52,6 +54,38 @@ function sumOf(title: string, lines: ExplainLine[], total = 'Total'): Explanatio
   const kept = lines.filter((l) => Math.abs(l.value) > 0.005)
   const value = kept.reduce((t, l) => t + l.value, 0)
   return { title, value, sections: [{ title, lines: kept, total: { label: total, value }, additive: true }] }
+}
+
+/** Tooltips for the Building Years columns: each says what it holds. */
+const WORKING_TIPS: Record<string, string> = {
+  wagesP: 'This adult’s wages for the year, before anything is taken out.',
+  wagesS: 'This adult’s wages for the year, before anything is taken out.',
+  seProfit: 'Net profit from the household’s businesses: what self-employment tax and income tax are figured on.',
+  own: 'What you put into retirement accounts, the HSA and goals: saving from pay plus what the surplus added to them.',
+  employer: 'The employer’s match and other contributions, including the match on what the surplus added.',
+  saved:
+    'Everything saved: your contributions, the employer’s, and what went to the emergency fund and taxable investing.',
+  rate: 'Total saved as a share of wages and self-employment profit.',
+  drawn: 'Savings used to cover a shortfall while working. Above zero means spending outran pay that year.',
+  alEmergency: 'Surplus put into the emergency fund: first one month of expenses, then the rest of its target.',
+  alDebt: 'Surplus paid toward debts above the rate threshold, beyond their scheduled payments.',
+  alHsa: 'Surplus put into the HSA, up to its limit.',
+  alRetirement:
+    'Surplus put into retirement accounts: enough for the full employer match, then up to the target rate. Includes the match.',
+  alGoals: 'Surplus set aside for giving pledges and dated goals, must-haves first.',
+  alMortgage: 'Surplus paid toward the mortgage principal, beyond the scheduled payment.',
+  alTaxable: 'Surplus left after every other step, invested in a taxable account.',
+  debtPay: 'Scheduled payments on loans and cards, not counting the mortgage. Included in Expenses.',
+  debtOwed: 'What’s owed on loans and cards at the year’s end.',
+  mortgageOwed: 'What’s owed on the mortgage at the year’s end.',
+  interest: 'Interest paid on the mortgage, loans and cards this year: the cost of carrying debt.',
+  goalPaid: 'What goals cost this year: a car, tuition, a trip, paid from their reserves or from spending.',
+  goalReserve: 'Money set aside toward goals at the year’s end.',
+  seTax: 'Social Security and Medicare tax on self-employment profit. Also counted in Payroll tax.',
+  taxSaved: 'How much lower the year’s federal and state tax was because of traditional (pre-tax) saving.',
+  children: 'Children’s own accounts, such as 529 plans: in net worth, not in liquid savings.',
+  readiness: 'Liquid savings as a share of what retirement needs when it starts. 100% means savings would cover it.',
+  netWorth: 'Liquid savings, home and real estate equity and children’s accounts, less what’s owed on loans and cards.',
 }
 
 /** The surplus by waterfall step [FR-BLD-4, RPT-BLD-3], as the Building Years columns group them. */
@@ -117,7 +151,7 @@ function workingColumns(
       { label: names[0], value: v(r)?.[0] ?? 0 },
       { label: names[1], value: v(r)?.[1] ?? 0 },
     ])
-  return [
+  const cols: YearColumn[] = [
     money('wagesP', `Wages, ${names[0]}`, 'Income', (r) => r.wages?.[0] ?? 0),
     money('wagesS', `Wages, ${names[1]}`, 'Income', (r) => r.wages?.[1] ?? 0),
     money(
@@ -255,6 +289,7 @@ function workingColumns(
       ]),
     ),
   ]
+  return cols.map((c) => ({ ...c, tip: WORKING_TIPS[c.id] }))
 }
 
 export function yearColumns(
@@ -387,18 +422,27 @@ export function limitColumns(rows: readonly YearRow[], names: readonly string[],
       const label = `${names[x.person] ?? `Person ${x.person + 1}`}: ${LIMIT_KIND[x.kind]}`
       const id = `${x.kind}${x.person}`
       return [
-        { id: `${id}Used`, header: label, group: 'Limits', money: true, value: (r) => use(r, x)?.used ?? 0 },
+        {
+          id: `${id}Used`,
+          header: label,
+          group: 'Limits',
+          money: true,
+          tip: 'What went in this year, from pay and from the surplus, counted against this limit.',
+          value: (r) => use(r, x)?.used ?? 0,
+        },
         {
           id: `${id}Limit`,
           header: `${label} limit`,
           group: 'Limits',
           money: true,
+          tip: 'The year’s limit for this adult, with the catch-up for their age.',
           value: (r) => use(r, x)?.limit ?? 0,
         },
         {
           id: `${id}Share`,
           header: `${label}, share of limit`,
           group: 'Limits',
+          tip: 'How much of the limit was used. Under 100% leaves room to save more before tax.',
           money: false,
           percent: true,
           value: (r) => {

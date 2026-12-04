@@ -631,6 +631,9 @@ Setup panels:
   - end balances per account, home equity.
 
   With a real/nominal toggle.
+  In ProvisionLens the table is shown by phase: Retiring Years › Results shows retirement from the hand-off year
+  (the whole plan when there are no working years), and Building Years › Results shows the working years with their
+  own columns (provisionlens-requirements FR-BLD-5, OQ-UI-16). Columns with nothing in the years shown are hidden.
 - **FR-OUT-5** **Withdrawal schedule** view (FR-WD-5).
 - **FR-OUT-6** **Sensitivity** view (FR-REC-4).
 - **FR-OUT-7** Export the year-by-year table to CSV. Printing to PDF via a print stylesheet SHOULD work.

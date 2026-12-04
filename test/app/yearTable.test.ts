@@ -189,3 +189,16 @@ test('working years: wages per adult, self-employment, interest, tax saved and r
   // Readiness is for the working years only.
   expect(col('readiness').value(res.rows!.at(-1)!)).toBe('')
 })
+
+test('every Building Years column and limit column has a tooltip', async () => {
+  const r = parseHouseholdYaml(await Bun.file(new URL('../fixtures/working.yaml', import.meta.url)).text())
+  if (!r.ok) throw new Error('fixture')
+  const prep = prepare(r.value)
+  const res = runDeterministic(prep, prep.people[0].age.fraMonth)
+  const before = new Set(yearColumns(prep.accounts).map((c) => c.id))
+  const added = yearColumns(prep.accounts, { phase: 'working', handOff: 2057 }).filter((c) => !before.has(c.id))
+  expect(added.length).toBe(26)
+  for (const c of added) expect(c.tip, c.id).toBeTruthy()
+  for (const c of limitColumns(res.rows!, ['Sam', 'Pat'], 2057).filter((c) => c.group === 'Limits'))
+    expect(c.tip, c.id).toBeTruthy()
+})

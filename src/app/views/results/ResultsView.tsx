@@ -146,6 +146,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
     id: c.id,
     header: c.header,
     type: c.percent ? 'percent' : c.money ? 'currency' : 'text',
+    ...(c.tip ? { tip: c.tip } : {}),
     width: c.money ? 104 : c.id === 'year' ? 56 : c.id === 'ages' && hand !== null ? 112 : 64,
     readOnly: true,
     get: (r) => {

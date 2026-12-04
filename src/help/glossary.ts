@@ -69,6 +69,16 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'An entry that changes an investment’s or a home’s value to its current market value, against Net Worth.',
   },
   {
+    term: 'Hand-off year',
+    definition:
+      'The year the first adult retires: partly worked, partly retired. Building Years › Results ends with it and Retiring Years › Results starts with it.',
+  },
+  {
+    term: 'Retirement readiness',
+    definition:
+      'Liquid savings as a share of what retirement needs when it starts: each retired year’s spending and taxes, less Social Security and other income, discounted. 100% means covered.',
+  },
+  {
     term: 'Waterfall',
     definition:
       'The order a working year’s surplus is saved in: the employer match first, then the emergency fund, debts, retirement and goals.',

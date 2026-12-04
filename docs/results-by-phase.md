@@ -1,7 +1,9 @@
 # Results by phase: proposal
 
-**Status: accepted** (2026-12-04), not built yet. The decisions are OQ-UI-16 in `docs/provisionlens-requirements.md`
-(with FR-UI-21 and FR-BLD-5), and the tasks are P13 in `docs/provisionlens-plan.md`.
+**Status: done** (P13.1–P13.5, 2026-12-04). The decisions are OQ-UI-16 in `docs/provisionlens-requirements.md` (with
+FR-UI-21 and FR-BLD-5). Where the build differs from this proposal is listed under P13 in the implementation status
+of `docs/provisionlens-plan.md`; the main one is that "Saved from pay" is **Your contributions** (it includes what the
+surplus adds to retirement accounts, the HSA and goals).
 
 ## Issue
 
@@ -88,7 +90,7 @@ none. Its tabs (Year table, Withdrawal schedule, Sensitivity) and tiles stay as 
 | Income | **NEW** Wages, Person 1 | engine change | each adult's wages (today only the household total is kept) |
 | | **NEW** Wages, Person 2 | engine change | |
 | | **NEW** Self-employment profit | engine change | net profit of the household's businesses (if any) |
-| Saving | **NEW** Saved from pay | `contributions` | the household's own contributions from pay (401(k), 403(b), HSA by payroll) |
+| Saving | **NEW** Your contributions | `contributions` | what the household puts into retirement accounts, the HSA and goals, from pay and from the surplus (proposed as "Saved from pay") |
 | | **NEW** Employer contributions | `employerContributions` | match and other employer money |
 | | **NEW** Total saved | `saved` | everything saved: from pay, the employer's and the surplus |
 | | **NEW** Savings rate | `saved / earnings` | the share of earnings saved that year (FR-BLD-5 shows it only as a first-year and an average tile) |
