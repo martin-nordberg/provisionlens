@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories } from '@/app/ledger/ledgerData.ts'
 import { Input } from '@/components/ui/input'
@@ -76,14 +77,20 @@ function RegisterList() {
         return (
           <section key={type} aria-label={acctCtgRootName[type]}>
             <h3 className="mb-1 font-medium">{acctCtgRootName[type]}</h3>
-            <table className="w-full text-sm">
+            <table className={TABLE.report}>
+              <thead className={HEAD.report}>
+                <tr className={HEAD_ROW}>
+                  <th className={thClass('report')}>Account</th>
+                  <th className={thClass('report', true)}>Balance</th>
+                </tr>
+              </thead>
               <tbody>
                 {list.map(({ a, path }) => (
-                  <tr key={a.id} className="border-t">
-                    <td className="py-1">
+                  <tr key={a.id} className={ROW.report}>
+                    <td className={tdClass('report')}>
                       <RegisterLink account={a} label={path} />
                     </td>
-                    <td className="py-1 text-right tabular-nums">{formatCents(balances.get(a.id) ?? 0)}</td>
+                    <td className={tdClass('report', true)}>{formatCents(balances.get(a.id) ?? 0)}</td>
                   </tr>
                 ))}
               </tbody>

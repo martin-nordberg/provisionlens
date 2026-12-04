@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { runCommand, useAccounts, useCategories, useEditable } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,6 +12,7 @@ import { attrsForRole } from '@/ledger/roles/attributes.ts'
 import { type Owner, type RoleDef, type RoleId, roleCatalog, roles } from '@/ledger/roles/catalog.ts'
 import { type RoleSuggestion, suggestRoles } from '@/ledger/roles/suggest.ts'
 import { type RoleIssue, validateRoles } from '@/ledger/roles/validate.ts'
+import { cn } from '@/lib/utils'
 import { roleAccount } from '../accounts/AccountsPage.tsx'
 
 // Setup › Role map [FR-ROLE-10]: each role with the accounts that fill it; missing required roles and duplicates
@@ -282,12 +284,12 @@ function RoleTable({ accounts, showEmpty }: { accounts: Account[]; showEmpty: bo
     sections.set(role.section, [...(sections.get(role.section) ?? []), role])
   }
   return (
-    <table aria-label="Roles and their accounts" className="w-full text-sm">
-      <thead>
-        <tr className="border-b text-left text-muted-foreground text-xs">
-          <th className="py-1 pr-3 font-normal">Role</th>
-          <th className="py-1 pr-3 font-normal">How many</th>
-          <th className="py-1 font-normal">Accounts</th>
+    <table aria-label="Roles and their accounts" className={TABLE.report}>
+      <thead className={HEAD.report}>
+        <tr className={HEAD_ROW}>
+          <th className={thClass('report')}>Role</th>
+          <th className={thClass('report')}>How many</th>
+          <th className={thClass('report')}>Accounts</th>
         </tr>
       </thead>
       {[...sections].map(([section, defs]) => (
@@ -298,12 +300,12 @@ function RoleTable({ accounts, showEmpty }: { accounts: Account[]; showEmpty: bo
             </th>
           </tr>
           {defs.map((role) => (
-            <tr key={role.id} className="border-b align-top" data-role={role.id}>
-              <td className="py-1 pr-3">
+            <tr key={role.id} className={cn(ROW.report, 'align-top')} data-role={role.id}>
+              <td className={tdClass('report')}>
                 {role.label}
                 {role.generic && <span className="text-muted-foreground text-xs"> (generic)</span>}
               </td>
-              <td className="py-1 pr-3 text-muted-foreground text-xs">
+              <td className={cn(tdClass('report'), 'text-muted-foreground text-xs')}>
                 {
                   {
                     one: 'One',
@@ -313,7 +315,7 @@ function RoleTable({ accounts, showEmpty }: { accounts: Account[]; showEmpty: bo
                   }[role.cardinality]
                 }
               </td>
-              <td className="py-1">
+              <td className={tdClass('report')}>
                 {(holders.get(role.id) ?? []).map((a, i) => (
                   <span key={a.id}>
                     {i > 0 && ', '}

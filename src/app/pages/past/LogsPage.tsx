@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories, useVendors } from '@/app/ledger/ledgerData.ts'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
@@ -55,21 +56,21 @@ function LogList({ type }: { type: 'INCOME' | 'EXPENSE' }) {
     return <p className="text-muted-foreground text-sm">No {type === 'INCOME' ? 'income' : 'expense'} accounts yet.</p>
   }
   return (
-    <table className="w-full max-w-2xl text-sm">
-      <thead className="text-left text-muted-foreground text-xs">
-        <tr>
-          <th className="py-1 font-normal">Account</th>
-          <th className="py-1 text-right font-normal">{year} so far</th>
+    <table className={cn(TABLE.report, 'max-w-2xl')}>
+      <thead className={HEAD.report}>
+        <tr className={HEAD_ROW}>
+          <th className={thClass('report')}>Account</th>
+          <th className={thClass('report', true)}>{year} so far</th>
         </tr>
       </thead>
       <tbody>
         {list.map(({ a, path }) => (
-          <tr key={a.id} className="border-t">
-            <td className="py-1">
+          <tr key={a.id} className={ROW.report}>
+            <td className={tdClass('report')}>
               <RegisterLink account={a} label={path} />
               {a.isPrimary && <span className="text-muted-foreground text-xs"> · primary</span>}
             </td>
-            <td className="py-1 text-right tabular-nums">{formatCents(totalOf(a))}</td>
+            <td className={tdClass('report', true)}>{formatCents(totalOf(a))}</td>
           </tr>
         ))}
       </tbody>
@@ -106,14 +107,14 @@ function ChecksList() {
     )
   }
   return (
-    <table className="w-full max-w-3xl text-sm">
-      <thead className="text-left text-muted-foreground text-xs">
-        <tr>
-          <th className="py-1 font-normal">Account</th>
-          <th className="py-1 font-normal">Date</th>
-          <th className="py-1 text-right font-normal">Statement</th>
-          <th className="py-1 text-right font-normal">Register</th>
-          <th className="py-1 font-normal">Status</th>
+    <table className={cn(TABLE.report, 'max-w-3xl')}>
+      <thead className={HEAD.report}>
+        <tr className={HEAD_ROW}>
+          <th className={thClass('report')}>Account</th>
+          <th className={thClass('report')}>Date</th>
+          <th className={thClass('report', true)}>Statement</th>
+          <th className={thClass('report', true)}>Register</th>
+          <th className={thClass('report')}>Status</th>
         </tr>
       </thead>
       {acctIds.map((id) => {
@@ -145,14 +146,16 @@ function AccountChecks({ account, label }: { account: Account; label: string }) 
       {rows.map(
         (r) =>
           r.kind === 'assertion' && (
-            <tr key={r.assertion.id} className={cn('border-t', !r.matches && 'text-warning')}>
-              <td className="py-1">
+            <tr key={r.assertion.id} className={cn(ROW.report, !r.matches && 'text-warning')}>
+              <td className={tdClass('report')}>
                 <RegisterLink account={account} label={label} />
               </td>
-              <td className="py-1">{formatDate(r.assertion.assertionDate)}</td>
-              <td className="py-1 text-right tabular-nums">{formatCents(r.assertion.balance)}</td>
-              <td className="py-1 text-right tabular-nums">{formatCents(r.balance)}</td>
-              <td className="py-1">{r.matches ? 'Confirmed' : `Out by ${formatCents(Math.abs(r.difference))}`}</td>
+              <td className={tdClass('report')}>{formatDate(r.assertion.assertionDate)}</td>
+              <td className={tdClass('report', true)}>{formatCents(r.assertion.balance)}</td>
+              <td className={tdClass('report', true)}>{formatCents(r.balance)}</td>
+              <td className={tdClass('report')}>
+                {r.matches ? 'Confirmed' : `Out by ${formatCents(Math.abs(r.difference))}`}
+              </td>
             </tr>
           ),
       )}

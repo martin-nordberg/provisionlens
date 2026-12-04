@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { CurrentPageHeader } from '@/app/pages/PageHeader.tsx'
 import { Button } from '@/components/ui/button'
 import { type HouseholdOutputs, householdOutputs } from '@/engine/building/outputs.ts'
@@ -10,6 +11,7 @@ import { fraKey, leadClaim } from '@/engine/recommend/claims.ts'
 import type { CandidateMetrics } from '@/engine/recommend/metrics.ts'
 import type { Recommendation } from '@/engine/recommend/recommend.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
+import { cn } from '@/lib/utils'
 import { useEffectiveFile } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
 import { runRecommendation } from '@/worker/monteCarloClient.ts'
@@ -140,14 +142,14 @@ export function CompareView() {
       </div>
       {rows && (
         <>
-          <table className="w-max text-xs" data-testid="compare-table">
-            <thead>
-              <tr>
-                <th scope="col" className="px-2 py-1 text-left font-medium text-muted-foreground">
+          <table className={cn(TABLE.report, 'w-max')} data-testid="compare-table">
+            <thead className={HEAD.report}>
+              <tr className={HEAD_ROW}>
+                <th scope="col" className={thClass('report')}>
                   Metric
                 </th>
                 {rows.map((r) => (
-                  <th key={r.id} scope="col" className="px-3 py-1 text-right font-medium">
+                  <th key={r.id} scope="col" className={thClass('report', true)}>
                     {r.name}
                   </th>
                 ))}
@@ -155,12 +157,12 @@ export function CompareView() {
             </thead>
             <tbody>
               {metricRows.map(([label, f]) => (
-                <tr key={label} className="border-t">
-                  <th scope="row" className="px-2 py-1 text-left font-normal text-muted-foreground">
+                <tr key={label} className={ROW.report}>
+                  <th scope="row" className={cn(tdClass('report'), 'font-normal')}>
                     {label}
                   </th>
                   {rows.map((r) => (
-                    <td key={r.id} className="px-3 py-1 text-right font-mono tabular-nums">
+                    <td key={r.id} className={tdClass('report', true)}>
                       {f(r)}
                     </td>
                   ))}

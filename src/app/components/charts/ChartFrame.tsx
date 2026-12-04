@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react'
 import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { DataTable } from '../report/DataTable.tsx'
 
 export type LegendItem = { label: string; color: string; dashed?: boolean; band?: boolean }
 
@@ -70,29 +71,15 @@ export function ChartFrame({
         </ToggleGroup>
       </figcaption>
       {asTable ? (
-        <div className="max-h-72 overflow-auto rounded-md border">
-          <table className="w-full font-mono text-[11px] tabular-nums">
-            <thead className="sticky top-0 bg-muted">
-              <tr>
-                {table.columns.map((c) => (
-                  <th key={c} scope="col" className="px-2 py-1 text-left font-sans font-medium text-muted-foreground">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {table.rows.map((r) => (
-                <tr key={String(r[0])} className="border-t">
-                  {r.map((v, i) => (
-                    <td key={table.columns[i]} className="px-2 py-0.5">
-                      {v}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        // The chart's numbers as a compact report table [FR-RPT-6, D: OQ-UI-17]: no frame inside the figure.
+        <div className="max-h-72 overflow-auto">
+          <DataTable
+            compact
+            caption={title}
+            columns={table.columns}
+            rows={table.rows.map((r) => ({ key: String(r[0]), cells: r }))}
+            className="w-full"
+          />
         </div>
       ) : (
         children

@@ -23,6 +23,8 @@ import { type ReportSearch, withDefaults } from '@/app/components/report/reportS
 import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
 import { SpanSelect } from '@/app/components/report/SpanSelect.tsx'
 import { useLedger, useRangeTotalsOrEmpty, useReportTrail, useSetSearch } from '@/app/components/report/useReport.ts'
+import { TableHeading } from '@/app/components/table/TableHeading.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, TOTAL_ROW, tdClass } from '@/app/components/table/tableStyles.ts'
 import { ReportTemplate } from '@/app/components/templates/templates.tsx'
 import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
@@ -173,27 +175,19 @@ function CashFlow() {
         </>
       }
       table={
-        <table className="w-full max-w-3xl text-sm">
+        <table className={cn(TABLE.report, 'max-w-3xl')}>
           <caption className="sr-only">{title}</caption>
-          <thead className="text-muted-foreground text-xs">
-            <tr className="border-b">
-              <th scope="col" className="py-1 text-left font-normal">
-                <span className="sr-only">Line</span>
-              </th>
+          <thead className={HEAD.report}>
+            <tr className={HEAD_ROW}>
+              <TableHeading style="report" label="Line" />
               {columns.map((c) => (
-                <th key={c.label} scope="col" className="py-1 pl-4 text-right font-normal">
-                  {c.label}
-                </th>
+                <TableHeading key={c.label} style="report" label={c.label} num />
               ))}
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
-              <tr
-                key={l.id}
-                data-testid={`cash-flow-${l.id}`}
-                className={cn('border-b border-border/50', l.total && 'border-t-2 font-semibold')}
-              >
+              <tr key={l.id} data-testid={`cash-flow-${l.id}`} className={cn(ROW.report, l.total && TOTAL_ROW)}>
                 <th
                   scope="row"
                   className={cn('py-0.5 text-left', l.total ? 'font-semibold' : 'font-normal', l.part && 'pl-5')}
@@ -202,7 +196,7 @@ function CashFlow() {
                   {l.label}
                 </th>
                 {deriveCells(l.values, columns).map((cell, i) => (
-                  <td key={columns[i]!.label} className="py-0.5 pl-4 text-right tabular-nums">
+                  <td key={columns[i]!.label} className={tdClass('report', true)}>
                     {cell.kind === 'percent' ? (
                       percent(cell.value)
                     ) : l.drill && (l.id === 'income' || l.id === 'spending') && cell.range !== undefined ? (

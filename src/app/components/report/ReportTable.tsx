@@ -8,6 +8,8 @@ import type { TotalLine } from '@/ledger/reports/csv.ts'
 import type { Drill, ReportRow, ReportSection } from '@/ledger/reports/grouping.ts'
 import { formatCents, formatPercent } from '@/lib/format.ts'
 import { cn } from '@/lib/utils'
+import { TableHeading } from '../table/TableHeading.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, TOTAL_ROW, tdClass } from '../table/tableStyles.ts'
 import { DrillLink } from './DrillLink.tsx'
 
 // A report's table [FR-RPT-1, FR-RPT-5]: sections of grouped rows whose levels expand and collapse, zero rows
@@ -48,7 +50,7 @@ function CellView({
       )
   }
   return (
-    <td className="py-0.5 pl-4 text-right tabular-nums" data-testid={testId}>
+    <td className={tdClass('report', true)} data-testid={testId}>
       {body}
     </td>
   )
@@ -124,22 +126,17 @@ export function ReportTable({
           </Button>
         </div>
       )}
-      <table className={cn('text-sm', multi ? 'w-full' : 'w-full max-w-2xl')}>
+      <table className={cn(TABLE.report, !multi && 'max-w-2xl')}>
         <caption className="sr-only">{caption}</caption>
-        {multi && (
-          <thead className="sticky top-0 bg-background text-muted-foreground text-xs">
-            <tr className="border-b">
-              <th scope="col" className="py-1 text-left font-normal">
-                <span className="sr-only">Account</span>
-              </th>
-              {columns.map((c) => (
-                <th key={c.label} scope="col" className="py-1 pl-4 text-right font-normal">
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-        )}
+        {/* Every column has a visible heading, the account column too [D: OQ-UI-17]. */}
+        <thead className={HEAD.report}>
+          <tr className={HEAD_ROW}>
+            <TableHeading style="report" label="Account" />
+            {columns.map((c) => (
+              <TableHeading key={c.label} style="report" label={c.label} num />
+            ))}
+          </tr>
+        </thead>
         {sections.map((section) => (
           <tbody key={section.id} data-testid={section.id}>
             <tr className="border-b">
@@ -151,7 +148,7 @@ export function ReportTable({
               const acctId = row.kind === 'account' ? row.drill.acctIds[0] : undefined
               return (
                 <Fragment key={row.id}>
-                  <tr className={cn('border-b border-border/50', row.kind === 'group' && 'font-medium')}>
+                  <tr className={cn(ROW.report, row.kind === 'group' && 'font-medium')}>
                     <th
                       scope="row"
                       className={cn('py-0.5 text-left', row.kind === 'group' ? 'font-medium' : 'font-normal')}
@@ -223,7 +220,7 @@ export function ReportTable({
         {totalLines.length > 0 && (
           <tbody>
             {totalLines.map((t) => (
-              <tr key={t.label} className="border-t-2 font-semibold">
+              <tr key={t.label} className={TOTAL_ROW}>
                 <th scope="row" className="py-2 pl-2 text-left font-semibold">
                   {t.label}
                 </th>

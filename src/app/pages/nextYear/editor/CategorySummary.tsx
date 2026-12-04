@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { BudgetView } from '@/app/budget/budgetData.ts'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, TOTAL_ROW, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { useAccounts, useCategories } from '@/app/ledger/ledgerData.ts'
 import { explainBudgetTotal } from '@/engine/explain/plans.ts'
 import { centsToDollars } from '@/engine/money/index.ts'
@@ -37,16 +38,16 @@ export function CategorySummary({ view, lines }: { view: BudgetView; lines: read
     <details className="text-xs">
       <ExplainDialog state={explain} real={false} onClose={() => setExplain(null)} />
       <summary className="cursor-pointer text-muted-foreground">By category</summary>
-      <table aria-label="Budget by category" className="mt-2 w-full text-right tabular-nums">
-        <thead className="text-muted-foreground">
-          <tr>
-            <th className="text-left font-normal" />
+      <table aria-label="Budget by category" className={cn(TABLE.report, 'mt-2')}>
+        <thead className={HEAD.report}>
+          <tr className={HEAD_ROW}>
+            <th className={thClass('report')}>Account</th>
             {MONTHS.map((m) => (
-              <th key={m} className="px-1 font-normal">
+              <th key={m} className={thClass('report', true)}>
                 {m}
               </th>
             ))}
-            <th className="px-1 font-normal">Year</th>
+            <th className={thClass('report', true)}>Year</th>
           </tr>
         </thead>
         <tbody>
@@ -55,16 +56,16 @@ export function CategorySummary({ view, lines }: { view: BudgetView; lines: read
             if (t.rows.length === 0) return []
             return [
               ...flattenRows(t.rows).map((r) => (
-                <tr key={r.id} className={cn(r.kind === 'category' && 'font-medium')}>
-                  <th className="text-left font-normal" style={{ paddingLeft: `${r.depth}rem` }}>
+                <tr key={r.id} className={cn(ROW.report, r.kind === 'category' && 'font-medium')}>
+                  <th className={cn(tdClass('report'), 'font-normal')} style={{ paddingLeft: `${r.depth}rem` }}>
                     {r.name}
                   </th>
                   {r.months.map((v, i) => (
-                    <td key={MONTHS[i]} className="px-1">
+                    <td key={MONTHS[i]} className={tdClass('report', true)}>
                       {money(v)}
                     </td>
                   ))}
-                  <td className="px-1">
+                  <td className={tdClass('report', true)}>
                     <button
                       type="button"
                       className="hover:underline"
@@ -76,14 +77,14 @@ export function CategorySummary({ view, lines }: { view: BudgetView; lines: read
                   </td>
                 </tr>
               )),
-              <tr key={type} className="border-t font-semibold">
-                <th className="text-left">{acctCtgRootName[type]}</th>
+              <tr key={type} className={TOTAL_ROW}>
+                <th className={tdClass('report')}>{acctCtgRootName[type]}</th>
                 {t.months.map((v, i) => (
-                  <td key={MONTHS[i]} className="px-1">
+                  <td key={MONTHS[i]} className={tdClass('report', true)}>
                     {money(v)}
                   </td>
                 ))}
-                <td className="px-1">
+                <td className={tdClass('report', true)}>
                   <button
                     type="button"
                     className="hover:underline"

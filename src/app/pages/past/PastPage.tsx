@@ -1,4 +1,5 @@
 import { SavedViewsList } from '@/app/components/report/SavedViews.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories } from '@/app/ledger/ledgerData.ts'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
@@ -38,14 +39,20 @@ function PrimaryAccounts() {
           Mark the accounts you use most as primary (Setup › Accounts and categories) to list them here.
         </p>
       ) : (
-        <table className="w-full text-sm">
+        <table className={TABLE.report}>
+          <thead className={HEAD.report}>
+            <tr className={HEAD_ROW}>
+              <th className={thClass('report')}>Account</th>
+              <th className={thClass('report', true)}>Balance</th>
+            </tr>
+          </thead>
           <tbody>
             {primary.map((a) => (
-              <tr key={a.id} className="border-t">
-                <td className="py-1">
+              <tr key={a.id} className={ROW.report}>
+                <td className={tdClass('report')}>
                   <RegisterLink account={a} label={accountCategoryPath(a, categories)} />
                 </td>
-                <td className="py-1 text-right tabular-nums">{formatCents(balances.get(a.id) ?? 0)}</td>
+                <td className={tdClass('report', true)}>{formatCents(balances.get(a.id) ?? 0)}</td>
               </tr>
             ))}
           </tbody>

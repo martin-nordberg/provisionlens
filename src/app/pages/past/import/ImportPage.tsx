@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { roleCatalog } from '@/ledger/roles/catalog.ts'
 import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 import { genTxnId } from '@/ledger/transactions/TxnId.ts'
 import { formatCents, formatDate } from '@/lib/format.ts'
+import { cn } from '@/lib/utils'
 import { runLedgerBatch } from '@/state/ledgerUndo.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
@@ -563,25 +565,25 @@ function Importer() {
               {duplicates.size > 0 ? `, ${duplicates.size} possible duplicate${duplicates.size === 1 ? '' : 's'}` : ''}
             </span>
           </div>
-          <table aria-label="Transactions to import" className="w-full text-sm">
-            <thead>
-              <tr className="border-b text-left text-muted-foreground text-xs">
-                <th className="py-1 pr-2 font-normal">Line</th>
-                <th className="py-1 pr-2 font-normal">Date</th>
-                <th className="py-1 pr-2 font-normal">Description</th>
-                <th className="py-1 pr-2 text-right font-normal">Amount</th>
-                <th className="py-1 pr-2 font-normal">Account</th>
-                <th className="py-1 font-normal">Notes</th>
+          <table aria-label="Transactions to import" className={TABLE.report}>
+            <thead className={HEAD.report}>
+              <tr className={HEAD_ROW}>
+                <th className={thClass('report')}>Line</th>
+                <th className={thClass('report')}>Date</th>
+                <th className={thClass('report')}>Description</th>
+                <th className={thClass('report', true)}>Amount</th>
+                <th className={thClass('report')}>Account</th>
+                <th className={thClass('report')}>Notes</th>
               </tr>
             </thead>
             <tbody>
               {plans.map(({ row, plan }) => (
-                <tr key={row.line} className="border-b align-top" data-line={row.line} data-plan={plan.kind}>
-                  <td className="py-1 pr-2 text-muted-foreground">{row.line}</td>
-                  <td className="py-1 pr-2 whitespace-nowrap">{formatDate(row.postDate)}</td>
-                  <td className="py-1 pr-2">{row.description}</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">{formatCents(row.amount)}</td>
-                  <td className="py-1 pr-2">
+                <tr key={row.line} className={cn(ROW.report, 'align-top')} data-line={row.line} data-plan={plan.kind}>
+                  <td className={cn(tdClass('report'), 'text-muted-foreground')}>{row.line}</td>
+                  <td className={cn(tdClass('report'), 'whitespace-nowrap')}>{formatDate(row.postDate)}</td>
+                  <td className={tdClass('report')}>{row.description}</td>
+                  <td className={tdClass('report', true)}>{formatCents(row.amount)}</td>
+                  <td className={tdClass('report')}>
                     {plan.kind === 'transfer' && (
                       <select
                         aria-label={`Account for line ${row.line}`}
@@ -596,7 +598,7 @@ function Importer() {
                     {plan.kind === 'paycheck' && <span>Paycheck from {plan.offer}</span>}
                     {plan.kind === 'skip' && <span className="text-muted-foreground">Skipped</span>}
                   </td>
-                  <td className="py-1 text-xs">
+                  <td className={cn(tdClass('report'), 'text-xs')}>
                     {plan.duplicate && (
                       <div className="flex items-center gap-1">
                         <Checkbox

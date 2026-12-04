@@ -1,5 +1,6 @@
 import type { BudgetView } from '@/app/budget/budgetData.ts'
 import { targetOf } from '@/app/budget/budgetRows.ts'
+import { HEAD_ROW, ROW, TABLE, TOTAL_ROW, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { centsToDollars } from '@/engine/money/index.ts'
 import type { BudgetLine } from '@/ledger/budget/BudgetLine.ts'
 import { sumMonths } from '@/ledger/budget/rollup.ts'
@@ -66,38 +67,38 @@ export function BudgetChecks({
         )}
       </div>
       <div className="overflow-x-auto">
-        <table aria-label="Left over by month" className="w-full text-right text-xs tabular-nums">
-          <thead className="text-muted-foreground">
-            <tr>
-              <th className="text-left font-normal" />
+        <table aria-label="Left over by month" className={cn(TABLE.compact, 'w-full')}>
+          <thead>
+            <tr className={HEAD_ROW}>
+              <th className={thClass('compact')}>Line</th>
               {MONTHS.map((m) => (
-                <th key={m} className="px-1 font-normal">
+                <th key={m} className={thClass('compact', true)}>
                   {m}
                 </th>
               ))}
-              <th className="px-1 font-normal">Year</th>
+              <th className={thClass('compact', true)}>Year</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(([label, months]) => (
-              <tr key={label}>
-                <th className="text-left font-normal">{label}</th>
+              <tr key={label} className={ROW.compact}>
+                <th className={cn(tdClass('compact'), 'font-normal')}>{label}</th>
                 {months.map((v, i) => (
-                  <td key={MONTHS[i]} className="px-1">
+                  <td key={MONTHS[i]} className={tdClass('compact', true)}>
                     {money(v)}
                   </td>
                 ))}
-                <td className="px-1">{money(sumMonths(months))}</td>
+                <td className={tdClass('compact', true)}>{money(sumMonths(months))}</td>
               </tr>
             ))}
-            <tr className="border-t font-medium">
-              <th className="text-left">Left over</th>
+            <tr className={TOTAL_ROW}>
+              <th className={tdClass('compact')}>Left over</th>
               {net.map((v, i) => (
-                <td key={MONTHS[i]} className={cn('px-1', v < 0 && 'text-destructive')}>
+                <td key={MONTHS[i]} className={cn(tdClass('compact', true), v < 0 && 'text-destructive')}>
                   {money(v)}
                 </td>
               ))}
-              <td className={cn('px-1', year < 0 && 'text-destructive')}>{money(year)}</td>
+              <td className={cn(tdClass('compact', true), year < 0 && 'text-destructive')}>{money(year)}</td>
             </tr>
           </tbody>
         </table>

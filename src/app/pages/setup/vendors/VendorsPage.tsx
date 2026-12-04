@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
+import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { ListTreeTemplate } from '@/app/components/templates/templates.tsx'
 import { useDraft, useSaveOnLeave } from '@/app/ledger/draft.ts'
 import { runCommand, useAccounts, useCategories, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
@@ -108,12 +109,12 @@ function VendorsEditor() {
         </form>
       }
       list={
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground text-xs">
-            <tr>
-              <th className="py-1 font-normal">Name</th>
-              <th className="py-1 font-normal">Default account</th>
-              <th className="py-1 font-normal">Status</th>
+        <table className={TABLE.report}>
+          <thead className={HEAD.report}>
+            <tr className={HEAD_ROW}>
+              <th className={thClass('report')}>Name</th>
+              <th className={thClass('report')}>Default account</th>
+              <th className={thClass('report')}>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -121,15 +122,15 @@ function VendorsEditor() {
               <tr
                 key={v.id}
                 aria-selected={v.id === selected}
-                className={cn('border-t', v.id === selected && 'bg-accent', !v.isActive && 'text-muted-foreground')}
+                className={cn(ROW.report, v.id === selected && 'bg-accent', !v.isActive && 'text-muted-foreground')}
               >
-                <td className="py-1">
+                <td className={tdClass('report')}>
                   <button type="button" className="text-left hover:underline" onClick={() => setSelected(v.id)}>
                     {v.name}
                   </button>
                 </td>
-                <td className="py-1">{accountLabel(v.defaultAcctId)}</td>
-                <td className="py-1">{v.isActive ? 'Active' : 'Inactive'}</td>
+                <td className={tdClass('report')}>{accountLabel(v.defaultAcctId)}</td>
+                <td className={tdClass('report')}>{v.isActive ? 'Active' : 'Inactive'}</td>
               </tr>
             ))}
             {sorted.length === 0 && (
