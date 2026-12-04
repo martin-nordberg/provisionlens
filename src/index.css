@@ -220,6 +220,9 @@
   --phase-goals: #c9a35a;
   --phase-building: #93b778;
   --phase-retiring: #b39ad1;
+  --tab-home: #d38b7f;
+  --tab-setup: #a8977f;
+  --tab-help: #c98ab4;
 }
 .dark {
   --actual: #9ec5f4;
@@ -237,6 +240,9 @@
   --phase-goals: #a8843e;
   --phase-building: #6f9456;
   --phase-retiring: #8c74ab;
+  --tab-home: #b0675c;
+  --tab-setup: #87775f;
+  --tab-help: #a5688f;
 }
 
 /* Print [FR-OUT-7]: content only, full width, no chrome. */

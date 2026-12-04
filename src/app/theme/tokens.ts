@@ -27,6 +27,14 @@ export const phaseHue: Partial<Record<SectionId, string>> = {
   retiring: 'var(--phase-retiring)',
 }
 
+/** Each section tab's hue: the phase hues, and quiet hues of their own for Home, Setup and Help. */
+export const tabHue: Record<SectionId, string> = {
+  ...(phaseHue as Record<Exclude<SectionId, 'home' | 'setup' | 'help'>, string>),
+  home: 'var(--tab-home)',
+  setup: 'var(--tab-setup)',
+  help: 'var(--tab-help)',
+}
+
 /** Chart series colors, in their validated order. */
 export const seriesColors = [1, 2, 3, 4, 5, 6, 7].map((n) => `var(--series-${n})`)
 

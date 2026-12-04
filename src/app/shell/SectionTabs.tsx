@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Fragment } from 'react'
 import { SavedViewLink, useSavedViews } from '@/app/components/report/SavedViews.tsx'
 import { sectionOf, sections } from '@/app/sections.ts'
-import { phaseHue } from '@/app/theme/tokens.ts'
+import { tabHue } from '@/app/theme/tokens.ts'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +22,7 @@ export function SectionTabs() {
   const current = sectionOf(pathname)
   const pinned = useSavedViews().filter((v) => v.pinMenu)
   return (
-    <nav aria-label="Sections" className="flex items-center gap-0.5">
+    <nav aria-label="Sections" className="flex items-stretch gap-0.5 self-stretch pt-1">
       {sections.map((section) => {
         const active = section.id === current.id
         const views = pinned.filter((v) => sectionOf(v.path).id === section.id)
@@ -30,17 +30,22 @@ export function SectionTabs() {
           <div
             key={section.id}
             className={cn(
-              'flex items-center rounded-md border-b-2',
-              active ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
+              'flex items-center rounded-t-md border-y-2',
+              active ? 'bg-background text-foreground' : 'bg-muted text-foreground/75 hover:text-foreground',
             )}
-            // The timeline phases carry a quiet hue [FR-UI-29, D: OQ-UI-9].
-            style={{ borderBottomColor: phaseHue[section.id] ?? 'transparent' }}
+            // Each tab has a quiet hue (the timeline phases' hues, and its own for the others) [FR-UI-29, D: OQ-UI-9]:
+            // under the tab, or over it when it's active. Both borders are always there, so the label doesn't move
+            // when the tab is selected.
+            style={{
+              borderTopColor: active ? tabHue[section.id] : 'transparent',
+              borderBottomColor: active ? 'transparent' : tabHue[section.id],
+            }}
           >
             <Link
               to={section.to as '/'}
               aria-current={active ? 'page' : undefined}
               data-section={section.id}
-              className="rounded-l-md px-2 py-1 font-medium text-sm focus-visible:outline-2 focus-visible:outline-ring"
+              className="rounded-tl-md px-2 py-1 font-medium text-sm focus-visible:outline-2 focus-visible:outline-ring"
             >
               {section.label}
             </Link>
@@ -48,7 +53,7 @@ export function SectionTabs() {
               <DropdownMenu>
                 <DropdownMenuTrigger
                   aria-label={`${section.label} pages`}
-                  className="rounded-r-md py-1 pr-1 pl-0.5 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="rounded-tr-md py-1 pr-1 pl-0.5 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   <ChevronDown className="size-3.5" aria-hidden />
                 </DropdownMenuTrigger>

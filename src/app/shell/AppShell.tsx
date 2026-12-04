@@ -65,7 +65,7 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen flex-col bg-background text-foreground text-sm">
-      <header className="no-print flex h-10 items-center gap-2 border-b px-2">
+      <header className="no-print flex min-h-10 items-center gap-2 border-b px-2 py-0.5">
         <FileMenu />
         <SectionTabs />
         <SampleBanner />
