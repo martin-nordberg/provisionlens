@@ -185,7 +185,7 @@ export function TransactionEditor(props: EditorProps) {
     <fieldset
       ref={containerRef}
       aria-label={txn ? 'Edit transaction' : 'New transaction'}
-      className="grid gap-2 border-y-2 border-ring bg-accent/40 p-2"
+      className="grid gap-2 p-2"
       onKeyDown={onKeyDown}
     >
       <div className="grid grid-cols-[8rem_8rem_5rem_1fr_1fr] gap-2">

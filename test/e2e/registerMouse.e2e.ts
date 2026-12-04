@@ -49,11 +49,24 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await page.getByRole('group', { name: 'New transaction' }).getByRole('button', { name: 'Cancel' }).click()
 
   // The pencil opens the transaction; Delete… in the editor would remove it.
-  await page.getByRole('button', { name: /^Edit the transaction Corner Grocer/ }).click()
+  const pencil = page.getByRole('button', { name: /^Edit the transaction Corner Grocer/ })
+  const at = (await pencil.boundingBox())!
+  await pencil.click()
   const edit = page.getByRole('group', { name: 'Edit transaction' })
   await expect(edit.getByLabel('Payment')).toHaveValue('50.00')
   await expect(edit.getByRole('button', { name: 'Delete…' })).toBeVisible()
   await edit.getByRole('button', { name: 'Cancel' }).click()
+  await expect(edit).toHaveCount(0)
+
+  // Open and close with two clicks in one place: the X takes the pencil's place.
+  await pencil.click()
+  const close = page.getByRole('button', { name: 'Close without saving' })
+  const xAt = (await close.boundingBox())!
+  expect(Math.abs(xAt.x - at.x)).toBeLessThanOrEqual(2)
+  expect(Math.abs(xAt.y - at.y)).toBeLessThanOrEqual(2)
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2)
+  await expect(page.getByRole('group', { name: 'Edit transaction' })).toHaveCount(0)
+  await expect(pencil).toBeVisible()
 
   // One click confirms the date's balance; "Balance confirmed" sits under Vendor or description.
   await page.getByRole('checkbox', { name: 'Confirm the balance of −$50.00 on Jan 5, 2026' }).click()

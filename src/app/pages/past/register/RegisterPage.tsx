@@ -1,6 +1,6 @@
 import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import { Check, Flag, Pencil } from 'lucide-react'
+import { Check, Flag, Pencil, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { RegisterIcon } from '@/app/components/pageIcons.tsx'
 import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
@@ -201,6 +201,11 @@ function RegisterGrid({
   const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel() })
 
   const focusGrid = () => setTimeout(() => gridRef.current?.focus(), 0)
+  /** Closes the open editor without saving (its Cancel button, Escape, or the X where the pencil was). */
+  const closeEditor = () => {
+    setEditing(null)
+    focusGrid()
+  }
   const current = rows[active]
 
   const remove = async () => {
@@ -390,8 +395,9 @@ function RegisterGrid({
             </thead>
             <tbody>
               {editing?.kind === 'check' && !editing.assertion && (
-                <tr>
-                  <td colSpan={columns.length}>
+                <tr className={EDITOR_ROW}>
+                  <CloseCell onClose={closeEditor} />
+                  <td colSpan={columns.length - 1}>
                     <BalanceCheckEditor
                       acctId={acctId}
                       date={editing.date}
@@ -405,8 +411,9 @@ function RegisterGrid({
                 </tr>
               )}
               {editing?.kind === 'revalue' && (
-                <tr>
-                  <td colSpan={columns.length}>
+                <tr className={EDITOR_ROW}>
+                  <CloseCell onClose={closeEditor} />
+                  <td colSpan={columns.length - 1}>
                     <RevaluationEditor
                       acctId={acctId}
                       date={editing.date}
@@ -420,24 +427,27 @@ function RegisterGrid({
                 </tr>
               )}
               {editing?.kind === 'new' && (
-                <tr key={`new-${editing.n}`}>
-                  <td colSpan={columns.length}>{editor(null)}</td>
+                <tr className={EDITOR_ROW} key={`new-${editing.n}`}>
+                  <CloseCell onClose={closeEditor} />
+                  <td colSpan={columns.length - 1}>{editor(null)}</td>
                 </tr>
               )}
               {table.getRowModel().rows.map((row, i) => {
                 const r = row.original
                 if (editing?.kind === 'edit' && r.kind === 'transaction' && r.line.txn.id === editing.txn.id) {
                   return (
-                    <tr key={row.id}>
-                      <td colSpan={columns.length}>{editor(editing.txn)}</td>
+                    <tr className={EDITOR_ROW} key={row.id}>
+                      <CloseCell onClose={closeEditor} />
+                      <td colSpan={columns.length - 1}>{editor(editing.txn)}</td>
                     </tr>
                   )
                 }
                 const selected = i === active
                 if (r.kind === 'assertion' && editing?.kind === 'check' && editing.assertion?.id === r.assertion.id) {
                   return (
-                    <tr key={row.id}>
-                      <td colSpan={columns.length}>
+                    <tr className={EDITOR_ROW} key={row.id}>
+                      <CloseCell onClose={closeEditor} />
+                      <td colSpan={columns.length - 1}>
                         <BalanceCheckEditor
                           acctId={acctId}
                           assertion={r.assertion}
@@ -591,6 +601,32 @@ function RegisterGrid({
       }
       footer={<span>{txnRows.length} transactions</span>}
     />
+  )
+}
+
+/** An open editor's row: one frame and tint across the X and the editor, so their borders line up. */
+const EDITOR_ROW = 'border-ring border-y-2 bg-accent/40'
+
+/**
+ * The X where an open row's pencil was, as in Checquery: open a row, look, and close it with two clicks in one place.
+ * Cancel and Escape do the same.
+ */
+function CloseCell({ onClose }: { onClose: () => void }) {
+  return (
+    // At the top of the editor row, where the pencil was; the row's frame (EDITOR_ROW) runs behind it.
+    <td className="px-1 pt-0.5 align-top">
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="size-6"
+        aria-label="Close without saving"
+        title="Close without saving"
+        onClick={onClose}
+      >
+        <X className="size-3.5" />
+      </Button>
+    </td>
   )
 }
 

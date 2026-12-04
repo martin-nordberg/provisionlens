@@ -56,11 +56,7 @@ export function RevaluationEditor({
   }
 
   return (
-    <fieldset
-      aria-label="Revaluation"
-      className="flex flex-wrap items-end gap-2 border-y-2 border-ring bg-accent/40 p-2"
-      onKeyDown={onKeyDown}
-    >
+    <fieldset aria-label="Revaluation" className="flex flex-wrap items-end gap-2 p-2" onKeyDown={onKeyDown}>
       <DateField label="Value date" tip={LEDGER_TIPS['revalue.date']} value={when} onChange={setWhen} />
       <AmountField
         label="Value"

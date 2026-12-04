@@ -63,7 +63,7 @@ export function BalanceCheckEditor({
   return (
     <fieldset
       aria-label={assertion ? 'Edit balance check' : 'New balance check'}
-      className="flex flex-wrap items-end gap-2 border-y-2 border-ring bg-accent/40 p-2"
+      className="flex flex-wrap items-end gap-2 p-2"
       onKeyDown={onKeyDown}
     >
       {assertion ? (
