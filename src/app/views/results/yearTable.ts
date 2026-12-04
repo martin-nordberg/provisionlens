@@ -1,5 +1,7 @@
 // Year-by-year table model [FR-OUT-4, D: OQ-UI-16]: column definitions shared by the grid and CSV export, for the
 // working years (Building Years › Results) or retirement (Retiring Years › Results).
+import { netWorthOf } from '@/engine/building/outputs.ts'
+import type { ExplainLine, Explanation } from '@/engine/explain/explain.ts'
 import type { EngineAccount } from '@/engine/model/prepare.ts'
 import type { PathSummary, YearRow } from '@/engine/sim/path.ts'
 
@@ -24,12 +26,151 @@ export type YearColumn = {
   header: string
   group: string
   money: boolean
+  /** A share (0.12 for 12%), not dollars; '' when there is none. */
+  percent?: boolean
   value: (r: YearRow) => number | string
+  /** A breakdown of the value from the row itself, for columns that add up other values [FR-UI-14]. */
+  explain?: (r: YearRow) => Explanation | null
+}
+
+/** The Building Years table's groups, in order [D: OQ-UI-16]; Retiring Years keeps ssmodel's order. */
+export const WORKING_GROUPS = [
+  '',
+  'Income',
+  'Spending',
+  'Saving',
+  'Where the surplus went',
+  'Debt',
+  'Goals',
+  'Withdrawals',
+  'Tax',
+  'Year-end balances',
+] as const
+
+/** A breakdown whose lines add up to the value. */
+function sumOf(title: string, lines: ExplainLine[], total = 'Total'): Explanation {
+  const kept = lines.filter((l) => Math.abs(l.value) > 0.005)
+  const value = kept.reduce((t, l) => t + l.value, 0)
+  return { title, value, sections: [{ title, lines: kept, total: { label: total, value }, additive: true }] }
+}
+
+/** The surplus by waterfall step [FR-BLD-4, RPT-BLD-3], as the Building Years columns group them. */
+const SURPLUS_STEPS: { id: string; header: string; steps: [string, string][] }[] = [
+  {
+    id: 'alEmergency',
+    header: 'Emergency fund',
+    steps: [
+      ['emergency-month', 'First month of expenses'],
+      ['emergency-full', 'The rest of the fund'],
+    ],
+  },
+  { id: 'alDebt', header: 'Extra debt payments', steps: [['high-rate-debt', 'Debt above the rate threshold']] },
+  { id: 'alHsa', header: 'HSA', steps: [['hsa', 'HSA']] },
+  {
+    id: 'alRetirement',
+    header: 'Retirement accounts',
+    steps: [
+      ['match', 'Enough to get the employer match'],
+      ['retirement', 'Up to the target saving rate'],
+    ],
+  },
+  {
+    id: 'alGoals',
+    header: 'Goals and pledges',
+    steps: [
+      ['pledges', 'Giving pledges due'],
+      ['must-have-goals', 'Must-have goals'],
+      ['nice-to-have-goals', 'Nice-to-have goals'],
+    ],
+  },
+  { id: 'alMortgage', header: 'Extra mortgage principal', steps: [['extra-mortgage', 'Extra mortgage principal']] },
+  { id: 'alTaxable', header: 'Taxable investing', steps: [['taxable', 'Taxable investing']] },
+]
+
+/**
+ * The working years' own columns [FR-BLD-5, D: OQ-UI-16]: saving, where the surplus went, debt, goals, children's
+ * accounts and net worth, all from fields the engine already records in each year row.
+ */
+function workingColumns(goals: readonly { name: string }[]): YearColumn[] {
+  const money = (
+    id: string,
+    header: string,
+    group: string,
+    value: (r: YearRow) => number,
+    explain?: YearColumn['explain'],
+  ): YearColumn => ({ id, header, group, money: true, value, ...(explain ? { explain } : {}) })
+  const goalSum = (r: YearRow, f: 'paid' | 'reserve') => (r.goals ?? []).reduce((t, g) => t + g[f], 0)
+  const perGoal = (title: string, f: 'paid' | 'reserve') => (r: YearRow) =>
+    sumOf(
+      title,
+      (r.goals ?? []).map((g, i) => ({ label: goals[i]?.name ?? `Goal ${i + 1}`, value: g[f] })),
+    )
+  // What the household itself puts into retirement accounts, the HSA and goals, from pay and from the surplus; the
+  // rest of what's saved is the employer's, and the emergency fund and taxable investing.
+  const otherSaving = (r: YearRow) => (r.saved ?? 0) - (r.contributions ?? 0) - (r.employerContributions ?? 0)
+  return [
+    money('own', 'Your contributions', 'Saving', (r) => r.contributions ?? 0),
+    money('employer', 'Employer contributions', 'Saving', (r) => r.employerContributions ?? 0),
+    money(
+      'saved',
+      'Total saved',
+      'Saving',
+      (r) => r.saved ?? 0,
+      (r) =>
+        sumOf('Total saved', [
+          { label: 'Your contributions', value: r.contributions ?? 0 },
+          { label: 'Employer contributions', value: r.employerContributions ?? 0 },
+          { label: 'Emergency fund and taxable investing', value: otherSaving(r) },
+        ]),
+    ),
+    {
+      id: 'rate',
+      header: 'Savings rate',
+      group: 'Saving',
+      money: false,
+      percent: true,
+      value: (r) => (r.earnings > 0 ? (r.saved ?? 0) / r.earnings : ''),
+    },
+    money('drawn', 'Drawn from savings', 'Saving', (r) => r.savingsDrawn ?? 0),
+    ...SURPLUS_STEPS.map((g) =>
+      money(
+        g.id,
+        g.header,
+        'Where the surplus went',
+        (r) => g.steps.reduce((t, [step]) => t + (r.allocations?.[step] ?? 0), 0),
+        g.steps.length > 1
+          ? (r) =>
+              sumOf(
+                g.header,
+                g.steps.map(([step, label]) => ({ label, value: r.allocations?.[step] ?? 0 })),
+              )
+          : undefined,
+      ),
+    ),
+    money('debtPay', 'Debt payments', 'Debt', (r) => r.debtPayments ?? 0),
+    money('debtOwed', 'Debt owed', 'Debt', (r) => r.debtBalance ?? 0),
+    money('mortgageOwed', 'Mortgage owed', 'Debt', (r) => r.mortgageBalance ?? 0),
+    money('goalPaid', 'Goal spending', 'Goals', (r) => goalSum(r, 'paid'), perGoal('Goal spending', 'paid')),
+    money('goalReserve', 'Goal reserves', 'Goals', (r) => goalSum(r, 'reserve'), perGoal('Goal reserves', 'reserve')),
+    money('children', "Children's accounts", 'Year-end balances', (r) => r.childAccounts ?? 0),
+    money('netWorth', 'Net worth', 'Year-end balances', netWorthOf, (r) =>
+      sumOf('Net worth', [
+        { label: 'Total liquid', value: r.liquid },
+        { label: 'Home + real estate', value: r.homeEquity ?? 0 },
+        { label: "Children's accounts", value: r.childAccounts ?? 0 },
+        { label: 'Debt owed', value: -(r.debtBalance ?? 0) },
+      ]),
+    ),
+  ]
 }
 
 export function yearColumns(
   accounts: EngineAccount[],
-  { phase = 'retirement', handOff = null }: { phase?: ResultsPhase; handOff?: number | null } = {},
+  {
+    phase = 'retirement',
+    handOff = null,
+    goals = [],
+  }: { phase?: ResultsPhase; handOff?: number | null; goals?: readonly { name: string }[] } = {},
 ): YearColumn[] {
   const money = (id: string, header: string, group: string, value: (r: YearRow) => number): YearColumn => ({
     id,
@@ -74,7 +215,22 @@ export function yearColumns(
     money('home', 'Home + real estate', 'Year-end balances', (r) => r.homeEquity ?? 0),
     money('short', 'Shortfall', 'Year-end balances', (r) => r.shortfall),
   ]
-  return phase === 'working' ? cols.filter((c) => !retirementOnly(c.id)) : cols
+  if (phase !== 'working') return cols
+  // Building Years: the working years' columns, grouped in WORKING_GROUPS order (stable within a group).
+  const order = (c: YearColumn) => (WORKING_GROUPS as readonly string[]).indexOf(c.group)
+  return [...cols.filter((c) => !retirementOnly(c.id)), ...workingColumns(goals)]
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => order(a.c) - order(b.c) || a.i - b.i)
+    .map(({ c }) => c)
+}
+
+/** Whether a column has something to show in these rows: text always, numbers when some row isn't zero. */
+export function hasValues(c: YearColumn, rows: readonly YearRow[]): boolean {
+  if (!c.money && !c.percent) return true
+  return rows.some((r) => {
+    const v = c.value(r)
+    return typeof v === 'number' && Math.abs(v) > (c.percent ? 0.0005 : 0.5)
+  })
 }
 
 /**
@@ -100,6 +256,7 @@ export function toCsv(rows: YearRow[], cols: YearColumn[], real: boolean): strin
         .map((c) => {
           const v = c.value(r)
           if (typeof v === 'number' && c.money) return String(Math.round(real ? v / r.price : v))
+          if (typeof v === 'number' && c.percent) return `${Math.round(v * 1000) / 10}%`
           return esc(String(v))
         })
         .join(','),

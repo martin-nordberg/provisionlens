@@ -40,3 +40,46 @@ test('a plan without working years has no Building Years results', async ({ page
   await expect(page.getByRole('grid', { name: 'Year-by-year results' })).toContainText('2027')
   await expect(page.getByTestId('path-summary')).toContainText('Lifetime taxes + IRMAA')
 })
+
+test('Building Years columns: saving and net worth, empty columns hidden, groups hidden from the Columns menu', async ({
+  page,
+}) => {
+  await installFsaMock(page)
+  await openPlan(page, working, { at: '/setup/family' })
+  await openPage(page, 'Building Years', 'Results')
+  const grid = page.getByRole('grid', { name: 'Year-by-year results' })
+  for (const h of [
+    'Your contributions',
+    'Employer contributions',
+    'Total saved',
+    'Savings rate',
+    'Debt payments',
+    'Net worth',
+  ])
+    await expect(grid.getByRole('columnheader', { name: h, exact: true })).toBeAttached()
+  // Nothing in these years: no goals or mortgage in this plan.
+  await expect(grid.getByRole('columnheader', { name: 'Goal spending' })).toHaveCount(0)
+  await expect(grid.getByRole('columnheader', { name: 'Mortgage owed' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Goal spending (none in these years)' })).toBeVisible()
+  await page.getByRole('menuitemcheckbox', { name: 'Tax' }).click()
+  await page.keyboard.press('Escape')
+  await expect(grid.getByRole('columnheader', { name: 'Federal tax' })).toHaveCount(0)
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export CSV' }).click()
+  const d = await download
+  expect(d.suggestedFilename()).toBe('Base-working-years-real.csv')
+  const header = readFileSync((await d.path())!, 'utf8').split('\n')[0]!
+  expect(header).toContain('Total saved')
+  expect(header).not.toContain('Federal tax')
+  expect(header).not.toContain('Goal spending')
+
+  // A breakdown from the row: net worth is liquid savings and home, less debts.
+  await page.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('menuitemcheckbox', { name: 'Tax' }).click()
+  await page.keyboard.press('Escape')
+  await grid.getByRole('row').nth(1).getByRole('gridcell').last().click()
+  await expect(page.getByRole('dialog')).toContainText('Total liquid')
+})

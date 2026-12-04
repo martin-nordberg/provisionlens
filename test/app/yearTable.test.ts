@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
-import { retirementSummary, toCsv, yearColumns } from '@/app/views/results/yearTable.ts'
+import { hasValues, retirementSummary, toCsv, WORKING_GROUPS, yearColumns } from '@/app/views/results/yearTable.ts'
+import { netWorthOf } from '@/engine/building/outputs.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
+import type { YearRow } from '@/engine/sim/path.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 test('CSV export has one line per year and converts to real dollars on request', async () => {
@@ -52,4 +54,60 @@ test('the retirement summary covers only the rows given', async () => {
   expect(s.minLiquidReal).toBe(Math.min(...retired.map((x) => x.liquid / x.price)))
   expect(s.terminalRealAfterTax).toBe(res.summary.terminalRealAfterTax)
   expect(s.lifetimeSsReal).toBe(res.summary.lifetimeSsReal)
+})
+
+// D: OQ-UI-16, FR-BLD-5: the working years' own columns, from fields the engine records in each year row.
+test('working years: saving, surplus, debt, goals and net worth columns, grouped in order', async () => {
+  const r = parseHouseholdYaml(await Bun.file(new URL('../fixtures/working.yaml', import.meta.url)).text())
+  if (!r.ok) throw new Error('fixture')
+  const prep = prepare(r.value)
+  const res = runDeterministic(prep, prep.people[0].age.fraMonth)
+  const cols = yearColumns(prep.accounts, { phase: 'working', handOff: 2057, goals: prep.goals })
+  const groups = [...new Set(cols.map((c) => c.group))]
+  expect(groups).toEqual([...WORKING_GROUPS].filter((g) => groups.includes(g)))
+  const col = (id: string) => cols.find((c) => c.id === id)!
+  const first = res.rows![0]!
+  // Sam saves 4% of pay, matched in full by the employer; in the first year the surplus goes to the car loan and the
+  // emergency fund, not to retirement accounts.
+  expect(col('own').value(first)).toBeCloseTo(0.04 * first.earnings, 0)
+  expect(col('employer').value(first)).toBeCloseTo(0.04 * first.earnings, 0)
+  expect(col('rate').value(first)).toBeCloseTo((first.saved ?? 0) / first.earnings, 9)
+  // The 7% car loan takes its $450 payments and is paid off from the first year's surplus (FR-BLD-4).
+  expect(col('debtPay').value(first)).toBeCloseTo(5400, 0)
+  expect(col('alDebt').value(first)).toBeGreaterThan(0)
+  expect(col('debtOwed').value(first)).toBe(0)
+  expect(col('netWorth').value(first)).toBeCloseTo(netWorthOf(first), 6)
+  // Breakdowns add up to the value.
+  for (const id of ['saved', 'netWorth', 'alEmergency', 'alRetirement']) {
+    const e = col(id).explain!(first)!
+    expect(e.value).toBeCloseTo(Number(col(id).value(first)), 6)
+  }
+  // No goals, children's accounts or mortgage in this plan.
+  const working = res.rows!.filter((x) => x.year <= 2057)
+  expect(hasValues(col('debtPay'), working)).toBe(true)
+  expect(hasValues(col('goalPaid'), working)).toBe(false)
+  expect(hasValues(col('mortgageOwed'), working)).toBe(false)
+  expect(hasValues(col('ages'), working)).toBe(true)
+  // CSV writes a share as a percentage.
+  const csv = toCsv([first], [col('rate')], true)
+    .trim()
+    .split('\n')
+  expect(csv[1]).toMatch(/^\d+(\.\d)?%$/)
+})
+
+test('goal columns add up each goal, named', () => {
+  const cols = yearColumns([], { phase: 'working', goals: [{ name: 'Car' }, { name: 'Trip' }] })
+  const goal = (paid: number, reserve: number) => ({
+    need: paid,
+    paid,
+    reserve,
+    contributed: 0,
+    fromReserve: 0,
+    skipped: false,
+  })
+  const row = { goals: [goal(5000, 1000), goal(0, 2500)] } as unknown as YearRow
+  const reserves = cols.find((c) => c.id === 'goalReserve')!
+  expect(reserves.value(row)).toBe(3500)
+  expect(reserves.explain!(row)!.sections[0]!.lines.map((l) => l.label)).toEqual(['Car', 'Trip'])
+  expect(cols.find((c) => c.id === 'goalPaid')!.value(row)).toBe(5000)
 })

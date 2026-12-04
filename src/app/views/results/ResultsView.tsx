@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { Download } from 'lucide-react'
+import { Columns3, Download } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
@@ -9,6 +9,13 @@ import { formatCurrency } from '@/app/components/grid/parse.ts'
 import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { formatYM } from '@/engine/core/dates.ts'
@@ -22,7 +29,15 @@ import { useEffectivePrepared } from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { crop, handOffYear, hasWorkingYears, phaseRange } from '../console/phase.ts'
 import { SensitivityPanel } from './SensitivityPanel.tsx'
-import { type ResultsPhase, retirementSummary, scheduleColumns, toCsv, yearColumns } from './yearTable.ts'
+import {
+  hasValues,
+  type ResultsPhase,
+  retirementSummary,
+  scheduleColumns,
+  toCsv,
+  type YearColumn,
+  yearColumns,
+} from './yearTable.ts'
 
 export function DollarsToggle() {
   const dollars = useSettings((s) => s.dollars)
@@ -80,12 +95,13 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
   const [table, setTable] = useState<'years' | 'schedule' | 'sensitivity'>('years')
   const shownTable = building ? 'years' : table
   const [explain, setExplain] = useState<ExplainState>(null)
+  const hiddenGroups = useSettings((s) => s.resultsHiddenGroups)
   const hand = prep && hasWorkingYears(prep) ? handOffYear(prep) : null
   const cols = useMemo(
     () =>
       prep
         ? shownTable === 'years'
-          ? yearColumns(prep.accounts, { phase, handOff: hand })
+          ? yearColumns(prep.accounts, { phase, handOff: hand, goals: prep.goals })
           : scheduleColumns(prep.accounts, hand)
         : [],
     [prep, shownTable, phase, hand],
@@ -108,14 +124,18 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
   }
   const range = phaseRange(prep, phase)
   const rows = crop(result?.rows ?? [], range)
-  const gridCols: GridColumn<YearRow>[] = cols.map((c) => ({
+  // Columns with nothing in these years are hidden [D: OQ-UI-16]; Building Years can hide whole groups too.
+  const empty = new Set(cols.filter((c) => !hasValues(c, rows)).map((c) => c.id))
+  const shown = cols.filter((c) => !empty.has(c.id) && !(building && hiddenGroups.includes(c.group)))
+  const gridCols: GridColumn<YearRow>[] = shown.map((c) => ({
     id: c.id,
     header: c.header,
-    type: c.money ? 'currency' : 'text',
+    type: c.percent ? 'percent' : c.money ? 'currency' : 'text',
     width: c.money ? 104 : c.id === 'year' ? 56 : c.id === 'ages' && hand !== null ? 112 : 64,
     readOnly: true,
     get: (r) => {
       const v = c.value(r)
+      if (c.percent) return typeof v === 'number' ? v : undefined
       return c.money && typeof v === 'number' ? (real ? v / r.price : v) : String(v)
     },
     set: (r) => r,
@@ -124,7 +144,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
   const s = result && (range ? retirementSummary(result.summary, rows) : result.summary)
   const inRetirement = range ? ' in retirement' : ''
   const exportCsv = () => {
-    const blob = new Blob([toCsv(rows, cols, real)], { type: 'text/csv' })
+    const blob = new Blob([toCsv(rows, shown, real)], { type: 'text/csv' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     const name = prep.scenario.name.replace(/\W+/g, '-')
@@ -175,6 +195,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
           </>
         )}
         <Separator orientation="vertical" className="data-vertical:h-7 data-vertical:self-end" />
+        {building && <ColumnsMenu cols={cols} empty={empty} />}
         <Button variant="outline" size="sm" onClick={exportCsv}>
           <Download /> Export CSV
         </Button>
@@ -207,8 +228,19 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
           readOnly
           maxHeight={600}
           onCellActivate={(ri, colId) => {
-            const year = rows[ri]?.year
-            if (year === undefined) return
+            const row = rows[ri]
+            if (row === undefined) return
+            const year = row.year
+            // Columns that add up other values explain from the row itself.
+            const own = shown.find((c) => c.id === colId)?.explain?.(row)
+            if (own) {
+              setExplain({
+                explanation: own,
+                price: row.price,
+                source: `Deterministic path, claiming ${describeClaim(prep, claim)}`,
+              })
+              return
+            }
             // Re-run the same path, capturing that year [FR-UI-14].
             const trace: YearTrace = { year }
             runDeterministic(prep, claim, false, trace)
@@ -227,6 +259,44 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
       )}
       <ExplainDialog state={explain} real={real} onClose={() => setExplain(null)} />
     </div>
+  )
+}
+
+/** Hides or shows Building Years' column groups; lists the columns hidden for having nothing in these years. */
+function ColumnsMenu({ cols, empty }: { cols: YearColumn[]; empty: ReadonlySet<string> }) {
+  const hidden = useSettings((s) => s.resultsHiddenGroups)
+  const set = useSettings((s) => s.set)
+  const groups = [...new Set(cols.map((c) => c.group))].filter((g) => g !== '')
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm">
+          <Columns3 /> Columns
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        {groups.map((g) => (
+          <div key={g}>
+            <DropdownMenuCheckboxItem
+              checked={!hidden.includes(g)}
+              onSelect={(e) => e.preventDefault()}
+              onCheckedChange={(on) =>
+                set({ resultsHiddenGroups: on ? hidden.filter((x) => x !== g) : [...hidden, g] })
+              }
+            >
+              {g}
+            </DropdownMenuCheckboxItem>
+            {cols
+              .filter((c) => c.group === g && empty.has(c.id))
+              .map((c) => (
+                <DropdownMenuItem key={c.id} disabled className="pl-8 text-xs">
+                  {c.header} (none in these years)
+                </DropdownMenuItem>
+              ))}
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

@@ -25,6 +25,8 @@ export type Settings = {
    * planning document (P6).
    */
   savedViews: SavedView[]
+  /** Column groups hidden in Building Years › Results [D: OQ-UI-16]. */
+  resultsHiddenGroups: string[]
 }
 
 /** A report's filters saved under a name [FR-RPT-7]: the page and its search params. */
@@ -56,6 +58,7 @@ const defaults: Settings = {
   csvMappings: [],
   csvMappingByAccount: {},
   savedViews: [],
+  resultsHiddenGroups: [],
 }
 
 function load(): Settings {
