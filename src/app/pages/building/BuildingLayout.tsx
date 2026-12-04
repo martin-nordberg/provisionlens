@@ -19,6 +19,6 @@ export function BuildingView({ view }: { view: 'console' | 'results' }) {
     case 'console':
       return <ConsoleView />
     case 'results':
-      return <ResultsView />
+      return <ResultsView phase="working" />
   }
 }

@@ -43,7 +43,7 @@ export function RetiringView({ view }: { view: 'console' | 'results' | 'compare'
     case 'console':
       return <ConsoleView />
     case 'results':
-      return <ResultsView />
+      return <ResultsView phase="retirement" />
     case 'compare':
       return <CompareView />
   }

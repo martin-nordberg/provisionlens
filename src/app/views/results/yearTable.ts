@@ -1,6 +1,23 @@
-// Year-by-year table model [FR-OUT-4]: column definitions shared by the grid and CSV export.
+// Year-by-year table model [FR-OUT-4, D: OQ-UI-16]: column definitions shared by the grid and CSV export, for the
+// working years (Building Years › Results) or retirement (Retiring Years › Results).
 import type { EngineAccount } from '@/engine/model/prepare.ts'
-import type { YearRow } from '@/engine/sim/path.ts'
+import type { PathSummary, YearRow } from '@/engine/sim/path.ts'
+
+/** The part of the timeline a Results page shows. */
+export type ResultsPhase = 'working' | 'retirement'
+
+/** The adults' ages, with the hand-off year (partly worked, partly retired) marked. */
+const agesColumn = (handOff: number | null): YearColumn => ({
+  id: 'ages',
+  header: 'Ages',
+  group: '',
+  money: false,
+  value: (r) =>
+    r.ages.map((a, i) => (r.alive[i] ? String(a) : '—')).join('/') + (r.year === handOff ? ' · retires' : ''),
+})
+
+/** Columns that mean nothing while working [D: OQ-UI-16]: Medicare's IRMAA, RMDs, withdrawals and the shortfall. */
+const retirementOnly = (id: string) => id === 'irmaa' || id === 'rmd' || id === 'short' || /^w\d+$/.test(id)
 
 export type YearColumn = {
   id: string
@@ -10,7 +27,10 @@ export type YearColumn = {
   value: (r: YearRow) => number | string
 }
 
-export function yearColumns(accounts: EngineAccount[]): YearColumn[] {
+export function yearColumns(
+  accounts: EngineAccount[],
+  { phase = 'retirement', handOff = null }: { phase?: ResultsPhase; handOff?: number | null } = {},
+): YearColumn[] {
   const money = (id: string, header: string, group: string, value: (r: YearRow) => number): YearColumn => ({
     id,
     header,
@@ -20,13 +40,7 @@ export function yearColumns(accounts: EngineAccount[]): YearColumn[] {
   })
   const cols: YearColumn[] = [
     { id: 'year', header: 'Year', group: '', money: false, value: (r) => r.year },
-    {
-      id: 'ages',
-      header: 'Ages',
-      group: '',
-      money: false,
-      value: (r) => r.ages.map((a, i) => (r.alive[i] ? String(a) : '—')).join('/'),
-    },
+    agesColumn(handOff),
     money('ssP', 'SS Person 1', 'Income', (r) => r.ss[0]),
     money('ssS', 'SS Person 2', 'Income', (r) => r.ss[1]),
     money('earnings', 'Earnings', 'Income', (r) => r.earnings),
@@ -60,7 +74,21 @@ export function yearColumns(accounts: EngineAccount[]): YearColumn[] {
     money('home', 'Home + real estate', 'Year-end balances', (r) => r.homeEquity ?? 0),
     money('short', 'Shortfall', 'Year-end balances', (r) => r.shortfall),
   ]
-  return cols
+  return phase === 'working' ? cols.filter((c) => !retirementOnly(c.id)) : cols
+}
+
+/**
+ * The path's summary for retirement alone: taxes, the lowest liquid balance and depletion over the given rows (the
+ * retirement years). Terminal wealth and lifetime Social Security are the same either way.
+ */
+export function retirementSummary(s: PathSummary, rows: readonly YearRow[]): PathSummary {
+  if (rows.length === 0) return s
+  return {
+    ...s,
+    lifetimeTaxReal: rows.reduce((t, r) => t + (r.totalTax + r.irmaa) / r.price, 0),
+    minLiquidReal: Math.min(...rows.map((r) => r.liquid / r.price)),
+    depletedYear: rows.find((r) => r.shortfall > 1)?.year ?? null,
+  }
 }
 
 export function toCsv(rows: YearRow[], cols: YearColumn[], real: boolean): string {
@@ -81,7 +109,7 @@ export function toCsv(rows: YearRow[], cols: YearColumn[], real: boolean): strin
 }
 
 /** Withdrawal schedule [FR-WD-5, FR-OUT-5]: per account, required plus discretionary withdrawals, and conversions. */
-export function scheduleColumns(accounts: EngineAccount[]): YearColumn[] {
+export function scheduleColumns(accounts: EngineAccount[], handOff: number | null = null): YearColumn[] {
   const money = (id: string, header: string, value: (r: YearRow) => number): YearColumn => ({
     id,
     header,
@@ -91,13 +119,7 @@ export function scheduleColumns(accounts: EngineAccount[]): YearColumn[] {
   })
   return [
     { id: 'year', header: 'Year', group: '', money: false, value: (r) => r.year },
-    {
-      id: 'ages',
-      header: 'Ages',
-      group: '',
-      money: false,
-      value: (r) => r.ages.map((a, i) => (r.alive[i] ? String(a) : '—')).join('/'),
-    },
+    agesColumn(handOff),
     ...accounts.map((a, i) => money(`s${i}`, a.label, (r) => (r.required[i] ?? 0) + (r.withdrawals[i] ?? 0))),
     money('conv', 'Roth conversions', (r) => r.conversions ?? 0),
     money(
