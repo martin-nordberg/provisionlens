@@ -3,6 +3,8 @@ import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tan
 import { Check, Flag, Pencil, X } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { RegisterIcon } from '@/app/components/pageIcons.tsx'
+import { TIP_TRIGGER, Tip } from '@/app/components/Tip.tsx'
+import { HEAD } from '@/app/components/table/tableStyles.ts'
 import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useCategories, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
@@ -182,7 +184,7 @@ function RegisterGrid({
 
   const columns = useMemo<ColumnDef<RegisterRow>[]>(
     () => [
-      { id: 'edit', header: '' },
+      { id: 'edit', header: 'Edit' },
       { id: 'date', header: 'Date' },
       { id: 'code', header: 'Number' },
       { id: 'account', header: 'Account' },
@@ -375,19 +377,32 @@ function RegisterGrid({
           className="outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <table className="w-full border-collapse text-sm">
-            <thead className="sticky top-0 bg-background text-left text-muted-foreground text-xs">
+            <thead className={HEAD.entry}>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((h) => (
                     <th
                       key={h.id}
                       className={cn(
-                        'border-b px-2 py-1 font-normal',
-                        ['increase', 'decrease', 'balance'].includes(h.column.id) && 'text-right',
-                        h.column.id === 'confirm' && 'text-center',
+                        // The entry style's headings [D: OQ-UI-17]: blue on the grey band, numbers right-aligned.
+                        'border-b px-2 py-1 font-medium text-brand text-xs',
+                        ['increase', 'decrease', 'balance'].includes(h.column.id)
+                          ? 'text-right'
+                          : h.column.id === 'confirm'
+                            ? 'text-center'
+                            : 'text-left',
                       )}
                     >
-                      {flexRender(h.column.columnDef.header, h.getContext())}
+                      {h.column.id === 'edit' ? (
+                        // The pencil column: a label for screen readers, nothing to see.
+                        <span className="sr-only">Edit</span>
+                      ) : (
+                        <Tip tip={COLUMN_TIPS[h.column.id]}>
+                          <span className={COLUMN_TIPS[h.column.id] ? TIP_TRIGGER : undefined}>
+                            {flexRender(h.column.columnDef.header, h.getContext())}
+                          </span>
+                        </Tip>
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -628,6 +643,19 @@ function CloseCell({ onClose }: { onClose: () => void }) {
       </Button>
     </td>
   )
+}
+
+/** The register's column headings' tooltips (the amount columns' are by account type, below). */
+const COLUMN_TIPS: Record<string, string> = {
+  date: 'The day the transaction happened (or cleared, if it has no other date).',
+  code: 'A check number or reference, if there is one.',
+  account: 'The other account: where the money came from or went. A split shows “-- Split --”.',
+  payee: 'Who you paid or who paid you, and a note about the transaction.',
+  increase: 'Money that increases this account’s balance (or what’s owed, for a card or loan).',
+  decrease: 'Money that decreases this account’s balance (or what’s owed, for a card or loan).',
+  balance: 'The account’s balance after each transaction, newest first.',
+  confirm: 'Check when a statement shows this balance; the register keeps it as a balance check.',
+  review: 'Transactions marked to look at again.',
 }
 
 /** The pencil left of a row: opens it for editing (double-click and Enter do too). */

@@ -5,6 +5,7 @@ import { ReportActions } from '@/app/components/report/ReportActions.tsx'
 import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
 import { useSetSearch } from '@/app/components/report/useReport.ts'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
+import { HEAD, HEAD_ROW, ROW, thClass } from '@/app/components/table/tableStyles.ts'
 import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts, useCategories, useVendors } from '@/app/ledger/ledgerData.ts'
@@ -117,19 +118,20 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
       }
       grid={
         <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-muted text-left text-foreground text-xs">
-            <tr>
-              <th className="px-2 py-1 font-normal">Date</th>
-              <th className="px-2 py-1 font-normal">Vendor</th>
-              <th className="px-2 py-1 font-normal">Description</th>
-              <th className="px-2 py-1 font-normal">{drilled ? 'Account' : 'Accounts'}</th>
-              {drilled && <th className="px-2 py-1 font-normal">Other side</th>}
-              <th className="px-2 py-1 text-right font-normal">Amount</th>
+          {/* The entry style [D: OQ-UI-17]: each row opens a register to edit. */}
+          <thead className={HEAD.entry}>
+            <tr className={HEAD_ROW}>
+              <th className={thClass('entry')}>Date</th>
+              <th className={thClass('entry')}>Vendor</th>
+              <th className={thClass('entry')}>Description</th>
+              <th className={thClass('entry')}>{drilled ? 'Account' : 'Accounts'}</th>
+              {drilled && <th className={thClass('entry')}>Other side</th>}
+              <th className={thClass('entry', true)}>Amount</th>
             </tr>
           </thead>
           <tbody>
             {rows.slice(0, shown).map(({ t, amount, acctId, inFilter, others }) => (
-              <tr key={t.id} className="border-t" data-testid="transaction-row">
+              <tr key={t.id} className={ROW.entry} data-testid="transaction-row">
                 <td className="px-2 py-0.5 whitespace-nowrap">
                   {acctId ? (
                     <Link

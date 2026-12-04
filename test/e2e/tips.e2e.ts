@@ -17,7 +17,11 @@ const untipped = (page: Page, root: string) =>
     const has = (e: Element) =>
       e.getAttribute('data-slot') === 'tooltip-trigger' || !!e.querySelector('[data-slot="tooltip-trigger"]')
     const labels = [...el.querySelectorAll('label')].filter((l) => !has(l))
-    const heads = [...el.querySelectorAll('[role="grid"] th')].filter((h) => h.textContent?.trim() && !has(h))
+    // An icon-only column (row actions) has a label for screen readers only, and no tooltip [D: OQ-UI-17].
+    const iconOnly = (h: Element) => h.children.length === 1 && h.firstElementChild!.classList.contains('sr-only')
+    const heads = [...el.querySelectorAll('[role="grid"] th')].filter(
+      (h) => h.textContent?.trim() && !has(h) && !iconOnly(h),
+    )
     return [...labels, ...heads].map((e) => e.textContent?.trim())
   })
 

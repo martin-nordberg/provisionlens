@@ -41,7 +41,7 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await expect(rows(page)).toHaveCount(1)
   // Account comes before Vendor or description.
   await expect(page.getByRole('columnheader')).toHaveText([
-    '',
+    'Edit',
     'Date',
     'Number',
     'Account',

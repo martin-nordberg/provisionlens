@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
+import { ENTRY_FRAME } from '../table/tableStyles.ts'
 
 // The page templates [FR-UI-27]: every page uses one, so the app reads as one system. Each is a layout with named
 // slots; pages fill them. Regions are labeled for assistive technology and tests.
@@ -60,7 +61,7 @@ export function RegisterTemplate({
           {filters}
         </div>
       )}
-      <section aria-label={label} className="min-h-0 flex-1 overflow-auto rounded border">
+      <section aria-label={label} className={cn(ENTRY_FRAME, 'min-h-0 flex-1')}>
         {grid}
       </section>
       {footer && <footer className="flex items-center gap-4 text-xs tabular-nums">{footer}</footer>}

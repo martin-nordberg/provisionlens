@@ -8,6 +8,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { TIP_TRIGGER, Tip } from '../Tip.tsx'
+import { ENTRY_FRAME } from '../table/tableStyles.ts'
 import {
   formatCurrency,
   formatPercent,
@@ -22,6 +23,9 @@ import {
   parseYearMonth,
   toTsv,
 } from './parse.ts'
+
+/** Cell types that hold numbers: right-aligned, like every table's numbers [D: OQ-UI-17]. */
+const NUMERIC: ReadonlySet<CellType> = new Set<CellType>(['currency', 'percent', 'integer', 'number'])
 
 export type CellType =
   | 'text'
@@ -382,6 +386,7 @@ export function DataGrid<R>({
             ) : (
               <CellInput
                 label={col.header}
+                numeric={NUMERIC.has(col.type)}
                 edit={editing}
                 onText={(text) => setEditing({ ...editing, text, error: undefined })}
                 onBlur={(text) => commit(text)}
@@ -407,7 +412,10 @@ export function DataGrid<R>({
             )
           }
           return (
-            <span className={cn('block truncate px-1', err && 'text-destructive')} title={err}>
+            <span
+              className={cn('block truncate px-1', NUMERIC.has(col.type) && 'text-right', err && 'text-destructive')}
+              title={err}
+            >
               {formatCell(col.type, col.get(row), col.options, col.readOnly || readOnly)}
             </span>
           )
@@ -421,7 +429,8 @@ export function DataGrid<R>({
   return (
     <div className="grid gap-1">
       <div
-        className="group overflow-auto rounded-md border font-mono text-xs tabular-nums focus-within:ring-2 focus-within:ring-ring/50"
+        // The entry style's frame [FR-UI-28, D: OQ-UI-17]; dense (12 px), the one sans font with tabular figures.
+        className={cn(ENTRY_FRAME, 'group text-xs tabular-nums focus-within:ring-2 focus-within:ring-ring/50')}
         style={{ maxHeight }}
       >
         <table
@@ -445,12 +454,21 @@ export function DataGrid<R>({
                     key={h.id}
                     aria-description={columns.find((c) => c.id === h.column.id)?.tip}
                     style={{ width: h.getSize() }}
-                    className="border-b px-1 py-1 text-left font-medium font-sans text-brand"
+                    className={cn(
+                      'border-b px-1 py-1 font-medium text-brand',
+                      NUMERIC.has(columns.find((c) => c.id === h.column.id)?.type ?? 'text')
+                        ? 'text-right'
+                        : 'text-left',
+                    )}
                   >
                     {flexRender(h.column.columnDef.header, h.getContext())}
                   </th>
                 ))}
-                {canEditRows && <th className="w-20 border-b" aria-label="Row actions" />}
+                {canEditRows && (
+                  <th className="w-20 border-b">
+                    <span className="sr-only">Row actions</span>
+                  </th>
+                )}
               </tr>
             ))}
           </thead>
@@ -560,8 +578,10 @@ function CellInput({
   onText,
   onBlur,
   onKeyDown,
+  numeric,
 }: {
   label: string
+  numeric?: boolean
   edit: Edit
   onText: (text: string) => void
   onBlur: (text: string) => void
@@ -583,7 +603,11 @@ function CellInput({
       aria-label={label}
       aria-invalid={!!edit.error}
       title={edit.error}
-      className={cn('h-6 w-full bg-background px-1 text-xs outline-none', edit.error && 'text-destructive')}
+      className={cn(
+        'h-6 w-full bg-background px-1 text-xs outline-none',
+        numeric && 'text-right',
+        edit.error && 'text-destructive',
+      )}
       value={edit.text}
       onChange={(e) => onText(e.target.value)}
       onBlur={(e) => onBlur(e.target.value)}
