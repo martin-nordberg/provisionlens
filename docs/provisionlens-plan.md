@@ -799,6 +799,33 @@ in `docs/results-by-phase.md`.
 - Done when: FR-OUT-4 and FR-BLD-5 match what shipped, both Results pages have help, and every new column has a
   tooltip.
 
+## P14 — Table styles
+
+Goal: every table uses one of three styles, each for a purpose: report, compact report and entry (D: OQ-UI-17). The
+inventory, rules and decisions are in `docs/table-styles.md`.
+
+**P14.1 Style module and helpers**
+- Covers: FR-UI-28.
+- Steps: `src/app/components/table/tableStyles.ts`, a `TableHeading` (tooltip, or a screen-reader label for an icon
+  column) and a `CompactTable`, with unit tests.
+
+**P14.2 Report tables**
+- Covers: FR-UI-28, FR-RPT-1.
+- Steps: `ReportTable` (with a visible "Account" heading), `DataTable`, the ledger lists, the budget summaries,
+  Compare, Explain and chart data; printing checked on the statements.
+
+**P14.3 Compact tables**
+- Steps: the Building Years and Goals tables move to `CompactTable`; no browser-default bold, no monospace.
+
+**P14.4 Entry tables**
+- Covers: FR-UI-28, FR-UI-31.
+- Steps: `DataGrid` (sans tabular figures), the register and transaction search: one frame radius, blue headings on a
+  grey band, a labelled pencil column.
+
+**P14.5 Audit**
+- Done when: no visibly blank heading outside icon columns and no `font-mono` in any table (an e2e check over every
+  page); contrast passes in both themes; screenshots of each style.
+
 ---
 
 ## After the first release

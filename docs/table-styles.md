@@ -1,6 +1,7 @@
 # Table styles: inventory and proposal
 
-**Status: proposed** (2026-12-04). Nothing here is built yet.
+**Status: accepted** (2026-12-04), not built yet. The decisions are OQ-UI-17 in `docs/provisionlens-requirements.md`
+(with FR-UI-28), and the tasks are P14 in `docs/provisionlens-plan.md`.
 
 ## Issue
 
@@ -116,25 +117,23 @@ grey, medium text over a bottom line) and the open register editor's lines. Both
   components where they fit (the ledger lists into `DataTable`, the Building and Goals tables into `CompactTable`),
   or else use the classes directly.
 
-## Decisions to make
+## Decisions
 
-1. **Monospace numbers.** Proposed: drop them everywhere and use the sans font with tabular figures, which lines up
-   digits just as well and reads better next to text. The alternative keeps monospace in `DataGrid` only.
-2. **The report account column.** Proposed: show "Account" as its heading. The alternative keeps it blank, as
-   printed statements often do.
-3. **Transaction search.** Proposed: entry style, since each row opens a register to edit. The alternative is report
-   style, since the search results themselves are read-only.
-4. **Results and the Console's detail strip.** Proposed: keep `DataGrid`'s entry look, since the component is shared.
-   The alternative gives `DataGrid` a read-only variant in report style.
+Answered 2026-12-04 (OQ-UI-17), all as proposed:
 
-## Tasks (if accepted)
+1. **No monospace numbers.** Every table uses the sans font with tabular figures.
+2. **The report account column shows "Account"** as its heading.
+3. **Transaction search is entry style.**
+4. **Results and the Console's detail strip keep `DataGrid`'s entry look.**
 
-- **T1 Style module and helpers.** `tableStyles.ts`, `TableHeading` and `CompactTable`, with unit tests for the
+## Tasks
+
+- **P14.1 Style module and helpers.** `tableStyles.ts`, `TableHeading` and `CompactTable`, with unit tests for the
   heading helper's labels.
-- **T2 Report tables.** `ReportTable`, `DataTable`, the ledger lists, the budget summaries, Compare, Explain and chart
+- **P14.2 Report tables.** `ReportTable`, `DataTable`, the ledger lists, the budget summaries, Compare, Explain and chart
   data. Check printing on the statements.
-- **T3 Compact tables.** The Building Years and Goals tables move to `CompactTable`.
-- **T4 Entry tables.** `DataGrid`, the register and transaction search: one frame radius, blue headings, a labelled
+- **P14.3 Compact tables.** The Building Years and Goals tables move to `CompactTable`.
+- **P14.4 Entry tables.** `DataGrid`, the register and transaction search: one frame radius, blue headings, a labelled
   pencil column.
-- **T5 Audit.** An e2e check over every page that no `<th>` is visibly blank unless it's an icon column, and that no
+- **P14.5 Audit.** An e2e check over every page that no `<th>` is visibly blank unless it's an icon column, and that no
   table uses `font-mono`; accessibility (contrast) on both themes; screenshots of each style for the plan.

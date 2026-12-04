@@ -1006,7 +1006,11 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 
 - **FR-UI-28** **One visual system.** ssmodel's visual style (ssmodel FR-UI-18: compact, dense, tabular numerals,
   color for meaning), shadcn components, light/dark/system themes and both densities apply to every page, including
-  the rewritten Checquery pages.
+  the rewritten Checquery pages. Tables come in three styles, each for a purpose *(D: OQ-UI-17)*: **report**
+  (read-only and printable: monochrome, no frame, light grey headings, hairline rows), **compact report** (the same at
+  12 px, inside cards, panels and dialogs) and **entry** (where you type: framed, blue headings on a grey band with
+  tooltips, column lines in cell grids). One sans font with tabular figures; no visibly blank headings except
+  icon-only columns. Details: `docs/table-styles.md`.
 - **FR-UI-29** **Color means the same thing everywhere:**
   - actual vs. projected: solid for recorded values, a median line with bands for projections, and a "today" marker
     where they meet;
@@ -1540,6 +1544,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-UI-13 | Register design | Shared TanStack grid with Checquery keyboard behaviors | FR-UI-31 |
 | OQ-UI-15 | Where the household's facts are set (2026-12-02) | **All in one Setup tab**, in groups (Household, Accounting, Building, Retiring, File), with the scenario tabs; Building and Retiring Years lose their Setup pages. Account and vendor details save when you leave them. Details: `docs/setup-consolidation.md` | FR-UI-19, FR-UI-21, FR-UI-25, FR-LED-3 |
 | OQ-UI-16 | Building and Retiring Years results (2026-12-04) | **Each Results page shows its own phase**: the hand-off year in both, marked; all-zero columns hidden; Building Years uses the Console's recommended claim and adds 26 columns (saving, surplus, debt, goals, per-adult wages, net worth and more) and a Limits used tab; no whole-life Results. Details: `docs/results-by-phase.md` | FR-UI-21, FR-BLD-5, FR-OUT-4 |
+| OQ-UI-17 | Table styles (2026-12-04) | **Three styles by purpose**: report (monochrome, printable), compact report (12 px, in cards and dialogs) and entry (framed, blue headings with tooltips); no monospace numbers; the report account column headed "Account"; transaction search and the Results grids in entry style. Details: `docs/table-styles.md` | FR-UI-28 |
 
 **Reports**
 
