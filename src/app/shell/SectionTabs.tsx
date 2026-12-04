@@ -26,6 +26,8 @@ export function SectionTabs() {
       {sections.map((section) => {
         const active = section.id === current.id
         const views = pinned.filter((v) => sectionOf(v.path).id === section.id)
+        // A section's pages show their icons [FR-UI-21]; a page without one keeps its label in line with the rest.
+        const withIcons = section.pages.some((p) => p.icon)
         return (
           <div
             key={section.id}
@@ -64,7 +66,14 @@ export function SectionTabs() {
                         <DropdownMenuLabel className="text-muted-foreground text-xs">{page.group}</DropdownMenuLabel>
                       )}
                       <DropdownMenuItem asChild>
-                        <Link to={page.to as '/'}>{page.label}</Link>
+                        <Link to={page.to as '/'}>
+                          {page.icon ? (
+                            <page.icon className="size-4 text-muted-foreground" aria-hidden />
+                          ) : (
+                            withIcons && <span className="size-4 shrink-0" aria-hidden />
+                          )}
+                          {page.label}
+                        </Link>
                       </DropdownMenuItem>
                     </Fragment>
                   ))}
