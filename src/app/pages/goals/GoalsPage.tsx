@@ -1,6 +1,7 @@
 import { Link, Outlet } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
+import { HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { EmptyState } from '@/app/components/templates/templates.tsx'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
@@ -216,39 +217,39 @@ function Tile({
 function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)[] }) {
   return (
     <section aria-label="Goal list" className="overflow-auto rounded-lg border">
-      <table className="w-full text-xs">
-        <thead className="bg-muted/50 text-left text-muted-foreground">
-          <tr>
-            <th className="p-2">Goal</th>
-            <th className="p-2">Kind</th>
-            <th className="p-2">When</th>
-            <th className="p-2 text-right">Amount</th>
-            <th className="p-2">Importance</th>
-            <th className="p-2">Funded from</th>
-            <th className="p-2 text-right">Chance funded</th>
-            <th className="p-2">Status</th>
+      <table className={cn(TABLE.compact, 'w-full')}>
+        <thead>
+          <tr className={HEAD_ROW}>
+            <th className={thClass('compact')}>Goal</th>
+            <th className={thClass('compact')}>Kind</th>
+            <th className={thClass('compact')}>When</th>
+            <th className={thClass('compact', true)}>Amount</th>
+            <th className={thClass('compact')}>Importance</th>
+            <th className={thClass('compact')}>Funded from</th>
+            <th className={thClass('compact', true)}>Chance funded</th>
+            <th className={thClass('compact')}>Status</th>
           </tr>
         </thead>
         <tbody>
           {goals.map((g, i) => {
             const st = stats[i]
             return (
-              <tr key={g.id} className="border-t">
-                <td className="p-2">
+              <tr key={g.id} className={ROW.compact}>
+                <td className={tdClass('compact')}>
                   <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand hover:underline">
                     {g.name}
                   </Link>
                 </td>
-                <td className="p-2">{GOAL_KINDS[g.kind].label}</td>
-                <td className="p-2">{whenText(g)}</td>
-                <td className="p-2 text-right font-mono tabular-nums">
+                <td className={tdClass('compact')}>{GOAL_KINDS[g.kind].label}</td>
+                <td className={tdClass('compact')}>{whenText(g)}</td>
+                <td className={tdClass('compact', true)}>
                   {money(g.amount)}
                   {g.end && !g.every ? '/yr' : ''}
                 </td>
-                <td className="p-2">{g.importance === 'must' ? 'Must-have' : 'Nice-to-have'}</td>
-                <td className="p-2">{g.funding.join(', ') || 'As it falls due'}</td>
-                <td className="p-2 text-right font-mono tabular-nums">{st ? pct(st.probability) : '…'}</td>
-                <td className="p-2">
+                <td className={tdClass('compact')}>{g.importance === 'must' ? 'Must-have' : 'Nice-to-have'}</td>
+                <td className={tdClass('compact')}>{g.funding.join(', ') || 'As it falls due'}</td>
+                <td className={tdClass('compact', true)}>{st ? pct(st.probability) : '…'}</td>
+                <td className={tdClass('compact')}>
                   {st ? (
                     <span className="flex items-center gap-1">
                       <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[st.status])} />

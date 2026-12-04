@@ -1,6 +1,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS, seriesColor } from '@/app/components/charts/reportCharts.tsx'
+import { CompactTable } from '@/app/components/table/CompactTable.tsx'
 import { formatYM, parseYM, type YM } from '@/engine/core/dates.ts'
 import {
   balancesByYear,
@@ -60,27 +61,23 @@ export function DebtPayoffReport({
               : `An extra $${needed.toLocaleString('en-US')} a month, ${STRATEGY[target.strategy]!.toLowerCase()}, pays these off by ${target.date}.`}
         </p>
       )}
-      <table className="w-fit text-xs" aria-label="Payoff strategies">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className="pr-4">Strategy (extra ${st.extraMonthly.toLocaleString('en-US')}/month)</th>
-            <th className="pr-4">Debt-free</th>
-            <th className="text-right">Interest from now</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.kind} className={r.kind === st.kind ? 'font-semibold' : undefined}>
-              <td className="pr-4">
-                {STRATEGY[r.kind]}
-                {r.kind === st.kind ? ' (the plan’s)' : ''}
-              </td>
-              <td className="pr-4 font-mono">{when(r.payoff)}</td>
-              <td className="text-right font-mono">{fullMoney(r.interest)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <CompactTable
+        label="Payoff strategies"
+        columns={[
+          { header: `Strategy (extra $${st.extraMonthly.toLocaleString('en-US')}/month)` },
+          { header: 'Debt-free' },
+          { header: 'Interest from now', num: true },
+        ]}
+        rows={rows.map((r) => ({
+          key: r.kind,
+          emphasis: r.kind === st.kind,
+          cells: [
+            `${STRATEGY[r.kind]}${r.kind === st.kind ? ' (the plan’s)' : ''}`,
+            when(r.payoff),
+            fullMoney(r.interest),
+          ],
+        }))}
+      />
       <ChartFrame
         title="Balance per loan (nominal)"
         legend={ids.map((id) => ({ label: label(id), color: seriesColor(id) }))}
@@ -155,26 +152,19 @@ export function MortgagePaydownReport({
           Add extra principal or lump sums to the mortgage to see the interest saved and the comparison with investing.
         </p>
       )}
-      <table className="w-fit text-xs" aria-label="Amortization by year">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className="pr-4">Year</th>
-            <th className="pr-4 text-right">Interest</th>
-            <th className="pr-4 text-right">Principal</th>
-            <th className="text-right">Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          {r.schedule.map((x) => (
-            <tr key={x.year}>
-              <td className="pr-4">{x.year}</td>
-              <td className="pr-4 text-right font-mono">{fullMoney(x.interest)}</td>
-              <td className="pr-4 text-right font-mono">{fullMoney(x.principal)}</td>
-              <td className="text-right font-mono">{fullMoney(x.balance)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <CompactTable
+        label="Amortization by year"
+        columns={[
+          { header: 'Year' },
+          { header: 'Interest', num: true },
+          { header: 'Principal', num: true },
+          { header: 'Balance', num: true },
+        ]}
+        rows={r.schedule.map((x) => ({
+          key: String(x.year),
+          cells: [x.year, fullMoney(x.interest), fullMoney(x.principal), fullMoney(x.balance)],
+        }))}
+      />
     </div>
   )
 }

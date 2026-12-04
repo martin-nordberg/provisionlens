@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
+import { CompactTable } from '@/app/components/table/CompactTable.tsx'
 import type { RetirementSearch } from '@/engine/goals/independence.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { useActiveScenario, useEffectiveFile } from '@/state/scenario.ts'
@@ -90,26 +91,22 @@ export function RetirementDatePage() {
               {name(r.person)}
               {r.planned ? ` (planned: ${r.planned})` : ''}
             </h2>
-            <table className="w-fit text-xs" aria-label={`Earliest dates for ${name(r.person)}`}>
-              <thead className="text-left text-muted-foreground">
-                <tr>
-                  <th className="pr-4">Success at least</th>
-                  <th className="pr-4">Earliest date</th>
-                  <th>Success there</th>
-                </tr>
-              </thead>
-              <tbody>
-                {r.results.map((x) => (
-                  <tr key={x.threshold}>
-                    <td className="pr-4">{Math.round(x.threshold * 100)}%</td>
-                    <td className="pr-4 font-mono">{x.date ?? 'not by 70'}</td>
-                    <td className="font-mono">
-                      {x.probability === null ? '—' : `${Math.round(x.probability * 100)}%`}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <CompactTable
+              label={`Earliest dates for ${name(r.person)}`}
+              columns={[
+                { header: 'Success at least', num: true },
+                { header: 'Earliest date' },
+                { header: 'Success there', num: true },
+              ]}
+              rows={r.results.map((x) => ({
+                key: String(x.threshold),
+                cells: [
+                  `${Math.round(x.threshold * 100)}%`,
+                  x.date ?? 'not by 70',
+                  x.probability === null ? '—' : `${Math.round(x.probability * 100)}%`,
+                ],
+              }))}
+            />
             {data.length > 1 && (
               <ChartFrame
                 title="Earliest retirement year by success threshold"

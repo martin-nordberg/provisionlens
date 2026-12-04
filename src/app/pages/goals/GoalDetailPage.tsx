@@ -17,6 +17,7 @@ import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
+import { HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
@@ -666,20 +667,20 @@ function FlexibleDate({ goal }: { goal: GoalT }) {
         {running && result && <span className="text-muted-foreground text-xs">Updating…</span>}
       </div>
       {result && (
-        <table className="w-fit text-xs" aria-label="Dates checked">
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              <th className="pr-4">Date</th>
-              <th className="pr-4">Mean path</th>
-              <th>Chance (lowest)</th>
+        <table className={TABLE.compact} aria-label="Dates checked">
+          <thead>
+            <tr className={HEAD_ROW}>
+              <th className={thClass('compact')}>Date</th>
+              <th className={thClass('compact')}>Mean path</th>
+              <th className={thClass('compact', true)}>Chance (lowest)</th>
             </tr>
           </thead>
           <tbody>
             {result.candidates.map((c) => (
-              <tr key={c.date}>
-                <td className="pr-4 font-mono">{c.date}</td>
-                <td className="pr-4">{c.deterministic ? 'Funded' : 'Short'}</td>
-                <td className="font-mono">
+              <tr key={c.date} className={ROW.compact}>
+                <td className={tdClass('compact')}>{c.date}</td>
+                <td className={tdClass('compact')}>{c.deterministic ? 'Funded' : 'Short'}</td>
+                <td className={tdClass('compact', true)}>
                   {c.probability === undefined ? '—' : `${Math.round(c.probability * 100)}%`}
                 </td>
               </tr>
@@ -1824,22 +1825,22 @@ function BunchingPanel({
           }
         />
       </FieldRow>
-      <table className="w-fit text-xs" aria-label="Bunching compared">
-        <thead className="text-left text-muted-foreground">
-          <tr>
-            <th className="pr-4">Deduct every</th>
-            <th className="pr-4 text-right">Income tax over the gifts’ years</th>
-            <th className="pr-4 text-right">Saved</th>
-            <th>Itemizing in</th>
+      <table className={TABLE.compact} aria-label="Bunching compared">
+        <thead>
+          <tr className={HEAD_ROW}>
+            <th className={thClass('compact')}>Deduct every</th>
+            <th className={thClass('compact', true)}>Income tax over the gifts’ years</th>
+            <th className={thClass('compact', true)}>Saved</th>
+            <th className={thClass('compact')}>Itemizing in</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.years} className={r.years === goal.bunching!.years ? 'font-semibold' : undefined}>
-              <td className="pr-4">{r.years === 1 ? 'year' : `${r.years} years`}</td>
-              <td className="pr-4 text-right font-mono">{money(r.tax)}</td>
-              <td className="pr-4 text-right font-mono">{money(r.saved)}</td>
-              <td>{r.itemizingYears.length ? r.itemizingYears.join(', ') : 'never'}</td>
+            <tr key={r.years} className={cn(ROW.compact, r.years === goal.bunching!.years && 'font-semibold')}>
+              <td className={tdClass('compact')}>{r.years === 1 ? 'year' : `${r.years} years`}</td>
+              <td className={tdClass('compact', true)}>{money(r.tax)}</td>
+              <td className={tdClass('compact', true)}>{money(r.saved)}</td>
+              <td className={tdClass('compact')}>{r.itemizingYears.length ? r.itemizingYears.join(', ') : 'never'}</td>
             </tr>
           ))}
         </tbody>

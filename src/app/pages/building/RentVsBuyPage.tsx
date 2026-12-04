@@ -14,6 +14,7 @@ import {
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { SelectField } from '@/app/components/fields.tsx'
+import { CompactTable } from '@/app/components/table/CompactTable.tsx'
 import { isHouseGoal } from '@/engine/goals/kinds/house.ts'
 import {
   breakEvenYear,
@@ -172,24 +173,14 @@ export function RentVsBuyPage() {
             %, investments {(inputs.investReturn * 100).toFixed(1)}% a year. Whichever side pays less invests the
             difference.
           </p>
-          <table className="w-fit text-xs" aria-label="Sensitivity">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="pr-4">Change</th>
-                <th>Break-even (years)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sens.map((x) => (
-                <tr key={`${x.factor}${x.change}`}>
-                  <td className="pr-4">
-                    {x.label} {x.change > 0 ? '+1' : '−1'} point
-                  </td>
-                  <td className="font-mono">{x.breakEven ?? 'not within 30'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <CompactTable
+            label="Sensitivity"
+            columns={[{ header: 'Change' }, { header: 'Break-even (years)', num: true }]}
+            rows={sens.map((x) => ({
+              key: `${x.factor}${x.change}`,
+              cells: [`${x.label} ${x.change > 0 ? '+1' : '−1'} point`, x.breakEven ?? 'not within 30'],
+            }))}
+          />
         </section>
       )}
     </div>

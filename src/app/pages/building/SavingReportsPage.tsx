@@ -3,11 +3,13 @@ import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
 import { AXIS } from '@/app/components/charts/reportCharts.tsx'
+import { HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { selfEmploymentTax } from '@/engine/building/selfEmployment.ts'
 import { projectProfit } from '@/engine/building/wages.ts'
 import { WATERFALL_STEPS } from '@/engine/building/waterfall.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
+import { cn } from '@/lib/utils'
 import { useEffectivePrepared } from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { PageHeader } from '../PageHeader.tsx'
@@ -98,14 +100,14 @@ export function SavingReportsPage() {
           </ChartFrame>
           <section aria-label="Contributions and limits" className="grid gap-2 overflow-auto rounded-lg border p-3">
             <h2 className="font-semibold text-sm">Contributions and limits</h2>
-            <table className="w-max text-xs">
-              <thead className="text-left text-muted-foreground">
-                <tr>
-                  <th className="pr-4">Year</th>
+            <table className={cn(TABLE.compact, 'w-max')}>
+              <thead>
+                <tr className={HEAD_ROW}>
+                  <th className={thClass('compact')}>Year</th>
                   {limitKeys.map((key) => {
                     const [p, kind] = key.split('|') as [string, string]
                     return (
-                      <th key={key} className="pr-4 text-right">
+                      <th key={key} className={thClass('compact', true)}>
                         {name(Number(p) as 0 | 1)}: {KIND[kind]}
                       </th>
                     )
@@ -114,12 +116,12 @@ export function SavingReportsPage() {
               </thead>
               <tbody>
                 {working.map((r) => (
-                  <tr key={r.year}>
-                    <td className="pr-4">{r.year}</td>
+                  <tr key={r.year} className={ROW.compact}>
+                    <td className={tdClass('compact')}>{r.year}</td>
                     {limitKeys.map((key) => {
                       const l = r.limits?.find((x) => `${x.person}|${x.kind}` === key)
                       return (
-                        <td key={key} className="pr-4 text-right font-mono tabular-nums">
+                        <td key={key} className={tdClass('compact', true)}>
                           {l ? `${fullMoney(l.used * k(r.price))} of ${fullMoney(l.limit * k(r.price))}` : '—'}
                         </td>
                       )
@@ -134,17 +136,17 @@ export function SavingReportsPage() {
       {businesses.length > 0 && (
         <section aria-label="Self-employment" className="grid gap-2 overflow-auto rounded-lg border p-3">
           <h2 className="font-semibold text-sm">Self-employment</h2>
-          <table className="w-max text-xs">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="pr-4">Year</th>
+          <table className={cn(TABLE.compact, 'w-max')}>
+            <thead>
+              <tr className={HEAD_ROW}>
+                <th className={thClass('compact')}>Year</th>
                 {businesses.map((x) => (
-                  <th key={`${x.key}${x.b.label}`} className="pr-4 text-right">
+                  <th key={`${x.key}${x.b.label}`} className={thClass('compact', true)}>
                     {x.b.label} ({name(x.p)})
                   </th>
                 ))}
-                <th className="pr-4 text-right">Self-employment tax</th>
-                <th className="text-right">All income tax (the engine’s estimate)</th>
+                <th className={thClass('compact', true)}>Self-employment tax</th>
+                <th className={thClass('compact', true)}>All income tax (the engine’s estimate)</th>
               </tr>
             </thead>
             <tbody>
@@ -175,15 +177,15 @@ export function SavingReportsPage() {
                     )
                   }, 0)
                   return (
-                    <tr key={r.year}>
-                      <td className="pr-4">{r.year}</td>
+                    <tr key={r.year} className={ROW.compact}>
+                      <td className={tdClass('compact')}>{r.year}</td>
                       {profit.map((v, i) => (
-                        <td key={businesses[i]!.b.label} className="pr-4 text-right font-mono tabular-nums">
+                        <td key={businesses[i]!.b.label} className={tdClass('compact', true)}>
                           {fullMoney(v * k(r.price))}
                         </td>
                       ))}
-                      <td className="pr-4 text-right font-mono tabular-nums">{fullMoney(se * k(r.price))}</td>
-                      <td className="text-right font-mono tabular-nums">
+                      <td className={tdClass('compact', true)}>{fullMoney(se * k(r.price))}</td>
+                      <td className={tdClass('compact', true)}>
                         {fullMoney((r.federalTax + r.stateTax) * k(r.price))}
                       </td>
                     </tr>
