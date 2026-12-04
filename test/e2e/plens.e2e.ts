@@ -113,3 +113,32 @@ test('a second tab is read-only and shows an edit made in the first within a sec
   )
   expect(refused).toBe('read-only')
 })
+
+test('with no file open, the last file is the main button; without one, New file is', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  const start = page
+  await expect(start.getByRole('button', { name: 'New file…' })).toHaveAttribute('data-variant', 'default')
+  await expect(start.getByRole('button', { name: 'Open file…' })).toHaveAttribute('data-variant', 'outline')
+  // The mock's file handles can't be kept in IndexedDB, so a recent file is written there directly; it is only
+  // listed, not opened.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('provisionlens', 1)
+        req.onupgradeneeded = () => req.result.createObjectStore('recentFiles')
+        req.onsuccess = () => {
+          const tx = req.result.transaction('recentFiles', 'readwrite')
+          tx.objectStore('recentFiles').put(
+            [{ name: 'Ours.plens', handle: { name: 'Ours.plens' }, openedAt: 1 }],
+            'plens',
+          )
+          tx.oncomplete = () => resolve()
+          tx.onerror = () => reject(tx.error)
+        }
+      }),
+  )
+  await page.reload()
+  await expect(start.getByRole('button', { name: 'Ours.plens' })).toHaveAttribute('data-variant', 'default')
+  await expect(start.getByRole('button', { name: 'New file…' })).toHaveAttribute('data-variant', 'outline')
+})

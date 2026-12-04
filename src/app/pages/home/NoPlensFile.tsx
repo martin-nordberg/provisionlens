@@ -1,23 +1,51 @@
 import { Link, useRouterState } from '@tanstack/react-router'
-import { useState } from 'react'
-import { newPlens, openPlens, openSample } from '@/app/files/plensFile.ts'
+import { useEffect, useState } from 'react'
+import { newPlens, openPlens, openRecentPlens, openSample } from '@/app/files/plensFile.ts'
+import { listRecent, type RecentFile } from '@/app/files/recentFiles.ts'
 import { sections } from '@/app/sections.ts'
 import { Button } from '@/components/ui/button'
 import { SAMPLES, type SampleId } from '@/samples/definitions.ts'
 import { PageHeader } from '../PageHeader.tsx'
 
-/** Shown where a page needs a file and none is open: open one, start one, or try a sample [FR-HLP-2]. */
+/**
+ * Shown where a page needs a file and none is open: reopen the last file, open another, start one, or try a sample
+ * [FR-HLP-2].
+ */
 export function NoPlensFile() {
   const [sample, setSample] = useState<SampleId>('S2')
   const def = SAMPLES.find((s) => s.id === sample)!
+  // The most recently opened file is the one last closed, since none is open now.
+  const [last, setLast] = useState<RecentFile | null>(null)
+  useEffect(() => {
+    let live = true
+    void listRecent().then((recent) => live && setLast(recent[0] ?? null))
+    return () => {
+      live = false
+    }
+  }, [])
+  const reopen = async (r: RecentFile) => {
+    await openRecentPlens(r)
+    // A file that is gone is dropped from the list; offer the next one.
+    const recent = await listRecent()
+    setLast(recent[0] ?? null)
+  }
   return (
     <div className="flex max-w-xl flex-col gap-4 rounded border p-4">
       <p className="text-muted-foreground text-sm">
         Open your file to see this page, or start a new one. Your file stays on this computer.
       </p>
+      {last && (
+        <div>
+          <Button onClick={() => void reopen(last)} title={`Open ${last.name}, the file you had open last`}>
+            {last.name}
+          </Button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void openPlens()}>Open file…</Button>
-        <Button variant="outline" onClick={() => void newPlens()}>
+        <Button variant="outline" onClick={() => void openPlens()}>
+          Open file…
+        </Button>
+        <Button variant={last ? 'outline' : 'default'} onClick={() => void newPlens()}>
           New file…
         </Button>
         <Button variant="outline" asChild>
