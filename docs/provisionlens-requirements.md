@@ -643,6 +643,9 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
     date it is reached, the required contribution to be on track, and a status (on track, at risk, off track);
   - **for the household:** net worth over time (median and bands), savings rate, debt-free date, and when
     retirement becomes affordable.
+  - **year by year:** Building Years › Results shows the working years' income, saving, where the surplus went, debt,
+    goals, taxes and net worth, with a tab for limits used *(D: OQ-UI-16)*.
+
   When the surplus can't fund every goal, each goal shows what it would need. Suggested changes come later
   *(D: OQ-BLD-21)*. The charts and tables are listed in the report catalog (Section 15.2, RPT-BLD and RPT-LIFE).
 - **FR-BLD-6** **Trade-offs:** levers in the Console, as in ssmodel Section 8.5, for:
@@ -957,7 +960,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 - **FR-UI-21** **Within a section**, pages are reached from the section tab's menu (FR-UI-20), from links on the
   section's main page, and from the command palette. ssmodel's Retiring Years views (Console, Results, Compare)
   become pages in that menu, and its Setup panels become Setup items *(D: OQ-UI-15)*. Building Years and Retiring
-  Years share one Console, with a phase selector, since both are one simulation *(D: OQ-UI-4)*.
+  Years share one Console, with a phase selector, since both are one simulation *(D: OQ-UI-4)*. Each has its own
+  Results page, showing only its phase's years, columns and tiles; the hand-off year shows in both *(D: OQ-UI-16)*.
 - **FR-UI-22** **Breadcrumbs** appear only as a trail for drill-downs, for example "Past › Income Statement 2026 ›
   Groceries › Register". They are not the main navigation *(D: OQ-UI-7)*.
 - **FR-UI-23** **Addressable pages.** Every page and its main parameters (account, period, scenario, goal) have a route
@@ -1521,6 +1525,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-UI-12 | Where account management lives | Primary-account registers under Past; structure editing under Setup | FR-UI-19 |
 | OQ-UI-13 | Register design | Shared TanStack grid with Checquery keyboard behaviors | FR-UI-31 |
 | OQ-UI-15 | Where the household's facts are set (2026-12-02) | **All in one Setup tab**, in groups (Household, Accounting, Building, Retiring, File), with the scenario tabs; Building and Retiring Years lose their Setup pages. Account and vendor details save when you leave them. Details: `docs/setup-consolidation.md` | FR-UI-19, FR-UI-21, FR-UI-25, FR-LED-3 |
+| OQ-UI-16 | Building and Retiring Years results (2026-12-04) | **Each Results page shows its own phase**: the hand-off year in both, marked; all-zero columns hidden; Building Years uses the Console's recommended claim and adds 26 columns (saving, surplus, debt, goals, per-adult wages, net worth and more) and a Limits used tab; no whole-life Results. Details: `docs/results-by-phase.md` | FR-UI-21, FR-BLD-5, FR-OUT-4 |
 
 **Reports**
 

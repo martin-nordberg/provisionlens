@@ -770,6 +770,35 @@ Save button (D: OQ-UI-15). The inventory of what moved, and the decisions behind
 - Done when: every row of the inventory is reachable, and the field labels before and after match except the four
   panel titles meant to go.
 
+## P13 — Results by phase
+
+Goal: Building Years › Results and Retiring Years › Results each show their own phase, and the Building Years page
+shows the working years' saving, debt, goals and net worth year by year (D: OQ-UI-16). Columns, tiles and decisions are
+in `docs/results-by-phase.md`.
+
+**P13.1 Phase filter**
+- Covers: FR-UI-21, FR-OUT-4.
+- Steps: Results takes a phase and crops its rows with the Console's `phaseRange`; the hand-off year is marked in both;
+  a household with no working years gets a note on Building Years › Results and the whole timeline on Retiring
+  Years › Results; Building Years drops the claiming date and uses the Console's recommended claim.
+
+**P13.2 Building Years columns from existing fields**
+- Covers: FR-BLD-5, FR-OUT-4, FR-OUT-7.
+- Steps: the 19 new columns that read `YearRow`; all-zero columns hidden; a Columns menu by group; CSV export writes
+  the columns shown.
+
+**P13.3 Building Years tiles and the Limits used tab**
+- Covers: FR-BLD-5, RPT-BLD-8.
+
+**P13.4 Engine fields**
+- Covers: FR-BLD-1, FR-BLD-5, FR-BLD-9, FR-GOAL-20.
+- Steps: wages per adult, self-employment profit, self-employment tax, interest paid, tax saved by pre-tax saving and
+  retirement readiness recorded in `YearRow`, with unit tests and Explain breakdowns; their columns added.
+
+**P13.5 Specs, help and plan**
+- Done when: FR-OUT-4 and FR-BLD-5 match what shipped, both Results pages have help, and every new column has a
+  tooltip.
+
 ---
 
 ## After the first release

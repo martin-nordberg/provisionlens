@@ -1,8 +1,7 @@
 # Results by phase: proposal
 
-**Status: proposed** (2026-12-04). Nothing here is built yet. Once accepted, the decisions go into
-`docs/provisionlens-requirements.md` (a new OQ-UI entry, FR-OUT-4 and FR-BLD-5) and the tasks into
-`docs/provisionlens-plan.md`.
+**Status: accepted** (2026-12-04), not built yet. The decisions are OQ-UI-16 in `docs/provisionlens-requirements.md`
+(with FR-UI-21 and FR-BLD-5), and the tasks are P13 in `docs/provisionlens-plan.md`.
 
 ## Issue
 
@@ -114,7 +113,7 @@ none. Its tabs (Year table, Withdrawal schedule, Sensitivity) and tiles stay as 
 | | **NEW** Retirement readiness | engine change, or derived from FR-GOAL-20 | investable assets as a share of what retirement needs (RPT-BLD-9 as a number) |
 
 Of the 26 new columns, 19 read values the engine already records, and 7 need a new field (marked **engine change**).
-The first release of this page could ship with only the 19 and add the others later.
+All 26 are in the first release (decision 4).
 
 ### Summary tiles
 
@@ -139,19 +138,19 @@ Security, which is the same either way.
 | **NEW** **Limits used**: each adult's deferral, IRA and HSA use against the limit, by year (`limits`; RPT-BLD-8 year by year) | Withdrawal schedule |
 | | Sensitivity |
 
-## Decisions to make
+## Decisions
 
-1. **The hand-off year in both tables, or only in Building Years?** Proposed: in both, marked.
-2. **Hide all-zero columns automatically, or let the Columns menu decide?** Proposed: hide automatically and let the
-   menu hide whole groups. A column hidden for being zero is listed in the menu as "(none in these years)".
-3. **Which claim Building Years › Results uses.** Proposed: the Console's recommended claim. The alternative is FRA
-   always, which is simpler but can disagree with the Console.
-4. **Whether the 7 engine-change columns go in the first release.** Proposed: no. Ship the 19 that read
-   existing fields first.
-5. **A whole-life Results.** Not proposed: Goals › Whole life already covers the whole timeline, and both phase tables
-   can be exported.
+Answered 2026-12-04 (OQ-UI-16):
 
-## Tasks (if accepted)
+1. **The hand-off year shows in both tables**, marked in each.
+2. **All-zero columns are hidden automatically.** The Columns menu hides whole groups, and lists a column hidden for
+   being zero as "(none in these years)".
+3. **Building Years › Results uses the Console's recommended claim** (the full retirement age claim until the
+   recommendation is in), and its note says which.
+4. **All 26 new columns ship together**, the 7 engine changes included.
+5. **No whole-life Results.** Goals › Whole life covers the whole timeline, and both phase tables can be exported.
+
+## Tasks
 
 - **P13.1 Phase filter.** Results takes a phase. Rows are cropped with `phaseRange`, the hand-off year is marked, and
   the no-working-years message and fallback are added. Building Years › Results drops the claiming date.
