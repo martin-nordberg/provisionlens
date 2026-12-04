@@ -192,7 +192,7 @@ function CashFlow({ budget, lines }: { budget: Budget; lines: readonly BudgetLin
           </p>
           <DataTable
             caption={`Projected month-end cash ${t.year}`}
-            columns={['Month', 'Cash', ...(earmarked > 0 ? ['After earmarks'] : []), '']}
+            columns={['Month', 'Cash', ...(earmarked > 0 ? ['After earmarks'] : []), 'Floor']}
             rows={data.map((d) => ({
               key: d.label,
               testId: 'cash-month',

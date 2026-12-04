@@ -128,7 +128,7 @@ function Summary({ budget }: { budget: Budget }) {
         <DataTable
           caption={`Budget summary ${budget.year}`}
           className="text-xs print:text-[8px]"
-          columns={['', ...MONTHS, 'Year']}
+          columns={['Account', ...MONTHS, 'Year']}
           rows={rows}
         />
       }
@@ -234,7 +234,13 @@ function DraftCompare({ draft }: { draft: Budget }) {
         <DataTable
           caption={`Draft ${draft.year} vs. last year`}
           className="max-w-4xl"
-          columns={['', `${draft.year} draft`, `${thisYear} forecast`, `${thisYear - 1} actual`, 'Draft vs. forecast']}
+          columns={[
+            'Account',
+            `${draft.year} draft`,
+            `${thisYear} forecast`,
+            `${thisYear - 1} actual`,
+            'Draft vs. forecast',
+          ]}
           rows={tableRows}
         />
       }

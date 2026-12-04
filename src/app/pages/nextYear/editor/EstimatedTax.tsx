@@ -121,7 +121,7 @@ export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetVie
         )}
         <DataTable
           caption={`Estimated tax for ${budget.year}`}
-          columns={['', 'In the budget', 'Estimated', 'Likely']}
+          columns={['Tax', 'In the budget', 'Estimated', 'Likely']}
           rows={[
             row('Federal income tax', est.federalPaid, est.federalIncomeTax, est.federalBalance, 'tax-federal'),
             row('State income tax', est.statePaid, est.stateIncomeTax, est.stateBalance, 'tax-state'),

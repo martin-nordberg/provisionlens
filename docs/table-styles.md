@@ -1,7 +1,8 @@
 # Table styles: inventory and proposal
 
-**Status: accepted** (2026-12-04), not built yet. The decisions are OQ-UI-17 in `docs/provisionlens-requirements.md`
-(with FR-UI-28), and the tasks are P14 in `docs/provisionlens-plan.md`.
+**Status: done** (P14.1–P14.5, 2026-12-04). The decisions are OQ-UI-17 in `docs/provisionlens-requirements.md` (with
+FR-UI-28); where the build differs from this proposal is under P14 in the implementation status of
+`docs/provisionlens-plan.md`.
 
 ## Issue
 

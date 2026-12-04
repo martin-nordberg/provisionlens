@@ -1156,3 +1156,12 @@ inventory, rules and decisions are in `docs/table-styles.md`.
     as they were. Retirement readiness uses FR-GOAL-20's need (each retired year's net spending, discounted at the
     savings' expected real return), now shared with `fiAnalysis`.
   - P13.4: new year-row fields are only on plans with a work model, so ssmodel's goldens are unchanged.
+- **P14 done** (P14.1–P14.5, 2026-12-04). Every table uses one of three styles: report, compact report and entry
+  (`src/app/components/table/`). Where the build differs from `docs/table-styles.md`:
+  - P14.2: `ReportTable` always has a heading row, so a single-period statement now shows "Account" and its period
+    too. The registers list and the Past overview's primary accounts gained heading rows ("Account", "Balance").
+  - P14.4: with monospace gone, `DataGrid` right-aligns number columns (headings and edits too). The register's
+    headings have tooltips. The Setup tooltip check (`tips.e2e.ts`) skips an icon column's screen-reader label.
+  - P14.5: the audit (`tableStyles.e2e.ts`) found five blank headings, now named: "Account" (budget vs. actual, the
+    budget summary, draft vs. last year), "Tax" (estimated tax) and "Floor" (This Year's cash flow). Contrast in
+    both themes stays with `a11y.e2e.ts`. The summary tiles' figures (`<dd>`, not tables) are still monospace.

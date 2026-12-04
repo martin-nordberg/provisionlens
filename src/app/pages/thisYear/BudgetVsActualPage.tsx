@@ -232,7 +232,7 @@ function Report({
           <DataTable
             caption={title}
             className="max-w-3xl"
-            columns={['', 'Budget', 'Actual', 'Variance', '%']}
+            columns={['Account', 'Budget', 'Actual', 'Variance', '%']}
             rows={tableRows}
           />
           <section aria-label="Unbudgeted" className="grid max-w-3xl gap-1">
