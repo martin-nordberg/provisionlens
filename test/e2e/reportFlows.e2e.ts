@@ -8,10 +8,11 @@ test('investment change splits contributions, withdrawals and market change', as
   await openReportLedger(page)
   await go(page, '#/past/investments?period=2026')
   const brokerage = page.getByTestId('investment-row').filter({ hasText: 'Brokerage' })
-  await expect(brokerage).toContainText('$1,015.00')
-  await expect(brokerage).toContainText('+$25.00')
+  // $1,000 put in; the $15 dividend and the $25 gain are its own return (FR-LED-9).
+  await expect(brokerage).toContainText('$1,000.00')
+  await expect(brokerage).toContainText('+$40.00')
   await expect(brokerage).toContainText('$1,040.00')
-  await expect(page.getByTestId('investment-total')).toContainText('+$5,025.00')
+  await expect(page.getByTestId('investment-total')).toContainText('+$5,040.00')
   // 2025: the house's opening balance is its own column, not market change.
   await page.getByRole('button', { name: 'Previous period' }).click()
   await expect(page.getByRole('columnheader', { name: 'Opening balances' })).toBeVisible()

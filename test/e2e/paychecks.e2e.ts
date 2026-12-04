@@ -45,22 +45,42 @@ test('set up a paycheck template and enter a paycheck from it', async ({ page })
   await expect(row).toContainText('Split')
 })
 
-test('revalue an investment account against Net Worth', async ({ page }) => {
+test('revalue a vehicle against Net Worth; only revaluable roles offer it', async ({ page }) => {
   await installFsaMock(page)
   await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
-  const brokerage = id('acct', 'brokerage')
-  await store(page, 'command', 'accounts', 'createAccount', {
-    id: brokerage,
-    parentCtgId: ids.bank,
-    acctType: 'ASSET',
-    name: 'Brokerage',
-    role: 'taxable-brokerage',
-  })
-  await page.evaluate((acct) => {
-    location.hash = `#/past/register/${acct}`
-  }, brokerage)
+  const account = (key: string, name: string, role: string) =>
+    store(page, 'command', 'accounts', 'createAccount', {
+      id: id('acct', key),
+      parentCtgId: ids.bank,
+      acctType: 'ASSET',
+      name,
+      role,
+    })
+  await account('brokerage', 'Brokerage', 'taxable-brokerage')
+  await account('car', 'Car', 'vehicle')
+  await account('stuff', 'Stuff', 'other-asset')
+  const open = async (key: string, heading: string) => {
+    await page.evaluate(
+      (acct) => {
+        location.hash = `#/past/register/${acct}`
+      },
+      id('acct', key),
+    )
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible()
+  }
+  // FR-LED-9: by role. Checking, investments and accounts with no role have no Revalue button at all.
+  for (const [key, heading] of [
+    ['checking', 'Bank : Checking'],
+    ['brokerage', 'Bank : Brokerage'],
+    ['stuff', 'Bank : Stuff'],
+  ] as [string, string][]) {
+    await open(key, heading)
+    await expect(page.getByRole('button', { name: 'New transaction' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Revalue…' })).toHaveCount(0)
+  }
+  await open('car', 'Bank : Car')
   await page.getByRole('button', { name: 'Revalue…' }).click()
   await page.getByLabel('Value', { exact: true }).fill('12,345.67')
   await page.getByLabel('Value', { exact: true }).press('Tab')

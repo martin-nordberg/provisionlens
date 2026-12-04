@@ -14,6 +14,18 @@ export function growsByRole(role: string): boolean {
   return def?.engine.grows === true && def.section !== 'Asset: cash'
 }
 
+/**
+ * Income that is an investment's own return [FR-LED-9]: interest, dividends and gains, realized or not. A market
+ * change is entered as a regular transaction against one of these (revaluations against Net Worth are for homes and
+ * vehicles).
+ */
+const RETURN_ROLES: ReadonlySet<string> = new Set<RoleId>([
+  'interest',
+  'dividends',
+  'capital-gains',
+  'unrealized-gains',
+])
+
 export interface InvestmentRow {
   acctId: string
   label: string
@@ -21,11 +33,14 @@ export interface InvestmentRow {
   start: number
   /** Opening balances entered in the period (an entry against Net Worth on the account's first date). */
   opened: number
-  /** Money put in: entries that increase the balance, other than against Net Worth. */
+  /** Money put in: entries that increase the balance, other than market change. */
   contributions: number
   /** Money taken out (a positive number). */
   withdrawals: number
-  /** Revaluations: the other entries against Net Worth. */
+  /**
+   * Market change: entries against interest, dividend and gain income accounts (the investment's own return), and
+   * revaluations against Net Worth after the opening balance.
+   */
   marketChange: number
   /** start + opened + contributions − withdrawals + marketChange. */
   end: number
@@ -56,14 +71,16 @@ export function investmentChange(
       end: start,
     })
   }
+  const roleOf = new Map(ledger.accounts.map((a) => [a.id as string, a.role as string]))
   for (const t of txns) {
     const adjustment = t.entries.some((e) => e.acctId === acctIdNetWorth)
+    const investmentReturn = t.entries.some((e) => RETURN_ROLES.has(roleOf.get(e.acctId) ?? ''))
     for (const e of t.entries) {
       const row = rows.get(e.acctId)
       if (!row) continue
       const amount = e.debit - e.credit
       if (adjustment && t.postDate === firstDates.get(e.acctId)) row.opened += amount
-      else if (adjustment) row.marketChange += amount
+      else if (adjustment || investmentReturn) row.marketChange += amount
       else if (amount > 0) row.contributions += amount
       else row.withdrawals -= amount
       row.end += amount

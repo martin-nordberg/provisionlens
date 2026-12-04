@@ -27,14 +27,36 @@ describe('investment change', () => {
     ).toEqual([
       // 401(k): two paychecks of 400 + 200 match.
       ['Investments : 401k', 60000, 0, 120000, 0, 0, 180000],
-      // Brokerage: 1,000 transferred in and 15 of dividends; 25 of market gain.
-      ['Investments : Brokerage', 0, 0, 101500, 0, 2500, 104000],
+      // Brokerage: 1,000 transferred in; 15 of dividends and 25 of market gain are its own return (FR-LED-9).
+      ['Investments : Brokerage', 0, 0, 100000, 0, 4000, 104000],
       // HSA: 200 in, 75 paid to the doctor.
       ['Investments : HSA', 0, 0, 20000, 7500, 0, 12500],
       // House: revalued from 300,000 to 305,000.
       ['Property : House', 30000000, 0, 0, 0, 500000, 30500000],
     ])
     for (const r of rows) expect(r.start + r.opened + r.contributions - r.withdrawals + r.marketChange).toBe(r.end)
+  })
+
+  test('a gain booked to an investment-income account is market change; employer money is a contribution', () => {
+    const ledger = {
+      accounts: [
+        { id: 'k401', acctType: 'ASSET', role: 'traditional-employer-plan', name: '401k', parentCtgId: 'c' },
+        { id: 'gains', acctType: 'INCOME', role: 'unrealized-gains', name: 'Gains', parentCtgId: 'c' },
+        { id: 'match', acctType: 'INCOME', role: 'employer-contributions', name: 'Match', parentCtgId: 'c' },
+      ],
+      categories: [],
+    } as unknown as Parameters<typeof investmentChange>[0]
+    const txn = (id: string, other: string, cents: number) =>
+      ({
+        id,
+        postDate: '2026-06-30',
+        entries: [
+          { acctId: 'k401', debit: cents, credit: 0 },
+          { acctId: other, debit: 0, credit: cents },
+        ],
+      }) as never
+    const [row] = investmentChange(ledger, [txn('t1', 'gains', 7000), txn('t2', 'match', 2000)], new Map(), new Map())
+    expect([row!.contributions, row!.marketChange, row!.end]).toEqual([2000, 7000, 9000])
   })
 
   test('an opening balance is not a market change', async () => {

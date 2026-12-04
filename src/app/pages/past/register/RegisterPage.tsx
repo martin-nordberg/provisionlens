@@ -110,8 +110,8 @@ function Register() {
         rows={rows}
         select={select}
         hasBalance={hasBalance}
-        // Investment and property accounts are tracked by value, with revaluations [FR-LED-9].
-        revaluable={account.acctType === 'ASSET' && roleCatalog[account.role].engine.grows}
+        // Homes, real estate and vehicles are revalued by hand; other accounts (and those with no role) aren't [FR-LED-9].
+        revaluable={roleCatalog[account.role].revaluable}
         accounts={accounts}
         categories={categories}
         vendors={vendors}

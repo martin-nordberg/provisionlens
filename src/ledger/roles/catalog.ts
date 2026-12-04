@@ -127,6 +127,12 @@ export interface RoleDef {
   tax: TaxMeaning
   budget: BudgetBehavior
   engine: EngineBehavior
+  /**
+   * Whether the register offers "Revalue…" [FR-LED-9]: things whose market value changes and is recorded by hand
+   * (a home, other real estate, a vehicle). Cash, investment and retirement accounts have balances of their own;
+   * money owed is a fixed amount; and an account with no role (the type's generic role) isn't offered it.
+   */
+  revaluable: boolean
   /** Words in an account's name or category that suggest this role (role map suggestions, FR-ROLE-10). */
   hints: readonly string[]
 }
@@ -174,6 +180,7 @@ export const roleIds = [
   'interest',
   'dividends',
   'capital-gains',
+  'unrealized-gains',
   'social-security-benefits',
   'pension',
   'annuity',
@@ -357,8 +364,8 @@ const invest = (accountType: EngineAccountType, rmd: EngineBehavior['rmd'] = 'no
 })
 const appreciates: EngineBehavior = { grows: true, withdrawable: false, rmd: 'none' }
 
-type Def = Omit<RoleDef, 'generic' | 'fixed' | 'hints' | 'attrs' | 'budget' | 'engine'> &
-  Partial<Pick<RoleDef, 'generic' | 'fixed' | 'hints' | 'attrs' | 'budget' | 'engine'>>
+type Def = Omit<RoleDef, 'generic' | 'fixed' | 'hints' | 'attrs' | 'budget' | 'engine' | 'revaluable'> &
+  Partial<Pick<RoleDef, 'generic' | 'fixed' | 'hints' | 'attrs' | 'budget' | 'engine' | 'revaluable'>>
 
 function def(d: Def): RoleDef {
   const flow = d.acctType === 'INCOME' || d.acctType === 'EXPENSE'
@@ -369,6 +376,7 @@ function def(d: Def): RoleDef {
     hints: [],
     budget: noBudget,
     engine: inert,
+    revaluable: false,
     ...d,
     attrs: flow && !d.generic ? [...attrs, indexingAttr] : attrs,
   }
@@ -593,6 +601,7 @@ const defs: RoleDef[] = [
     attrs: [costBasis, purchaseDate],
     tax: 'none',
     engine: appreciates,
+    revaluable: true,
     hints: ['home', 'house', 'residence'],
   }),
   def({
@@ -604,6 +613,7 @@ const defs: RoleDef[] = [
     attrs: [costBasis, purchaseDate],
     tax: 'none',
     engine: appreciates,
+    revaluable: true,
     hints: ['rental', 'second home', 'cabin', 'land', 'condo', 'property'],
   }),
   def({
@@ -613,6 +623,7 @@ const defs: RoleDef[] = [
     acctType: 'ASSET',
     cardinality: 'many',
     tax: 'none',
+    revaluable: true,
     hints: ['car', 'truck', 'vehicle', 'auto', 'boat', 'rv'],
   }),
   def({
@@ -798,6 +809,15 @@ const defs: RoleDef[] = [
     cardinality: 'many',
     tax: 'capital-gains',
     hints: ['capital gain', 'cap gain'],
+  }),
+  // A market change in an investment account, entered as a regular transaction from its statement [FR-LED-9]: not
+  // taxed until it's sold (then it's a realized gain).
+  income({
+    id: 'unrealized-gains',
+    label: 'Investment gains (unrealized)',
+    cardinality: 'many',
+    tax: 'non-taxable',
+    hints: ['unrealized', 'market change', 'market gain', 'investment gain', 'change in value'],
   }),
   income({
     id: 'social-security-benefits',

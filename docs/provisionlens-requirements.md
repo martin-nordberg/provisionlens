@@ -326,8 +326,13 @@ in the tree.
 - **FR-LED-8** A new file starts from a **default chart of accounts**: categories and accounts for a typical
   household, with roles already set (FR-ROLE-6). The user can rename, delete or add. The onboarding answers choose
   among a few variants (FR-HLP-3).
-- **FR-LED-9** Investment accounts are tracked by balance. Market changes are recorded as revaluation entries
-  against Net Worth, typically from monthly statements, as Checquery does for home values *(D: OQ-LED-5)*.
+- **FR-LED-9** Investment accounts are tracked by balance. A market change, typically from a monthly statement, is
+  entered as a regular transaction to an income account: **Investment gains (unrealized)** (not taxed), or interest,
+  dividends and realized capital gains as they come. Revaluations against Net Worth, as Checquery does for home
+  values, are for things whose value is recorded by hand: the register offers **Revalue…** only for a primary home,
+  other real estate and vehicles, and hides it for cash, investment and retirement accounts, money owed, and accounts
+  with no role *(D: OQ-LED-5, revised 2026-12-04)*. Investment change (RPT-LED-17) counts entries against interest,
+  dividend and gain income accounts, and revaluations, as market change.
 - **FR-LED-10** A **paycheck** is entered as one split transaction: gross pay as income, with entries for taxes
   withheld, retirement contributions, HSA and insurance premiums, and net pay to checking. Net-only paychecks are not
   supported, since tax estimates, contributions and the savings rate need the gross *(D: OQ-LED-6)*. Paycheck templates
@@ -1392,7 +1397,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-LED-2 | Stored currency format | Integer cents in new actions; migrate the log once during the port | NFR-ARCH-12, FR-BUD-5 |
 | OQ-LED-3 | Keep the change log? | Keep the change log | NFR-ARCH-10 |
 | OQ-LED-4 | Undo for ledger edits | Yes, within a session, as compensating actions | FR-LED-11 |
-| OQ-LED-5 | Investment holdings | Balances only, with revaluations | §1.4, FR-LED-9 |
+| OQ-LED-5 | Investment holdings | Balances only; market changes as regular transactions to an investment-gains income account (revised 2026-12-04; revaluations only for homes, real estate and vehicles) | §1.4, FR-LED-9 |
 | OQ-LED-6 | Paychecks | **Gross with split deductions only** (lean was either gross or net) | FR-LED-10 |
 | OQ-LED-7 | Date for budget actuals | Posted date | FR-BUD-16 |
 | OQ-LED-8 | Statement reconciliation screen | **Probably never**; balance assertions suffice | §1.4 |

@@ -79,6 +79,15 @@ describe('the role catalog', () => {
   })
 })
 
+// FR-LED-9: "Revalue…" is for things whose market value is recorded by hand, by role; never for an account with no
+// role (the type's generic role), cash, investments, retirement accounts or money owed.
+test('only homes, other real estate and vehicles are revaluable', () => {
+  expect(roles.filter((r) => r.revaluable).map((r) => r.id)).toEqual(['primary-home', 'other-real-estate', 'vehicle'])
+  for (const type of acctTypeCodes) expect(roleCatalog[genericRole[type]].revaluable).toBe(false)
+  for (const id of ['checking', 'taxable-brokerage', 'traditional-employer-plan', 'money-owed'] as const)
+    expect(roleCatalog[id].revaluable).toBe(false)
+})
+
 describe('role attributes', () => {
   test('accept the role’s own facts, typed', () => {
     expect(attrProblems('mortgage', { rate: 0.065, payment: 185_000, termMonths: 360, kind: 'fixed' })).toEqual([])
