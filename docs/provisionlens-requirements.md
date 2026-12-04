@@ -966,6 +966,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   become pages in that menu, and its Setup panels become Setup items *(D: OQ-UI-15)*. Building Years and Retiring
   Years share one Console, with a phase selector, since both are one simulation *(D: OQ-UI-4)*. Each has its own
   Results page, showing only its phase's years, columns and tiles; the hand-off year shows in both *(D: OQ-UI-16)*.
+  Past, like Setup, also lists its pages on the left, in the menu's groups; one account's register has no list, and
+  its title reads "Registers › account" with a link back to Registers.
 - **FR-UI-22** **Breadcrumbs** appear only as a trail for drill-downs, for example "Past › Income Statement 2026 ›
   Groceries › Register". They are not the main navigation *(D: OQ-UI-7)*.
 - **FR-UI-23** **Addressable pages.** Every page and its main parameters (account, period, scenario, goal) have a route

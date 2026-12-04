@@ -83,6 +83,7 @@ function Register() {
     <div className="flex h-full flex-col p-4">
       <PageHeader
         icon={RegisterIcon}
+        parent={{ label: 'Registers', to: '/past/registers' }}
         title={accountCategoryPath(account, categories)}
         description={
           hasBalance

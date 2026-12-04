@@ -88,7 +88,7 @@ test('enter, split, edit and delete transactions by keyboard only', async ({ pag
   await key(page, 'Enter')
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toContainText('Paycheck')
-  await expect(page.getByRole('heading', { name: 'Bank : Checking' }).locator('..')).toContainText('Balance: $3,000.00')
+  await expect(page.getByText('Balance: $3,000.00', { exact: true })).toBeVisible()
 })
 
 test('date shortcuts and a refused entry', async ({ page }) => {

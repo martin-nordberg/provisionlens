@@ -21,6 +21,7 @@ import { BudgetSummaryPage, DraftVsLastYearPage } from './pages/nextYear/NextYea
 import { OnboardingPage } from './pages/onboarding/OnboardingPage.tsx'
 import { ImportPage } from './pages/past/import/ImportPage.tsx'
 import { BalanceChecksPage, LogsPage } from './pages/past/LogsPage.tsx'
+import { PastLayout } from './pages/past/PastLayout.tsx'
 import { PastPage } from './pages/past/PastPage.tsx'
 import { RegistersPage } from './pages/past/RegistersPage.tsx'
 import { RegisterPage } from './pages/past/register/RegisterPage.tsx'
@@ -111,20 +112,22 @@ const rootRoute = createRootRoute({ component: AppShell })
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage })
 
-const pastRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past', component: PastPage })
+// Past [FR-UI-21]: a layout with the list of Past's pages on the left, like Setup's; one account's register is outside it.
+const pastRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past', component: PastLayout })
+const pastIndex = createRoute({ getParentRoute: () => pastRoute, path: '/', component: PastPage })
 const registersRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/registers',
+  getParentRoute: () => pastRoute,
+  path: 'registers',
   component: RegistersPage,
 })
 const incomeLogRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/income-log',
+  getParentRoute: () => pastRoute,
+  path: 'income-log',
   component: () => <LogsPage type="INCOME" />,
 })
 const expenseLogRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/expense-log',
+  getParentRoute: () => pastRoute,
+  path: 'expense-log',
   component: () => <LogsPage type="EXPENSE" />,
 })
 /** A statement's multi-period columns, when not the default single period. */
@@ -133,8 +136,8 @@ const columnsParam = (search: Record<string, unknown>): { columns?: Exclude<Colu
     ? { columns: search.columns as Exclude<ColumnsMode, 'one'> }
     : {}
 const balanceSheetRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/balance-sheet',
+  getParentRoute: () => pastRoute,
+  path: 'balance-sheet',
   component: BalanceSheetPage,
   validateSearch: (search: Record<string, unknown>): BalanceSheetSearch => {
     const s = reportSearch(search, { period: thisYear() })
@@ -149,8 +152,8 @@ const balanceSheetRoute = createRoute({
   },
 })
 const incomeStatementRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/income-statement',
+  getParentRoute: () => pastRoute,
+  path: 'income-statement',
   component: IncomeStatementPage,
   validateSearch: (search: Record<string, unknown>): IncomeStatementSearch => ({
     ...reportSearch(search, { period: thisYear() }),
@@ -159,8 +162,8 @@ const incomeStatementRoute = createRoute({
   }),
 })
 const yearOverYearRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/year-over-year',
+  getParentRoute: () => pastRoute,
+  path: 'year-over-year',
   component: YearOverYearPage,
   validateSearch: (search: Record<string, unknown>): YearOverYearSearch => {
     const { compare: _c, ...s } = reportSearch(search, { period: thisYear() })
@@ -173,8 +176,8 @@ const yearOverYearRoute = createRoute({
   },
 })
 const monthlyAveragesRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/monthly-averages',
+  getParentRoute: () => pastRoute,
+  path: 'monthly-averages',
   component: MonthlyAveragesPage,
   validateSearch: (search: Record<string, unknown>): MonthlyAveragesSearch => {
     const { compare: _c, period: _p, ...s } = reportSearch(search, { period: thisYear() })
@@ -188,8 +191,8 @@ const choice = (v: unknown, choices: readonly number[], fallback: number): numbe
   return n !== fallback && choices.includes(n) ? n : undefined
 }
 const netWorthRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/net-worth',
+  getParentRoute: () => pastRoute,
+  path: 'net-worth',
   component: NetWorthPage,
   validateSearch: (search: Record<string, unknown>): NetWorthSearch => {
     const years = choice(search.years, yearSpans, 3)
@@ -197,8 +200,8 @@ const netWorthRoute = createRoute({
   },
 })
 const balanceHistoryRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/balance-history',
+  getParentRoute: () => pastRoute,
+  path: 'balance-history',
   component: BalanceHistoryPage,
   validateSearch: (search: Record<string, unknown>): BalanceHistorySearch => {
     const years = choice(search.years, yearSpans, 3)
@@ -206,8 +209,8 @@ const balanceHistoryRoute = createRoute({
   },
 })
 const spendingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/spending',
+  getParentRoute: () => pastRoute,
+  path: 'spending',
   component: SpendingPage,
   validateSearch: (search: Record<string, unknown>): SpendingSearch => {
     const { compare: _c, hideZero: _h, ...s } = reportSearch(search, { period: thisYear() })
@@ -219,8 +222,8 @@ const spendingRoute = createRoute({
   },
 })
 const categoryTrendRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/category-trend',
+  getParentRoute: () => pastRoute,
+  path: 'category-trend',
   component: CategoryTrendPage,
   validateSearch: (search: Record<string, unknown>): CategoryTrendSearch => {
     const months = choice(search.months, monthSpans, 12)
@@ -228,8 +231,8 @@ const categoryTrendRoute = createRoute({
   },
 })
 const incomeVsSpendingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/income-vs-spending',
+  getParentRoute: () => pastRoute,
+  path: 'income-vs-spending',
   component: IncomeVsSpendingPage,
   validateSearch: (search: Record<string, unknown>): IncomeVsSpendingSearch => {
     const months = choice(search.months, monthSpans, 12)
@@ -237,8 +240,8 @@ const incomeVsSpendingRoute = createRoute({
   },
 })
 const vendorReportRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/vendor-report',
+  getParentRoute: () => pastRoute,
+  path: 'vendor-report',
   component: VendorReportPage,
   validateSearch: (search: Record<string, unknown>): VendorReportSearch => ({
     period: periodParam(search.period, thisYear()),
@@ -246,8 +249,8 @@ const vendorReportRoute = createRoute({
   }),
 })
 const givingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/giving',
+  getParentRoute: () => pastRoute,
+  path: 'giving',
   component: GivingPage,
   validateSearch: (search: Record<string, unknown>): GivingSearch => {
     const years = choice(search.years, givingYears, 3)
@@ -259,8 +262,8 @@ const givingRoute = createRoute({
   },
 })
 const reviewRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/review',
+  getParentRoute: () => pastRoute,
+  path: 'review',
   component: ReviewQueuePage,
   validateSearch: (search: Record<string, unknown>): ReviewSearch => {
     const days = choice(search.days, reviewDays, 30)
@@ -269,8 +272,8 @@ const reviewRoute = createRoute({
 })
 const year = (search: Record<string, unknown>) => periodParam(search.period, thisYear()).slice(0, 4)
 const taxSummaryRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/tax-summary',
+  getParentRoute: () => pastRoute,
+  path: 'tax-summary',
   component: TaxSummaryPage,
   validateSearch: (search: Record<string, unknown>): TaxSummarySearch => {
     const years = choice(search.years, taxYears, 1)
@@ -278,8 +281,8 @@ const taxSummaryRoute = createRoute({
   },
 })
 const cashFlowRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/cash-flow',
+  getParentRoute: () => pastRoute,
+  path: 'cash-flow',
   component: CashFlowPage,
   validateSearch: (search: Record<string, unknown>): CashFlowSearch => {
     const { period, compare } = reportSearch(search, { period: thisYear() })
@@ -287,8 +290,8 @@ const cashFlowRoute = createRoute({
   },
 })
 const savingsRateRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/savings-rate',
+  getParentRoute: () => pastRoute,
+  path: 'savings-rate',
   component: SavingsRatePage,
   validateSearch: (search: Record<string, unknown>): SavingsRateSearch => ({
     period: year(search),
@@ -296,8 +299,8 @@ const savingsRateRoute = createRoute({
   }),
 })
 const debtRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/debt',
+  getParentRoute: () => pastRoute,
+  path: 'debt',
   component: DebtPage,
   validateSearch: (search: Record<string, unknown>): DebtSearch => {
     const years = choice(search.years, debtYears, 3)
@@ -305,16 +308,16 @@ const debtRoute = createRoute({
   },
 })
 const investmentsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/investments',
+  getParentRoute: () => pastRoute,
+  path: 'investments',
   component: InvestmentChangePage,
   validateSearch: (search: Record<string, unknown>): InvestmentSearch => ({
     period: periodParam(search.period, thisYear()),
   }),
 })
 const moneyFlowRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/money-flow',
+  getParentRoute: () => pastRoute,
+  path: 'money-flow',
   component: MoneyFlowPage,
   validateSearch: (search: Record<string, unknown>): MoneyFlowSearch => {
     const { period, group } = reportSearch(search, { period: thisYear() })
@@ -324,8 +327,8 @@ const moneyFlowRoute = createRoute({
 const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
 const cents = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined)
 const transactionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/transactions',
+  getParentRoute: () => pastRoute,
+  path: 'transactions',
   component: TransactionsPage,
   validateSearch: (search: Record<string, unknown>): TransactionsSearch => {
     const out: TransactionsSearch = { ...trailParam(search) }
@@ -343,8 +346,8 @@ const transactionsRoute = createRoute({
   },
 })
 const balanceChecksRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'past/balance-checks',
+  getParentRoute: () => pastRoute,
+  path: 'balance-checks',
   component: BalanceChecksPage,
 })
 
@@ -495,7 +498,7 @@ const retiringIndex = createRoute({
 const retiringPage = (view: 'console' | 'results' | 'compare') =>
   createRoute({ getParentRoute: () => retiringRoute, path: view, component: () => <RetiringView view={view} /> })
 
-const importRoute = createRoute({ getParentRoute: () => rootRoute, path: 'past/import', component: ImportPage })
+const importRoute = createRoute({ getParentRoute: () => pastRoute, path: 'import', component: ImportPage })
 
 // Setup [FR-UI-19]: one layout with a grouped list of items; /setup opens the last item visited.
 const setupRoute = createRoute({ getParentRoute: () => rootRoute, path: 'setup', component: SetupLayout })
@@ -532,31 +535,33 @@ const galleryRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
-  pastRoute,
-  registersRoute,
-  incomeLogRoute,
-  expenseLogRoute,
-  balanceChecksRoute,
-  importRoute,
-  balanceSheetRoute,
-  incomeStatementRoute,
-  transactionsRoute,
-  yearOverYearRoute,
-  monthlyAveragesRoute,
-  netWorthRoute,
-  balanceHistoryRoute,
-  spendingRoute,
-  categoryTrendRoute,
-  incomeVsSpendingRoute,
-  vendorReportRoute,
-  givingRoute,
-  reviewRoute,
-  taxSummaryRoute,
-  cashFlowRoute,
-  savingsRateRoute,
-  debtRoute,
-  investmentsRoute,
-  moneyFlowRoute,
+  pastRoute.addChildren([
+    pastIndex,
+    registersRoute,
+    incomeLogRoute,
+    expenseLogRoute,
+    balanceChecksRoute,
+    importRoute,
+    balanceSheetRoute,
+    incomeStatementRoute,
+    transactionsRoute,
+    yearOverYearRoute,
+    monthlyAveragesRoute,
+    netWorthRoute,
+    balanceHistoryRoute,
+    spendingRoute,
+    categoryTrendRoute,
+    incomeVsSpendingRoute,
+    vendorReportRoute,
+    givingRoute,
+    reviewRoute,
+    taxSummaryRoute,
+    cashFlowRoute,
+    savingsRateRoute,
+    debtRoute,
+    investmentsRoute,
+    moneyFlowRoute,
+  ]),
   registerRoute,
   thisYearRoute,
   forecastRoute,
