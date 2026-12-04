@@ -32,6 +32,70 @@ export function amountLabelsFor(acctType: AcctTypeStr, view: 'plain' | 'accounti
     : { increase: 'Credit', decrease: 'Debit', order: ['decrease', 'increase'] }
 }
 
+/**
+ * The row editor's placeholders [FR-UI-31], by the register's own account type, as in Checquery: what each field is
+ * for, and what each amount column means for this account (Checquery's entryAmountPlaceholders, worded for the
+ * register's own side).
+ */
+export interface FieldPlaceholders {
+  code: string
+  vendor: string
+  description: string
+  account: string
+  increase: string
+  decrease: string
+}
+
+export function fieldPlaceholders(acctType: AcctTypeStr): FieldPlaceholders {
+  switch (acctType) {
+    case 'ASSET':
+      return {
+        code: 'Check #',
+        vendor: 'Who you paid, or who paid you',
+        description: 'What it was for',
+        account: 'Category, e.g. Groceries',
+        increase: 'Money in',
+        decrease: 'Money out',
+      }
+    case 'LIABILITY':
+      return {
+        code: 'Ref #',
+        vendor: 'Where you bought it',
+        description: 'What it was for',
+        account: 'Category, or the account paying it',
+        increase: 'Purchase',
+        decrease: 'Payment',
+      }
+    case 'INCOME':
+      return {
+        code: 'Ref #',
+        vendor: 'Who paid you',
+        description: 'What it was for',
+        account: 'Where it went, e.g. Checking',
+        increase: 'Income',
+        decrease: 'Refund',
+      }
+    case 'EXPENSE':
+      return {
+        code: 'Ref #',
+        vendor: 'Who you paid',
+        description: 'What it was for',
+        account: 'Paid from, e.g. Credit card',
+        increase: 'Expense',
+        decrease: 'Refund',
+      }
+    case 'EQUITY':
+      return {
+        code: 'Ref #',
+        vendor: 'Vendor',
+        description: 'What it was for',
+        account: 'Account',
+        increase: 'Increase',
+        decrease: 'Decrease',
+      }
+  }
+}
+
 const inputClass =
   'h-7 w-full rounded border bg-background px-1.5 text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive'
 
@@ -40,6 +104,8 @@ interface FieldProps {
   /** Tooltip (5–40 words) [FR-UI-37]. */
   tip: string
   className?: string
+  /** A hint shown while the field is empty. */
+  placeholder?: string
 }
 
 function FieldLabel({ htmlFor, label, tip }: { htmlFor: string; label: string; tip: string }) {
@@ -64,6 +130,7 @@ export function DateField({
   optional,
   className,
   autoFocus,
+  placeholder,
 }: FieldProps & { value: string; onChange: (iso: string) => void; optional?: boolean; autoFocus?: boolean }) {
   const id = useId()
   const [text, setText] = useState(value)
@@ -104,7 +171,7 @@ export function DateField({
         value={text}
         aria-invalid={invalid}
         aria-description={tip}
-        placeholder={optional ? '' : 'YYYY-MM-DD'}
+        placeholder={placeholder ?? (optional ? '' : 'YYYY-MM-DD')}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
         onBlur={commit}
@@ -122,6 +189,7 @@ export function AmountField({
   className,
   allowNegative,
   autoFocus,
+  placeholder,
 }: FieldProps & {
   cents: number | null
   onChange: (cents: number | null) => void
@@ -164,6 +232,7 @@ export function AmountField({
         className={cn(inputClass, 'text-right')}
         value={text}
         inputMode="decimal"
+        placeholder={placeholder}
         aria-invalid={error !== null}
         aria-description={tip}
         title={error ?? undefined}
@@ -185,6 +254,7 @@ export function ListField({
   options,
   invalid,
   className,
+  placeholder,
 }: FieldProps & { value: string; onChange: (text: string) => void; options: string[]; invalid?: boolean }) {
   const id = useId()
   const listId = `${id}-list`
@@ -197,6 +267,7 @@ export function ListField({
         className={inputClass}
         value={value}
         autoComplete="off"
+        placeholder={placeholder}
         aria-invalid={invalid}
         aria-description={tip}
         onChange={(e) => onChange(e.target.value)}
@@ -216,6 +287,7 @@ export function TextField({
   value,
   onChange,
   className,
+  placeholder,
 }: FieldProps & { value: string; onChange: (text: string) => void }) {
   const id = useId()
   return (
@@ -225,6 +297,7 @@ export function TextField({
         id={id}
         className={inputClass}
         value={value}
+        placeholder={placeholder}
         aria-description={tip}
         onChange={(e) => onChange(e.target.value)}
       />

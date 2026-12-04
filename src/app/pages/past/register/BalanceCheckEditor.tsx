@@ -27,6 +27,7 @@ export function BalanceCheckEditor({
 }) {
   const [checkDate, setCheckDate] = useState(date)
   const [amount, setAmount] = useState<number | null>(balance)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const saveRef = useRef<() => Promise<void>>(async () => {})
 
   const save = async () => {
@@ -42,6 +43,9 @@ export function BalanceCheckEditor({
     if (ok) onDone()
   }
   saveRef.current = save
+  const remove = async () => {
+    if (assertion && (await runCommand('balanceAssertions', 'deleteBalanceAssertion', { id: assertion.id }))) onDone()
+  }
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -81,6 +85,7 @@ export function BalanceCheckEditor({
         allowNegative
         autoFocus={assertion !== undefined}
         className="w-40"
+        placeholder="From the statement"
       />
       <Button type="button" size="sm" onClick={() => void save()}>
         Save
@@ -88,6 +93,28 @@ export function BalanceCheckEditor({
       <Button type="button" size="sm" variant="ghost" onClick={onDone}>
         Cancel
       </Button>
+      {assertion &&
+        (confirmDelete ? (
+          <span className="flex items-center gap-1 text-sm" role="alert">
+            Delete this balance check?
+            <Button type="button" size="sm" variant="destructive" onClick={() => void remove()}>
+              Delete
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+              Keep
+            </Button>
+          </span>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-destructive"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete…
+          </Button>
+        ))}
     </fieldset>
   )
 }

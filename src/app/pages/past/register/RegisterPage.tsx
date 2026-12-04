@@ -1,6 +1,6 @@
 import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
-import { Flag } from 'lucide-react'
+import { Check, Flag, Pencil } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { RegisterIcon } from '@/app/components/pageIcons.tsx'
 import { RegisterTemplate } from '@/app/components/templates/templates.tsx'
@@ -8,7 +8,9 @@ import { usePlensFile } from '@/app/files/plensFile.ts'
 import { runCommand, useAccounts, useCategories, useEditable, useVendors } from '@/app/ledger/ledgerData.ts'
 import type { Crumb } from '@/app/shell/Breadcrumbs.tsx'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
+import { genAsrtId } from '@/ledger/balanceAssertions/AsrtId.ts'
 import type { BalanceAssertion } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
 import { roleCatalog } from '@/ledger/roles/catalog.ts'
 import { buildRegisterLines, buildRegisterRows, type RegisterRow } from '@/ledger/transactions/register.ts'
@@ -180,12 +182,18 @@ function RegisterGrid({
 
   const columns = useMemo<ColumnDef<RegisterRow>[]>(
     () => [
+      { id: 'edit', header: '' },
       { id: 'date', header: 'Date' },
       { id: 'code', header: 'Number' },
       { id: 'payee', header: 'Vendor or description' },
       { id: 'account', header: 'Account' },
       ...labels.order.map((which) => ({ id: which, header: labels[which] })),
-      ...(hasBalance ? [{ id: 'balance', header: acctType === 'LIABILITY' ? 'Owed' : 'Balance' }] : []),
+      ...(hasBalance
+        ? [
+            { id: 'balance', header: acctType === 'LIABILITY' ? 'Owed' : 'Balance' },
+            { id: 'confirm', header: 'Confirm' },
+          ]
+        : []),
       { id: 'review', header: 'Review' },
     ],
     [labels, acctType, hasBalance],
@@ -210,6 +218,28 @@ function RegisterGrid({
     return 0
   }
   const newCheck = (date: string) => setEditing({ kind: 'check', date, balance: balanceAt(date) })
+  // The checkbox on each date's last line confirms the register's balance then (Checquery's one-click balance check);
+  // rows are newest first, so a date's first row is its end-of-day balance.
+  const checkedDates = new Set<string>(rows.flatMap((r) => (r.kind === 'assertion' ? [r.assertion.assertionDate] : [])))
+  const endOfDay = new Set<number>()
+  {
+    const seen = new Set<string>()
+    rows.forEach((r, i) => {
+      if (r.kind === 'transaction' && !seen.has(r.line.date)) {
+        seen.add(r.line.date)
+        endOfDay.add(i)
+      }
+    })
+  }
+  const confirmBalance = (date: string, balance: number) =>
+    void runCommand('balanceAssertions', 'createBalanceAssertion', {
+      id: genAsrtId(),
+      acctId,
+      assertionDate: date,
+      balance,
+    })
+  const editCheck = (a: Extract<RegisterRow, { kind: 'assertion' }>['assertion']) =>
+    setEditing({ kind: 'check', date: a.assertionDate, balance: a.balance, assertion: a })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return // keys inside the editor are its own
@@ -243,12 +273,7 @@ function RegisterGrid({
           setEditing({ kind: 'edit', txn: current.line.txn })
         } else if (editable && current?.kind === 'assertion') {
           e.preventDefault()
-          setEditing({
-            kind: 'check',
-            date: current.assertion.assertionDate,
-            balance: current.assertion.balance,
-            assertion: current.assertion,
-          })
+          editCheck(current.assertion)
         }
         return
       case 'b':
@@ -447,13 +472,32 @@ function RegisterGrid({
                         </td>
                       ) : (
                         <>
+                          <td className="px-1 py-1">
+                            <EditButton
+                              label={`Edit the balance check for ${formatDate(r.assertion.assertionDate)}`}
+                              disabled={!editable}
+                              onClick={() => {
+                                setActive(i)
+                                editCheck(r.assertion)
+                              }}
+                            />
+                          </td>
                           <td className="px-2 py-1">{formatDate(r.assertion.assertionDate)}</td>
-                          <td colSpan={columns.length - 3} className="px-2 py-1">
+                          <td />
+                          {/* Under "Vendor or description", across the account and amount columns. */}
+                          <td colSpan={2 + labels.order.length} className="px-2 py-1">
                             {r.matches
                               ? `Balance confirmed: ${formatCents(r.assertion.balance)}`
                               : `Out of balance: the statement says ${formatCents(r.assertion.balance)}, ${formatCents(Math.abs(r.difference))} ${r.difference > 0 ? 'more' : 'less'} than the register`}
                           </td>
                           <td className="px-2 py-1 text-right tabular-nums">{formatCents(r.balance)}</td>
+                          <td className="px-2 py-1 text-center">
+                            {r.matches ? (
+                              <Check className="mx-auto size-3.5 text-favorable" aria-label="Matches the register" />
+                            ) : (
+                              <span aria-hidden>!</span>
+                            )}
+                          </td>
                           <td />
                         </>
                       )}
@@ -478,6 +522,16 @@ function RegisterGrid({
                       </td>
                     ) : (
                       <>
+                        <td className="px-1 py-1">
+                          <EditButton
+                            label={`Edit the transaction ${line.vendorName ?? line.txn.description} on ${formatDate(line.date)}`}
+                            disabled={!editable}
+                            onClick={() => {
+                              setActive(i)
+                              setEditing({ kind: 'edit', txn: line.txn })
+                            }}
+                          />
+                        </td>
                         <td className="px-2 py-1 tabular-nums">{formatDate(line.date)}</td>
                         <td className="px-2 py-1">{line.txn.code}</td>
                         <td className="px-2 py-1">
@@ -494,7 +548,22 @@ function RegisterGrid({
                               : amountCell(Math.max(0, -line.amount))}
                           </td>
                         ))}
-                        <td className="px-2 py-1 text-right tabular-nums">{formatCents(line.balance)}</td>
+                        {hasBalance && (
+                          <>
+                            <td className="px-2 py-1 text-right tabular-nums">{formatCents(line.balance)}</td>
+                            <td className="px-2 py-1 text-center">
+                              {editable && endOfDay.has(i) && !checkedDates.has(line.date) && (
+                                <Checkbox
+                                  checked={false}
+                                  aria-label={`Confirm the balance of ${formatCents(line.balance)} on ${formatDate(line.date)}`}
+                                  title="Check when a statement shows this balance"
+                                  onClick={(e) => e.stopPropagation()}
+                                  onCheckedChange={() => confirmBalance(line.date, line.balance)}
+                                />
+                              )}
+                            </td>
+                          </>
+                        )}
                         <td className="px-2 py-1">
                           {line.txn.needsReview && <Flag className="size-3.5 text-warning" aria-label="Needs review" />}
                         </td>
@@ -516,6 +585,28 @@ function RegisterGrid({
       }
       footer={<span>{txnRows.length} transactions</span>}
     />
+  )
+}
+
+/** The pencil left of a row: opens it for editing (double-click and Enter do too). */
+function EditButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      className="size-6 text-brand"
+      tabIndex={-1}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+    >
+      <Pencil className="size-3.5" />
+    </Button>
   )
 }
 

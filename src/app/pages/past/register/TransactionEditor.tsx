@@ -15,7 +15,7 @@ import { genTxnId } from '@/ledger/transactions/TxnId.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
 import { formatCents } from '@/lib/format.ts'
 import { useSettings } from '@/state/settingsStore.ts'
-import { AmountField, amountLabelsFor, DateField, ListField, TextField } from './registerFields.tsx'
+import { AmountField, amountLabelsFor, DateField, fieldPlaceholders, ListField, TextField } from './registerFields.tsx'
 
 // The register's row editor [FR-LED-3, FR-UI-31]: keyboard-first, in tab order (date, cleared, code, vendor,
 // description, account or split lines, amounts, review). Enter saves; Escape cancels. A vendor fills in its default
@@ -47,6 +47,7 @@ export function TransactionEditor(props: EditorProps) {
   const { acctId, acctType, txn, accounts, categories, vendors, defaultDate, onSaved, onCancel } = props
   const ledgerView = useSettings((st) => st.ledgerView)
   const labels = amountLabelsFor(acctType, ledgerView)
+  const hint = fieldPlaceholders(acctType)
   const pathOf = useMemo(() => {
     const m = new Map(accounts.map((a) => [a.id as string, accountFullPath(a, categories)]))
     return (id: string) => m.get(id) ?? ''
@@ -85,6 +86,10 @@ export function TransactionEditor(props: EditorProps) {
   const [review, setReview] = useState<boolean>(txn?.needsReview ?? false)
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const remove = async () => {
+    if (txn && (await runCommand('transactions', 'deleteTransaction', { id: txn.id }))) onCancel()
+  }
   const containerRef = useRef<HTMLFieldSetElement>(null)
   /** Focuses a split line's account field (the Split and Add line buttons move focus, keyboard-first). */
   const focusLine = (index: number) =>
@@ -191,20 +196,29 @@ export function TransactionEditor(props: EditorProps) {
           value={clearedDate}
           onChange={setClearedDate}
           optional
+          placeholder="Not yet"
         />
-        <TextField label="Number" tip={LEDGER_TIPS['txn.code']} value={code} onChange={setCode} />
+        <TextField
+          label="Number"
+          tip={LEDGER_TIPS['txn.code']}
+          value={code}
+          onChange={setCode}
+          placeholder={hint.code}
+        />
         <ListField
           label="Vendor"
           tip={LEDGER_TIPS['txn.vendor']}
           value={vendor}
           onChange={pickVendor}
           options={activeVendors.map((v) => v.name)}
+          placeholder={hint.vendor}
         />
         <TextField
           label="Description"
           tip={LEDGER_TIPS['txn.description']}
           value={description}
           onChange={setDescription}
+          placeholder={hint.description}
         />
       </div>
       <div className="grid grid-cols-[1fr_8rem_8rem_auto] items-end gap-2">
@@ -219,6 +233,7 @@ export function TransactionEditor(props: EditorProps) {
                   onChange={(t) => setLine(l.key, { account: t })}
                   options={accountOptions}
                   invalid={!!l.account.trim() && !idOfPath(l.account)}
+                  placeholder={hint.account}
                 />
                 <AmountField
                   label={`Line ${i + 1} amount`}
@@ -226,6 +241,7 @@ export function TransactionEditor(props: EditorProps) {
                   cents={l.amount}
                   onChange={(c) => setLine(l.key, { amount: c })}
                   allowNegative
+                  placeholder="Amount, − to reverse"
                 />
                 <Button
                   type="button"
@@ -265,6 +281,7 @@ export function TransactionEditor(props: EditorProps) {
             onChange={(t) => setLine(lines[0]!.key, { account: t })}
             options={accountOptions}
             invalid={!!lines[0]?.account.trim() && !idOfPath(lines[0]!.account)}
+            placeholder={hint.account}
           />
         )}
         {labels.order.map((which) =>
@@ -274,6 +291,7 @@ export function TransactionEditor(props: EditorProps) {
               label={labels.decrease}
               tip={LEDGER_TIPS['txn.amount']}
               cents={decrease}
+              placeholder={hint.decrease}
               onChange={(c) => {
                 setDecrease(c)
                 if (c !== null) setIncrease(null)
@@ -285,6 +303,7 @@ export function TransactionEditor(props: EditorProps) {
               label={labels.increase}
               tip={LEDGER_TIPS['txn.amount']}
               cents={increase}
+              placeholder={hint.increase}
               onChange={(c) => {
                 setIncrease(c)
                 if (c !== null) setDecrease(null)
@@ -315,6 +334,28 @@ export function TransactionEditor(props: EditorProps) {
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
+        {txn &&
+          (confirmDelete ? (
+            <span className="flex items-center gap-1 text-sm" role="alert">
+              Delete this transaction?
+              <Button type="button" size="sm" variant="destructive" onClick={() => void remove()}>
+                Delete
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                Keep
+              </Button>
+            </span>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete…
+            </Button>
+          ))}
         <span className="text-muted-foreground text-xs">Enter saves · Escape cancels</span>
         {problem && (
           <p role="alert" className="text-destructive text-xs">
