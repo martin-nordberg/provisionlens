@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
+import { CurrentPageHeader } from '@/app/pages/PageHeader.tsx'
 import { setupItemTo } from '@/app/pages/setup/setupItems.ts'
 import { Button } from '@/components/ui/button'
 import { explainValue } from '@/engine/explain/explain.ts'
@@ -42,9 +43,12 @@ function Incomplete() {
   // The first item still missing something, or Family.
   const first = completeness(file, saved).find((c) => !c.done)?.section ?? 'family'
   return (
-    <div className="mx-auto mt-16 max-w-md text-center text-sm">
-      <p className="mb-3">Some facts are still missing. The Console needs the items on the Setup checklist.</p>
-      <Button onClick={() => void navigate({ to: setupItemTo(first) as '/setup/file' })}>Go to Setup</Button>
+    <div className="p-4">
+      <CurrentPageHeader />
+      <div className="mx-auto mt-12 max-w-md text-center text-sm">
+        <p className="mb-3">Some facts are still missing. The Console needs the items on the Setup checklist.</p>
+        <Button onClick={() => void navigate({ to: setupItemTo(first) as '/setup/file' })}>Go to Setup</Button>
+      </div>
     </div>
   )
 }
@@ -117,6 +121,7 @@ function ConsoleBody() {
       <LeverRail saved={saved} effective={effective} prep={prep} />
       <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-auto p-3 [&>*]:shrink-0">
         <RunStatus />
+        <CurrentPageHeader />
         {working && (
           <div className="flex items-center gap-2">
             <PhaseSelector prep={prep} />

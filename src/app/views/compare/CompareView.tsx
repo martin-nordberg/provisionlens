@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { ChartFrame, compactMoney, fullMoney } from '@/app/components/charts/ChartFrame.tsx'
+import { CurrentPageHeader } from '@/app/pages/PageHeader.tsx'
 import { Button } from '@/components/ui/button'
 import { type HouseholdOutputs, householdOutputs } from '@/engine/building/outputs.ts'
 import { formatAge } from '@/engine/core/dates.ts'
@@ -125,6 +126,7 @@ export function CompareView() {
 
   return (
     <div className="grid gap-4 p-4">
+      <CurrentPageHeader />
       <div className="flex items-center gap-2">
         <Button size="sm" onClick={() => void run()} disabled={progress !== null}>
           {rows ? 'Compare again' : 'Compare scenarios'}

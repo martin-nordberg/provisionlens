@@ -6,6 +6,7 @@ import { SelectField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { formatCurrency } from '@/app/components/grid/parse.ts'
 import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
+import { CurrentPageHeader } from '@/app/pages/PageHeader.tsx'
 import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
 import {
@@ -120,10 +121,21 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
     [prep, shownTable, phase, hand, result, building],
   )
 
-  if (!prep) return <p className="p-4 text-muted-foreground">The household could not be prepared; check Setup.</p>
+  if (!prep)
+    return (
+      <div className="p-4">
+        <CurrentPageHeader />
+        <p className="text-muted-foreground">The household could not be prepared; check Setup.</p>
+      </div>
+    )
   if (building && !hasWorkingYears(prep)) return <NoWorkingYears page="Results" />
   if (prep.candidates.length === 0 || claim === undefined || claim === null) {
-    return <p className="p-4 text-muted-foreground">No claiming dates remain (nobody has a claim to choose).</p>
+    return (
+      <div className="p-4">
+        <CurrentPageHeader />
+        <p className="text-muted-foreground">No claiming dates remain (nobody has a claim to choose).</p>
+      </div>
+    )
   }
   const range = phaseRange(prep, phase)
   const rows = crop(result?.rows ?? [], range)
@@ -162,6 +174,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
   }
   return (
     <div className="grid gap-3 p-4">
+      <CurrentPageHeader />
       <div className="flex flex-wrap items-end gap-3">
         {!building && (
           <SelectField

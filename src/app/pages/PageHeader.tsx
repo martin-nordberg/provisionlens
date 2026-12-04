@@ -1,6 +1,6 @@
 import { useRouterState } from '@tanstack/react-router'
 import type { LucideIcon } from 'lucide-react'
-import { pageIcon } from '@/app/sections.ts'
+import { pageAt, pageIcon } from '@/app/sections.ts'
 import { Breadcrumbs, type Crumb } from '@/app/shell/Breadcrumbs.tsx'
 
 /**
@@ -36,4 +36,12 @@ export function PageHeader({
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </header>
   )
+}
+
+/** The title row of the page at the current route, with its label and description from sections.ts. */
+export function CurrentPageHeader({ actions }: { actions?: React.ReactNode }) {
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  const page = pageAt(path)
+  if (!page) return null
+  return <PageHeader title={page.label} description={page.description} actions={actions} />
 }

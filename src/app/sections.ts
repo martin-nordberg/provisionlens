@@ -381,7 +381,7 @@ export const sections: SectionDef[] = [
         label: 'Console',
         to: '/building/console',
         icon: SlidersHorizontal,
-        description: 'The working years: saving, debt and net worth.',
+        description: 'The working years: levers, saving, debt and net worth.',
       },
       {
         label: 'Saving and limits',
@@ -411,7 +411,7 @@ export const sections: SectionDef[] = [
         label: 'Results',
         to: '/building/results',
         icon: TableProperties,
-        description: 'Year-by-year results through both phases.',
+        description: 'The working years, year by year: income, saving, debt, taxes and net worth.',
       },
     ],
   },
@@ -424,9 +424,14 @@ export const sections: SectionDef[] = [
         label: 'Console',
         to: '/retiring/console',
         icon: SlidersVertical,
-        description: 'Levers, the recommendation and charts.',
+        description: 'Levers, when to claim Social Security, and retirement’s charts.',
       },
-      { label: 'Results', to: '/retiring/results', icon: Rows3, description: 'Year-by-year results and sensitivity.' },
+      {
+        label: 'Results',
+        to: '/retiring/results',
+        icon: Rows3,
+        description: 'Retirement, year by year, with the withdrawal schedule and sensitivity.',
+      },
       { label: 'Compare', to: '/retiring/compare', icon: Columns2, description: 'Scenarios side by side.' },
     ],
   },
@@ -459,6 +464,12 @@ export function sectionOf(pathname: string): SectionDef {
       } as Record<string, SectionId>
     )[first] ?? 'home'
   return sections.find((s) => s.id === id)!
+}
+
+/** The page at a route path, if it is one of the sections' pages. */
+export function pageAt(path: string): PageDef | undefined {
+  for (const s of sections) for (const p of s.pages) if (p.to === path) return p
+  return undefined
 }
 
 /** The icon of the page at a route path, if it has one. */
