@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import { Columns3, Download } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { toast } from 'sonner'
@@ -28,6 +27,7 @@ import type { YearRow } from '@/engine/sim/path.ts'
 import { useConsole } from '@/state/consoleStore.ts'
 import { useEffectivePrepared } from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
+import { NoWorkingYears } from '../console/NoWorkingYears.tsx'
 import { crop, handOffYear, hasWorkingYears, phaseRange } from '../console/phase.ts'
 import { SensitivityPanel } from './SensitivityPanel.tsx'
 import {
@@ -121,17 +121,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
   )
 
   if (!prep) return <p className="p-4 text-muted-foreground">The household could not be prepared; check Setup.</p>
-  if (building && !hasWorkingYears(prep)) {
-    return (
-      <p className="p-4 text-muted-foreground text-sm">
-        Nobody in this plan has working years ahead (no pay or business in Setup › Work), so everything is in{' '}
-        <Link to="/retiring/results" className="text-foreground underline">
-          Retiring Years › Results
-        </Link>
-        .
-      </p>
-    )
-  }
+  if (building && !hasWorkingYears(prep)) return <NoWorkingYears page="Results" />
   if (prep.candidates.length === 0 || claim === undefined || claim === null) {
     return <p className="p-4 text-muted-foreground">No claiming dates remain (nobody has a claim to choose).</p>
   }

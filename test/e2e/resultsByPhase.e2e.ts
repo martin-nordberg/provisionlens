@@ -32,9 +32,15 @@ test('each Results page shows its own phase', async ({ page }) => {
   await expect(page.getByTestId('path-summary')).toContainText('Taxes + IRMAA in retirement')
 })
 
-test('a plan without working years has no Building Years results', async ({ page }) => {
+test('a plan without working years has no Building Years Console or results', async ({ page }) => {
   await installFsaMock(page)
   await openPlan(page, full, { at: '/setup/family' })
+  await openPage(page, 'Building Years', 'Console')
+  const note = page.getByTestId('no-working-years')
+  await expect(note.getByRole('link', { name: 'Setup › Work' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Recommendation' })).toHaveCount(0)
+  await note.getByRole('link', { name: 'Retiring Years › Console' }).click()
+  await expect(page.getByRole('region', { name: 'Recommendation' })).toBeVisible()
   await openPage(page, 'Building Years', 'Results')
   await page.getByRole('link', { name: 'Retiring Years › Results' }).click()
   await expect(page.getByRole('grid', { name: 'Year-by-year results' })).toContainText('2027')
