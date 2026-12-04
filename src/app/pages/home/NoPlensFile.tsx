@@ -37,7 +37,7 @@ export function NoPlensFile() {
       {last && (
         <div>
           <Button onClick={() => void reopen(last)} title={`Open ${last.name}, the file you had open last`}>
-            {last.name}
+            Reopen {last.name}
           </Button>
         </div>
       )}

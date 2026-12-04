@@ -139,6 +139,6 @@ test('with no file open, the last file is the main button; without one, New file
       }),
   )
   await page.reload()
-  await expect(start.getByRole('button', { name: 'Ours.plens' })).toHaveAttribute('data-variant', 'default')
+  await expect(start.getByRole('button', { name: 'Reopen Ours.plens' })).toHaveAttribute('data-variant', 'default')
   await expect(start.getByRole('button', { name: 'New file…' })).toHaveAttribute('data-variant', 'outline')
 })
