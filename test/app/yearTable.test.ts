@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test'
-import { hasValues, retirementSummary, toCsv, WORKING_GROUPS, yearColumns } from '@/app/views/results/yearTable.ts'
+import {
+  hasValues,
+  limitColumns,
+  retirementSummary,
+  toCsv,
+  WORKING_GROUPS,
+  workingSummary,
+  yearColumns,
+} from '@/app/views/results/yearTable.ts'
 import { netWorthOf } from '@/engine/building/outputs.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
@@ -110,4 +118,42 @@ test('goal columns add up each goal, named', () => {
   expect(reserves.value(row)).toBe(3500)
   expect(reserves.explain!(row)!.sections[0]!.lines.map((l) => l.label)).toEqual(['Car', 'Trip'])
   expect(cols.find((c) => c.id === 'goalPaid')!.value(row)).toBe(5000)
+})
+
+// FR-BLD-5, RPT-BLD-8, D: OQ-UI-16: Building Years' tiles and its Limits used tab.
+test("the working-years summary: savings rates, total saved and the employer's part, debt-free year", async () => {
+  const r = parseHouseholdYaml(await Bun.file(new URL('../fixtures/working.yaml', import.meta.url)).text())
+  if (!r.ok) throw new Error('fixture')
+  const prep = prepare(r.value)
+  const res = runDeterministic(prep, prep.people[0].age.fraMonth)
+  const w = workingSummary(res.rows!, res.summary)
+  const working = res.rows!.filter((x) => x.saved !== undefined)
+  expect(w.totalSavedReal).toBeCloseTo(
+    working.reduce((t, x) => t + (x.saved ?? 0) / x.price, 0),
+    6,
+  )
+  expect(w.employerReal).toBeGreaterThan(0)
+  expect(w.employerReal).toBeLessThan(w.totalSavedReal)
+  expect(w.savingsRate).toBeCloseTo((res.rows![0]!.saved ?? 0) / res.rows![0]!.earnings, 9)
+  // The car loan is paid off from the first year's surplus.
+  expect(w.hadDebt).toBe(true)
+  expect(w.debtFreeYear).toBe(2027)
+  expect(w.goalsPaid).toBeNull()
+})
+
+test('limits used: each adult and limit, what was put in and the share of the limit', async () => {
+  const r = parseHouseholdYaml(await Bun.file(new URL('../fixtures/working.yaml', import.meta.url)).text())
+  if (!r.ok) throw new Error('fixture')
+  const prep = prepare(r.value)
+  const res = runDeterministic(prep, prep.people[0].age.fraMonth)
+  const cols = limitColumns(res.rows!, ['Sam', 'Pat'], 2057)
+  expect(cols.map((c) => c.header)).toContain('Sam: 401(k) deferrals')
+  expect(cols.map((c) => c.header)).toContain('Sam: 401(k) deferrals, share of limit')
+  const first = res.rows![0]!
+  const d = first.limits!.find((l) => l.kind === 'deferral' && l.person === 0)!
+  const share = cols.find((c) => c.id === 'deferral0Share')!
+  expect(share.value(first)).toBeCloseTo(d.used / d.limit, 9)
+  expect(cols.find((c) => c.id === 'deferral0Limit')!.value(first)).toBe(d.limit)
+  // No limits after retirement.
+  expect(share.value(res.rows!.at(-1)!)).toBe('')
 })

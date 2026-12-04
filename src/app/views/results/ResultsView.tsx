@@ -31,10 +31,13 @@ import { crop, handOffYear, hasWorkingYears, phaseRange } from '../console/phase
 import { SensitivityPanel } from './SensitivityPanel.tsx'
 import {
   hasValues,
+  limitColumns,
   type ResultsPhase,
   retirementSummary,
   scheduleColumns,
   toCsv,
+  type WorkingSummary,
+  workingSummary,
   type YearColumn,
   yearColumns,
 } from './yearTable.ts'
@@ -92,19 +95,22 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
     () => (prep && claim !== undefined && claim !== null ? runDeterministic(prep, claim) : null),
     [prep, claim],
   )
-  const [table, setTable] = useState<'years' | 'schedule' | 'sensitivity'>('years')
-  const shownTable = building ? 'years' : table
+  const [table, setTable] = useState<Table>('years')
+  // Each phase has its own tabs; a tab of the other phase falls back to the year table.
+  const shownTable: Table = TABLES[phase].some((t) => t.id === table) ? table : 'years'
   const [explain, setExplain] = useState<ExplainState>(null)
   const hiddenGroups = useSettings((s) => s.resultsHiddenGroups)
   const hand = prep && hasWorkingYears(prep) ? handOffYear(prep) : null
   const cols = useMemo(
     () =>
-      prep
-        ? shownTable === 'years'
+      !prep
+        ? []
+        : shownTable === 'years'
           ? yearColumns(prep.accounts, { phase, handOff: hand, goals: prep.goals })
-          : scheduleColumns(prep.accounts, hand)
-        : [],
-    [prep, shownTable, phase, hand],
+          : shownTable === 'limits'
+            ? limitColumns(result?.rows ?? [], [prep.people[0].name, prep.people[1].name], hand)
+            : scheduleColumns(prep.accounts, hand),
+    [prep, shownTable, phase, hand, result],
   )
 
   if (!prep) return <p className="p-4 text-muted-foreground">The household could not be prepared; check Setup.</p>
@@ -126,7 +132,9 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
   const rows = crop(result?.rows ?? [], range)
   // Columns with nothing in these years are hidden [D: OQ-UI-16]; Building Years can hide whole groups too.
   const empty = new Set(cols.filter((c) => !hasValues(c, rows)).map((c) => c.id))
-  const shown = cols.filter((c) => !empty.has(c.id) && !(building && hiddenGroups.includes(c.group)))
+  const shown = cols.filter(
+    (c) => !empty.has(c.id) && !(building && shownTable === 'years' && hiddenGroups.includes(c.group)),
+  )
   const gridCols: GridColumn<YearRow>[] = shown.map((c) => ({
     id: c.id,
     header: c.header,
@@ -149,7 +157,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
     a.href = URL.createObjectURL(blob)
     const name = prep.scenario.name.replace(/\W+/g, '-')
     a.download = building
-      ? `${name}-working-years-${dollars}.csv`
+      ? `${name}-working-years${shownTable === 'limits' ? '-limits' : ''}-${dollars}.csv`
       : `${name}-${formatYM(leadClaim(prep, claim))}-${dollars}.csv`
     a.click()
     URL.revokeObjectURL(a.href)
@@ -171,31 +179,23 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
           />
         )}
         <DollarsToggle />
-        {!building && (
-          <>
-            <Separator orientation="vertical" className="data-vertical:h-7 data-vertical:self-end" />
-            <ToggleGroup
-              type="single"
-              size="sm"
-              className={TOGGLE_GROUP}
-              value={table}
-              onValueChange={(v) => v && setTable(v as 'years' | 'schedule' | 'sensitivity')}
-              aria-label="Table"
-            >
-              <ToggleGroupItem value="years" className={ACTIVE_TOGGLE}>
-                Year table
-              </ToggleGroupItem>
-              <ToggleGroupItem value="schedule" className={ACTIVE_TOGGLE}>
-                Withdrawal schedule
-              </ToggleGroupItem>
-              <ToggleGroupItem value="sensitivity" className={ACTIVE_TOGGLE}>
-                Sensitivity
-              </ToggleGroupItem>
-            </ToggleGroup>
-          </>
-        )}
         <Separator orientation="vertical" className="data-vertical:h-7 data-vertical:self-end" />
-        {building && <ColumnsMenu cols={cols} empty={empty} />}
+        <ToggleGroup
+          type="single"
+          size="sm"
+          className={TOGGLE_GROUP}
+          value={shownTable}
+          onValueChange={(v) => v && setTable(v as Table)}
+          aria-label="Table"
+        >
+          {TABLES[phase].map((t) => (
+            <ToggleGroupItem key={t.id} value={t.id} className={ACTIVE_TOGGLE}>
+              {t.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <Separator orientation="vertical" className="data-vertical:h-7 data-vertical:self-end" />
+        {building && shownTable === 'years' && <ColumnsMenu cols={cols} empty={empty} />}
         <Button variant="outline" size="sm" onClick={exportCsv}>
           <Download /> Export CSV
         </Button>
@@ -205,6 +205,7 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
             ` Claiming at ${describeClaim(prep, claim)}, ${useRecommended ? 'as the Console recommends' : 'full retirement age until the Console has a recommendation'}.`}
         </span>
       </div>
+      {building && result?.rows && <WorkingTiles summary={workingSummary(result.rows, result.summary)} />}
       {s && !building && (
         <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2 text-xs" data-testid="path-summary">
           <Stat label="Terminal wealth (today's $, after tax)" value={formatCurrency(s.terminalRealAfterTax)} />
@@ -259,6 +260,55 @@ export function ResultsView({ phase }: { phase: ResultsPhase }) {
       )}
       <ExplainDialog state={explain} real={real} onClose={() => setExplain(null)} />
     </div>
+  )
+}
+
+type Table = 'years' | 'limits' | 'schedule' | 'sensitivity'
+
+/** Each Results page's tabs [D: OQ-UI-16]. */
+const TABLES: Record<ResultsPhase, { id: Table; label: string }[]> = {
+  working: [
+    { id: 'years', label: 'Year table' },
+    { id: 'limits', label: 'Limits used' },
+  ],
+  retirement: [
+    { id: 'years', label: 'Year table' },
+    { id: 'schedule', label: 'Withdrawal schedule' },
+    { id: 'sensitivity', label: 'Sensitivity' },
+  ],
+}
+
+const percentText = (x: number | null) => (x === null ? '—' : `${Math.round(x * 1000) / 10}%`)
+
+/** Building Years' tiles [FR-BLD-5, D: OQ-UI-16]: on the deterministic path, in today's dollars. */
+function WorkingTiles({ summary: w }: { summary: WorkingSummary }) {
+  const draws = w.drawYears
+  return (
+    <dl className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2 text-xs" data-testid="working-summary">
+      <Stat
+        label="Savings rate (first year · working years)"
+        value={`${percentText(w.savingsRate)} · ${percentText(w.averageSavingsRate)}`}
+      />
+      <Stat
+        label={`Total saved (today's $), ${formatCurrency(w.employerReal)} from employers`}
+        value={formatCurrency(w.totalSavedReal)}
+      />
+      <Stat
+        label="Debt-free"
+        value={!w.hadDebt ? 'No debt' : w.debtFreeYear === null ? 'Not in the plan' : String(w.debtFreeYear)}
+      />
+      <Stat
+        label="Net worth at retirement (today's $)"
+        value={w.netWorthAtRetirement === null ? '—' : formatCurrency(w.netWorthAtRetirement)}
+      />
+      <Stat
+        label="Years that drew on savings"
+        value={
+          draws.length === 0 ? 'None' : draws.length <= 3 ? draws.join(', ') : `${draws.length} years, from ${draws[0]}`
+        }
+      />
+      {w.goalsPaid !== null && <Stat label="Goals paid in full" value={`${w.goalsPaid} of ${w.goals}`} />}
+    </dl>
   )
 }
 

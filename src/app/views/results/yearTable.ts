@@ -1,6 +1,6 @@
 // Year-by-year table model [FR-OUT-4, D: OQ-UI-16]: column definitions shared by the grid and CSV export, for the
 // working years (Building Years › Results) or retirement (Retiring Years › Results).
-import { netWorthOf } from '@/engine/building/outputs.ts'
+import { householdOutputs, netWorthOf } from '@/engine/building/outputs.ts'
 import type { ExplainLine, Explanation } from '@/engine/explain/explain.ts'
 import type { EngineAccount } from '@/engine/model/prepare.ts'
 import type { PathSummary, YearRow } from '@/engine/sim/path.ts'
@@ -222,6 +222,88 @@ export function yearColumns(
     .map((c, i) => ({ c, i }))
     .sort((a, b) => order(a.c) - order(b.c) || a.i - b.i)
     .map(({ c }) => c)
+}
+
+/** The Building Years tiles [FR-BLD-5, D: OQ-UI-16]: the Console's working-years outputs, plus saving and goals. */
+export interface WorkingSummary {
+  savingsRate: number | null
+  averageSavingsRate: number | null
+  /** Everything saved over the working years, and the employer's part of it (today's dollars). */
+  totalSavedReal: number
+  employerReal: number
+  debtFreeYear: number | null
+  hadDebt: boolean
+  netWorthAtRetirement: number | null
+  /** Working years that drew on savings to cover a shortfall. */
+  drawYears: number[]
+  /** Goals paid in full on this path, of all goals (null without goals). */
+  goalsPaid: number | null
+  goals: number
+}
+
+/** The working-years summary of one path, from all its rows (the debt-free year can come after retirement). */
+export function workingSummary(rows: readonly YearRow[], summary: PathSummary): WorkingSummary {
+  const o = householdOutputs(rows)
+  const working = rows.filter((r) => r.saved !== undefined)
+  const paid = summary.goals?.paidInFull
+  return {
+    savingsRate: o.savingsRate,
+    averageSavingsRate: o.averageSavingsRate,
+    totalSavedReal: working.reduce((t, r) => t + (r.saved ?? 0) / r.price, 0),
+    employerReal: working.reduce((t, r) => t + (r.employerContributions ?? 0) / r.price, 0),
+    debtFreeYear: o.debtFreeYear,
+    hadDebt: o.hadDebt,
+    netWorthAtRetirement: o.netWorthAtRetirement,
+    drawYears: o.shortfallYears,
+    goalsPaid: paid && paid.length > 0 ? paid.reduce((t, x) => t + x, 0) : null,
+    goals: paid?.length ?? 0,
+  }
+}
+
+const LIMIT_KIND: Record<string, string> = { deferral: '401(k) deferrals', ira: 'IRA', hsa: 'HSA' }
+
+/**
+ * The Limits used tab [RPT-BLD-8, D: OQ-UI-16]: for each adult and limit that appears in the rows, what was put in and
+ * the share of the limit it used, year by year. Years without wages have no limits to use.
+ */
+export function limitColumns(rows: readonly YearRow[], names: readonly string[], handOff: number | null): YearColumn[] {
+  const seen: { person: 0 | 1; kind: 'deferral' | 'ira' | 'hsa' }[] = []
+  for (const r of rows)
+    for (const l of r.limits ?? [])
+      if (!seen.some((x) => x.person === l.person && x.kind === l.kind)) seen.push({ person: l.person, kind: l.kind })
+  const order = ['deferral', 'ira', 'hsa']
+  seen.sort((a, b) => a.person - b.person || order.indexOf(a.kind) - order.indexOf(b.kind))
+  const use = (r: YearRow, x: (typeof seen)[number]) =>
+    r.limits?.find((l) => l.person === x.person && l.kind === x.kind)
+  return [
+    { id: 'year', header: 'Year', group: '', money: false, value: (r) => r.year },
+    agesColumn(handOff),
+    ...seen.flatMap((x): YearColumn[] => {
+      const label = `${names[x.person] ?? `Person ${x.person + 1}`}: ${LIMIT_KIND[x.kind]}`
+      const id = `${x.kind}${x.person}`
+      return [
+        { id: `${id}Used`, header: label, group: 'Limits', money: true, value: (r) => use(r, x)?.used ?? 0 },
+        {
+          id: `${id}Limit`,
+          header: `${label} limit`,
+          group: 'Limits',
+          money: true,
+          value: (r) => use(r, x)?.limit ?? 0,
+        },
+        {
+          id: `${id}Share`,
+          header: `${label}, share of limit`,
+          group: 'Limits',
+          money: false,
+          percent: true,
+          value: (r) => {
+            const u = use(r, x)
+            return u && u.limit > 0 ? u.used / u.limit : ''
+          },
+        },
+      ]
+    }),
+  ]
 }
 
 /** Whether a column has something to show in these rows: text always, numbers when some row isn't zero. */

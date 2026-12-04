@@ -83,3 +83,22 @@ test('Building Years columns: saving and net worth, empty columns hidden, groups
   await grid.getByRole('row').nth(1).getByRole('gridcell').last().click()
   await expect(page.getByRole('dialog')).toContainText('Total liquid')
 })
+
+test('Building Years tiles and the Limits used tab', async ({ page }) => {
+  await installFsaMock(page)
+  await openPlan(page, working, { at: '/setup/family' })
+  await openPage(page, 'Building Years', 'Results')
+  const tiles = page.getByTestId('working-summary')
+  await expect(tiles).toContainText('Savings rate (first year · working years)')
+  await expect(tiles).toContainText(/from employers/)
+  await expect(tiles).toContainText('Debt-free2027')
+  await expect(tiles).toContainText('Net worth at retirement')
+  await expect(page.getByTestId('path-summary')).toHaveCount(0)
+
+  await page.getByRole('radio', { name: 'Limits used' }).click()
+  const grid = page.getByRole('grid', { name: 'Year-by-year results' })
+  await expect(grid.getByRole('columnheader', { name: 'Sam: 401(k) deferrals', exact: true })).toBeAttached()
+  await expect(grid.getByRole('columnheader', { name: 'Sam: 401(k) deferrals, share of limit' })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Columns' })).toHaveCount(0)
+  await expect(grid.getByRole('row').nth(1)).toContainText('%')
+})
