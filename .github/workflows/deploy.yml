@@ -33,4 +33,4 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           packageManager: bun
-          command: deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=main --commit-dirty=true
+          command: deploy --assets dist --name=${{ env.PAGES_PROJECT }} --compatibility-date=2026-12-07
