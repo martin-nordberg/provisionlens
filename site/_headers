@@ -1,0 +1,15 @@
+# Cloudflare Pages response headers (docs/cloudflare-setup.md). Cloudflare Access, not these, keeps the apps private.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+/privateapps/*
+  X-Robots-Tag: noindex, nofollow
+
+# Hashed build files never change, so browsers may keep them. Everything else (index.html, sw.js, the manifest)
+# keeps Pages' default of revalidating on every request, so updates are seen.
+/privateapps/provisionlens/assets/*
+  Cache-Control: private, max-age=31536000, immutable

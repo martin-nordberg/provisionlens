@@ -721,7 +721,7 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 **P11.3 Hosting and releases**
 - Covers: FR-PRD-1, FR-PRD-2, FR-PRD-3, FR-PRD-7, D: OQ-PRD-2, D: OQ-PRD-3.
-- Steps: static hosting at an unlisted URL (private repo); versioned releases with in-app notes; the yearly
+- Steps: static hosting on Cloudflare Pages behind Cloudflare Access (private repo); versioned releases with in-app notes; the yearly
   rule-update checklist in `docs/rule-data.md`; the disclaimer on first run.
 - Done when: a release deploys from CI and an installed app picks up the update through the reload prompt.
 
@@ -1110,12 +1110,24 @@ inventory, rules and decisions are in `docs/table-styles.md`.
   - P11.2: axe (WCAG 2.1 A/AA) runs on every page in both themes, with sample S2 open. Chart SVGs are excluded,
     though their tooltips are checked. Keyboard reach is checked two ways: no visible control is out of the tab
     order (roving groups aside), and the main workflows are run by keyboard alone.
-  - P11.3: hosting and the CI deploy are deferred (owner's decision), so the done-when check isn't met. The
-    first-run disclaimer, `docs/releasing.md` and the yearly checklist are done.
+  - P11.3: the first-run disclaimer, `docs/releasing.md` and the yearly checklist are done. Hosting followed on
+    2026-12-07 (below).
   - P11.4: the package and docs are renamed. The GitHub repository rename and archiving Checquery are the owner's
     to do; CI's check under the new name waits for that.
   - P11.5: the household's YAML plan was checked with the current engine. Its `.plens` file needs the owner's
     review (gap 5). Inheritances are now off until turned on at any age (FR-RET-5).
+- **P11.3 hosting** (2026-12-07). The app is built for emmenwood.com/privateapps/provisionlens/, for Cloudflare
+  Pages behind Cloudflare Access (D: OQ-PRD-2). The owner's setup guide is `docs/cloudflare-setup.md`.
+  - `base` in `vite.config.ts` puts the app, its manifest (id, scope, start URL, file handler) and its service worker
+    under that path; the dev server, the preview and the e2e tests use it too.
+  - `bun run build:pages` assembles `dist-pages/`: `site/` (a public page at the root, a 404 page that also turns
+    off Pages' single-page fallback, and `_headers`) with the app's build in its folder.
+  - `.github/workflows/deploy.yml` deploys on `v*` tags, or by hand, after `bun run check`, with wrangler's direct
+    upload. Its secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+  - For Access: the manifest is fetched with credentials, and when an update check gets a redirect (the sign-in has
+    expired) the app offers **Sign in**, which loads `?signin` past the service worker's offline copy.
+  - The done-when check (a release deploys from CI and an installed app picks it up) waits for the owner to set up
+    Cloudflare and push the first tag.
 - **After P11: one kind of file** (2026-12-02). The household's Checquery file and its ssmodel YAML plan are both in
   its `.plens` file, so the app now handles only `.plens` files:
   - removed: File › Convert a Checquery file… (FR-MIG-1), Import household YAML into this file… and Export plan as

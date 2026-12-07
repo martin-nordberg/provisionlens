@@ -9,7 +9,7 @@ import { createFile } from './plensHelpers.ts'
 
 async function setup(page: Page) {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await createFile(page, undefined)
   await seed(page)
   await seedTransactions(page) // Jan 1: $3,000 paycheck ($4,000 salary − $1,000 tax); Jan 5: $50 groceries

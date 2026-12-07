@@ -49,7 +49,7 @@ test('every ledger report renders in under 500 ms on a 10-year, 30,000-transacti
   const bytes = await readFile(path)
   await page.route('**/__big.plens', (route) => route.fulfill({ body: bytes, contentType: 'application/octet-stream' }))
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await page.evaluate(async () => {
     const data = new Uint8Array(await (await fetch('/__big.plens')).arrayBuffer())
     ;(window as unknown as { __fsa: { disk: Record<string, unknown> } }).__fsa.disk['Household.plens'] = data

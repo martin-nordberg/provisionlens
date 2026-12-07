@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 test.use({ storageState: { cookies: [], origins: [] } })
 
 test('the disclaimer shows on first run, once', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   const dialog = page.getByRole('dialog', { name: 'Welcome to ProvisionLens' })
   await expect(dialog).toContainText('not financial, tax or legal advice')
   await dialog.getByRole('button', { name: 'I understand' }).click()

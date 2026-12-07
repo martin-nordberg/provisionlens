@@ -20,7 +20,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
-        baseURL: 'http://localhost:4173',
+        baseURL: 'http://localhost:4173/privateapps/provisionlens/',
         storageState: 'test/e2e/returning.json',
       },
     },
@@ -34,7 +34,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1440, height: 900 },
-        baseURL: 'http://localhost:4173',
+        baseURL: 'http://localhost:4173/privateapps/provisionlens/',
         storageState: 'test/e2e/returning.json',
       },
     },
@@ -49,7 +49,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'bun run build && bun run preview --port 4173 --strictPort',
-      url: 'http://localhost:4173',
+      url: 'http://localhost:4173/privateapps/provisionlens/',
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },

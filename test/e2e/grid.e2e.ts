@@ -11,7 +11,7 @@ async function paste(page: Page, text: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?harness=grid')
+  await page.goto('./?harness=grid')
   await page.getByRole('grid').focus()
 })
 

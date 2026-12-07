@@ -74,7 +74,7 @@ export function AppShell() {
           className="ml-auto flex items-center gap-1.5 font-semibold text-sm"
           aria-label="ProvisionLens home"
         >
-          <img src="/icons/icon.svg" alt="ProvisionLens" className="size-5" />
+          <img src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="ProvisionLens" className="size-5" />
           <span>
             Provision<span className="text-brand">Lens</span>
           </span>

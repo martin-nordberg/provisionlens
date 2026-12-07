@@ -7,7 +7,7 @@ import { category, createFile, openFile, plensMenu, store } from './plensHelpers
 
 test('the recovery key opens the file, and then a new password is set', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   const words = await createFile(page, 'correct horse')
   expect(new Set(words).size).toBeGreaterThan(12)
   await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
@@ -43,7 +43,7 @@ test('the recovery key opens the file, and then a new password is set', async ({
 
 test('backups: a dated copy a day in the backup folder, and one per close in the browser', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   await createFile(page, undefined)
   await setPickers(page, {})
   await plensMenu(page, 'File settings…')
@@ -75,7 +75,7 @@ test('backups: a dated copy a day in the backup folder, and one per close in the
 
 test('encryption can be turned off with a warning, and on again with a new recovery key', async ({ page, browser }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   await createFile(page, 'correct horse')
   await plensMenu(page, 'File settings…')
   await expect(page.getByTestId('settings-encryption')).toHaveText('Encrypted with a password, with a recovery key.')
@@ -89,7 +89,7 @@ test('encryption can be turned off with a warning, and on again with a new recov
   const context = await browser.newContext()
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': plain ?? [] })
-  await page2.goto('/?e2e')
+  await page2.goto('./?e2e')
   await plensMenu(page2, 'Open file…')
   await page2.getByRole('button', { name: 'Open anyway' }).click()
   await expect(page2.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted')

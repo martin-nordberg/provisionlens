@@ -1106,9 +1106,11 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 
 ## 13. Product (FR-PRD)
 
-- **FR-PRD-1** **Hosting:** a static site over HTTPS (for example GitHub Pages or Cloudflare Pages), at an unlisted
-  URL. The repo stays private, and the app is free for invited users; this is revisited before inviting anyone
-  beyond family and friends *(D: OQ-PRD-2)*.
+- **FR-PRD-1** **Hosting:** a static site over HTTPS: Cloudflare Pages at emmenwood.com/privateapps/provisionlens/,
+  behind Cloudflare Access, which lets in only the email addresses the owner lists (`docs/cloudflare-setup.md`).
+  The repo stays private, and the app is free for invited users; this is revisited before inviting anyone beyond
+  family and friends *(D: OQ-PRD-2)*. When the host's sign-in has expired, the installed app (running from its
+  offline copy) says so and offers to sign in again, since it can't get updates until then.
   ssmodel's Q-ARCH-7 (local only) is replaced. The app makes no other network requests (NFR-ARCH-1). Household data
   never leaves the device except in files the user saves.
 - **FR-PRD-2** **Releases:** versioned, with release notes shown in the app after an update. New builds wait for the
@@ -1375,7 +1377,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | ID | Question | Decision | Where applied |
 |---|---|---|---|
 | OQ-PRD-1 | Name check | Quick check done; fuller check before any public release | §1.3 |
-| OQ-PRD-2 | Distribution and licence | Private repo, free for invited users, unlisted URL; revisit before inviting others | FR-PRD-1 |
+| OQ-PRD-2 | Distribution and licence | Private repo, free for invited users; Cloudflare Pages behind Cloudflare Access with a fixed list of users (2026-12-07); revisit before inviting others | FR-PRD-1 |
 | OQ-PRD-3 | Rule-update promise | Late tables: last year's projected forward, with a warning | FR-PRD-3 |
 | OQ-PRD-4 | Stewardship features | Giving as a first-class category now; optional stewardship content later | §1.3, RPT-LIFE-6 |
 | OQ-PRD-5 | Support | The developer, by email, with "copy diagnostics"; FAQ in help | FR-HLP-12 |

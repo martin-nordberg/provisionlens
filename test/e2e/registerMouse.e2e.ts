@@ -14,7 +14,7 @@ const open = (page: Page, acct: string) =>
 
 test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   await createFile(page, undefined)
   await seed(page)
   await open(page, ids.checking)

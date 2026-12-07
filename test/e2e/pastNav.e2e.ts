@@ -7,7 +7,7 @@ import { openPage } from './nav.ts'
 
 test("Past's list of pages, and the register's way back to Registers", async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
 

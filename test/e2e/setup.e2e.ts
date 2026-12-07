@@ -269,7 +269,7 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
 
 test('the ledger items and File settings are marked until they have what they need', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await createFile(page, undefined)
   await setPickers(page, {})
   await openPage(page, 'Setup', 'File settings')

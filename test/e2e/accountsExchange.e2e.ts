@@ -15,7 +15,7 @@ async function importFile(page: Page, name: string, buffer: Buffer) {
 
 test('export accounts and vendors from one file and import them into a new one', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await createFile(page, undefined)
   await seed(page)
   await store(page, 'command', 'accounts', 'patchAccount', { id: ids.checking, role: 'checking', roleAttrs: {} })

@@ -9,7 +9,7 @@ const rows = (page: Page) => page.getByRole('grid', { name: 'Register' }).locato
 
 async function openChecking(page: Page) {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await createFile(page, undefined)
   await seed(page)
   await seedTransactions(page)

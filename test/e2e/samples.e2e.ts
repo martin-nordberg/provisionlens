@@ -6,7 +6,7 @@ import { openPage } from './nav.ts'
 // P10.1 [FR-HLP-1, NFR-TEST-12]: each sample's main pages open with its data.
 
 async function trySample(page: import('@playwright/test').Page, title: string) {
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   const tryIt = page.getByRole('region', { name: 'Try a sample' })
   await tryIt.getByLabel('Sample household').selectOption({ label: title })
   await tryIt.getByRole('button', { name: 'Try this sample' }).click()

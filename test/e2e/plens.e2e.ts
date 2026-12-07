@@ -8,7 +8,7 @@ import { category, createFile, plensMenu, store } from './plensHelpers.ts'
 
 test('autosave and reopen', async ({ page, browser }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   await createFile(page, 'correct horse')
   const created = await readDiskBytes(page, 'Household.plens')
   expect(created?.slice(0, 15)).toEqual([...'SQLite format 3'].map((c) => c.charCodeAt(0)))
@@ -23,7 +23,7 @@ test('autosave and reopen', async ({ page, browser }) => {
   const context = await browser.newContext()
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': saved ?? [] })
-  await page2.goto('/?e2e')
+  await page2.goto('./?e2e')
   // Another browser profile is another device, and the file says it's open on the first one [FR-STO-4].
   await plensMenu(page2, 'Open file…')
   await expect(page2.getByText('Household.plens may be open on another device')).toBeVisible()
@@ -45,7 +45,7 @@ test('autosave and reopen', async ({ page, browser }) => {
 
 test('crash recovery from the working copy', async ({ page, context }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=600000')
+  await page.goto('./?e2e&autosaveMs=600000')
   await createFile(page, undefined)
   await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
   await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Unsaved changes • not encrypted')
@@ -54,7 +54,7 @@ test('crash recovery from the working copy', async ({ page, context }) => {
 
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': stale ?? [] })
-  await page2.goto('/?e2e')
+  await page2.goto('./?e2e')
   await plensMenu(page2, 'Open file…')
   await expect(page2.getByText('Recover unsaved changes?')).toBeVisible()
   await page2.getByRole('button', { name: 'Recover changes' }).click()
@@ -68,7 +68,7 @@ test('crash recovery from the working copy', async ({ page, context }) => {
 
 test('discarding the working copy opens the file as saved', async ({ page, context }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=600000')
+  await page.goto('./?e2e&autosaveMs=600000')
   await createFile(page, undefined)
   await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
   const stale = await readDiskBytes(page, 'Household.plens')
@@ -76,7 +76,7 @@ test('discarding the working copy opens the file as saved', async ({ page, conte
 
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': stale ?? [] })
-  await page2.goto('/?e2e')
+  await page2.goto('./?e2e')
   await plensMenu(page2, 'Open file…')
   await page2.getByRole('button', { name: 'Discard them and open the file' }).click()
   await expect(page2.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted')
@@ -85,13 +85,13 @@ test('discarding the working copy opens the file as saved', async ({ page, conte
 
 test('a second tab is read-only and shows an edit made in the first within a second', async ({ page, context }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e&autosaveMs=300')
+  await page.goto('./?e2e&autosaveMs=300')
   await createFile(page, 'correct horse')
   const bytes = await readDiskBytes(page, 'Household.plens')
 
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': bytes ?? [] })
-  await page2.goto('/?e2e')
+  await page2.goto('./?e2e')
   await plensMenu(page2, 'Open file…')
   await page2.getByLabel('Password').fill('correct horse')
   await page2.getByRole('button', { name: 'Open' }).click()
@@ -116,7 +116,7 @@ test('a second tab is read-only and shows an edit made in the first within a sec
 
 test('with no file open, the last file is the main button; without one, New file is', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   const start = page
   await expect(start.getByRole('button', { name: 'New file…' })).toHaveAttribute('data-variant', 'default')
   await expect(start.getByRole('button', { name: 'Open file…' })).toHaveAttribute('data-variant', 'outline')

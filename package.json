@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "bunx --bun vite",
     "build": "tsc -b && bunx --bun vite build",
+    "build:pages": "bun run build && bun scripts/pages.ts",
     "preview": "bunx --bun vite preview",
     "typecheck": "tsc -b",
     "lint": "biome check .",

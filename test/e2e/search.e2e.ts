@@ -14,7 +14,7 @@ async function search(page: Page, text: string) {
 
 test('the palette finds an account, a vendor and a transaction by amount', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await createFile(page, undefined)
   await seed(page)
   await seedTransactions(page)

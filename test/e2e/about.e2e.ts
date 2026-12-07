@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 
 test('About: the version, copy diagnostics, release notes', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/#/help/about')
+  await page.goto('./#/help/about')
   await expect(page.getByText(/^Version \d+\.\d+\.\d+$/)).toBeVisible()
   await page.getByRole('button', { name: 'Copy diagnostics' }).click()
   const text = await page.evaluate(() => navigator.clipboard.readText())
@@ -15,7 +15,7 @@ test('About: the version, copy diagnostics, release notes', async ({ page, conte
 })
 
 test('after an update, what’s new', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await page.evaluate(() => localStorage.setItem('plens-last-version', '0.0.1'))
   await page.reload()
   await expect(page.getByText(/ProvisionLens was updated to \d+\.\d+\.\d+/)).toBeVisible()

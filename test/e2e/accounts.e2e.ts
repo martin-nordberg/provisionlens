@@ -30,7 +30,7 @@ async function select(page: Page, name: string) {
 
 test('create, rename, move and delete categories and accounts', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/')
+  await page.goto('./')
   await createFile(page, undefined)
   await openPage(page, 'Setup', 'Accounts and categories')
 
@@ -104,7 +104,7 @@ test('create, rename, move and delete categories and accounts', async ({ page })
 
 test('account details save when you leave them, and Reset puts back what is saved', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/?e2e')
+  await page.goto('./?e2e')
   await createFile(page, undefined)
   await openPage(page, 'Setup', 'Accounts and categories')
   await addCategory(page, 'Bank')
@@ -167,7 +167,7 @@ test('account details save when you leave them, and Reset puts back what is save
 
 test('create, rename and delete vendors with default accounts', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('/')
+  await page.goto('./')
   await createFile(page, undefined)
   await openPage(page, 'Setup', 'Accounts and categories')
   await page.getByRole('navigation', { name: 'Account type' }).getByRole('link', { name: 'Expenses' }).click()
