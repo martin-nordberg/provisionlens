@@ -11,7 +11,7 @@ const key = (page: Page, ...keys: string[]) =>
 
 test('enter, split, edit and delete transactions by keyboard only', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e&autosaveMs=300')
+  await page.goto('/?e2e&autosaveMs=300')
   await createFile(page, undefined)
   await seed(page)
   await page.evaluate((acct) => {
@@ -94,7 +94,7 @@ test('enter, split, edit and delete transactions by keyboard only', async ({ pag
 
 test('date shortcuts and a refused entry', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   await page.evaluate((acct) => {

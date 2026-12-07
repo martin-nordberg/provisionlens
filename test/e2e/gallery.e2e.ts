@@ -7,7 +7,7 @@ const templates = ['List or tree', 'Register', 'Editor', 'Report', 'Console', 'D
 for (const theme of ['light', 'dark'] as const) {
   test(`the template gallery renders in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('provisionlens.settings', JSON.stringify({ theme: t })), theme)
-    await page.goto('./#/help/gallery')
+    await page.goto('/#/help/gallery')
     await expect(page.getByRole('heading', { name: 'Page templates', level: 2 })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark')
     for (const name of templates) await expect(page.getByRole('region', { name: `${name} template` })).toBeVisible()

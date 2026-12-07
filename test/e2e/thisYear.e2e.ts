@@ -11,7 +11,7 @@ const year = new Date().getFullYear()
 
 test('budget vs. actual, unbudgeted accounts and the forecast for this year', async ({ page }) => {
   await installFsaMock(page, {})
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)
@@ -78,7 +78,7 @@ const dollars = (n: number) => `$${n.toLocaleString('en-US')}.00`
 
 test('cash flow flags a month below the floor; sinking funds track an earmark', async ({ page }) => {
   await installFsaMock(page, {})
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)

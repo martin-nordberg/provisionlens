@@ -4,7 +4,6 @@ private/
 # Dependencies and build output
 node_modules/
 dist/
-dist-pages/
 coverage/
 test-results/
 playwright-report/

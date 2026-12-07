@@ -5,12 +5,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json' with { type: 'json' }
 
-// Where the app is served [FR-PRD-1]: emmenwood.com/privateapps/provisionlens/ behind Cloudflare Access
-// (docs/cloudflare-setup.md). The dev server, the preview and the e2e tests use the same path.
-const BASE = '/privateapps/provisionlens/'
-
 export default defineConfig({
-  base: BASE,
   // The app's version, shown in About, diagnostics and release notes [FR-PRD-2, FR-HLP-12].
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
@@ -24,23 +19,23 @@ export default defineConfig({
       // The manifest is fetched with the Cloudflare Access cookie, or Access would answer it with its sign-in page.
       useCredentials: true,
       manifest: {
-        id: BASE,
+        id: '/',
         name: 'ProvisionLens',
         short_name: 'ProvisionLens',
         description: 'Your household’s money, past to future, in one file: ledger, budget, goals and retirement plan.',
-        start_url: BASE,
-        scope: BASE,
+        start_url: '/',
+        scope: '/',
         display: 'standalone',
         theme_color: '#1c4f94',
         background_color: '#ffffff',
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
         // Double-clicking a .plens file opens it in the installed app [FR-STO-1, FR-UI-32].
-        file_handlers: [{ action: BASE, accept: { 'application/x-provisionlens': ['.plens'] } }],
+        file_handlers: [{ action: '/', accept: { 'application/x-provisionlens': ['.plens'] } }],
         launch_handler: { client_mode: 'focus-existing' },
       },
       workbox: {
@@ -50,7 +45,7 @@ export default defineConfig({
         // which would silently drop it from the precache.
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         cleanupOutdatedCaches: true,
-        navigateFallback: `${BASE}index.html`,
+        navigateFallback: '/index.html',
         // "?signin" goes to the network so Cloudflare Access can renew an expired sign-in (usePwa.ts).
         navigateFallbackDenylist: [/[?&]signin(&|$)/],
       },

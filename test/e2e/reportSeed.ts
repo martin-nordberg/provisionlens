@@ -11,7 +11,7 @@ export const today = '2026-11-30'
 export async function openReportLedger(page: Page) {
   await page.clock.setFixedTime(new Date(`${today}T12:00:00`))
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await store(page, 'request', 'commandBatch', { commands: reportLedgerCommands })
 }

@@ -7,7 +7,7 @@ import { openPage } from './nav.ts'
 
 async function start(page: Page) {
   await installFsaMock(page)
-  await page.goto('./?e2e&autosaveMs=300')
+  await page.goto('/?e2e&autosaveMs=300')
   await page.getByRole('link', { name: 'Set up a new household' }).first().click()
   await setPickers(page, { save: 'Household.plens' })
   await page.getByRole('button', { name: 'Create the file…' }).click()

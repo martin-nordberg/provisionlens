@@ -24,7 +24,7 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
   page,
 }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   await seedTransactions(page)
@@ -102,7 +102,7 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
 
 test('import an OFX file; importing it again finds every transaction as a duplicate', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   const ofx = readFileSync(new URL('../fixtures/ofx/bank.ofx', import.meta.url).pathname)

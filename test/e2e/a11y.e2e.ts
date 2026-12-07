@@ -10,7 +10,7 @@ const pages = [...sections.flatMap((s) => s.pages.map((p) => p.to)), '/goals/col
 
 async function openSample(page: Page) {
   await installFsaMock(page)
-  await page.goto('./?e2e&poolSize=2')
+  await page.goto('/?e2e&poolSize=2')
   await page
     .getByRole('region', { name: 'Try a sample' })
     .getByLabel('Sample household')

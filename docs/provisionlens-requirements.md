@@ -1106,7 +1106,7 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 
 ## 13. Product (FR-PRD)
 
-- **FR-PRD-1** **Hosting:** a static site over HTTPS: Cloudflare Pages at emmenwood.com/privateapps/provisionlens/,
+- **FR-PRD-1** **Hosting:** a static site over HTTPS: Cloudflare Pages at provisionlens.emmenwood.com,
   behind Cloudflare Access, which lets in only the email addresses the owner lists (`docs/cloudflare-setup.md`).
   The repo stays private, and the app is free for invited users; this is revisited before inviting anyone beyond
   family and friends *(D: OQ-PRD-2)*. When the host's sign-in has expired, the installed app (running from its

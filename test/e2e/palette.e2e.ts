@@ -16,7 +16,7 @@ async function run(page: Page, search: string, item: string | RegExp) {
 
 test('the command palette filters and runs commands from each group', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./')
+  await page.goto('/')
 
   // Without a file: File, Go to and Display commands, but no household commands.
   await page.keyboard.press('Control+k')

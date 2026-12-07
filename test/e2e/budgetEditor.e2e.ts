@@ -16,7 +16,7 @@ async function paste(page: Page, text: string) {
 
 test('build next year’s budget by keyboard and paste', async ({ page }) => {
   await installFsaMock(page, {})
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   await openPage(page, 'Next Year')
@@ -80,7 +80,7 @@ test('build next year’s budget by keyboard and paste', async ({ page }) => {
 
 test('start next year from a template, then the year after from next year’s draft', async ({ page }) => {
   await installFsaMock(page, {})
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   // Give Groceries the essential-living role, so the template finds it.

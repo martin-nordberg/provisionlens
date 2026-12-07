@@ -9,7 +9,7 @@ import { untippedLabels } from './tipsCheck.ts'
 
 test('accept a suggested role, then fix the missing required roles it brings', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   await openPage(page, 'Setup', 'Role map')

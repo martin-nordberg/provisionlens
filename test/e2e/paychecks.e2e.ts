@@ -9,7 +9,7 @@ import { untippedLabels } from './tipsCheck.ts'
 
 test('set up a paycheck template and enter a paycheck from it', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   const patch = (acctId: string, role: string, roleAttrs: object = {}) =>
@@ -47,7 +47,7 @@ test('set up a paycheck template and enter a paycheck from it', async ({ page })
 
 test('revalue a vehicle against Net Worth; only revaluable roles offer it', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   const account = (key: string, name: string, role: string) =>

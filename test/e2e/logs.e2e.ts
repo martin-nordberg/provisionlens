@@ -8,7 +8,7 @@ import { createFile } from './plensHelpers.ts'
 
 async function setup(page: Page) {
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await createFile(page, undefined)
   await seed(page)
   await seedTransactions(page)

@@ -26,7 +26,7 @@ test('set roles and attributes, use a category default, and confirm a role chang
   page,
 }) => {
   await installFsaMock(page)
-  await page.goto('./')
+  await page.goto('/')
   await createFile(page, undefined)
   await openPage(page, 'Setup', 'Accounts and categories')
 

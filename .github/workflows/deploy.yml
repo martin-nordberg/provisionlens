@@ -5,7 +5,7 @@ name: Deploy
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
 
 concurrency:
@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The Cloudflare Pages project that serves emmenwood.com.
-  PAGES_PROJECT: emmenwood
+  # The Cloudflare Pages project that serves provisionlens.emmenwood.com.
+  PAGES_PROJECT: provisionlens
 
 jobs:
   deploy:
@@ -26,11 +26,11 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run check
-      - run: bun run build:pages
+      - run: bun run build
       - name: Upload to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           packageManager: bun
-          command: pages deploy dist-pages --project-name=${{ env.PAGES_PROJECT }} --branch=main --commit-dirty=true
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=main --commit-dirty=true

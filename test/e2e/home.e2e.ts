@@ -8,7 +8,7 @@ import { createFile } from './plensHelpers.ts'
 
 test('a new file: the checklist, and empty states', async ({ page }) => {
   await installFsaMock(page)
-  await page.goto('./?e2e&autosaveMs=300')
+  await page.goto('/?e2e&autosaveMs=300')
   await createFile(page, undefined)
   await openPage(page, 'Home')
   const list = page.getByRole('region', { name: 'Getting started' })
@@ -29,7 +29,7 @@ test('a new file: the checklist, and empty states', async ({ page }) => {
 test('a sample: most tasks done; dismissing hides the checklist; tiles can be hidden', async ({ page }) => {
   test.setTimeout(90_000)
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await openPage(page, 'Home')

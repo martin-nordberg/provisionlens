@@ -11,7 +11,7 @@ const pages = sections.flatMap((s) => s.pages.map((p) => ({ to: p.to, label: p.l
 test('every page’s help link resolves to its help', async ({ page }) => {
   test.setTimeout(180_000)
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   // A sample, so pages show their content rather than their empty states.
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
@@ -29,7 +29,7 @@ test('every page’s help link resolves to its help', async ({ page }) => {
 })
 
 test('F1 opens the page’s help; search; glossary terms; Help pages', async ({ page }) => {
-  await page.goto('./#/past/balance-sheet')
+  await page.goto('/#/past/balance-sheet')
   await page.keyboard.press('F1')
   const panel = page.getByTestId('help-panel')
   await expect(panel.getByRole('heading', { name: 'Balance Sheet', level: 1 })).toBeVisible()
@@ -45,7 +45,7 @@ test('F1 opens the page’s help; search; glossary terms; Help pages', async ({ 
   await term.click()
   await expect(page.getByRole('heading', { name: 'Glossary', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: 'Close help' }).click()
-  await page.goto('./#/help')
+  await page.goto('/#/help')
   await expect(page.getByRole('region', { name: 'Stewardship' })).toBeVisible()
   await page.getByLabel('Search help').fill('rent vs buy')
   await expect(page.getByRole('list', { name: 'Help search results' })).toContainText('Rent vs. buy')
@@ -54,7 +54,7 @@ test('F1 opens the page’s help; search; glossary terms; Help pages', async ({ 
 test('explain a budget total and a goal’s reserve [FR-UI-36]', async ({ page }) => {
   test.setTimeout(90_000)
   await installFsaMock(page)
-  await page.goto('./?e2e')
+  await page.goto('/?e2e')
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => {

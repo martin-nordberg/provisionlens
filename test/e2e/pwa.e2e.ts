@@ -12,19 +12,16 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
 )
 
 test('manifest is linked and installable', async ({ page, request }) => {
-  await page.goto('./')
+  await page.goto('/')
   // Fetched with credentials, so Cloudflare Access lets it through (docs/cloudflare-setup.md).
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('crossorigin', 'use-credentials')
-  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
-    'href',
-    '/privateapps/provisionlens/manifest.webmanifest',
-  )
-  const manifest = await (await request.get('./manifest.webmanifest')).json()
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
+  const manifest = await (await request.get('/manifest.webmanifest')).json()
   expect(manifest).toMatchObject({
     display: 'standalone',
-    id: '/privateapps/provisionlens/',
-    start_url: '/privateapps/provisionlens/',
-    scope: '/privateapps/provisionlens/',
+    id: '/',
+    start_url: '/',
+    scope: '/',
     name: 'ProvisionLens',
     short_name: 'ProvisionLens',
     theme_color: '#1c4f94',
@@ -42,16 +39,14 @@ test('manifest is linked and installable', async ({ page, request }) => {
     } else expect(await res.text()).toContain('<title>ProvisionLens</title>')
   }
   // .plens is the only file the installed app opens.
-  expect(manifest.file_handlers).toEqual([
-    { action: '/privateapps/provisionlens/', accept: { 'application/x-provisionlens': ['.plens'] } },
-  ])
+  expect(manifest.file_handlers).toEqual([{ action: '/', accept: { 'application/x-provisionlens': ['.plens'] } }])
   await expect(page).toHaveTitle('ProvisionLens')
   await expect(page.getByRole('img', { name: 'ProvisionLens' }).first()).toBeVisible()
 })
 
 // The store worker's SQLite build must be precached, or .plens files can't open offline [NFR-ARCH-7].
 test('the service worker precaches SQLite WASM', async ({ request }) => {
-  const sw = await (await request.get('./sw.js')).text()
+  const sw = await (await request.get('/sw.js')).text()
   expect(sw).toMatch(/assets\/sqlite3-[\w-]+\.wasm/)
 })
 
@@ -61,14 +56,14 @@ test('offers to sign in again when the host sign-in has expired', async ({ page 
   await page.route('**/sw.js', (route) =>
     route.fulfill({ status: 302, headers: { location: 'https://example.cloudflareaccess.com/login' } }),
   )
-  await page.goto('./')
+  await page.goto('/')
   const toast = page.getByText('Your sign-in to the app’s site has expired')
   await expect(toast).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
 })
 
 test('no sign-in notice when the host answers normally', async ({ page }) => {
-  await page.goto('./?signin')
+  await page.goto('/?signin')
   await expect(page.getByRole('heading', { name: 'Home', level: 2 })).toBeVisible()
   // "?signin" is dropped once the app has loaded.
   await expect.poll(() => page.evaluate(() => window.location.search)).toBe('')
@@ -78,13 +73,13 @@ test('no sign-in notice when the host answers normally', async ({ page }) => {
 
 // "?signin" must reach the network, not the cached app, so Access can sign the user in.
 test('the service worker sends ?signin to the network', async ({ request }) => {
-  const sw = await (await request.get('./sw.js')).text()
+  const sw = await (await request.get('/sw.js')).text()
   expect(sw).toContain('signin')
 })
 
 test('runs offline once loaded', async ({ page, context }) => {
   await installFsaMock(page)
-  await page.goto('./?poolSize=2')
+  await page.goto('/?poolSize=2')
   // The first load installs the service worker; it controls the page from the next navigation.
   await page.evaluate(() => navigator.serviceWorker.ready)
   await page.reload()

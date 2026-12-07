@@ -72,7 +72,7 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
 export async function openPlan(page: Page, yaml: string, { params = '', at }: { params?: string; at?: string } = {}) {
   // The store worker validates the plan (and fills in defaults) as it stores it.
   const doc = parse(yaml) as unknown
-  await page.goto(`./?e2e${params ? `&${params}` : ''}`)
+  await page.goto(`/?e2e${params ? `&${params}` : ''}`)
   await createFile(page, undefined)
   await page.evaluate(async (doc) => {
     const w = window as unknown as {
