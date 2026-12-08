@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers (docs/cloudflare-setup.md). Cloudflare Access, not these, keeps the app private.
+# Cloudflare response headers (Workers static assets) (docs/cloudflare-setup.md). Cloudflare Access, not these, keeps the app private.
 # Vite copies this file into dist/ unchanged; the service worker doesn't precache it.
 
 /*
@@ -9,6 +9,6 @@
   X-Robots-Tag: noindex, nofollow
 
 # Hashed build files never change, so browsers may keep them. Everything else (index.html, sw.js, the manifest)
-# keeps Pages' default of revalidating on every request, so updates are seen.
+# keeps Cloudflare's default of revalidating on every request, so updates are seen.
 /assets/*
   Cache-Control: private, max-age=31536000, immutable

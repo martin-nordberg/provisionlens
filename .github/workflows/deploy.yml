@@ -1,6 +1,6 @@
 name: Deploy
 
-# A release deploys to Cloudflare Pages when its tag is pushed (docs/releasing.md, docs/cloudflare-setup.md). It can
+# A release deploys to Cloudflare Workers when its tag is pushed (docs/releasing.md, docs/cloudflare-setup.md). It can
 # also be started by hand from the Actions tab. Cloudflare Access keeps the app private; this only uploads files.
 
 on:
@@ -12,25 +12,25 @@ concurrency:
   group: deploy
   cancel-in-progress: false
 
-env:
-  # The Cloudflare Pages project that serves provisionlens.emmenwood.com.
-  PAGES_PROJECT: provisionlens
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run build
-      - name: Upload to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+      # wrangler.jsonc names the Worker and the assets folder.
+      - name: Deploy to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           packageManager: bun
-          command: deploy --assets dist --name=${{ env.PAGES_PROJECT }} --compatibility-date=2026-12-07
+          # 4.151.3 or later: older versions fail with a Worker-scoped token after the upload, looking up the
+          # account's workers.dev subdomain ("Authentication error [code: 10000]").
+          wranglerVersion: "4.171.1"
+          command: deploy

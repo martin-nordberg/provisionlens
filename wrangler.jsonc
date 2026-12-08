@@ -1,0 +1,13 @@
+// Cloudflare Workers static assets: the app's build (dist/) served at provisionlens.emmenwood.com, behind Cloudflare
+// Access (docs/cloudflare-setup.md). There's no Worker script; Cloudflare serves the files and public/_headers.
+{
+  "name": "provisionlens",
+  "compatibility_date": "2026-12-07",
+  "assets": {
+    "directory": "./dist"
+  },
+  // The custom domain is attached in the dashboard (Settings › Domains & Routes), not here: a Worker-scoped deploy
+  // token can't manage custom domains. No public workers.dev or preview addresses: only the custom domain serves the app.
+  "workers_dev": false,
+  "preview_urls": false
+}

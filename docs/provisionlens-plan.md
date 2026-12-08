@@ -721,7 +721,7 @@ Goal: the first release to family and friends [FR-PRD-8].
 
 **P11.3 Hosting and releases**
 - Covers: FR-PRD-1, FR-PRD-2, FR-PRD-3, FR-PRD-7, D: OQ-PRD-2, D: OQ-PRD-3.
-- Steps: static hosting on Cloudflare Pages behind Cloudflare Access (private repo); versioned releases with in-app notes; the yearly
+- Steps: static hosting on Cloudflare (Workers static assets) behind Cloudflare Access (private repo); versioned releases with in-app notes; the yearly
   rule-update checklist in `docs/rule-data.md`; the disclaimer on first run.
 - Done when: a release deploys from CI and an installed app picks up the update through the reload prompt.
 
@@ -1116,17 +1116,22 @@ inventory, rules and decisions are in `docs/table-styles.md`.
     to do; CI's check under the new name waits for that.
   - P11.5: the household's YAML plan was checked with the current engine. Its `.plens` file needs the owner's
     review (gap 5). Inheritances are now off until turned on at any age (FR-RET-5).
-- **P11.3 hosting** (2026-12-07). The app is for provisionlens.emmenwood.com, on Cloudflare Pages behind Cloudflare
-  Access (D: OQ-PRD-2). The owner's setup guide is `docs/cloudflare-setup.md`.
-  - A subdomain rather than a path under emmenwood.com: each private app gets its own Pages project, deploys from its
-    own repo without overwriting the others, and has its own browser storage. The app is still built for `/`.
+- **P11.3 hosting** (2026-12-07, Workers 2026-12-08). The app is a Cloudflare Worker with static assets at
+  provisionlens.emmenwood.com, behind Cloudflare Access (D: OQ-PRD-2). The owner's setup guide is
+  `docs/cloudflare-setup.md`.
+  - Workers rather than Pages, which Cloudflare has superseded for static sites. `wrangler.jsonc` names the Worker
+    and its assets (`dist/`), and turns off the `workers.dev` and preview addresses; the custom domain and Access are
+    set in the dashboard.
+  - A subdomain rather than a path under emmenwood.com: each private app gets its own Worker, deploys from its own
+    repo without overwriting the others, and has its own browser storage. The app is still built for `/`.
   - `public/_headers` sets the security and caching headers.
-  - `.github/workflows/deploy.yml` deploys `dist/` on `v*` tags, or by hand, after `bun run check`, with wrangler's
-    direct upload. Its secrets are `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+  - `.github/workflows/deploy.yml` runs `wrangler deploy` on `v*` tags, or by hand, after `bun run check`. Wrangler
+    is pinned at 4.151.3 or later: older versions fail after the upload with a Worker-scoped token. The secrets are
+    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
   - For Access: the manifest is fetched with credentials, and when an update check gets a redirect (the sign-in has
     expired) the app offers **Sign in**, which loads `?signin` past the service worker's offline copy.
-  - The done-when check (a release deploys from CI and an installed app picks it up) waits for the owner to set up
-    Cloudflare and push the first tag.
+  - The done-when check (a release deploys from CI and an installed app picks it up) waits for a successful deploy
+    and the first tag.
 - **After P11: one kind of file** (2026-12-02). The household's Checquery file and its ssmodel YAML plan are both in
   its `.plens` file, so the app now handles only `.plens` files:
   - removed: File › Convert a Checquery file… (FR-MIG-1), Import household YAML into this file… and Export plan as

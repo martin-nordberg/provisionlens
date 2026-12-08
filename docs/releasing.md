@@ -13,11 +13,12 @@ unsaved changes.
 4. Run `bun run check:all`.
 5. Commit as `Release X.Y.Z`, tag it `vX.Y.Z`, and push the commit and the tag.
 6. Pushing the tag deploys it: `.github/workflows/deploy.yml` runs the checks, builds the app
-   (`bun run build`) and uploads `dist/` to Cloudflare Pages. Watch it under GitHub's **Actions** tab.
+   (`bun run build`) and deploys `dist/` to Cloudflare Workers (`wrangler.jsonc`). Watch it under GitHub's **Actions** tab.
 
 ## Hosting
 
-The app is at https://provisionlens.emmenwood.com/ on Cloudflare Pages (project `provisionlens`), behind Cloudflare
+The app is at https://provisionlens.emmenwood.com/ as a Cloudflare Worker with static assets (`provisionlens`,
+configured in `wrangler.jsonc`), behind Cloudflare
 Access, which lets in only the email addresses on its list [FR-PRD-1, D: OQ-PRD-2]. The setup and day-to-day
 administration (adding users, rolling back a release) are in `docs/cloudflare-setup.md`.
 
@@ -30,4 +31,4 @@ administration (adding users, rolling back a release) are in `docs/cloudflare-se
 - Open the published app in a browser that has the previous version installed: the "A new version of the app is
   available" notice appears; **Reload** switches to it, and "ProvisionLens was updated to X.Y.Z" links to the notes.
 - Help › About shows the new version and the rule tables' years.
-- `https://provisionlens.pages.dev/` still asks for sign-in (the Access application covers it).
+- A private browser window still gets Cloudflare's sign-in page at the app's address.
