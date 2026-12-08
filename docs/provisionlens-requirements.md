@@ -1424,6 +1424,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-ROLE-8 | Emergency fund: a role or a goal? | A goal or earmark on any cash account, not a role | FR-ROLE-4 |
 | OQ-ROLE-9 | How fine are expense roles? | Planning-group roles plus the specific roles taxes and engines need | FR-ROLE-4 |
 | OQ-ROLE-10 | Changing the catalog | File migrations map old roles to new; the role map flags accounts to review | FR-ROLE-2 |
+| OQ-ROLE-11 | Unifying ledger and plan (2026-12-08) | **Facts from the ledger, assumptions in scenarios, everywhere**: debts and the mortgage, the home and other real estate, pay and contributions (paycheck templates), pensions and annuities come from their accounts; the plan keeps assumptions, planned entries and visible per-scenario overrides; spending is the budget's planning groups carried forward with dated changes; goals hold one-time and targeted costs; Work and Projected earnings merge; pension decisions added; new households work from ledger to budget to goals to retirement. Migrations may read the ledger and are removed once the one file in use is migrated. Details: `docs/unification.md` | FR-ROLE-5, FR-ROLE-11, FR-LED-6, FR-BUD-23, FR-BUD-24, FR-GOAL-40, FR-RET-7 (updated as P15 lands) |
 
 **Import**
 

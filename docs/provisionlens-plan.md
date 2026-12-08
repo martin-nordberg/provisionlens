@@ -828,12 +828,221 @@ inventory, rules and decisions are in `docs/table-styles.md`.
 
 ---
 
+## P15 — One set of concepts from ledger to plan
+
+Goal: every fact the ledger holds (balances, loans, the home, pay, pensions, spending) reaches the plan from the
+ledger, and the plan keeps only assumptions about the future, planned entries for what doesn't exist yet, and
+visible per-scenario overrides (D: OQ-ROLE-11). The analysis, decisions (Q1–Q17), open questions (Q18–Q25) and the
+shared design are in `docs/unification.md`; the tasks below cite its proposals as U1–U9.
+
+**How the work runs.** The design's pieces every task uses: the stored `PlanDocument` and the engine's
+`EngineHousehold` split apart, with `assemblePlan(doc, facts)` between them; `LedgerFacts`; plan migrations that may
+read the ledger; and an override on every linked entry ("How it's built" in `docs/unification.md`).
+
+- **Migrating tasks** (marked **⏸ pause**) change the stored plan. Each one:
+  - migrates with results unchanged: the eight samples' deterministic results and Monte Carlo goldens are identical
+    before and after (NFR-TEST-12), and anything the migration can't place stays a planned entry with a note;
+  - ships in a release, and then **work on the next migrating task waits** until the owner has opened the real file,
+    run `scripts/planCheck.ts` on it (before-and-after year table and recommendation), read the migration notes, and
+    saved or cleared each override. A non-migrating task can go ahead during a pause.
+- **Every task** updates its help pages, tooltips and requirements (the FRs it names), and the status section below.
+- **Answer the open questions** a task names before starting it. The task descriptions assume the proposed answers.
+
+**P15.1 One vocabulary and the "from the ledger" field** (U7, U8)
+- Covers: FR-UI-19, FR-LED-6, FR-GOAL-10.
+- Steps:
+  - the vocabulary table in `docs/unification.md` (U7) applied to labels, tooltips, help, the glossary and reports:
+    needs and wants for spending, must-have and nice-to-have for goals, Accounts in the plan, Spending, Other
+    income; page routes and stored field names are left alone;
+  - a `LedgerValue` component (`src/app/components/`): the value, "from *account*, as of *date*" with a link to the
+    register or account editor, **Override in this scenario** and **Use the ledger's**, and a warning with a link
+    when the ledger lacks the fact; **Save to the account** writes a role attribute through the normal ledger
+    command;
+  - Accounts in the plan moves from `balanceFrom` to `LedgerValue` in the UI, with the schema unchanged.
+- Done when: unit tests for the component's states; an e2e test overrides a balance, resets it, and undoes both;
+  the glossary has no entry for an old term without "now called…". No pause.
+
+**P15.2 Plan document, ledger facts and ledger-aware migrations** (foundation) ⏸ pause
+- Covers: FR-LED-5, FR-LED-6, FR-BUD-23, FR-STO-3.
+- Questions first: Q24.
+- Steps:
+  - split `PlanDocument` (stored, versioned) from `EngineHousehold` (today's `HouseholdFile` shape, the engine's
+    input, still read from YAML by engine tests and fixtures); at first they're identical;
+  - `LedgerFacts` (`src/engine/model/ledgerFacts.ts`): accounts with roles and attributes, balances the day before
+    the base date, last year's actual totals per income and expense account, and the budgets for years 1 and 2;
+    built in one place for the app (merging `src/state/scenario.ts`'s and `src/state/budgetLink.ts`'s builders) and
+    from fixtures in tests;
+  - `assemblePlan(doc, facts)` in `src/engine/model/assemble.ts`, replacing `planWithLedger` and `planWithBudget`;
+    every engine call site (worker pool, Consoles, reports, goals) goes through it;
+  - plan migrations take an optional `LedgerFacts`: `migrate(raw, from, notes, facts?)`. The store worker's
+    `planGet` builds the facts from the materialized store before migrating, and stops with an error if the file has
+    no ledger (D: OQ-ROLE-11);
+  - the override pattern's first use: accounts' `balanceFrom: 'entered'` and `balance` become `override.balance`
+    (schema v+1);
+  - `scripts/planCheck.ts`: opens a `.plens` file (password prompted), migrates in memory, prints the deterministic
+    year table and recommended claim before and after; writes nothing.
+- Done when: the samples' results are identical through `assemblePlan`; a migration test with a ledger fixture; the
+  owner's file passes `planCheck` with no differences.
+
+**P15.3 Debts and the mortgage from loan accounts** (U1) ⏸ pause
+- Covers: FR-GOAL-5, FR-GOAL-7, FR-ROLE-5, FR-ROLE-11, FR-BUD-23.
+- Steps:
+  - every account in a loan role is a plan debt: balance from the ledger, rate, payment, term and kind from its role
+    attributes; a credit card only when it has a rate and payment (Q2); variable rates are one rate plus dated
+    refinances (Q3);
+  - the mortgage leaves `home`: it's the debt in the `mortgage` role whose `securedBy` is the home account. The
+    engine's mortgage handling (extra principal, payoff at the home's sale, interest for itemizing) keys off the
+    role in `assemblePlan`'s output, so the engine sees the same inputs as before;
+  - the scenario keeps per debt only refinances, forgiveness, extra principal and lump sums (and overrides); the
+    payoff strategy is unchanged; planned debts stay as planned entries;
+  - migration: match each plan debt and the home's mortgage to a loan account by `ledgerAcctId`, then by kind and
+    balance; differing facts become overrides; unmatched debts stay planned;
+  - Debts page: loan accounts with their facts as `LedgerValue`s, scenario columns editable; Home loses its mortgage
+    fields and links to the mortgage's row; a loan without a rate or payment is flagged on Debts and in the role map.
+- Done when: samples identical (fixing a sample's generator where its ledger and plan disagreed, explained in the
+  commit); the budget's year-1 loan payments and the plan's year-1 debt service agree for every sample.
+
+**P15.4 The home from its account** (U2) ⏸ pause
+- Covers: FR-ROLE-5, FR-LED-9, FR-BUD-23.
+- Steps:
+  - the home's value is the `primary-home` account's balance and its basis the account's cost-basis attribute;
+    appreciation, the sale plan and replacement costs stay in the scenario;
+  - home costs come from the budget's lines on property tax, insurance, upkeep and HOA roles, growing with the
+    home's value, replacing `toPlan.ts`'s rule that a home drops the budget's housing lines; a planned home (a future
+    purchase) keeps entered costs;
+  - migration: link the scenario's home to the `primary-home` account; a differing value, basis or cost becomes an
+    override.
+- Done when: samples identical; a test that a home's sale stops its budgeted costs.
+
+**P15.5 Other real estate** (U2, Q4)
+- Covers: FR-ROLE-4, FR-ROLE-5, FR-TAX-13.
+- Questions first: Q21.
+- Steps:
+  - `other-real-estate` accounts join the plan as illiquid assets: value from the ledger, appreciation and an
+    optional sale plan in the scenario, carrying costs from budget lines linked to the property, rental income from
+    its income account (ordinary income, no depreciation);
+  - a sale's capital gain from the account's cost basis, with proceeds to a chosen account; projected net worth and
+    Results include the property;
+  - reuse inherited real estate's model (`InheritedRealEstate`) where it fits.
+- Done when: unit tests for appreciation, carrying costs, rental tax and sale, citing IRS Pub. 544 and 527; a sample
+  household with a cabin or rental shows it in Results. Depreciation and recapture are added to "After the first
+  release". No pause: no existing plan data moves.
+
+**P15.6 Pensions, annuities and other income from income accounts** (U4) ⏸ pause
+- Covers: FR-RET-7, FR-ROLE-4, FR-ROLE-5, FR-ROLE-11.
+- Steps:
+  - the `pension` and `annuity` roles gain attributes: monthly amount, start date, COLA, survivor percentage, and
+    taxable share or exclusion ratio with basis (a role catalog change, with a ledger migration that adds nothing:
+    the attributes start empty, FR-ROLE-2);
+  - each account in those roles is a plan annuity; a pension that hasn't started and has no account is planned;
+    income streams link to other-income accounts the same way;
+  - Other income page: `LedgerValue`s, plus "received $X last year; the plan expects $Y" once payments start;
+  - migration: link each plan annuity and stream to an income account by owner and label; the plan's figures become
+    overrides, and Setup offers **Save to the account** for each, since the ledger has none of them yet.
+- Done when: samples identical; after the owner saves the overrides to the accounts, the file has no override left
+  on Other income.
+
+**P15.7 Pay and saving from paycheck templates; Work and pay** (U3) ⏸ pause
+- Covers: FR-BLD-1, FR-BLD-2, FR-LED-10, FR-SS-2.
+- Questions first: Q18, Q22.
+- Steps:
+  - paycheck templates gain a pay frequency (Q18), defaulting from the budget's wage line; a ledger migration fills
+    it where the budget shows it;
+  - salary defaults to gross per paycheck times paychecks per year; contributions default from the template's lines
+    to retirement and HSA accounts, kept as a share of gross (Q22), with the Roth share from each account's role;
+    the match stays entered and is checked against the template's employer lines;
+  - Work keeps growth, dated changes, bonuses and the retirement date; a raise that has happened is a template edit
+    (Q6);
+  - **Work and pay** replaces Work and Projected earnings: Projected earnings' year table becomes its advanced view
+    (Q7); routes, Setup items, help and tests follow;
+  - migration: link each adult's work to their wage accounts; a salary or contribution that differs from the template
+    becomes an override.
+- Done when: samples identical; Social Security earnings records unchanged for every sample; an e2e test edits a
+  paycheck template and sees the plan's salary follow.
+
+**P15.8 Goals and the budget** (U6) ⏸ pause
+- Covers: FR-GOAL-1, FR-GOAL-40, FR-BUD-20, FR-BUD-24.
+- Steps:
+  - FR-BUD-24: a budget line to a goal's funding account is that goal's year-1 contribution, shown on the goal as
+    `LedgerValue`-style "from the budget";
+  - an earmark (sinking fund) can be linked to a goal, so its balance is the goal's starting point;
+  - Goals shows progress from this year's actual saving next to the plan;
+  - when a year's budget is started, goals spending in that year are offered as one-time lines linked to the goal
+    (Q12); goals may repeat for life (Q13);
+  - migration: every one-time expense item becomes a goal (`convert.ts`'s rules, now automatic); the converter's
+    offer goes.
+- Done when: samples identical; a goal funded by a budget line shows the same year-1 contribution in the budget and
+  the plan.
+
+**P15.9 Spending by planning group** (U5, engine side)
+- Covers: FR-BUD-23, FR-LED-7.
+- Questions first: Q19.
+- Steps:
+  - the stored model for spending: the base from the budget's planning groups (years 1 and 2), and dated **spending
+    changes** per group or per budget account (amount or percent, start, end, indexing, in today's dollars, Q11);
+  - `assemblePlan` turns base and changes into the engine's expense items, with survivor scaling by group (Q19) and
+    taxes, healthcare and personal property tax excluded as now;
+  - the needs and wants levers scale the groups;
+  - added alongside the current model; nothing migrates yet.
+- Done when: unit tests that a base plus changes assembles to the same items a hand-written plan has; samples
+  identical. No pause.
+
+**P15.10 One spending model: migration and the Spending page** (U5) ⏸ pause
+- Covers: FR-BUD-23, FR-UI-19.
+- Questions first: Q20.
+- Steps:
+  - migration: `expensesFrom` and the entered lists go. Each entered item becomes a spending change on its group (by
+    its account's role, else its needs-or-wants list); a scenario that used entered expenses keeps each group's
+    entered total as an override (Q20) and lists its differences from the budget;
+  - the Spending page: per group, the budget's figure, the scenario's changes on a timeline, and the excluded groups
+    explained; no budget points to Next Year's budget (D: OQ-ROLE-11).
+- Done when: samples identical; the owner's file shows the same results, with each override listed for review.
+  The largest migration: the pause after it is the longest.
+
+**P15.11 Setup and the order of work** (U9, Q1, Q15)
+- Covers: FR-UI-19, FR-HLP-3, FR-HLP-4.
+- Steps:
+  - Setup's list as in U9: household facts, then Building Years, then Retiring Years, with Home folded into Accounts
+    in the plan if it has nothing left of its own;
+  - the order of work: Home and the Getting started checklist lead from ledger to budget to goals to retirement;
+    a plan page whose facts are missing says where they're entered, with a link, instead of offering inputs;
+    onboarding builds in that order;
+  - Setup's red marks follow the facts (a loan without a rate marks Debts and the role map, not just one).
+- Done when: the Setup audit test (`setup.e2e.ts`) updated; every item reachable; a new household's checklist walks
+  the four steps in order. No pause.
+
+**P15.12 Pension decisions** (Q9)
+- Covers: FR-RET-7 (extended with a pension choice).
+- Questions first: Q23.
+- Steps:
+  - a pension account can carry a pending choice among options: a lump sum, single life, joint and survivor at a
+    percentage, each with its amounts and start date;
+  - the Retiring Years Console compares the options as it compares claiming dates, with a lump sum rolled into a
+    traditional IRA, and recommends one; Explain shows why;
+  - choosing an option writes it to the account's attributes.
+- Done when: unit tests for each option's cash flows and survivor effects; a sample with a pending choice shows a
+  recommendation. No pause: a new field, no data moves.
+
+**P15.13 Retire the migration code**
+- Covers: FR-STO-3, NFR-TEST-8.
+- Questions first: Q25.
+- Starts only when the owner's file is at the final schema version and every override from P15.2–P15.10 has been
+  saved or kept on purpose.
+- Steps: remove every plan migration (v1 onward), the ledger-aware migration context, the legacy schema fields and
+  their fixtures; set the oldest supported plan version to the current one, so an older plan is refused with a
+  message, as a newer one is today; `scripts/planCheck.ts` goes too.
+- Done when: `bun run check` passes; no reference to a removed field remains; opening the owner's file shows no
+  migration notes.
+
+---
+
 ## After the first release
 
 - **States**, one task each with rule data, tests and a worked example: NC, GA, FL, NY, VA, PA, then others as users
   need them (D: OQ-TAX-3).
 - **Later reports:** RPT-LED-20 recurring charges, RPT-LED-21 unusual transactions, RPT-BUD-11 budget history,
   RPT-RET-2 joint claiming map.
+- **Rental depreciation** and its recapture on sale, for other real estate (P15.5, Q21 in `docs/unification.md`).
 - **Deferred decisions:** the American Opportunity credit next (D: OQ-TAX-1); the 529-to-Roth rollover
   (D: OQ-BLD-6); budget pattern detection (D: OQ-BUD-13); a read-only SQL page (D: OQ-RPT-2); money-weighted
   returns (D: OQ-RPT-8); optional stewardship content (D: OQ-PRD-4).
@@ -1183,3 +1392,5 @@ inventory, rules and decisions are in `docs/table-styles.md`.
   - P14.5: the audit (`tableStyles.e2e.ts`) found five blank headings, now named: "Account" (budget vs. actual, the
     budget summary, draft vs. last year), "Tax" (estimated tax) and "Floor" (This Year's cash flow). Contrast in
     both themes stays with `a11y.e2e.ts`. The summary tiles' figures (`<dd>`, not tables) are still monospace.
+- **P15 planned** (2026-12-08). Unifying ledger and plan (D: OQ-ROLE-11), from `docs/unification.md`. Open
+  questions Q18–Q25 there are to be answered before the tasks that name them. Not started.
