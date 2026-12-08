@@ -2,6 +2,22 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.08
+
+The first version on the web at provisionlens.emmenwood.com, for the people invited to it.
+
+- **Setup in one place**: households, work, accounts and categories, vendors, paychecks, every plan item and the file's settings are under Setup, grouped into Building Years and Retiring Years, each with its icon and a red ! until it's filled in. Accounts and vendors save when you leave the page, with Reset to undo.
+- **Building Years Results** focus on the working years: wages, saving, taxes saved, debt and interest, readiness for retirement, and a Limits used tab. Retiring Years Results keep to retirement. Both Consoles and both Results pages have titles and summaries.
+- **Past** has its pages in groups (Records, Statements, Net Worth, Spending, Income and Saving) with a list on the left, like Setup.
+- **Registers** work as in Checquery: a pencil to edit a row and an X to close it, the Account column before Vendor or description, "-- Split --" for splits, split lines with a debit or credit each and the register's own total worked out, placeholders that fit the account, and a checkbox to confirm a balance.
+- **Revalue** appears only for homes, other real estate and vehicles. Investment gains are recorded as income, so they count as market change.
+- **Tables** look alike across the app: quiet report tables, compact tables in cards, and blue-headed tables where you type. Every column has a heading.
+- **Icons** for every page, in the menus and beside page titles; section tabs with their own colors.
+- **No file open**: one button reopens the last file.
+- **One kind of file**: the app opens only `.plens` files; the Checquery and household YAML imports are gone.
+- **Payroll taxes** can be one shared account or one per person, and a mortgage payment is principal and interest only.
+- **Updates**: the version is now when the app was built. If your sign-in to the site has expired, the app says so and offers to sign you in again, so updates can arrive.
+
 ## 0.1.0
 
 The first version for family and friends.
