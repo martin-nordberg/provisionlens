@@ -3,11 +3,12 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import pkg from './package.json' with { type: 'json' }
+import { buildVersion } from './src/lib/buildVersion.ts'
 
 export default defineConfig({
-  // The app's version, shown in About, diagnostics and release notes [FR-PRD-2, FR-HLP-12].
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // The app's version is the build's date and time, YY.MM.DD.HH.MM, shown in About, diagnostics and the "updated"
+  // notice [FR-PRD-2, FR-HLP-12]. package.json's version isn't used.
+  define: { __APP_VERSION__: JSON.stringify(buildVersion()) },
   plugins: [
     react(),
     tailwindcss(),

@@ -1,5 +1,7 @@
 # Release notes
 
+Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
+
 ## 0.1.0
 
 The first version for family and friends.

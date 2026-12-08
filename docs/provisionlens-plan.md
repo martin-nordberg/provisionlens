@@ -1130,8 +1130,10 @@ inventory, rules and decisions are in `docs/table-styles.md`.
     `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
   - For Access: the manifest is fetched with credentials, and when an update check gets a redirect (the sign-in has
     expired) the app offers **Sign in**, which loads `?signin` past the service worker's offline copy.
-  - The done-when check (a release deploys from CI and an installed app picks it up) waits for a successful deploy
-    and the first tag.
+  - The version is the build's date and time, `YY.MM.DD.HH.MM` in US Eastern time (`src/lib/buildVersion.ts`,
+    2026-12-08), replacing `package.json`'s semantic version; release notes are headed by release date.
+  - The first deploy succeeded on 2026-12-08. The done-when check (an installed app picks up a release through the
+    reload prompt) waits for the first tag.
 - **After P11: one kind of file** (2026-12-02). The household's Checquery file and its ssmodel YAML plan are both in
   its `.plens` file, so the app now handles only `.plens` files:
   - removed: File › Convert a Checquery file… (FR-MIG-1), Import household YAML into this file… and Export plan as

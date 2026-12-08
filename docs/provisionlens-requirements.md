@@ -1114,7 +1114,7 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   offline copy) says so and offers to sign in again, since it can't get updates until then.
   ssmodel's Q-ARCH-7 (local only) is replaced. The app makes no other network requests (NFR-ARCH-1). Household data
   never leaves the device except in files the user saves.
-- **FR-PRD-2** **Releases:** versioned, with release notes shown in the app after an update. New builds wait for the
+- **FR-PRD-2** **Releases:** versioned by build date and time (`YY.MM.DD.HH.MM`, 24-hour, US Eastern), with release notes shown in the app after an update. New builds wait for the
   user to reload (NFR-ARCH-7).
 - **FR-PRD-3** **Annual rule updates:** `docs/rule-data.md` becomes a yearly release checklist covering SSA (COLA,
   wage base, bend points), IRS (brackets, limits, deductions), CMS (Medicare, IRMAA) and each supported state. A

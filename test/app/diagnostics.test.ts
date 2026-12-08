@@ -13,11 +13,11 @@ const household = {
 
 test('the report has the version, rule tables, browser and errors', () => {
   const r = diagnosticsReport({
-    version: '0.1.0',
+    version: '26.12.08.08.09',
     userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0',
     errors: [{ at: '2026-11-15T10:00:00', message: 'TypeError: x is undefined' }],
   })
-  expect(r).toContain('ProvisionLens 0.1.0')
+  expect(r).toContain('ProvisionLens 26.12.08.08.09')
   expect(r).toMatch(/Rule tables: IRS tax \d{4}, IRS limits \d{4}, SSA COLA \d{4}, Medicare \d{4}, SC \d{4}/)
   expect(r).toContain('Browser: Mozilla/5.0')
   expect(r).toContain('TypeError: x is undefined')
@@ -32,7 +32,7 @@ test('errors that mention household data are scrubbed of it', () => {
     `Import of 84,000 rows from ${household.email} failed after 1250.50 ms`,
   ]
   const r = diagnosticsReport({
-    version: '0.1.0',
+    version: '26.12.08.08.09',
     userAgent: 'Test',
     errors: messages.map((m) => ({ at: 'T', message: m })),
   })
