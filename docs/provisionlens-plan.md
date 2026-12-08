@@ -856,7 +856,7 @@ inventory, rules and decisions are in `docs/table-styles.md`.
 
 ---
 
-## Implementation status (2026-12-04)
+## Implementation status (2026-12-08)
 
 - **P0 done** (P0.1–P0.4). Gate: continue as planned; see `docs/benchmarks.md`. Confirmed on the real household file:
   it decrypts, replays and matches Checquery's balances, and opens in about 0.4 s.
@@ -1103,7 +1103,7 @@ inventory, rules and decisions are in `docs/table-styles.md`.
     and in a few places in the app. The axe accessibility half of NFR-TEST-18 is left for P11.
   - P10.6: diagnostics scrub error messages of names, file names, amounts, dates and numbers; there's no support
     address in the app yet (the About page says to email the developer).
-- **P11 done except hosting** (P11.1–P11.5). The app is ready for its first release apart from where it's hosted.
+- **P11 done** (P11.1–P11.5; hosting 2026-12-08). The first release, 26.12.08, is live at provisionlens.emmenwood.com.
   The gaps for the owner to agree as known issues are in `docs/release-check.md`. Where the build differs from the plan:
   - P11.1: the brand is in-house (D: OQ-UI-11): a lens mark, the wordmark and the tagline. The PNG icons are
     rendered from the SVGs by `scripts/icons.ts`.
@@ -1116,7 +1116,7 @@ inventory, rules and decisions are in `docs/table-styles.md`.
     to do; CI's check under the new name waits for that.
   - P11.5: the household's YAML plan was checked with the current engine. Its `.plens` file needs the owner's
     review (gap 5). Inheritances are now off until turned on at any age (FR-RET-5).
-- **P11.3 hosting** (2026-12-07, Workers 2026-12-08). The app is a Cloudflare Worker with static assets at
+- **P11.3 hosting done** (2026-12-07, Workers 2026-12-08). The app is a Cloudflare Worker with static assets at
   provisionlens.emmenwood.com, behind Cloudflare Access (D: OQ-PRD-2). The owner's setup guide is
   `docs/cloudflare-setup.md`.
   - Workers rather than Pages, which Cloudflare has superseded for static sites. `wrangler.jsonc` names the Worker
@@ -1132,8 +1132,8 @@ inventory, rules and decisions are in `docs/table-styles.md`.
     expired) the app offers **Sign in**, which loads `?signin` past the service worker's offline copy.
   - The version is the build's date and time, `YY.MM.DD.HH.MM` in US Eastern time (`src/lib/buildVersion.ts`,
     2026-12-08), replacing `package.json`'s semantic version; release notes are headed by release date.
-  - The first deploy succeeded on 2026-12-08. The done-when check (an installed app picks up a release through the
-    reload prompt) waits for the first tag.
+  - Done when met on 2026-12-08: the tag `v26.12.08` deployed from CI, and an installed app picked it up through the
+    reload prompt and showed what's new.
 - **After P11: one kind of file** (2026-12-02). The household's Checquery file and its ssmodel YAML plan are both in
   its `.plens` file, so the app now handles only `.plens` files:
   - removed: File › Convert a Checquery file… (FR-MIG-1), Import household YAML into this file… and Export plan as
