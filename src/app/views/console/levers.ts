@@ -353,7 +353,7 @@ export const DEFAULT_LEVERS: LeverDef[] = [
   {
     kind: 'slider',
     id: 'expenseScale',
-    label: 'Nondiscretionary spending',
+    label: 'Spending on needs',
     tip: TIPS['assumptions.expenseScale'],
     min: 0.7,
     max: 1.3,
@@ -366,7 +366,7 @@ export const DEFAULT_LEVERS: LeverDef[] = [
   {
     kind: 'slider',
     id: 'discretionaryScale',
-    label: 'Discretionary spending',
+    label: 'Spending on wants',
     tip: TIPS['assumptions.discretionaryScale'],
     min: 0,
     max: 1.5,

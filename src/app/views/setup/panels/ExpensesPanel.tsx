@@ -125,7 +125,7 @@ export function ExpensesPanel() {
   })
   return (
     <Panel
-      title="Expenses"
+      title="Spending"
       description="After-tax spending. Per-person items drop to the survivor fraction after the first death. The mortgage, property tax, homeowners insurance and maintenance belong on the Home screen, not here. Mark charitable gifts and medical costs (such as long-term care) as tax-deductible: they count if itemizing beats the standard deduction."
     >
       <FieldRow>
@@ -159,28 +159,28 @@ export function ExpensesPanel() {
       </FieldRow>
       <FieldRow>
         <SwitchField
-          label="Take expenses from the budget"
-          tip="Next year's budget becomes year 1 of the plan, and the year after's draft year 2; later years grow by each group's indexing. Your entered expenses stay for switching back."
+          label="Take spending from the budget"
+          tip="Next year's budget becomes year 1 of the plan, and the year after's draft year 2; later years grow by each group's indexing. Your entered spending stays for switching back."
           checked={s.expensesFrom === 'budget'}
           onChange={(on) =>
             updateScenario(
               (d) => {
                 d.expensesFrom = on ? 'budget' : undefined
               },
-              on ? 'Take expenses from the budget' : 'Use entered expenses',
+              on ? 'Take spending from the budget' : 'Use entered spending',
             )
           }
         />
       </FieldRow>
       {s.expensesFrom === 'budget' && <BudgetExpenses year={Number(file.household.baseDate.slice(0, 4))} />}
       <h3 className="font-medium text-xs">
-        Nondiscretionary expenses{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}
+        Needs{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}
       </h3>
       <p className="text-muted-foreground text-xs">
-        Needs you would pay in any case (living costs, insurance, debts). Scaled by the nondiscretionary spending lever.
+        Spending you would pay in any case (living costs, insurance, debts). Scaled by the Spending on needs lever.
       </p>
       <DataGrid
-        label="Nondiscretionary expenses"
+        label="Needs"
         rows={s.expenses.items}
         columns={columns}
         dimRow={isExcluded}
@@ -192,13 +192,13 @@ export function ExpensesPanel() {
         }
       />
       <h3 className="font-medium text-xs">
-        Discretionary expenses{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}
+        Wants{s.expensesFrom === 'budget' ? ' (entered, not used while the budget is)' : ''}
       </h3>
       <p className="text-muted-foreground text-xs">
-        Wants you could trim (travel, gifts, hobbies). Scaled by the discretionary spending lever.
+        Spending you could trim (travel, gifts, hobbies). Scaled by the Spending on wants lever.
       </p>
       <DataGrid
-        label="Discretionary expenses"
+        label="Wants"
         rows={s.expenses.discretionary}
         columns={columns}
         dimRow={isExcluded}
@@ -220,12 +220,12 @@ function BudgetExpenses({ year }: { year: number }) {
   if (!plan) {
     return (
       <p className="text-destructive text-xs" role="status">
-        There's no budget for {year}, the plan's first year, so the entered expenses are used. Start one in Next Year.
+        There's no budget for {year}, the plan's first year, so the entered spending is used. Start one in Next Year.
       </p>
     )
   }
   return (
-    <section aria-label="Expenses from the budget" className="grid gap-2">
+    <section aria-label="Spending from the budget" className="grid gap-2">
       <p className="text-muted-foreground text-xs">
         From the {year} budget{' '}
         {plan.items.concat(plan.discretionary).some((i) => i.start.startsWith(String(year + 1)))
@@ -235,15 +235,9 @@ function BudgetExpenses({ year }: { year: number }) {
         {plan.excluded.length > 0 &&
           `${plan.excluded.length} line${plan.excluded.length > 1 ? 's' : ''} the plan models itself (taxes, healthcare, the home) ${plan.excluded.length > 1 ? 'are' : 'is'} left out.`}
       </p>
+      <DataGrid label="Needs from the budget" rows={plan.items} columns={columns} readOnly onChange={() => {}} />
       <DataGrid
-        label="Nondiscretionary expenses from the budget"
-        rows={plan.items}
-        columns={columns}
-        readOnly
-        onChange={() => {}}
-      />
-      <DataGrid
-        label="Discretionary expenses from the budget"
+        label="Wants from the budget"
         rows={plan.discretionary}
         columns={columns}
         readOnly

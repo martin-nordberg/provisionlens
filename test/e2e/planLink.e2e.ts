@@ -50,12 +50,12 @@ test('the 2027 budget becomes the plan’s expenses; the editor shows the estima
     pattern: monthly(90000),
   })
 
-  // Setup › Expenses: take them from the budget; groceries come in as Essentials, $10,800 a year.
-  await openPage(page, 'Setup', 'Expenses')
-  await page.getByRole('switch', { name: 'Take expenses from the budget' }).click()
-  const fromBudget = page.getByRole('region', { name: 'Expenses from the budget' })
+  // Setup › Spending: take it from the budget; groceries come in as Needs, $10,800 a year.
+  await openPage(page, 'Setup', 'Spending')
+  await page.getByRole('switch', { name: 'Take spending from the budget' }).click()
+  const fromBudget = page.getByRole('region', { name: 'Spending from the budget' })
   await expect(fromBudget).toContainText('From the 2027 budget')
-  await expect(fromBudget.getByRole('row', { name: /Essentials/ })).toContainText('$10,800')
+  await expect(fromBudget.getByRole('row', { name: /Needs/ })).toContainText('$10,800')
   await expect(fromBudget).toContainText('1 line the plan models itself')
 
   // The budget editor estimates the year's tax beside the withholding in the budget.

@@ -17,7 +17,7 @@ async function resultsText(page: Page) {
 test('edit, save and reopen reproduces the results', async ({ page }) => {
   await installFsaMock(page)
   await openPlan(page, full, { params: 'autosaveMs=300', at: '/setup/family' })
-  await openPage(page, 'Setup', 'Expenses')
+  await openPage(page, 'Setup', 'Spending')
   await page.getByLabel('Survivor spending fraction').fill('70%')
   await page.getByLabel('Survivor spending fraction').press('Enter')
   const before = await resultsText(page)

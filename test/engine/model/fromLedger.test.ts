@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { balanceDate, defaultBaseDate, type LedgerSnapshot, planWithLedger } from '@/engine/model/fromLedger.ts'
+import {
+  balanceDate,
+  defaultBaseDate,
+  type LedgerSnapshot,
+  planAccountRows,
+  planWithLedger,
+} from '@/engine/model/fromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
@@ -135,6 +141,22 @@ describe('plan accounts from the ledger', () => {
     }
     const accounts = planWithLedger(override, await snapshot('2026-12-31')).scenarios[0]!.accounts
     expect(accounts[0]!.balance).toBe(99000)
+  })
+
+  test('each plan account says where it comes from: stored or not, its ledger account, overridden or not', async () => {
+    const { snapshot } = await ledger()
+    const override = structuredClone(plan)
+    override.scenarios[0]!.accounts[0] = { ...override.scenarios[0]!.accounts[0]!, balanceFrom: 'entered', balance: 1 }
+    const rows = planAccountRows(override.scenarios[0]!, await snapshot('2026-12-31'))
+    const brief = rows.map((r) => [r.account.type, r.storedIndex, r.ledger?.name, r.ledger?.balance, r.overridden])
+    expect(brief).toEqual([
+      ['roth_ira', 0, 'roth', 150000, true],
+      ['roth_401k', 1, undefined, undefined, false],
+      ['cash', null, 'checking', 25000, false],
+      ['traditional_401k', null, 'k401', 300000, false],
+    ])
+    expect(rows[0]!.account.balance).toBe(1)
+    expect(rows[0]!.ledger?.asOf).toBe('2026-12-31')
   })
 
   test('renaming or moving any account leaves the results unchanged (NFR-TEST-15)', async () => {

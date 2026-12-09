@@ -1168,7 +1168,7 @@ const defs: RoleDef[] = [
   // Expense: general
   expense({
     id: 'essential-living',
-    label: 'Essential living',
+    label: 'Essential living (needs)',
     section: general,
     cardinality: 'many',
     planningGroup: 'essential',
@@ -1177,7 +1177,7 @@ const defs: RoleDef[] = [
   }),
   expense({
     id: 'discretionary',
-    label: 'Discretionary',
+    label: 'Discretionary (wants)',
     section: general,
     cardinality: 'many',
     planningGroup: 'discretionary',

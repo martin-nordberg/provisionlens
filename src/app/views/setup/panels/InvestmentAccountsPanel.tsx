@@ -1,9 +1,11 @@
 import { Link } from '@tanstack/react-router'
-import { Panel } from '@/app/components/fields.tsx'
+import { FieldRow, Panel } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
+import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { TIPS } from '@/app/tips.ts'
+import type { PlanAccountRow } from '@/engine/model/fromLedger.ts'
 import { Account, type AccountT, type ScenarioT } from '@/schema/model.ts'
-import { updateScenario, useActiveScenario } from '@/state/scenario.ts'
+import { updateScenario, useActiveScenario, usePlanAccountRows } from '@/state/scenario.ts'
 
 type Regular = Exclude<AccountT, { type: 'inherited_ira' }>
 type Inherited = Extract<AccountT, { type: 'inherited_ira' }>
@@ -104,7 +106,7 @@ const regularColumns: GridColumn<Regular>[] = [
   },
   {
     id: 'mean',
-    header: 'Mean (override)',
+    header: 'Mean',
     tip: TIPS['accounts.mean'],
     type: 'percent',
     optional: true,
@@ -115,7 +117,7 @@ const regularColumns: GridColumn<Regular>[] = [
   },
   {
     id: 'sd',
-    header: 'Volatility (override)',
+    header: 'Volatility',
     tip: TIPS['accounts.sd'],
     type: 'percent',
     optional: true,
@@ -316,31 +318,170 @@ const inheritedColumns: GridColumn<Inherited>[] = [
   },
 ]
 
+/** Columns that describe the ledger account itself: shown, not edited, since the account's role decides them. */
+const ACCOUNT_FACTS = new Set(['type', 'label', 'owner', 'balance'])
+
+type Linked = PlanAccountRow & { ledger: NonNullable<PlanAccountRow['ledger']> }
+
+/** A regular column applied to a ledger account's row; its assumptions stay editable. */
+function lift(col: GridColumn<Regular>): GridColumn<Linked> {
+  return {
+    ...col,
+    get: (r) => col.get(r.account as Regular),
+    set: (r, v) => ({ ...r, account: col.set(r.account as Regular, v) }),
+  }
+}
+
+const linkedColumns: GridColumn<Linked>[] = [
+  {
+    id: 'account',
+    header: 'Account',
+    tip: 'The ledger account. Its name, role and owner are edited in Accounts and categories.',
+    type: 'text',
+    width: 150,
+    readOnly: true,
+    get: (r) => r.ledger.name,
+    set: (r) => r,
+  },
+  {
+    id: 'type',
+    header: 'Type',
+    tip: TIPS['accounts.type'],
+    type: 'select',
+    width: 140,
+    readOnly: true,
+    options: [...typeOptions, { value: 'inherited_ira', label: 'Inherited IRA' }],
+    get: (r) => r.account.type,
+    set: (r) => r,
+  },
+  {
+    id: 'owner',
+    header: 'Owner',
+    tip: TIPS['accounts.owner'],
+    type: 'select',
+    width: 80,
+    readOnly: true,
+    options: ownerOptions,
+    get: (r) => ('owner' in r.account ? r.account.owner : r.account.beneficiary),
+    set: (r) => r,
+  },
+  ...regularColumns.filter((c) => !ACCOUNT_FACTS.has(c.id)).map(lift),
+]
+
+/** The scenario entry for a ledger account, stored when it changes; the balance is kept only when overridden. */
+function linkedEntry(account: AccountT, acctId: string, override: number | undefined): AccountT {
+  return {
+    ...account,
+    ledgerAcctId: acctId,
+    balanceFrom: override === undefined ? 'ledger' : 'entered',
+    balance: override ?? 0,
+  } as AccountT
+}
+
+function saveLinked(changes: { row: Linked; account: AccountT; override: number | undefined }[], label?: string) {
+  if (changes.length === 0) return
+  updateScenario((d) => {
+    for (const { row, account, override } of changes) {
+      const entry = linkedEntry(account, row.ledger.acctId, override)
+      if (row.storedIndex !== null) d.accounts[row.storedIndex] = entry
+      else d.accounts.push(entry)
+    }
+  }, label)
+}
+
 export function InvestmentAccountsPanel() {
   const s = useActiveScenario()
+  const rows = usePlanAccountRows()
   if (!s) return null
-  const regular = s.accounts.filter((a): a is Regular => a.type !== 'inherited_ira')
-  const inherited = s.accounts.filter((a): a is Inherited => a.type === 'inherited_ira')
-  const save = (r: Regular[], i: Inherited[]) =>
+  const linked = (rows ?? []).filter((r): r is Linked => r.ledger !== undefined)
+  const planned = s.accounts.filter((a) => !a.ledgerAcctId)
+  const regular = planned.filter((a): a is Regular => a.type !== 'inherited_ira')
+  const inherited = planned.filter((a): a is Inherited => a.type === 'inherited_ira')
+  const savePlanned = (r: Regular[], i: Inherited[]) =>
     updateScenario((d) => {
-      d.accounts = [...r, ...i]
+      d.accounts = [...d.accounts.filter((a) => a.ledgerAcctId), ...r, ...i]
     })
+  const overrideOf = (r: Linked) => (r.overridden ? r.account.balance : undefined)
   return (
     <Panel
-      title="Investment accounts"
-      description="Balances on the base date. Returns are nominal annual means before fees; a mean or volatility entered overrides the preset."
+      title="Accounts in the plan"
+      description="The ledger’s accounts in roles the plan models, with this scenario’s assumptions about them, and planned accounts that don’t exist yet. Returns are nominal annual means before fees; a mean or volatility entered replaces the preset’s."
     >
+      <h3 className="font-medium text-xs">From the ledger</h3>
+      {rows === null ? (
+        <p className="text-muted-foreground text-xs">Reading the ledger…</p>
+      ) : linked.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          No ledger account has a role the plan models yet. Give your checking, savings, brokerage and retirement
+          accounts their roles in{' '}
+          <Link to="/setup/roles" className="text-brand underline underline-offset-2">
+            Role map
+          </Link>
+          .
+        </p>
+      ) : (
+        <>
+          <DataGrid
+            label="Accounts from the ledger"
+            rows={linked}
+            columns={linkedColumns}
+            onChange={(next) =>
+              saveLinked(
+                next
+                  .map((row, i) => ({ row: linked[i]!, account: row.account, override: overrideOf(linked[i]!) }))
+                  .filter((c, i) => c.account !== linked[i]!.account),
+              )
+            }
+          />
+          <h3 className="font-medium text-xs">Starting balances</h3>
+          <FieldRow>
+            {linked.map((r) => (
+              <LedgerValue
+                key={r.ledger.acctId}
+                label={r.ledger.name}
+                tip={TIPS['accounts.balance']}
+                type="currency"
+                min={0}
+                ledgerValue={r.ledger.balance}
+                asOf={r.ledger.asOf}
+                source={
+                  <Link
+                    to="/past/register/$acctId"
+                    params={{ acctId: r.ledger.acctId }}
+                    className="text-brand underline underline-offset-2"
+                  >
+                    {r.ledger.name}
+                  </Link>
+                }
+                override={overrideOf(r)}
+                onOverride={(v) =>
+                  saveLinked(
+                    [{ row: r, account: r.account, override: v }],
+                    v === undefined ? 'use the ledger’s balance' : 'override a balance',
+                  )
+                }
+              />
+            ))}
+          </FieldRow>
+        </>
+      )}
+      <h3 className="font-medium text-xs">Planned accounts</h3>
+      <p className="text-muted-foreground text-xs">
+        Accounts the plan needs that don’t exist yet, such as a future employer’s 401(k). Once one is opened, give it
+        its role in the ledger and remove it here.
+      </p>
       <DataGrid
-        label="Accounts"
+        label="Planned accounts"
         rows={regular}
         columns={regularColumns}
         newRow={() => Account.parse({ type: 'traditional_ira', owner: 'person1' }) as Regular}
-        onChange={(rows) => save(rows, inherited)}
+        onChange={(r) => savePlanned(r, inherited)}
       />
       <GoalsFunded scenario={s} />
-      <h3 className="font-medium text-xs">Inherited IRAs</h3>
+      <h3 className="font-medium text-xs">Planned inherited IRAs</h3>
       <p className="text-muted-foreground text-xs">
-        The deadline, whether annual RMDs apply, and the divisor are derived from the original owner's dates.
+        The deadline, whether annual RMDs apply, and the divisor are derived from the original owner's dates. An
+        inherited IRA in the ledger takes them from its account.
       </p>
       <DataGrid
         label="Inherited IRAs"
@@ -354,7 +495,7 @@ export function InvestmentAccountsPanel() {
             decedentDeathDate: '2025-01-01',
           }) as Inherited
         }
-        onChange={(rows) => save(regular, rows)}
+        onChange={(i) => savePlanned(regular, i)}
       />
     </Panel>
   )

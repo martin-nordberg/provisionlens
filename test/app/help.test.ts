@@ -55,4 +55,12 @@ describe('help coverage', () => {
       for (const m of f.body.matchAll(/\[\[([^\]|]+)/g))
         expect([f.path, m[1], ids.has(slug(m[1]!))]).toEqual([f.path, m[1], true])
   })
+
+  test('a term P15.1 renamed is in the glossary only as a pointer to its new name (U7)', () => {
+    const old = ['Nondiscretionary', 'Discretionary', 'Investment accounts', 'Income stream', 'Essential spending']
+    for (const t of GLOSSARY.filter((g) => old.includes(g.term)))
+      expect([t.term, t.definition.startsWith('Now called')]).toEqual([t.term, true])
+    for (const t of ['Needs', 'Wants', 'Override', 'Planned account'])
+      expect(GLOSSARY.some((g) => g.term === t)).toBe(true)
+  })
 })

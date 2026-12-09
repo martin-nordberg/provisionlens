@@ -252,7 +252,7 @@ in the tree.
   tax account. A missing required role or a second account in a "one" role is reported in the role map
   (FR-ROLE-10) and the warnings panel *(D: OQ-ROLE-5)*.
 - **FR-ROLE-4** **Roles are only as fine as the engines need.** A role exists only where budgeting, taxes or planning
-  treat accounts differently. Groceries and dining both take a planning-group role (essential or discretionary);
+  treat accounts differently. Groceries and dining both take a planning-group role (needs or wants);
   the category tree carries the finer detail *(D: OQ-ROLE-9)*. What money is *for* (an emergency fund, a house fund)
   is a goal, not a role *(D: OQ-ROLE-8)*. The initial catalog (names illustrative):
 
@@ -318,8 +318,10 @@ in the tree.
 - **FR-LED-5** The planning engines see an account through its role and role attributes (FR-ROLE-5). An account with
   a generic role is ignored by them, apart from net worth, budget and reports.
 - **FR-LED-6** Plan starting balances come from ledger balances as of the base date: the latest balance assertion
-  or computed balance. They are shown with their as-of date, and the user can override them per scenario.
-- **FR-LED-7** Each INCOME and EXPENSE role has a **planning group** (essential, discretionary, housing, healthcare,
+  or computed balance. They are shown with their as-of date and the account they come from, and the user can override
+  them per scenario: an override shows as "Overridden in this scenario" beside the ledger's figure, with **Use the
+  ledger's** to remove it. Every plan value the ledger holds is shown this way *(D: OQ-ROLE-11)*.
+- **FR-LED-7** Each INCOME and EXPENSE role has a **planning group** (needs, wants, housing, healthcare,
   giving, taxes, debt interest, or other) and a default **indexing** (inflation, medical, none, or a rate). The
   indexing can be overridden per account. These tell the long-range engine how each line behaves after the budget
   year (FR-BUD-23).
@@ -949,7 +951,7 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   | Section | Pages |
   |---|---|
   | **Home** | dashboard (FR-UI-34), getting-started checklist (FR-HLP-4), review queue (RPT-LED-18) |
-  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building Years** (paycheck templates, saving, debts); **Retiring Years** (earnings history, Social Security, investment accounts, inheritances, income, expenses, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
+  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building Years** (paycheck templates, saving, debts); **Retiring Years** (earnings history, Social Security, accounts in the plan, inheritances, other income, spending, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
   | **Past** | registers for primary accounts (Checquery's primary-account shortcuts), registers for other accounts by search or list, Income Log, Expense Log, Balance Sheet, Income Statement, the other ledger reports (RPT-LED), transaction search, import |
   | **This Year** | budget vs. actual, year-end forecast, cash flow, sinking funds |
   | **Next Year** | budget editor and budget summary, for next year and the year after (FR-BUD-1) |

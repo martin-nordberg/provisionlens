@@ -73,10 +73,10 @@ const INVENTORY: [item: string, shows: (string | RegExp)[]][] = [
   ['Debts', ['Extra a month']],
   ['Earnings history', ['IRMAA lookback (actual MAGI before the model starts)', /^Statement cross-check/]],
   ['Social Security', ['Planned claiming month', /^Trust fund/]],
-  ['Investment accounts', ['Accounts', 'Inherited IRAs']],
+  ['Accounts in the plan', ['From the ledger', 'Planned accounts', 'Inherited IRAs']],
   ['Inheritances', ['Inherited real estate']],
-  ['Income', ['Other income', 'Annuities']],
-  ['Expenses', ['Take expenses from the budget', 'Survivor spending fraction', 'Bequest target (real, after tax)']],
+  ['Other income', ['Pensions and annuities', 'Other income']],
+  ['Spending', ['Take spending from the budget', 'Survivor spending fraction', 'Bequest target (real, after tax)']],
   ['Health care', ['Medicare (per person)', 'Medical inflation above CPI']],
   ['Assumptions', ['Returns', 'Inflation (AR(1))', 'Longevity', 'Future federal tax', 'Simulation', 'Other']],
   ['Strategy', ['Withdrawal strategy', 'Recommendation', 'Roth conversions']],
@@ -112,13 +112,13 @@ test('setup sections show the loaded household', async ({ page }) => {
   await section(page, 'Earnings history').click()
   await expect(page.getByTestId('pia-summary-person1')).toContainText('Statement cross-check')
   await expect(page.getByRole('grid', { name: 'Earnings record' })).toContainText('1983')
-  await section(page, 'Investment accounts').click()
-  await expect(page.getByRole('grid', { name: 'Accounts' })).toContainText('$650,000')
+  await section(page, 'Accounts in the plan').click()
+  await expect(page.getByRole('grid', { name: 'Planned accounts' })).toContainText('$650,000')
   await expect(page.getByRole('grid', { name: 'Inherited IRAs' })).toContainText('1938-07-01')
   await page.screenshot({ path: 'test-results/setup-accounts.png', fullPage: true })
-  await section(page, 'Expenses').click()
-  await expect(page.getByRole('grid', { name: 'Nondiscretionary expenses' })).toContainText('Roof + kitchen')
-  await expect(page.getByRole('grid', { name: 'Discretionary expenses', exact: true })).toBeVisible()
+  await section(page, 'Spending').click()
+  await expect(page.getByRole('grid', { name: 'Needs' })).toContainText('Roof + kitchen')
+  await expect(page.getByRole('grid', { name: 'Wants', exact: true })).toBeVisible()
   await section(page, 'Home').click()
   const note = page.getByTestId('mortgage-note')
   await expect(note).toContainText('Paid off in Aug 2031 (56 more payments)')
@@ -163,19 +163,19 @@ test('enter a household by hand and it is saved in the file', async ({ page }) =
   await expect(grid).toContainText('$160,200')
 
   // Accounts.
-  await section(page, 'Investment accounts').click()
+  await section(page, 'Accounts in the plan').click()
   await page.getByRole('button', { name: 'Add row' }).first().click()
-  const accounts = page.getByRole('grid', { name: 'Accounts' })
+  const accounts = page.getByRole('grid', { name: 'Planned accounts' })
   await accounts.focus()
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
   await page.keyboard.type('650k')
   await page.keyboard.press('Enter')
   await expect(accounts).toContainText('$650,000')
 
-  // Expenses.
-  await section(page, 'Expenses').click()
+  // Spending.
+  await section(page, 'Spending').click()
   await page.getByRole('button', { name: 'Add row' }).first().click()
-  const exp = page.getByRole('grid', { name: 'Nondiscretionary expenses' })
+  const exp = page.getByRole('grid', { name: 'Needs' })
   await exp.focus()
   await page.keyboard.type('Living')
   await page.keyboard.press('Tab')
@@ -183,7 +183,7 @@ test('enter a household by hand and it is saved in the file', async ({ page }) =
   await page.keyboard.press('Enter')
   // A discretionary row in the second table.
   await page.getByRole('button', { name: 'Add row' }).nth(1).click()
-  await page.getByRole('grid', { name: 'Discretionary expenses', exact: true }).focus()
+  await page.getByRole('grid', { name: 'Wants', exact: true }).focus()
   await page.keyboard.type('Travel')
   await page.keyboard.press('Tab')
   await page.keyboard.type('15000')
@@ -210,7 +210,7 @@ test('enter a household by hand and it is saved in the file', async ({ page }) =
 
 test('undo and redo with the keyboard', async ({ page }) => {
   await openFull(page)
-  await section(page, 'Expenses').click()
+  await section(page, 'Spending').click()
   await page.getByLabel('Survivor spending fraction').fill('60%')
   await page.getByLabel('Survivor spending fraction').press('Enter')
   await page.locator('main').click({ position: { x: 5, y: 5 } })
@@ -250,9 +250,9 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
   await page.getByRole('button', { name: 'Add row' }).nth(1).click()
   await expect(page.getByRole('grid', { name: 'Inherited real estate' })).toContainText('Property')
 
-  await section(page, 'Income').click()
+  await section(page, 'Other income').click()
   await page.getByRole('button', { name: 'Add row' }).first().click()
-  await expect(page.getByRole('grid', { name: 'Annuities' })).toContainText('Annuity')
+  await expect(page.getByRole('grid', { name: 'Pensions and annuities' })).toContainText('Annuity')
 
   await section(page, 'Home').click()
   await page.getByLabel('We own a home').click()

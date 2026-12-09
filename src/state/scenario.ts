@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
 import { planWithBudget } from '@/engine/budget/toPlan.ts'
-import { balanceDate, type LedgerSnapshot, planWithLedger } from '@/engine/model/fromLedger.ts'
+import {
+  balanceDate,
+  type LedgerSnapshot,
+  type PlanAccountRow,
+  planAccountRows,
+  planWithLedger,
+} from '@/engine/model/fromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
 import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
@@ -58,6 +64,17 @@ function useEngineFile(file: HouseholdFile | null): HouseholdFile | null {
     const joined = planWithLedger(file, snapshot)
     return link ? planWithBudget(joined, link) : joined
   }, [file, snapshot, link])
+}
+
+/**
+ * The active scenario's accounts with their sources [P15.1]: the ledger account behind each, whether the scenario
+ * stores it, and whether its balance is overridden. Null until the ledger arrives.
+ */
+export function usePlanAccountRows(): PlanAccountRow[] | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const snapshot = useLedgerSnapshot(file)
+  return useMemo(() => (s && snapshot ? planAccountRows(s, snapshot) : null), [s, snapshot])
 }
 
 /** The budget's expense items for a scenario that takes them from the budget (null otherwise, or without a budget). */

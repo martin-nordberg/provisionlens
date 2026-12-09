@@ -498,7 +498,7 @@ export function DataGrid<R>({
                         inSel && 'bg-accent',
                         isActive &&
                           'outline outline-2 -outline-offset-2 outline-muted-foreground/30 group-focus-within:outline-primary',
-                        columns[ci]?.readOnly && !onCellActivate && 'text-muted-foreground',
+                        columns[ci]?.readOnly && !onCellActivate && !inSel && 'text-muted-foreground',
                         onCellActivate && !isEditable(ci) && 'cursor-pointer hover:bg-muted',
                       )}
                       onMouseDown={(e) => {

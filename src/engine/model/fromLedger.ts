@@ -10,7 +10,7 @@ import type { AccountT, HouseholdFile, ScenarioT } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
 
 export type LedgerSnapshot = {
-  accounts: readonly Pick<Account, 'id' | 'acctType' | 'role' | 'roleAttrs'>[]
+  accounts: readonly (Pick<Account, 'id' | 'acctType' | 'role' | 'roleAttrs'> & { name?: string })[]
   /** Each account's balance in its normal direction, in cents, at the end of `asOf`. */
   balances: ReadonlyMap<string, number>
   /** The day before the base date. */
@@ -66,31 +66,73 @@ export function engineAccountFor(a: LedgerSnapshot['accounts'][number], balance:
   }
 }
 
+/** A plan account with where it comes from: the ledger account behind it, if any, and whether the scenario stores it. */
+export type PlanAccountRow = {
+  /** The account as the engine sees it: the ledger's balance unless the scenario overrides it. */
+  account: AccountT
+  /** The scenario's own entry (its index in `accounts`), or null for a ledger account it doesn't mention yet. */
+  storedIndex: number | null
+  /** The ledger account behind it; absent for a planned account (FR-ROLE-11). */
+  ledger?: {
+    acctId: string
+    name: string
+    /** The ledger's balance the day before the base date, in dollars. */
+    balance: number
+    asOf: string
+  }
+  /** The scenario's balance replaces the ledger's [P15.1, U8]. */
+  overridden: boolean
+}
+
 /**
- * The scenario's accounts with the ledger's: linked entries take the ledger's balance when `balanceFrom` is 'ledger'
- * (otherwise the entered balance is an override); ledger accounts in modeled roles that the scenario doesn't
- * mention join with default assumptions; unlinked entries stay as planned accounts. Accounts whose ledger account is gone are dropped.
+ * The scenario's accounts with the ledger's, each with its source: linked entries take the ledger's balance when
+ * `balanceFrom` is 'ledger' (otherwise the entered balance is an override); ledger accounts in modeled roles that the
+ * scenario doesn't mention join with default assumptions; unlinked entries stay as planned accounts. Accounts whose
+ * ledger account is gone are dropped.
  */
-export function scenarioAccountsFromLedger(s: ScenarioT, ledger: LedgerSnapshot): AccountT[] {
+export function planAccountRows(s: ScenarioT, ledger: LedgerSnapshot): PlanAccountRow[] {
   const byId = new Map(ledger.accounts.map((a) => [a.id as string, a]))
   const dollars = (id: string) => centsToDollars(Math.max(0, ledger.balances.get(id) ?? 0))
-  const out: AccountT[] = []
+  const source = (id: string) => ({
+    acctId: id,
+    name: byId.get(id)?.name ?? id,
+    balance: dollars(id),
+    asOf: ledger.asOf,
+  })
+  const out: PlanAccountRow[] = []
   const linked = new Set<string>()
-  for (const entry of s.accounts) {
+  s.accounts.forEach((entry, i) => {
     if (!entry.ledgerAcctId) {
-      out.push(entry) // a planned account
-      continue
+      out.push({ account: entry, storedIndex: i, overridden: false }) // a planned account
+      return
     }
-    if (!byId.has(entry.ledgerAcctId)) continue
+    if (!byId.has(entry.ledgerAcctId)) return
     linked.add(entry.ledgerAcctId)
-    out.push(entry.balanceFrom === 'ledger' ? ({ ...entry, balance: dollars(entry.ledgerAcctId) } as AccountT) : entry)
-  }
+    const fromLedger = entry.balanceFrom === 'ledger'
+    out.push({
+      account: fromLedger ? ({ ...entry, balance: dollars(entry.ledgerAcctId) } as AccountT) : entry,
+      storedIndex: i,
+      ledger: source(entry.ledgerAcctId),
+      overridden: !fromLedger,
+    })
+  })
   for (const a of ledger.accounts) {
     if (linked.has(a.id) || s.ledgerAccounts === 'linked') continue
     const derived = engineAccountFor(a, dollars(a.id))
-    if (derived) out.push({ return: { preset: 'moderate' }, fee: 0, ...derived } as AccountT)
+    if (derived)
+      out.push({
+        account: { return: { preset: 'moderate' }, fee: 0, ...derived } as AccountT,
+        storedIndex: null,
+        ledger: source(a.id),
+        overridden: false,
+      })
   }
   return out
+}
+
+/** The scenario's accounts as the engine sees them (see `planAccountRows`). */
+export function scenarioAccountsFromLedger(s: ScenarioT, ledger: LedgerSnapshot): AccountT[] {
+  return planAccountRows(s, ledger).map((r) => r.account)
 }
 
 /** The household file the engine runs: every scenario's accounts built from the ledger. */

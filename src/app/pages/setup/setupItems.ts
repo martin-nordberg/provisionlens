@@ -124,10 +124,10 @@ export const SETUP_ITEMS: SetupItem[] = [
   },
   {
     id: 'investmentAccounts',
-    label: 'Investment accounts',
+    label: 'Accounts in the plan',
     group: 'Retiring Years',
     to: '/setup/investment-accounts',
-    description: 'Balances and returns of the plan’s accounts, and inherited IRAs.',
+    description: 'The ledger’s accounts with this scenario’s returns and fees, and planned accounts.',
     needs: 'plan',
   },
   {
@@ -140,7 +140,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   },
   {
     id: 'income',
-    label: 'Income',
+    label: 'Other income',
     group: 'Retiring Years',
     to: '/setup/income',
     description: 'Pensions, annuities and other income.',
@@ -148,7 +148,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   },
   {
     id: 'expenses',
-    label: 'Expenses',
+    label: 'Spending',
     group: 'Retiring Years',
     to: '/setup/expenses',
     description: 'Spending in retirement, from the budget or entered here.',

@@ -33,8 +33,8 @@ export interface PlanLinkContext {
 }
 
 const groupLabel: Record<PlanningGroup, string> = {
-  essential: 'Essentials',
-  discretionary: 'Discretionary',
+  essential: 'Needs',
+  discretionary: 'Wants',
   housing: 'Housing',
   healthcare: 'Healthcare',
   giving: 'Giving',

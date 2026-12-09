@@ -101,7 +101,7 @@ describe('the budget as the plan’s year 1', () => {
     expect(budgetPlanItems(budgetYear(2027), null, ctx, true).excluded.map((e) => e.lineId)).toContain('propTax')
     expect(p.discretionary.map((i) => [i.label, i.oneTime])).toEqual([
       ['Trip', true],
-      ['Discretionary', false],
+      ['Wants', false],
     ])
     // The gym ends this year; the trip doesn't repeat; the roof comes back every 5 years.
     expect(sumIn([...p.items, ...p.discretionary], 2028)).toBeCloseTo(joined - 300 - 5_000 - 10_000, 6)
@@ -138,7 +138,7 @@ describe('the budget as the plan’s year 1', () => {
       ...expandBudget(y2.lines, 2028, { roles: new Map(Object.entries(roles)) }).occurrences,
     )
     const p = budgetPlanItems(budgetYear(2027), y2, ctx, false)
-    const essentials = p.items.filter((i) => i.label === 'Essentials')
+    const essentials = p.items.filter((i) => i.label === 'Needs')
     expect(essentials.map((i) => [i.start, i.end])).toEqual([
       ['2027-01', '2027-12'],
       ['2028-01', undefined],

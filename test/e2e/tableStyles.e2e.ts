@@ -65,7 +65,9 @@ test('the three table styles, for the record', async ({ page }) => {
   await expect(compact).toBeVisible({ timeout: 60_000 })
   await compact.screenshot({ path: 'test-results/table-compact.png' })
   await go(page, '/setup/investment-accounts')
-  await page.getByRole('grid', { name: 'Accounts' }).screenshot({ path: 'test-results/table-entry-grid.png' })
+  await page
+    .getByRole('grid', { name: 'Accounts from the ledger' })
+    .screenshot({ path: 'test-results/table-entry-grid.png' })
   await go(page, '/past/registers')
   await page.locator('a[href*="/past/register/"]').first().click()
   await page.getByRole('grid', { name: 'Register' }).screenshot({ path: 'test-results/table-entry-register.png' })

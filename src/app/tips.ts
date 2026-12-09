@@ -4,9 +4,9 @@
 
 const scale = {
   nondiscretionary:
-    'Scales every nondiscretionary expense: 110% means 10% more, 90% means 10% less. Healthcare and home costs are not scaled.',
+    'Scales spending on needs: 110% means 10% more, 90% means 10% less. Healthcare and home costs are not scaled.',
   discretionary:
-    'Scales every discretionary expense, such as travel and hobbies. 0% drops them entirely. Healthcare and home costs are not scaled.',
+    'Scales spending on wants, such as travel and hobbies. 0% drops them entirely. Healthcare and home costs are not scaled.',
 }
 
 const returnPreset =

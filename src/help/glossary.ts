@@ -51,8 +51,32 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
   {
     term: 'Planning group',
     definition:
-      'The kind of spending a role belongs to (essential, discretionary, housing, healthcare, giving, taxes, interest), which sets how it grows in the plan.',
+      'The kind of spending a role belongs to (needs, wants, housing, healthcare, giving, taxes, interest), which sets how it grows in the plan.',
   },
+  {
+    term: 'Needs',
+    definition:
+      'Spending you would pay in any case: food, utilities, insurance, transportation. The Spending on needs lever scales it. For goals, the word is must-have.',
+  },
+  {
+    term: 'Wants',
+    definition:
+      'Spending you could trim: travel, dining out, hobbies. The Spending on wants lever scales it. For goals, the word is nice-to-have.',
+  },
+  {
+    term: 'Override',
+    definition:
+      'A figure one scenario uses instead of the ledger’s, such as a different starting balance. It shows as “Overridden in this scenario”, and Use the ledger’s removes it.',
+  },
+  {
+    term: 'Planned account',
+    definition:
+      'An account the plan needs that doesn’t exist yet, such as a future employer’s 401(k). It lives in the plan only until the real account is opened.',
+  },
+  { term: 'Nondiscretionary', definition: 'Now called needs.' },
+  { term: 'Discretionary', definition: 'Now called wants.' },
+  { term: 'Investment accounts', definition: 'Now called accounts in the plan (Setup).' },
+  { term: 'Income stream', definition: 'Now called other income.' },
   {
     term: 'Double-entry',
     definition:

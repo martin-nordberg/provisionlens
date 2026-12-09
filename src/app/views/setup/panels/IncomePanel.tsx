@@ -189,12 +189,12 @@ export function IncomePanel() {
   if (!s || !file) return null
   return (
     <Panel
-      title="Income"
-      description="Annuities and other income streams (rental income, part-time work after the earnings grid ends)."
+      title="Other income"
+      description="Income besides pay and Social Security: pensions and annuities, and other income such as rent or part-time work after the earnings grid ends."
     >
-      <h3 className="font-medium text-xs">Annuities</h3>
+      <h3 className="font-medium text-xs">Pensions and annuities</h3>
       <DataGrid
-        label="Annuities"
+        label="Pensions and annuities"
         rows={s.income.annuities}
         columns={annuityColumns}
         dimRow={isExcluded}
@@ -217,7 +217,7 @@ export function IncomePanel() {
       />
       <h3 className="font-medium text-xs">Other income</h3>
       <DataGrid
-        label="Income streams"
+        label="Other income"
         rows={s.income.streams}
         columns={streamColumns}
         dimRow={isExcluded}

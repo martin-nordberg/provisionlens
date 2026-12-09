@@ -21,8 +21,8 @@ export const groupings: readonly { value: Grouping; label: string }[] = [
 ]
 
 export const planningGroupLabels: Record<PlanningGroup, string> = {
-  essential: 'Essential living',
-  discretionary: 'Discretionary',
+  essential: 'Needs',
+  discretionary: 'Wants',
   housing: 'Housing',
   healthcare: 'Healthcare',
   giving: 'Giving',

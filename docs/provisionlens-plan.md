@@ -1392,5 +1392,21 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
   - P14.5: the audit (`tableStyles.e2e.ts`) found five blank headings, now named: "Account" (budget vs. actual, the
     budget summary, draft vs. last year), "Tax" (estimated tax) and "Floor" (This Year's cash flow). Contrast in
     both themes stays with `a11y.e2e.ts`. The summary tiles' figures (`<dd>`, not tables) are still monospace.
-- **P15 planned** (2026-12-08). Unifying ledger and plan (D: OQ-ROLE-11), from `docs/unification.md`. Its
-  questions Q1–Q25 are answered (2026-12-08 and 2026-12-09). Not started.
+- **P15 in progress** (from 2026-12-09). Unifying ledger and plan (D: OQ-ROLE-11), from `docs/unification.md`. Its
+  questions Q1–Q25 are answered (2026-12-08 and 2026-12-09).
+  - **P15.1 done** (2026-12-09). Setup says Accounts in the plan, Other income (pensions and annuities, other
+    income) and Spending (needs and wants); the planning groups and levers say needs and wants, and the needs and
+    wants expense roles are "Essential living (needs)" and "Discretionary (wants)"; Results' Expenses column is
+    Spending. The glossary gains needs, wants, override and planned account, and keeps the old terms as "Now
+    called…" pointers. `LedgerValue` (`src/app/components/LedgerValue.tsx`) shows a ledger value with its account
+    and date, an override in this scenario, or a warning when the ledger lacks it. Where the build differs from the
+    task:
+    - Accounts in the plan now has three parts: the ledger's accounts (from `planAccountRows`, so accounts the
+      scenario doesn't store yet show too; their type and owner come from the role and aren't edited here), their
+      starting balances as `LedgerValue`s, and planned accounts and planned inherited IRAs. Before, the page showed
+      only the scenario's stored entries, so a ledger-linked account showed a balance of $0. Editing a ledger
+      account's assumptions stores an entry for it; its balance is stored only when overridden.
+    - **Save to the account** is in the component but unused: a balance is transactions, not a role attribute. Its
+      first use is P15.3's loan facts.
+    - Ledger reports keep "Expenses" and "Income" for account types; only the plan's terms changed.
+    - DataGrid: a read-only cell's muted text is dropped while the cell is selected, for contrast (axe).

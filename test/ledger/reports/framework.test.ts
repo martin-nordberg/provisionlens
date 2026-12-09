@@ -59,8 +59,8 @@ describe('totals and grouping', () => {
   test('by planning group', async () => {
     const s = await section('EXPENSE', 'planning')
     expect(byLabel(s)).toEqual({
-      'Essential living': [10000, 20000],
-      Discretionary: [0, 4500],
+      Needs: [10000, 20000],
+      Wants: [0, 4500],
       Housing: [0, 120000], // property tax
       Healthcare: [0, 7500],
       Giving: [50000, 35000],

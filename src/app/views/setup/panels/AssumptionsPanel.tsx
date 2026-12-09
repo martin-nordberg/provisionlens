@@ -272,7 +272,7 @@ export function AssumptionsPanel() {
         />
         <Field
           leverPath="assumptions.expenseScale"
-          label="Nondiscretionary spending scale"
+          label="Spending on needs (scale)"
           tip={TIPS['assumptions.expenseScale']}
           type="percent"
           min={0}
@@ -287,7 +287,7 @@ export function AssumptionsPanel() {
         />
         <Field
           leverPath="assumptions.discretionaryScale"
-          label="Discretionary spending scale"
+          label="Spending on wants (scale)"
           tip={TIPS['assumptions.discretionaryScale']}
           type="percent"
           min={0}
