@@ -182,13 +182,13 @@ function mortgageOf(r: PlanDebtRow): Mortgage {
 }
 
 /**
- * The scenario's debts and home as the engine sees them: the first included mortgage is the home's (with no home,
- * a mortgage isn't modeled, as before); every other modeled loan is a debt.
+ * The scenario's debts and the home's mortgage as the engine sees them: the first included mortgage is the home's
+ * (with no home, a mortgage isn't modeled, as before); every other modeled loan is a debt.
  */
 export function assembleDebts(
   s: Pick<PlanScenarioT, 'debts' | 'ledgerAccounts' | 'home'>,
   facts: Pick<LedgerFacts, 'accounts' | 'balances' | 'asOf'>,
-): Pick<ScenarioT, 'debts' | 'home'> {
+): Pick<ScenarioT, 'debts'> & { mortgage?: Mortgage } {
   const rows = planDebtRows(s, facts).filter((r) => r.debt !== null)
   const mortgage = s.home ? rows.find((r) => r.kind === 'mortgage') : undefined
   const debts = rows.filter((r) => r !== mortgage && r.kind !== 'mortgage').map((r) => r.debt!)
@@ -196,6 +196,6 @@ export function assembleDebts(
   const others = s.home ? rows.filter((r) => r !== mortgage && r.kind === 'mortgage').map((r) => r.debt!) : []
   return {
     debts: [...debts, ...others],
-    home: s.home ? { ...s.home, ...(mortgage ? { mortgage: mortgageOf(mortgage) } : {}) } : undefined,
+    ...(mortgage ? { mortgage: mortgageOf(mortgage) } : {}),
   }
 }

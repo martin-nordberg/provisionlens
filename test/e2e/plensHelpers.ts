@@ -79,7 +79,7 @@ function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
   return {
     ...doc,
-    schemaVersion: 6,
+    schemaVersion: 7,
     scenarios: scenarios.map((s) => {
       const home = s.home as Record<string, unknown> | undefined
       const { mortgage, ...rest } = home ?? {}

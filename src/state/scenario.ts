@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { assemblePlan, budgetPlanFor } from '@/engine/model/assemble.ts'
 import { type PlanDebtRow, planDebtRows } from '@/engine/model/debtsFromLedger.ts'
 import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
+import { type HomeFacts, homeFacts, type PlanHomeView, planHomeView } from '@/engine/model/homeFromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import type { EngineHousehold, PlanDebtT, PlanDocument, PlanScenarioT } from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
@@ -59,6 +60,24 @@ export function usePlanDebtRows(): PlanDebtRow[] | null {
   const s = useActiveScenario()
   const facts = useLedgerFacts(file?.household.baseDate ?? null)
   return useMemo(() => (s && facts ? planDebtRows(s, facts) : null), [s, facts])
+}
+
+/**
+ * The active scenario's home with its sources [P15.4]: the account behind it and the budget's costs. Null without a
+ * home or until the ledger arrives.
+ */
+export function usePlanHomeView(): PlanHomeView | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (s && facts ? planHomeView(s, facts) : null), [s, facts])
+}
+
+/** The ledger's `primary-home` account, for a scenario turning its home on; undefined until the ledger arrives. */
+export function useLedgerHome(): HomeFacts | null | undefined {
+  const file = useFile()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (facts ? homeFacts(facts) : undefined), [facts])
 }
 
 /** Edits a debt's entry in the active scenario, first storing one for a loan account it doesn't mention yet. */

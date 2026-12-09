@@ -1459,3 +1459,24 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       the plan ran one payment too many. They now come from the ledger: four samples' estates move by $2,000–4,000
       (goldens updated, with two more budget lines each).
     - The credit-card role got an optional `payment` (Q2); a card without both is paid in full and left out quietly.
+  - **P15.4 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The owner's file passed
+    `planCheck` (2026-12-09); the notes and overrides are still to be settled in the app. The stored plan is schema 7. A scenario's home links to the `primary-home` account
+    (`src/engine/model/homeFromLedger.ts`): its value is the account's balance the day before the base date, its basis
+    the account's `costBasis`, and with spending from the budget, its costs come from the budget's ongoing lines on
+    property tax, insurance, upkeep and HOA roles (`homeCosts` in `toPlan.ts`). The scenario keeps appreciation, the
+    sale plan, replacement-cost cuts, entered costs (for spending that isn't from the budget) and `override` (value,
+    basis, each cost). Without the account the home is planned, with its own value and basis. The v6→v7 migration
+    links each scenario's home, keeps a differing value, basis or budget cost as an override, and notes a ledger home
+    that a scenario doesn't have. `legacyAssembleV6` is the "before" for version 6. Home shows value and basis as
+    `LedgerValue`s (Save to the account for the basis) and the budget's costs as overridable values. Where the build
+    differs from the task:
+    - The engine has three home costs, so HOA dues count as upkeep (and fall by the upkeep cut after downsizing).
+    - Only ongoing home lines are the home's costs; one-time and every-N-years ones (a new roof) and lines ending in
+      year 1 stay spending. Before, a home left every home-role line out, so a file with such lines shows a difference
+      in `planCheck`, which is the fix.
+    - Property tax on other real estate (a `property-tax` account linked to another property) still counts toward the
+      home; P15.5 gives it to its property.
+    - Samples: the home account gets its cost basis and an upkeep account with a yearly budget line (1% of the value),
+      so the budget carries every home cost. The plan's entered costs were this year's while year 1's budget is next
+      year's, 3% higher, so six samples' estates fall 0.3–0.6% (goldens updated, with one more account and two more
+      budget lines). With the 3% taken out, the estates match the old goldens.

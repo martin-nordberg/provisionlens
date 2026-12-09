@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 6
+export const CURRENT_SCHEMA_VERSION = 7
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -1133,8 +1133,37 @@ export const EngineHousehold = z
   .superRefine(noPerson2)
 
 /** A scenario as the plan stores it [P15.2]: accounts are linked or planned. */
-/** The home as the plan stores it [P15.3]: its mortgage is one of the debts. */
-export const PlanHome = Home.omit({ mortgage: true })
+/** A linked home's facts that a scenario replaces [P15.4]: value, basis, and costs the budget would give. */
+export const HomeOverride = z.object({
+  value: NonNegMoney.optional(),
+  basis: NonNegMoney.optional(),
+  costs: z
+    .object({
+      propertyTax: NonNegMoney.optional(),
+      insurance: NonNegMoney.optional(),
+      maintenance: NonNegMoney.optional(),
+    })
+    .optional(),
+})
+
+/**
+ * The home as the plan stores it [P15.3, P15.4]: its mortgage is one of the debts. A home linked to the ledger's
+ * `primary-home` account takes its value from the account's balance and its basis from the account's cost basis, and,
+ * when the scenario's spending comes from the budget, its costs from the budget's lines on home roles; `override`
+ * replaces any of them in this scenario. A planned home (no account yet) keeps its own value and basis. `costs` are the
+ * entered costs, used when they don't come from the budget.
+ */
+export const PlanHome = Home.omit({ mortgage: true, value: true, basis: true })
+  .extend({
+    ledgerAcctId: z.string().optional(),
+    value: NonNegMoney.optional(),
+    basis: NonNegMoney.optional(),
+    override: HomeOverride.optional(),
+  })
+  .superRefine((h, ctx) => {
+    if (!h.ledgerAcctId && h.value === undefined)
+      ctx.addIssue({ code: 'custom', path: ['value'], message: 'A planned home needs its value.' })
+  })
 
 /** A scenario as the plan stores it [P15.2, P15.3]: accounts and debts are linked to the ledger or planned. */
 export const PlanScenario = Scenario.extend({
@@ -1162,6 +1191,7 @@ export type PlanDebtT = z.output<typeof PlanDebt>
 export type PlanDebtKindT = z.output<typeof PlanDebtKind>
 export type DebtOverrideT = z.output<typeof DebtOverride>
 export type PlanHomeT = z.output<typeof PlanHome>
+export type HomeOverrideT = z.output<typeof HomeOverride>
 export type AccountOverrideT = z.output<typeof AccountOverride>
 export type HouseholdT = z.output<typeof Household>
 export type ScenarioT = z.output<typeof Scenario>

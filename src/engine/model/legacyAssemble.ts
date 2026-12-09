@@ -6,10 +6,12 @@
 // entered `balance` otherwise. The v4 shape is the engine's (`EngineHousehold`), so only the join differs.
 // Version 5 (P15.2, before P15.3): accounts as now (`override.balance`); debts and the home's mortgage held their own
 // facts, in the engine's shape.
+// Version 6 (P15.3, before P15.4): accounts and debts as now; the home held its own value, basis and costs (a planned
+// home today), and with a home the budget's home-role lines were all left out of spending.
 import { z } from 'zod'
-import { type AccountT, EngineHousehold, PlanAccount, type ScenarioT } from '../../schema/model.ts'
+import { type AccountT, EngineHousehold, PlanAccount, PlanDocument, type ScenarioT } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
-import { budgetPlanFor } from './assemble.ts'
+import { assembleScenario, budgetPlanFor } from './assemble.ts'
 import { engineAccountFor, scenarioAccountsFromLedger } from './fromLedger.ts'
 import type { LedgerFacts } from './ledgerFacts.ts'
 
@@ -45,7 +47,7 @@ export function legacyAssembleV4(raw: unknown, facts: LedgerFacts, debtsFromLoan
   return {
     ...file,
     scenarios: file.scenarios.map((s) => {
-      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans) : null
+      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans, false) : null
       return {
         ...s,
         accounts: v4Accounts(s, facts),
@@ -68,12 +70,23 @@ export function legacyAssembleV5(raw: unknown, facts: LedgerFacts, debtsFromLoan
     ...file,
     scenarios: file.scenarios.map((s, i) => {
       const stored = z.array(PlanAccount).parse(r.scenarios[i]!.accounts ?? [])
-      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans) : null
+      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans, false) : null
       return {
         ...s,
         accounts: scenarioAccountsFromLedger({ accounts: stored, ledgerAccounts: s.ledgerAccounts }, facts),
         ...(plan ? { expenses: { ...s.expenses, items: plan.items, discretionary: plan.discretionary } } : {}),
       }
     }),
+  }
+}
+
+/** A stored plan at schema version 6, as the engine ran it then. */
+export function legacyAssembleV6(raw: unknown, facts: LedgerFacts): EngineHousehold {
+  // A v6 home is a planned home today: no link, its own value, basis and costs.
+  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: 7 })
+  return {
+    schemaVersion: 4,
+    household: doc.household,
+    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { homeCostsFromBudget: false })),
   }
 }

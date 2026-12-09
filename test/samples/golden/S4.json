@@ -1,12 +1,12 @@
 {
  "id": "S4",
- "accounts": 29,
+ "accounts": 30,
  "transactions": 1245,
  "budgets": [
   2026,
   2027
  ],
- "budgetLines": 24,
+ "budgetLines": 26,
  "netWorth": 1035752,
  "people": [
   "Morgan",
@@ -21,5 +21,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 8054000
+ "estate": 8026000
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan, assembleScenario } from '@/engine/model/assemble.ts'
 import { type LedgerFacts, loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
-import { legacyAssembleV4, legacyAssembleV5 } from '@/engine/model/legacyAssemble.ts'
+import { legacyAssembleV4, legacyAssembleV5, legacyAssembleV6 } from '@/engine/model/legacyAssemble.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
@@ -18,6 +18,7 @@ import { LedgerSession } from '@/store/ledger/session.ts'
 // migrated plan, assembled, equals the old plan's as the engine ran it before.
 // - v5 (P15.2): a linked account's balance becomes the ledger's, or an override.
 // - v6 (P15.3): debts and the home's mortgage become their loan accounts, with differing facts as overrides.
+// - v7 (P15.4): the home becomes its `primary-home` account; a differing value, basis or budget cost is an override.
 // The reference joins here leave the budget's loan interest out of spending as v6 does (`debtsFromLoans`), so the
 // tests isolate the migrations from that deliberate change (tested in toPlan.test.ts).
 
@@ -34,9 +35,22 @@ async function sample(id: string) {
   return { built, facts }
 }
 
+/** The plan as version 6 stored it: the home with its own value, basis and costs, as the engine reads them. */
+function asV6(plan: PlanDocument, facts: LedgerFacts): Raw {
+  const raw = structuredClone(plan) as unknown as Raw
+  raw.schemaVersion = 6
+  raw.scenarios.forEach((s, i) => {
+    const home = assembleScenario(plan.scenarios[i]!, facts).home
+    if (!home) return
+    const { mortgage: _, ...h } = structuredClone(home)
+    s.home = h as unknown as Obj
+  })
+  return raw
+}
+
 /** The plan as version 5 stored it: debts and the home's mortgage with their own facts, as the engine reads them. */
 function asV5(plan: PlanDocument, facts: LedgerFacts): Raw {
-  const raw = structuredClone(plan) as unknown as Raw
+  const raw = asV6(plan, facts)
   raw.schemaVersion = 5
   raw.scenarios.forEach((s, i) => {
     const engine = assembleScenario(plan.scenarios[i]!, facts)
@@ -44,6 +58,16 @@ function asV5(plan: PlanDocument, facts: LedgerFacts): Raw {
     if (engine.home) s.home = structuredClone(engine.home) as unknown as Obj
   })
   return raw
+}
+
+/** The generated plan with the costs a migrated home keeps: the ones it had, which were the budget's. */
+function expectedPlan(plan: PlanDocument, facts: LedgerFacts): PlanDocument {
+  const out = structuredClone(plan)
+  out.scenarios.forEach((s, i) => {
+    const home = assembleScenario(plan.scenarios[i]!, facts).home
+    if (s.home && home) s.home.costs = home.costs
+  })
+  return out
 }
 
 /** The plan as version 4 stored it: linked accounts took the ledger's balance with `balanceFrom: 'ledger'`. */
@@ -70,20 +94,26 @@ function yearTables(file: EngineHousehold) {
 }
 
 describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
-  test('migrates from v4 and from v5 to the generated plan, with the same year table', async () => {
+  test('migrates from v4, v5 and v6 to the generated plan, with the same year table', async () => {
     const { built, facts } = await sample(id)
+    const expected = expectedPlan(built.plan, facts)
+    const v6 = asV6(built.plan, facts)
+    const from6 = upgrade(v6, facts)
+    expect(from6.doc).toEqual(expected)
+    const after = yearTables(assemblePlan(from6.doc, facts))
+    expect(after).toEqual(yearTables(legacyAssembleV6(v6, facts)))
     const v5 = asV5(built.plan, facts)
     const from5 = upgrade(v5, facts)
-    expect(from5.doc).toEqual(built.plan)
-    // Only notes that debts now come from their loan accounts: nothing differed, so nothing is overridden.
+    expect(from5.doc).toEqual(expected)
+    // Only notes that debts and the home now come from their accounts: nothing differed, so nothing is overridden.
     const agreed = (notes: string[]) => notes.every((n) => n.endsWith('which agreed with the plan.'))
     expect(agreed(from5.notes)).toBe(true)
-    expect(from5.notes.length).toBe(built.plan.scenarios[0]!.debts.length > 0 ? 1 : 0)
-    const after = yearTables(assemblePlan(from5.doc, facts))
+    const sc = built.plan.scenarios[0]!
+    expect(from5.notes.length).toBe((sc.debts.length > 0 ? 1 : 0) + (sc.home ? 1 : 0))
     expect(after).toEqual(yearTables(legacyAssembleV5(v5, facts, true)))
     const v4 = asV4(v5)
     const from4 = upgrade(v4, facts)
-    expect(from4.doc).toEqual(built.plan)
+    expect(from4.doc).toEqual(expected)
     expect(from4.notes).toEqual(from5.notes)
     expect(after).toEqual(yearTables(legacyAssembleV4(v4, facts, true)))
   }, 30_000)
@@ -183,5 +213,41 @@ describe('v6 migration: debts and the mortgage from loan accounts', () => {
     expect(linked.ledgerAcctId).toBeDefined()
     expect(linked.override).toEqual({ balance: car.balance as number, asOf: '2026-11' })
     expect(yearTables(assemblePlan(doc, facts))).toEqual(yearTables(legacyAssembleV5(v5, facts, true)))
+  }, 30_000)
+})
+
+describe('v7 migration: the home from its account', () => {
+  test('a differing value and cost become overrides; results unchanged', async () => {
+    const { built, facts } = await sample('S3')
+    const v6 = asV6(built.plan, facts)
+    const home = v6.scenarios[0]!.home!
+    const ledgerValue = Number(home.value)
+    home.value = 250_000
+    home.costs = { ...(home.costs as Obj), propertyTax: 1_000 }
+    const { doc, notes } = upgrade(v6, facts)
+    const h = doc.scenarios[0]!.home!
+    expect(h.ledgerAcctId).toBe(built.accounts.get('home'))
+    expect(h.value).toBeUndefined()
+    expect(h.override).toEqual({ value: 250_000, costs: { propertyTax: 1_000 } })
+    const note = notes.find((n) => n.includes('the home now comes from its account'))!
+    expect(note).toContain(`value $250,000 (the account has $${ledgerValue.toLocaleString('en-US')}`)
+    expect(note).toContain('property tax $1,000 a year (the budget has')
+    expect(yearTables(assemblePlan(doc, facts))).toEqual(yearTables(legacyAssembleV6(v6, facts)))
+  }, 30_000)
+
+  test('without a home account the home stays planned; without a home, a ledger home gets a note', async () => {
+    const s1 = await sample('S1')
+    const v6 = asV6(s1.built.plan, s1.facts)
+    v6.scenarios[0]!.home = { value: 300_000, basis: 200_000 }
+    const planned = upgrade(v6, s1.facts).doc.scenarios[0]!.home!
+    expect(planned).toMatchObject({ value: 300_000, basis: 200_000 })
+    expect(planned.ledgerAcctId).toBeUndefined()
+
+    const s3 = await sample('S3')
+    const none = asV6(s3.built.plan, s3.facts)
+    delete none.scenarios[0]!.home
+    const { doc, notes } = upgrade(none, s3.facts)
+    expect(doc.scenarios[0]!.home).toBeUndefined()
+    expect(notes.join('\n')).toContain('has no home, though the ledger has "Home"')
   }, 30_000)
 })

@@ -283,7 +283,10 @@ in the tree.
     account in a loan role is a plan debt, with its balance from the ledger and its rate and payment from these
     attributes; a scenario may override them. A credit card has an optional rate and payment, and is a debt only with
     both. A loan missing its rate or payment is left out of the plan and flagged, on Debts and in the role map;
-  - **home roles:** cost basis, appreciation, property tax, insurance and maintenance (ssmodel's home model);
+  - **home roles:** cost basis, appreciation, property tax, insurance and maintenance (ssmodel's home model). A
+    scenario's home is the `primary-home` account: its value is the account's balance and its basis the account's
+    cost basis, overridable per scenario; appreciation, the sale plan and replacement-cost cuts stay in the scenario.
+    Without the account, the home is a planned home with its own value and basis;
   - **wage roles:** the person, the employer's name and the paycheck template (FR-LED-10);
   - **links** between accounts: mortgage interest to its mortgage, property tax to its home, an employer plan to its
     wages. Links let the engines and reports pair them, for example interest paid per loan.
@@ -486,6 +489,9 @@ in the tree.
   - "Every N years" lines repeat every N years *(D: OQ-BUD-8)*.
   - The budgets reach the plan with the rest of the ledger's facts, each time it runs; the scenario stores only
     that its spending comes from the budget (FR-LED-5).
+  - With a home, the budget's ongoing lines on property tax, insurance, upkeep and HOA roles are the home's costs,
+    not spending: they grow with the home's value and end at its sale. One-time and every-N-years home lines stay
+    spending. A planned home, or spending that isn't from the budget, uses entered costs.
   - Loan payments aren't spending items: the plan's debts pay them from the same balance, rate and payment, so
     year 1's loan payments agree with the budget's. Loan interest lines stay out of spending (a mortgage's only
     while the scenario has a home).

@@ -115,7 +115,11 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
   acct('card', 'Credit card', 'LIABILITY', 'Cards', 'credit-card')
   if (def.balances.brokerage !== undefined || def.monthlySaving.brokerage)
     acct('brokerage', 'Brokerage', 'ASSET', 'Investments', 'taxable-brokerage', { owner: 'joint' })
-  if (def.balances.home !== undefined) acct('home', 'Home', 'ASSET', 'Property', 'primary-home')
+  if (def.balances.home !== undefined) {
+    acct('home', 'Home', 'ASSET', 'Property', 'primary-home', { costBasis: Math.round(def.balances.home * 70) })
+    // Upkeep is budgeted, a yearly 1% of the home's value, and paid as it comes (no transactions) [P15.4].
+    acct('upkeep', 'Home upkeep', 'EXPENSE', 'Housing', 'home-maintenance')
+  }
   if (def.balances.college !== undefined || def.monthlySaving.college) {
     const child = def.dependents[0]?.name ?? 'Child'
     acct('college', `${child}’s 529`, 'ASSET', 'Education savings', 'plan-529', { beneficiary: child })
@@ -474,6 +478,23 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
     })
     for (const s of spends) line(s.key, s.name, s.monthly, s.day ?? 10)
     line('health', 'Health insurance', def.healthPremium, 2)
+    if (ids.has('upkeep'))
+      commands.push({
+        entity: 'budgetLines',
+        method: 'createBudgetLine',
+        input: {
+          id: id('bdln'),
+          bdgtId,
+          acctId: ids.get('upkeep'),
+          description: 'Home upkeep',
+          pattern: {
+            kind: 'recurring',
+            amount: c((def.balances.home ?? 0) * 0.01 * factor),
+            frequency: { unit: 'year', every: 1 },
+            anchor: date(year, 6, 1),
+          },
+        },
+      })
     // Loan payments at the role's payment, split into principal and interest by the loan's amortization, on the
     // days the ledger pays them (P15.3: the budget and the plan's debts agree).
     for (const l of def.loans)
@@ -492,11 +513,11 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
   budgetLines(Y, 1)
   budgetLines(Y + 1, 1 + GROWTH)
 
-  return { commands, plan: samplePlan(def, today, ids, bal), accounts: ids }
+  return { commands, plan: samplePlan(def, today, ids), accounts: ids }
 }
 
 /** The sample's plan: the household, its work and saving, debts, home, goals; spending from the budget. */
-function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal: Map<string, number>): PlanDocument {
+function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): PlanDocument {
   const Y = Number(today.slice(0, 4))
   const month = (seedOffset: number) => pad(1 + ((def.seed + seedOffset) % 12))
   const rel = (s: string | undefined) => {
@@ -504,7 +525,6 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
     const [years, m] = s.slice(1).split('-')
     return `${Y + Number(years)}-${m}`
   }
-  const dollars = (key: string) => (bal.get(key) ?? 0) / 100
   const person = (a: SampleAdult, i: number) => {
     const birthYear = Y - a.age
     const ss = a.claiming
@@ -567,7 +587,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 6,
+    schemaVersion: 7,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,
@@ -590,9 +610,10 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
           .map((l) => ({ id: l.key, ledgerAcctId: ids.get(l.key) })),
         ...(ids.has('home')
           ? {
+              // The home is its account: value and basis from the ledger, costs from the budget [P15.4]. The entered
+              // costs are for spending that isn't from the budget.
               home: {
-                value: dollars('home'),
-                basis: (def.balances.home ?? 0) * 0.7,
+                ledgerAcctId: ids.get('home'),
                 costs: {
                   propertyTax: (def.spending.find((s) => s.role === 'property-tax')?.monthly ?? 0) * 12,
                   insurance: (def.spending.find((s) => s.role === 'home-insurance')?.monthly ?? 0) * 12,

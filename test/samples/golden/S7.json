@@ -1,12 +1,12 @@
 {
  "id": "S7",
- "accounts": 18,
+ "accounts": 19,
  "transactions": 698,
  "budgets": [
   2026,
   2027
  ],
- "budgetLines": 18,
+ "budgetLines": 20,
  "netWorth": 502871,
  "people": [
   "Margaret"
@@ -19,5 +19,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 658000
+ "estate": 655000
 }

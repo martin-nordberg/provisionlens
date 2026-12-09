@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { estimateBudgetTax } from '@/engine/budget/estimatedTax.ts'
 import { type ExpandLine, expandBudget } from '@/engine/budget/expand.ts'
-import { budgetPlanItems, excludedBecause } from '@/engine/budget/toPlan.ts'
+import { budgetPlanItems, excludedBecause, homeCosts } from '@/engine/budget/toPlan.ts'
 import { assemblePlan } from '@/engine/model/assemble.ts'
 import type { LedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
@@ -10,7 +10,7 @@ import { federalRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { emptyFederalInput, federalTax } from '@/engine/tax/federal.ts'
 import { type Pattern, patternSchema } from '@/ledger/budget/pattern.ts'
-import { PlanDocument } from '@/schema/model.ts'
+import { CURRENT_SCHEMA_VERSION, PlanDocument } from '@/schema/model.ts'
 
 // FR-BUD-23, FR-BUD-25, FR-TAX-12, D: OQ-BUD-8, D: OQ-BUD-12: next year's budget is the plan's year 1, by planning group;
 // the estimated tax sits beside withholding.
@@ -68,7 +68,7 @@ const budgetYear = (year: number) => {
 const joined = 7_200 + 3_600 + 5_000 + 9_600 + 1_200 + 10_000 + 300 + 3_600 // property tax: no home in the plan
 
 const plan = PlanDocument.parse({
-  schemaVersion: 6,
+  schemaVersion: CURRENT_SCHEMA_VERSION,
   household: {
     baseDate: '2027-01',
     people: {
@@ -211,5 +211,44 @@ describe('loan interest in the budget', () => {
     expect(excludedBecause('mortgage-interest', false, true)).toBeNull()
     // Before schema 6 (the reference join), it was spending.
     expect(excludedBecause('student-loan-interest', false)).toBeNull()
+  })
+})
+
+// P15.4: with a home, the budget's ongoing home lines are its costs; a one-off home cost stays spending.
+describe('home lines in the budget', () => {
+  const lines = [
+    {
+      id: 'tax',
+      acctId: 'accttax',
+      pattern: patternSchema.parse({
+        kind: 'recurring',
+        amount: 30_000,
+        frequency: { unit: 'month', every: 1 },
+        anchor: '2027-01-15',
+      }),
+    },
+    { id: 'hoa', acctId: 'accthoa', pattern: patternSchema.parse({ kind: 'irregular', annual: 120_000 }) },
+    {
+      id: 'roof',
+      acctId: 'acctfix',
+      pattern: patternSchema.parse({ kind: 'one-time', date: '2027-05-01', amount: 1_500_000 }),
+    },
+  ] as ExpandLine[]
+  const year1 = { year: 2027, lines, occurrences: expandBudget(lines, 2027).occurrences }
+  const roles = new Map([
+    ['accttax', 'property-tax'],
+    ['accthoa', 'hoa-dues'],
+    ['acctfix', 'home-maintenance'],
+  ])
+  const ctx = { typeOf: () => 'EXPENSE' as const, roleOf: (t: string) => roles.get(t), inflation: 0.025 }
+
+  test('ongoing lines are the home’s costs (dues as upkeep); a one-time roof is spending', () => {
+    expect(homeCosts(year1, ctx)).toEqual({ propertyTax: 3_600, insurance: 0, maintenance: 1_200 })
+    const plan = budgetPlanItems(year1, null, { ...ctx, homeCostsFromBudget: true }, true)
+    expect(plan.excluded.map((e) => e.lineId).sort()).toEqual(['hoa', 'tax'])
+    expect(plan.items.map((i) => [i.annual, i.oneTime])).toEqual([[15_000, true]])
+    // Without a home they're all spending; before schema 7 a home left them all out.
+    expect(budgetPlanItems(year1, null, { ...ctx, homeCostsFromBudget: true }, false).excluded).toEqual([])
+    expect(budgetPlanItems(year1, null, ctx, true).excluded.length).toBe(3)
   })
 })

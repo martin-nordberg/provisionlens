@@ -6,6 +6,7 @@
 // What it fills in so far:
 // - accounts: every ledger account in a modeled role, with the ledger's balance unless the scenario overrides it, and
 //   the scenario's planned accounts (`planAccountRows`);
+// - the home: the `primary-home` account's value and basis, and its costs from the budget (`assembleHome`, P15.4);
 // - debts and the home's mortgage: every loan account, with the ledger's balance and its role's rate, payment and
 //   kind unless the scenario overrides them, and the scenario's planned debts (`assembleDebts`, P15.3);
 // - spending: for a scenario that takes it from the budget, the budgets for years 1 and 2 as its expense items (the
@@ -15,6 +16,7 @@ import { ENGINE_SCHEMA_VERSION } from '../../schema/model.ts'
 import { type BudgetPlan, budgetPlanItems } from '../budget/toPlan.ts'
 import { assembleDebts } from './debtsFromLedger.ts'
 import { scenarioAccountsFromLedger } from './fromLedger.ts'
+import { assembleHome } from './homeFromLedger.ts'
 import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
 
 /** The budget's expense items for a scenario, from years 1 and 2 [FR-BUD-23]; null without a budget. */
@@ -23,6 +25,8 @@ export function budgetPlanFor(
   budget: BudgetFacts | null,
   /** False for the reference join of plans before schema 6, whose debts didn't come from the loan accounts. */
   debtsFromLoans = true,
+  /** False for the reference join of plans before schema 7, whose home costs didn't come from the budget. */
+  homeCostsFromBudget = true,
 ): BudgetPlan | null {
   if (!budget) return null
   const ctx = {
@@ -30,15 +34,23 @@ export function budgetPlanFor(
     roleOf: (t: string) => budget.roles.get(t),
     inflation: s.assumptions.inflation.mean,
     debtsFromLoans,
+    homeCostsFromBudget,
   }
   return budgetPlanItems(budget.year1, budget.year2, ctx, s.home !== undefined)
 }
 
 /** One scenario as the engine sees it. */
-export function assembleScenario(s: PlanScenarioT, facts: LedgerFacts): ScenarioT {
+export function assembleScenario(
+  s: PlanScenarioT,
+  facts: LedgerFacts,
+  /** For the reference join of schema 6 (`legacyAssembleV6`): the budget's home lines as before P15.4. */
+  legacy?: { homeCostsFromBudget: false },
+): ScenarioT {
   const accounts = scenarioAccountsFromLedger(s, facts)
-  const { debts, home } = assembleDebts(s, facts)
-  const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget) : null
+  const { debts, mortgage } = assembleDebts(s, facts)
+  const home = assembleHome(s, facts, mortgage)
+  const plan =
+    s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, true, legacy?.homeCostsFromBudget ?? true) : null
   const expenses = plan ? { ...s.expenses, items: plan.items, discretionary: plan.discretionary } : s.expenses
   const { home: _, ...rest } = s
   return { ...rest, accounts, debts, expenses, ...(home ? { home } : {}) }

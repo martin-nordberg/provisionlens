@@ -1,12 +1,12 @@
 {
  "id": "S5",
- "accounts": 30,
+ "accounts": 31,
  "transactions": 1268,
  "budgets": [
   2026,
   2027
  ],
- "budgetLines": 24,
+ "budgetLines": 26,
  "netWorth": 4820303,
  "people": [
   "Sam",
@@ -22,5 +22,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 11933000
+ "estate": 11899000
 }

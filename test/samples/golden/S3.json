@@ -1,12 +1,12 @@
 {
  "id": "S3",
- "accounts": 22,
+ "accounts": 23,
  "transactions": 845,
  "budgets": [
   2026,
   2027
  ],
- "budgetLines": 20,
+ "budgetLines": 22,
  "netWorth": 152409,
  "people": [
   "Dana"
@@ -20,5 +20,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 2911000
+ "estate": 2893000
 }

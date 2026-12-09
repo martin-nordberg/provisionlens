@@ -4,7 +4,7 @@ import { balanceDate, defaultBaseDate, planAccountRows } from '@/engine/model/fr
 import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { PlanDocument } from '@/schema/model.ts'
+import { CURRENT_SCHEMA_VERSION, PlanDocument } from '@/schema/model.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession } from '@/store/ledger/session.ts'
@@ -65,7 +65,7 @@ async function ledger() {
 }
 
 const plan = PlanDocument.parse({
-  schemaVersion: 6,
+  schemaVersion: CURRENT_SCHEMA_VERSION,
   household: {
     baseDate: '2027-01',
     people: {

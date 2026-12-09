@@ -1,6 +1,7 @@
 import { levelPayment } from '../engine/accounts/mortgage.ts'
 import { parseYM } from '../engine/core/dates.ts'
 import { type LoanFacts, loanFacts } from '../engine/model/debtsFromLedger.ts'
+import { budgetHomeCosts, homeFacts } from '../engine/model/homeFromLedger.ts'
 import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
 import { centsToDollars } from '../engine/money/index.ts'
 import { CURRENT_SCHEMA_VERSION } from './model.ts'
@@ -187,6 +188,74 @@ export const migrations: Record<number, (raw: Raw, notes: string[], facts?: Ledg
       scenarios: scenarios.map((s: unknown) => (isObj(s) ? debtsV6(s, loans, notes) : s)),
     }
   },
+  // v7 [P15.4, U2]: the home comes from its account. A scenario's home is linked to the ledger's `primary-home`
+  // account: a value or basis that differs from the account's becomes an override, and so does a cost that differs
+  // from the budget's when the scenario's spending comes from the budget. The entered costs stay, for spending that
+  // isn't from the budget. Without a `primary-home` account, the home stays planned with its own value and basis.
+  6: (raw, notes, facts) => {
+    if (!facts) throw new MigrationNeedsLedger('Upgrading this plan needs the ledger in its file.')
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => (isObj(s) ? homeV7(s, facts, notes) : s)),
+    }
+  },
+}
+
+const COSTS = [
+  ['propertyTax', 'property tax'],
+  ['insurance', 'insurance'],
+  ['maintenance', 'upkeep'],
+] as const
+
+function homeV7(s: Raw, facts: LedgerFacts, notes: string[]): Raw {
+  const scenario = `Scenario "${String(s.name ?? s.id)}"`
+  const ledger = homeFacts(facts)
+  if (!isObj(s.home)) {
+    if (ledger)
+      notes.push(
+        `${scenario} has no home, though the ledger has "${ledger.name}". To plan with it, turn on We own a home ` +
+          'on Home.',
+      )
+    return s
+  }
+  if (!ledger) return s
+  const { value, basis, ...home } = s.home
+  const override: Raw = {}
+  const kept: string[] = []
+  const differs = (a: number, b: number) => Math.abs(a - b) > 0.005
+  if (typeof value === 'number' && differs(value, ledger.value)) {
+    override.value = value
+    kept.push(`value ${usd(value)} (the account has ${usd(ledger.value)} on ${facts.asOf})`)
+  }
+  const entered = typeof basis === 'number' ? basis : 0
+  if (differs(entered, ledger.basis ?? 0)) {
+    override.basis = entered
+    kept.push(`basis ${usd(entered)} (the account has ${ledger.basis === undefined ? 'none' : usd(ledger.basis)})`)
+  }
+  const budget = budgetHomeCosts({ expensesFrom: s.expensesFrom as never }, facts.budget)
+  if (budget) {
+    const costs = isObj(home.costs) ? home.costs : {}
+    const over: Raw = {}
+    for (const [k, label] of COSTS) {
+      const c = typeof costs[k] === 'number' ? costs[k] : 0
+      if (!differs(c, budget[k])) continue
+      over[k] = c
+      kept.push(`${label} ${usd(c)} a year (the budget has ${usd(budget[k])})`)
+    }
+    if (Object.keys(over).length > 0) override.costs = over
+  }
+  notes.push(
+    `${scenario}: the home now comes from its account "${ledger.name}"` +
+      (kept.length > 0
+        ? `, keeping as overrides in this scenario its ${kept.join(', ')}. On Home, choose Use the ledger’s to clear ` +
+          'one, or keep it on purpose.'
+        : ', which agreed with the plan.'),
+  )
+  return {
+    ...s,
+    home: { ...home, ledgerAcctId: ledger.acctId, ...(Object.keys(override).length > 0 ? { override } : {}) },
+  }
 }
 
 /** Whether a loan account, left alone, would be modeled in a scenario (see debtsFromLedger.ts). */

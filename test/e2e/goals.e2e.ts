@@ -6,7 +6,7 @@ import { openPlan } from './plensHelpers.ts'
 // P9.2 [FR-UI-19, RPT-BLD-1, RPT-BLD-2, RPT-BLD-7, FR-UI-24]: add a goal on the Goals page, see it on the timeline
 // with its status, and open its page.
 
-const yaml = `schemaVersion: 6
+const yaml = `schemaVersion: 7
 household:
   baseDate: 2027-01
   state: TX

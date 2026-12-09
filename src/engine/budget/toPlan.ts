@@ -35,6 +35,21 @@ export interface PlanLinkContext {
    * interest lines stay out (a mortgage's only while the home models it). Off for plans before schema 6.
    */
   debtsFromLoans?: boolean
+  /**
+   * The home's costs come from the budget (P15.4): ongoing lines on home roles are the home's costs (`homeCosts`),
+   * and one-time, every-N-years and ending ones stay spending. Off for plans before schema 7, which left every
+   * home-role line out while the scenario had a home.
+   */
+  homeCostsFromBudget?: boolean
+}
+
+/** The home's annual costs, in the engine's three kinds; HOA dues count as upkeep (the engine has no fourth). */
+export type HomeCostKey = 'propertyTax' | 'insurance' | 'maintenance'
+const homeCostOf: Readonly<Record<string, HomeCostKey>> = {
+  'property-tax': 'propertyTax',
+  'home-insurance': 'insurance',
+  'home-maintenance': 'maintenance',
+  'hoa-dues': 'maintenance',
 }
 
 const groupLabel: Record<PlanningGroup, string> = {
@@ -70,6 +85,31 @@ export function excludedBecause(role: string | undefined, hasHome: boolean, debt
 }
 
 type Kind = { kind: 'continuing' } | { kind: 'ending' } | { kind: 'once' } | { kind: 'every'; years: number }
+
+/** An ongoing line, which the home's costs take; a one-off (a new roof) or an ending line stays spending. */
+function isHomeCost(line: ExpandLine | undefined, year: number): boolean {
+  return !line || lineKind(line.pattern, year).kind === 'continuing'
+}
+
+/**
+ * The home's annual costs from year 1's budget [P15.4, FR-BUD-23]: the ongoing lines on property tax, insurance,
+ * upkeep and HOA roles, in dollars. The engine grows them with the home's value and stops them at a sale.
+ */
+export function homeCosts(b: BudgetYear, ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf'>): Record<HomeCostKey, number> {
+  const byLine = new Map(b.lines.map((l) => [l.id, l]))
+  const cents: Record<HomeCostKey, number> = { propertyTax: 0, insurance: 0, maintenance: 0 }
+  for (const o of b.occurrences) {
+    const target = (o.acctId ?? o.acctCtgId) as string
+    if (ctx.typeOf(target) !== 'EXPENSE') continue
+    const key = homeCostOf[ctx.roleOf(target) ?? '']
+    if (key && isHomeCost(byLine.get(o.lineId), b.year)) cents[key] += o.amount
+  }
+  return {
+    propertyTax: centsToDollars(cents.propertyTax),
+    insurance: centsToDollars(cents.insurance),
+    maintenance: centsToDollars(cents.maintenance),
+  }
+}
 
 /** How a line's amounts continue after its year. */
 function lineKind(p: Pattern, year: number): Kind {
@@ -115,8 +155,13 @@ function itemsForYear(
     const target = (o.acctId ?? o.acctCtgId) as string
     if (ctx.typeOf(target) !== 'EXPENSE') continue
     const role = ctx.roleOf(target)
-    const reason = excludedBecause(role, hasHome, ctx.debtsFromLoans)
     const line = byLine.get(o.lineId)
+    const reason =
+      ctx.homeCostsFromBudget && role && homeCostOf[role]
+        ? hasHome && isHomeCost(line, b.year)
+          ? 'Part of the home’s costs, which end with a sale (Setup › Home).'
+          : null
+        : excludedBecause(role, hasHome, ctx.debtsFromLoans)
     if (reason) {
       if (!seen.has(o.lineId)) excluded.push({ lineId: o.lineId, reason })
       seen.add(o.lineId)

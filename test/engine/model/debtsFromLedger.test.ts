@@ -113,17 +113,17 @@ describe('the mortgage', () => {
   ])
 
   test('is the home’s, with the scenario’s extra principal; one on other real estate is another debt', () => {
-    const { home: h, debts } = assembleDebts(
+    const { mortgage, debts } = assembleDebts(
       scenario([{ id: 'mortgage', ledgerAcctId: 'mtg', extraMonthly: 200, refinances: [] }], { home }),
       f,
     )
-    expect(h?.mortgage).toEqual({ balance: 250_000, asOf: '2026-12', rate: 0.04, payment: 1_600, extraMonthly: 200 })
+    expect(mortgage).toEqual({ balance: 250_000, asOf: '2026-12', rate: 0.04, payment: 1_600, extraMonthly: 200 })
     expect(debts).toEqual([expect.objectContaining({ id: 'rental', kind: 'other', balance: 90_000 })])
   })
 
   test('without a home in the scenario, it isn’t modeled', () => {
-    const { home: h, debts } = assembleDebts(scenario([]), f)
-    expect(h).toBeUndefined()
+    const { mortgage, debts } = assembleDebts(scenario([]), f)
+    expect(mortgage).toBeUndefined()
     expect(debts.map((d) => d.id)).toEqual(['rental'])
   })
 })

@@ -62,7 +62,7 @@ describe('planning document', () => {
     // From version 4 on, migrations read the file's ledger [P15.2].
     const r = (await readPlan(db, f.codec, (baseDate) => loadLedgerFacts(f.store.svcs, baseDate)))!
     expect(r.migrated).toBe(true)
-    expect(r.doc.schemaVersion).toBe(6)
+    expect(r.doc.schemaVersion).toBe(7)
     expect(r.doc.household.people.person2?.ss.status).toBe('claiming')
     const now = await household()
     expect(r.doc.scenarios).toEqual(now.scenarios)
@@ -78,7 +78,7 @@ describe('planning document', () => {
     const { iv, payload } = await f.codec.encode(JSON.stringify(v4))
     db.run('INSERT INTO plan_document VALUES (1, 4, ?, ?, ?)', [iv, payload, '2026-01-01'])
     await expect(readPlan(db, f.codec)).rejects.toThrow(/can't be upgraded/)
-    expect((await readPlan(db, f.codec, (d) => loadLedgerFacts(f.store.svcs, d)))!.doc.schemaVersion).toBe(6)
+    expect((await readPlan(db, f.codec, (d) => loadLedgerFacts(f.store.svcs, d)))!.doc.schemaVersion).toBe(7)
   })
 
   test('newer and invalid plans are refused with a message', async () => {

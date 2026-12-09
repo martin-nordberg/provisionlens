@@ -6,7 +6,7 @@ import { openPlan } from './plensHelpers.ts'
 // P8.6 [FR-BLD-5, FR-BLD-6, FR-UI-21, D: OQ-UI-4]: the shared Console for the working years: a savings-rate lever
 // moves the outcome in both phases, against a pinned baseline.
 
-const yaml = `schemaVersion: 6
+const yaml = `schemaVersion: 7
 household:
   baseDate: 2027-01
   state: TX

@@ -1,12 +1,12 @@
 {
  "id": "S8",
- "accounts": 22,
+ "accounts": 23,
  "transactions": 975,
  "budgets": [
   2026,
   2027
  ],
- "budgetLines": 22,
+ "budgetLines": 24,
  "netWorth": 1200343,
  "people": [
   "Walt",
@@ -20,5 +20,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 1828000
+ "estate": 1820000
 }
