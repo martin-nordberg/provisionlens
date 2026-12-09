@@ -77,6 +77,20 @@ test('the service worker sends ?signin to the network', async ({ request }) => {
   expect(sw).toContain('signin')
 })
 
+// Access finishes signing in at its callback, which sets its cookie; the cached app must not answer it.
+test('the service worker lets Cloudflare’s sign-in callback reach the network', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true)
+  // Only a request that reaches the network meets this route; one the service worker answers never does.
+  await page.route('**/cdn-cgi/access/authorized*', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: '<p>Access callback</p>' }),
+  )
+  await page.goto('/cdn-cgi/access/authorized?redirect_url=%2F%3Fsignin')
+  await expect(page.getByText('Access callback')).toBeVisible()
+})
+
 test('runs offline once loaded', async ({ page, context }) => {
   await installFsaMock(page)
   await page.goto('/?poolSize=2')

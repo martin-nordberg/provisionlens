@@ -47,8 +47,10 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         navigateFallback: '/index.html',
-        // "?signin" goes to the network so Cloudflare Access can renew an expired sign-in (usePwa.ts).
-        navigateFallbackDenylist: [/[?&]signin(&|$)/],
+        // "?signin" goes to the network so Cloudflare Access can renew an expired sign-in (usePwa.ts), and so does
+        // everything under /cdn-cgi/: Access finishes a sign-in at /cdn-cgi/access/authorized, which sets its cookie.
+        // Answered with the cached app instead, the sign-in never completes and the app keeps asking for it.
+        navigateFallbackDenylist: [/[?&]signin(&|$)/, /^\/cdn-cgi\//],
       },
       devOptions: { enabled: false },
     }),

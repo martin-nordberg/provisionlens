@@ -133,6 +133,17 @@ button, which loads `/?signin` past the offline copy so Cloudflare can ask for t
 A long session (1 month) keeps that rare. The check asks only for the app's own `sw.js`, the request the browser
 makes anyway to look for updates (NFR-ARCH-1).
 
+The offline copy must leave Cloudflare's own addresses, `/cdn-cgi/…`, to the network: Access finishes a sign-in at
+`/cdn-cgi/access/authorized`, which sets its cookie. Up to 26.12.09 the offline copy answered that address with the
+app itself, so signing in never took and the notice kept coming back. A browser stuck that way needs the old offline
+copy removed once:
+
+1. In Edge or Chrome, open `edge://serviceworker-internals` (or `chrome://serviceworker-internals`).
+2. Find `https://provisionlens.emmenwood.com/` and choose **Unregister**. Don't clear the site's data: that deletes
+   the rolling backups and any working copy not yet saved to the file.
+3. Close the installed app and open the site in a browser tab. Cloudflare asks for the code, the latest version loads,
+   and the installed app uses it from then on.
+
 ## Day-to-day administration
 
 - **Add or remove a user:** Zero Trust › Access controls › Policies › `ProvisionLens users`, edit the **Emails** list,

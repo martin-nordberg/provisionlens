@@ -2,6 +2,10 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## Unreleased
+
+- **Signing in again works**: after "Your sign-in to the app's site has expired", **Sign in** used to come back to the same notice, and the app couldn't update. If you're stuck there, see "Sign-in and the installed app" in the setup notes, or ask whoever invited you.
+
 ## 26.12.09
 
 - **New words**: Setup says **Accounts in the plan**, **Other income** (pensions and annuities, and other income) and **Spending** (needs and wants). The Console's levers say "Spending on needs" and "Spending on wants", and Results says Spending. The glossary points from the old words to the new.
