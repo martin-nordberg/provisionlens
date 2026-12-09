@@ -5,7 +5,7 @@ import { candidateMetrics } from '@/engine/recommend/metrics.ts'
 import { recommend } from '@/engine/recommend/recommend.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { runShard } from '@/engine/sim/monteCarlo.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // P9.12 [FR-GOAL-40, D: OQ-BLD-32, NFR-TEST-8]: ssmodel's one-time expenses and home sale plan become goals, and the
@@ -35,7 +35,7 @@ const strip = (x: unknown): unknown =>
 const r = parseHouseholdYaml(await Bun.file(new URL('../../fixtures/full.yaml', import.meta.url)).text())
 if (!r.ok) throw new Error('fixture')
 const original = r.value
-const converted: HouseholdFile = {
+const converted: EngineHousehold = {
   ...original,
   scenarios: original.scenarios.map((s) => convertToGoals(s).scenario),
 }
@@ -85,7 +85,7 @@ describe('converting ssmodel’s one-time expenses', () => {
     const g = c.scenario.goals.find((x) => x.kind === 'downsizing')!
     expect(g.downsize!.useSalePlan).toBe(true)
     // The sale plan is untouched, so the results are the same as before converting.
-    const f = (sc: typeof planned): HouseholdFile => ({ ...original, scenarios: [sc] })
+    const f = (sc: typeof planned): EngineHousehold => ({ ...original, scenarios: [sc] })
     const a = prepare(f(planned))
     const b = prepare(f(c.scenario))
     expect(strip(runDeterministic(b, b.people[0].age.fraMonth).summary)).toEqual(

@@ -3,11 +3,11 @@
 import type { FlexResult } from '@/engine/goals/earliestDate.ts'
 import type { RetirementSearch } from '@/engine/goals/independence.ts'
 import type { CandidateSamples, DetailShard, StoryPath } from '@/engine/sim/monteCarlo.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 
 export type TaskKind = keyof TaskMap
 
-export type ScenarioRef = { file: HouseholdFile; scenarioId: string }
+export type ScenarioRef = { file: EngineHousehold; scenarioId: string }
 
 /** Request/response payloads per task kind. */
 export interface TaskMap {

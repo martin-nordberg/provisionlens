@@ -3,7 +3,7 @@ import { parseYM } from '@/engine/core/dates.ts'
 import { projectLoans, repairFunding, repairNeeds } from '@/engine/goals/kinds/home.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { Goal, HouseholdFile, Scenario } from '@/schema/model.ts'
+import { EngineHousehold, Goal, Scenario } from '@/schema/model.ts'
 
 // P9.8 [FR-GOAL-17, FR-GOAL-18, FR-GOAL-31, D: OQ-BLD-25]: a repair reserve spends on each component's due years
 // through retirement; home projects with a home equity loan and an added value.
@@ -16,7 +16,7 @@ const components = [
 ]
 
 const owner = (goals: unknown[], sale?: string) =>
-  HouseholdFile.parse({
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

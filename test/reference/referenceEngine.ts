@@ -3,7 +3,7 @@
 // (dates, SS, tax, withdrawals, cash flow) is re-derived from the specification with plain loops, no caching,
 // and plain bisection for the withdrawal solve.
 import { federalRules, medicareRules, rmdRules, scRules, ssaRules } from '@/engine/rules/tables.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 
 type St = 'mfj' | 'single'
 
@@ -243,7 +243,7 @@ type Acc = {
   hsaMed: boolean
 }
 
-export function referenceRun(file: HouseholdFile, claimStr: string): RefRow[] {
+export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] {
   const sc = file.scenarios[0]!
   const hh = file.household
   const asm = sc.assumptions

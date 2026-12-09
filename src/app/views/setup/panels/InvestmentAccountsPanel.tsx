@@ -4,7 +4,7 @@ import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { TIPS } from '@/app/tips.ts'
 import type { PlanAccountRow } from '@/engine/model/fromLedger.ts'
-import { Account, type AccountT, type ScenarioT } from '@/schema/model.ts'
+import { Account, type AccountT, type PlanAccountT, type PlanScenarioT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario, usePlanAccountRows } from '@/state/scenario.ts'
 
 type Regular = Exclude<AccountT, { type: 'inherited_ira' }>
@@ -368,14 +368,13 @@ const linkedColumns: GridColumn<Linked>[] = [
   ...regularColumns.filter((c) => !ACCOUNT_FACTS.has(c.id)).map(lift),
 ]
 
-/** The scenario entry for a ledger account, stored when it changes; the balance is kept only when overridden. */
-function linkedEntry(account: AccountT, acctId: string, override: number | undefined): AccountT {
-  return {
-    ...account,
-    ledgerAcctId: acctId,
-    balanceFrom: override === undefined ? 'ledger' : 'entered',
-    balance: override ?? 0,
-  } as AccountT
+/**
+ * The scenario entry for a ledger account, stored when it changes: its assumptions, and the balance only as an
+ * override [P15.2].
+ */
+function linkedEntry(account: AccountT, acctId: string, override: number | undefined): PlanAccountT {
+  const { balance: _b, balanceFrom: _f, ...rest } = account
+  return { ...rest, ledgerAcctId: acctId, ...(override === undefined ? {} : { override: { balance: override } }) }
 }
 
 function saveLinked(changes: { row: Linked; account: AccountT; override: number | undefined }[], label?: string) {
@@ -502,7 +501,7 @@ export function InvestmentAccountsPanel() {
 }
 
 /** Each account's goals, linked to their pages [FR-UI-24]. */
-function GoalsFunded({ scenario }: { scenario: ScenarioT }) {
+function GoalsFunded({ scenario }: { scenario: PlanScenarioT }) {
   const rows = scenario.accounts
     .map((a) => ({
       name: a.label ?? a.id ?? a.type,

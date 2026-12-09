@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { collectWarnings } from '@/engine/warnings/warnings.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // FR-TAX-6: the path itemizes when property tax, mortgage interest, SC tax and medical costs beat the standard
@@ -13,7 +13,7 @@ const base = await (async () => {
   return r.value
 })()
 
-function run(edit: (f: HouseholdFile) => void) {
+function run(edit: (f: EngineHousehold) => void) {
   const f = structuredClone(base)
   const s = f.scenarios[0]!
   s.assumptions.mortality.mode = 'fixed'

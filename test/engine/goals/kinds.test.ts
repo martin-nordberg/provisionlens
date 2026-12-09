@@ -4,7 +4,7 @@ import { goalNeeds, resolveKind } from '@/engine/goals/model.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { collegeRules, education529Rules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { Goal, HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold, Goal } from '@/schema/model.ts'
 
 // P9.4 [FR-GOAL-2, FR-GOAL-3, FR-GOAL-12, D: OQ-BLD-4 to OQ-BLD-6, D: OQ-BLD-17, D: OQ-BLD-23]: emergency fund, college
 // and K–12 tuition goals, with college presets and 529 rules from rule data.
@@ -79,7 +79,7 @@ describe('college and K–12 needs', () => {
 })
 
 const family = (goals: unknown[], fundType: 'education_529' | 'cash', extra: Record<string, unknown> = {}) =>
-  HouseholdFile.parse({
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

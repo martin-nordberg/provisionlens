@@ -3,7 +3,7 @@ import { parseYM } from '@/engine/core/dates.ts'
 import { goalNeeds } from '@/engine/goals/model.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { Goal, HouseholdFile, type HouseholdFileInput } from '@/schema/model.ts'
+import { EngineHousehold, type EngineHouseholdInput, Goal } from '@/schema/model.ts'
 
 // P9.1 [FR-GOAL-1, FR-GOAL-10, FR-GOAL-36 to FR-GOAL-39, FR-RET-9, D: OQ-BLD-28, D: OQ-BLD-31]: goals funded by the
 // waterfall while working and by withdrawals in retirement; must-haves counting toward success.
@@ -40,8 +40,8 @@ describe('a goal’s needs by year', () => {
   })
 })
 
-const worker = (goals: unknown[], extra: Partial<HouseholdFileInput['scenarios'][number]> = {}) =>
-  HouseholdFile.parse({
+const worker = (goals: unknown[], extra: Partial<EngineHouseholdInput['scenarios'][number]> = {}) =>
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',
@@ -143,7 +143,7 @@ describe('funding while working [FR-GOAL-38, FR-BLD-4]', () => {
 })
 
 const retiree = (goals: unknown[], cash = 400_000, settings: unknown = {}) =>
-  HouseholdFile.parse({
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

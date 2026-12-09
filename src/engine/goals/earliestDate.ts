@@ -1,4 +1,4 @@
-import type { HouseholdFile } from '../../schema/model.ts'
+import type { EngineHousehold } from '../../schema/model.ts'
 import { formatYM, parseYM } from '../core/dates.ts'
 import { prepare } from '../model/prepare.ts'
 import { fraKey } from '../recommend/claims.ts'
@@ -37,7 +37,7 @@ export interface FlexResult {
 }
 
 /** The file with one goal's date set (the run uses it for every path). */
-export function withGoalDate(file: HouseholdFile, scenarioId: string, goalId: string, date: string): HouseholdFile {
+export function withGoalDate(file: EngineHousehold, scenarioId: string, goalId: string, date: string): EngineHousehold {
   return {
     ...file,
     scenarios: file.scenarios.map((s) =>
@@ -54,7 +54,7 @@ export function candidateDates(earliest: string, latest: string): string[] {
 }
 
 /** The goals that must be funded at a candidate date: the flexible goal and every must-have goal (indexes). */
-function watched(file: HouseholdFile, scenarioId: string, goalId: string) {
+function watched(file: EngineHousehold, scenarioId: string, goalId: string) {
   const prep = prepare(file, scenarioId)
   const goal = prep.goals.find((g) => g.id === goalId)
   if (!goal) throw new Error(`no goal ${goalId} in the plan`)
@@ -69,7 +69,7 @@ function fundedOn(s: PathSummary, g: { index: number; fund: number; contribution
 }
 
 /** On the mean path, whether the goal and every must-have are funded with the goal at `date`. */
-export function deterministicFunded(file: HouseholdFile, scenarioId: string, goalId: string, date: string): boolean {
+export function deterministicFunded(file: EngineHousehold, scenarioId: string, goalId: string, date: string): boolean {
   const { prep, list } = watched(withGoalDate(file, scenarioId, goalId, date), scenarioId, goalId)
   const s = runDeterministic(prep, fraKey(prep), false).summary
   return list.every((g) => fundedOn(s, g))
@@ -77,7 +77,7 @@ export function deterministicFunded(file: HouseholdFile, scenarioId: string, goa
 
 /** The lowest probability, across the goal and every must-have, of being funded with the goal at `date`. */
 export function fundedProbability(
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   goalId: string,
   date: string,
@@ -95,7 +95,7 @@ export function fundedProbability(
 }
 
 export function earliestAffordable(
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   goalId: string,
   o: FlexOptions,

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // FR-TAX-7: user assumptions for higher future federal tax (a rate add-on from a start year, and brackets indexed
@@ -12,7 +12,7 @@ const base = await (async () => {
   return r.value
 })()
 
-function run(edit: (f: HouseholdFile) => void) {
+function run(edit: (f: EngineHousehold) => void) {
   const f = structuredClone(base)
   const s = f.scenarios[0]!
   s.assumptions.mortality.mode = 'fixed'

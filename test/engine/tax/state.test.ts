@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { isSupportedState, residenceInYear, stateModel, supportedStates } from '@/engine/tax/state/index.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // FR-HH-6, FR-TAX-9, FR-TAX-11: state tax by residence. Florida has no personal income tax (Fla. Const. art. VII
@@ -30,7 +30,7 @@ describe('the state interface', () => {
   })
 
   test('the schema refuses a state without rules, saying why', () => {
-    const r = HouseholdFile.safeParse({
+    const r = EngineHousehold.safeParse({
       schemaVersion: 4,
       household: {
         state: 'NC',

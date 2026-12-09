@@ -3,7 +3,7 @@ import { waterfallDestinations } from '@/engine/building/destinations.ts'
 import { DEFAULT_WATERFALL, type Destination, runWaterfall } from '@/engine/building/waterfall.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // FR-BLD-4, D: OQ-BLD-2, D: OQ-BLD-27: the surplus by the priority list, step by step, and a shortfall year.
 
@@ -109,7 +109,7 @@ describe('the destinations of a working year', () => {
 
 describe('in the simulation', () => {
   const file = (o: object = {}) =>
-    HouseholdFile.parse({
+    EngineHousehold.parse({
       schemaVersion: 4,
       household: {
         baseDate: '2027-01',

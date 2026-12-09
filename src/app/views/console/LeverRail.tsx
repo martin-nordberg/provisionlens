@@ -4,13 +4,13 @@ import { TIPS, tipForPath } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
 import { formatAge, formatYM } from '@/engine/core/dates.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
-import type { ScenarioT } from '@/schema/model.ts'
+import type { PlanScenarioT, ScenarioT } from '@/schema/model.ts'
 import { shownClaim, useConsole } from '@/state/consoleStore.ts'
 import { getPath, useDocument } from '@/state/documentStore.ts'
 import { DEFAULT_LEVERS, goalLevers, humanizePath, promotedFormat } from './levers.ts'
 
 /** Left rail of levers [FR-UI-6, FR-UI-7, FR-UI-7a, FR-UI-8]. */
-export function LeverRail({ saved, effective, prep }: { saved: ScenarioT; effective: ScenarioT; prep: Prepared }) {
+export function LeverRail({ saved, effective, prep }: { saved: PlanScenarioT; effective: ScenarioT; prep: Prepared }) {
   const doc = useDocument.getState
   const nOverrides = useDocument((s) => Object.keys(s.overrides[saved.id] ?? {}).length)
   const setConsole = useConsole((s) => s.set)

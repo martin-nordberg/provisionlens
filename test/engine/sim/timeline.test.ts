@@ -3,12 +3,12 @@ import { amortize } from '@/engine/building/loans.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { limitRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // FR-BLD-3, D: OQ-BLD-1, FR-BLD-2, FR-GOAL-5, FR-GOAL-6: one timeline from the base date to the end of life — the
 // working years with wages, saving from pay and debt payments, then ssmodel's retirement logic on the same balances.
 
-const young = HouseholdFile.parse({
+const young = EngineHousehold.parse({
   schemaVersion: 4,
   household: {
     baseDate: '2027-01',
@@ -119,7 +119,7 @@ describe('a mortgage with extra principal runs on its own schedule [FR-GOAL-6]',
           ...(extraMonthly ? { extraMonthly } : {}),
         },
       } as never
-      const p = prepare(HouseholdFile.parse(f))
+      const p = prepare(EngineHousehold.parse(f))
       return runDeterministic(p, p.people[0].age.fraMonth).rows!
     }
     const plain = withHome(0)

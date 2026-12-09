@@ -5,12 +5,12 @@ import { fraKey } from '@/engine/recommend/claims.ts'
 import { fanSummary } from '@/engine/recommend/fan.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { runDetailShard } from '@/engine/sim/monteCarlo.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // P9.13 [RPT-LIFE-1 to RPT-LIFE-6, FR-RPT-4, FR-RPT-8]: the net worth chart's past is the ledger's month ends as
 // RPT-LED-3 gives them, and its future is the Console's fan (the detail run's net worth through fanSummary).
 
-const file = HouseholdFile.parse({
+const file = EngineHousehold.parse({
   schemaVersion: 4,
   household: {
     baseDate: '2027-01',

@@ -6,7 +6,7 @@ import { candidateMetrics } from '@/engine/recommend/metrics.ts'
 import { recommend } from '@/engine/recommend/recommend.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { runShard } from '@/engine/sim/monteCarlo.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // FR-RET-2, FR-RET-3, NFR-SIM-4: the joint claiming search. A synthetic two-earner household with deterministic
 // returns and fixed death ages, so every Monte Carlo path is the deterministic path and the exhaustive search over
@@ -16,7 +16,7 @@ const record = (from: number, amount: number) =>
   Array.from({ length: 35 }, (_, i) => ({ year: from + i, amount: amount * 1.03 ** i }))
 
 function household(birth2: string) {
-  return HouseholdFile.parse({
+  return EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       people: {

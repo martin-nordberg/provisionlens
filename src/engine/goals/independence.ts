@@ -1,4 +1,4 @@
-import type { HouseholdFile } from '../../schema/model.ts'
+import type { EngineHousehold } from '../../schema/model.ts'
 import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
 import { type Prepared, prepare } from '../model/prepare.ts'
 import { claimsOf, fraKey } from '../recommend/claims.ts'
@@ -20,11 +20,11 @@ import { runPath, type YearRow } from '../sim/path.ts'
 
 /** The file with every working adult retiring by `date` (wages stop then). */
 export function withRetirementAt(
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   date: string,
   who: readonly ('person1' | 'person2')[] = ['person1', 'person2'],
-): HouseholdFile {
+): EngineHousehold {
   return {
     ...file,
     scenarios: file.scenarios.map((s) => {
@@ -88,7 +88,7 @@ export interface FiResult {
   bridge: { endYear: number; need: number; accessible: number; ok: boolean }
 }
 
-export function fiAnalysis(file: HouseholdFile, scenarioId: string, date: YM): FiResult {
+export function fiAnalysis(file: EngineHousehold, scenarioId: string, date: YM): FiResult {
   const asPlanned = prepare(file, scenarioId)
   const planRows = runDeterministic(asPlanned, fraKey(asPlanned)).rows!
   const prep = prepare(withRetirementAt(file, scenarioId, formatYM(date)), scenarioId)
@@ -133,7 +133,7 @@ export interface RetirementSearch {
 
 /** Success with an adult retiring at `date`: no savings shortfall, and every must-have goal paid. */
 export function retirementSuccess(
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   person: 'person1' | 'person2',
   date: string,
@@ -153,7 +153,7 @@ export function retirementSuccess(
 
 /** The earliest retirement date (a year apart, in the planned month) for each success threshold [FR-RET-8]. */
 export function earliestRetirement(
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   person: 'person1' | 'person2',
   thresholds: readonly number[],

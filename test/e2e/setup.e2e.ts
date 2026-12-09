@@ -134,7 +134,7 @@ test('setup sections show the loaded household', async ({ page }) => {
 })
 
 // A household with only the facts the schema requires, as the guided setup's first questions give.
-const bare = `schemaVersion: 4
+const bare = `schemaVersion: 5
 household:
   people:
     person1: { birthDate: 1961-05-14, sex: male, ss: { status: not_claiming } }

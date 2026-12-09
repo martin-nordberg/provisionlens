@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // An excluded income or expense row stays in the file but the model treats it as if it were not there.
@@ -11,7 +11,7 @@ const base = await (async () => {
   return r.value
 })()
 
-function rows(edit: (f: HouseholdFile) => void) {
+function rows(edit: (f: EngineHousehold) => void) {
   const f = structuredClone(base)
   const s = f.scenarios[0]!
   s.assumptions.mortality.mode = 'fixed'
@@ -39,7 +39,7 @@ test('rows in files without the field are included', () => {
 
 test('excluding a row matches deleting it', () => {
   // Each case: the array holding the row and the row's index.
-  const cases: [string, (f: HouseholdFile) => { included: boolean }[], number][] = [
+  const cases: [string, (f: EngineHousehold) => { included: boolean }[], number][] = [
     ['annuity', (f) => f.scenarios[0]!.income.annuities, 0],
     ['stream', (f) => f.scenarios[0]!.income.streams, 0],
     ['expense', (f) => f.scenarios[0]!.expenses.items, 1],

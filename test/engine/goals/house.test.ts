@@ -11,7 +11,7 @@ import {
 } from '@/engine/goals/rentVsBuy.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // P9.5 [FR-GOAL-4, FR-GOAL-19, FR-GOAL-41, D: OQ-BLD-8, D: OQ-BLD-38, RPT-BLD-10]: buying a home in the plan, a second
 // home, and rent vs. buy.
@@ -86,7 +86,7 @@ describe('rent vs. buy, fixed returns', () => {
   })
 })
 
-const renter = HouseholdFile.parse({
+const renter = EngineHousehold.parse({
   schemaVersion: 4,
   household: {
     baseDate: '2027-01',
@@ -174,7 +174,7 @@ describe('a house purchase in the plan [FR-GOAL-4]', () => {
 
 describe('a second home [FR-GOAL-19]', () => {
   test('keeps the rent line and is sold at its sale date', () => {
-    const f = HouseholdFile.parse({
+    const f = EngineHousehold.parse({
       ...renter,
       scenarios: [
         {

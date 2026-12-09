@@ -1,4 +1,4 @@
-import type { ExpenseItemT, GoalT, ScenarioT } from '../../schema/model.ts'
+import type { ExpenseItemT, GoalT, PlanScenarioT } from '../../schema/model.ts'
 
 // ssmodel's one-time expenses and home sale plan as goals [FR-GOAL-40, D: OQ-BLD-32, NFR-TEST-8]: each one-time
 // expense line becomes a goal paid when it falls due (a home project when its words say so, otherwise a major purchase),
@@ -39,14 +39,14 @@ export function goalFromExpense(e: ExpenseItemT, discretionary: boolean, i: numb
   }
 }
 
-export interface Conversion {
-  scenario: ScenarioT
+export interface Conversion<S extends PlanScenarioT = PlanScenarioT> {
+  scenario: S
   /** What became goals, in words. */
   converted: string[]
 }
 
 /** What `convertToGoals` would turn into goals (for offering it). */
-export function convertible(s: ScenarioT): string[] {
+export function convertible(s: PlanScenarioT): string[] {
   const out = [...s.expenses.items, ...s.expenses.discretionary].filter((e) => e.oneTime).map((e) => e.label)
   const sale = s.home?.sale
   const hasSaleGoal = s.goals.some((g) => g.kind === 'downsizing' && g.downsize?.useSalePlan)
@@ -54,7 +54,8 @@ export function convertible(s: ScenarioT): string[] {
   return out
 }
 
-export function convertToGoals(s: ScenarioT): Conversion {
+/** Works on a stored scenario or the engine's (both keep the same goals and expenses). */
+export function convertToGoals<S extends PlanScenarioT>(s: S): Conversion<S> {
   const converted: string[] = []
   const goals: GoalT[] = []
   let n = s.goals.length

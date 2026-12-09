@@ -316,11 +316,15 @@ in the tree.
 ### 5.3 New for planning
 
 - **FR-LED-5** The planning engines see an account through its role and role attributes (FR-ROLE-5). An account with
-  a generic role is ignored by them, apart from net worth, budget and reports.
+  a generic role is ignored by them, apart from net worth, budget and reports. The stored plan holds links to
+  accounts, assumptions, planned entries and overrides; every engine run uses the plan **assembled with the ledger's
+  facts** (accounts, roles, balances, last year's totals and the budgets for years 1 and 2), so a change in the ledger
+  reaches every result without the plan storing a copy *(D: OQ-ROLE-11)*.
 - **FR-LED-6** Plan starting balances come from ledger balances as of the base date: the latest balance assertion
   or computed balance. They are shown with their as-of date and the account they come from, and the user can override
   them per scenario: an override shows as "Overridden in this scenario" beside the ledger's figure, with **Use the
-  ledger's** to remove it. Every plan value the ledger holds is shown this way *(D: OQ-ROLE-11)*.
+  ledger's** to remove it. Every plan value the ledger holds is shown this way *(D: OQ-ROLE-11)*. The scenario stores
+  only the override, never a copy of the ledger's figure.
 - **FR-LED-7** Each INCOME and EXPENSE role has a **planning group** (needs, wants, housing, healthcare,
   giving, taxes, debt interest, or other) and a default **indexing** (inflation, medical, none, or a rate). The
   indexing can be overridden per account. These tell the long-range engine how each line behaves after the budget
@@ -476,6 +480,8 @@ in the tree.
   - One-time lines don't repeat.
   - Lines ending within the year stop.
   - "Every N years" lines repeat every N years *(D: OQ-BUD-8)*.
+  - The budgets reach the plan with the rest of the ledger's facts, each time it runs; the scenario stores only
+    that its spending comes from the budget (FR-LED-5).
 - **FR-BUD-24** Budget lines to ASSET and LIABILITY accounts that are linked to a goal (FR-GOAL-1) become that goal's
   year-1 contributions or payments. The same number is never entered twice *(D: OQ-BUD-17)*.
 - **FR-BUD-25** Taxes in the budget come from the user, usually from pay stubs. Next to them, the tax engine shows
@@ -1071,6 +1077,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - On reopen, if the working copy is newer than the file (for example after a crash), the user is offered the
     newer version.
   - Unapplied what-ifs stay a session overlay, marked as such, as in ssmodel.
+  - A plan upgraded on open (FR-STO-8) is written back right away, and the migration's notes are shown; the
+    file's backups keep the plan as it was.
 - **FR-STO-4** **One writer:**
   - A Web Lock per file prevents two tabs from writing the same file. A second tab or window opens read-only and
     follows the writer's changes live through a BroadcastChannel *(D: OQ-UI-8)*.
@@ -1097,10 +1105,14 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - The original file is never modified by a migration until the user confirms.
 - **FR-STO-8** **Long-range plan storage:** the household's planning inputs (household, scenarios, assumptions,
   goals) are stored as one versioned JSON document in a table, validated by Zod. Links to ledger entities (account
-  IDs) are by ID *(D: OQ-STO-6)*. Budget lines are change-log entities (FR-BUD-5).
+  IDs) are by ID *(D: OQ-STO-6)*. Budget lines are change-log entities (FR-BUD-5). An older plan is upgraded as the
+  file opens; an upgrade may read the file's ledger to link what the plan held as its own copy, keeping any figure
+  that differs as an override so the results don't change, and stops with a message if the ledger can't be read. It
+  never changes the ledger *(D: OQ-ROLE-11)*.
 - **FR-STO-9** ~~**YAML** as an import/export format for the planning document~~. *Removed 2026-12-02*: the
   household's plan moved into its `.plens` file, so the app neither opens, imports nor exports YAML. Test fixtures,
-  goldens and dev scripts still write plans as YAML (`src/schema/yamlio.ts`).
+  goldens and dev scripts still write plans as YAML (`src/schema/yamlio.ts`), in the engine's input shape with every
+  fact filled in, since they have no ledger.
 - **FR-STO-10** Browsers without the File System Access API or OPFS get the "Chromium-based browser required"
   message (ssmodel FR-FILE-7), with no fallback *(D5)*.
 

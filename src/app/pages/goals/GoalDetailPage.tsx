@@ -35,9 +35,16 @@ import { fanSummary } from '@/engine/recommend/fan.ts'
 import { percentiles } from '@/engine/recommend/metrics.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { cn } from '@/lib/utils'
-import type { GoalT, ScenarioT } from '@/schema/model.ts'
+import type { GoalT, PlanScenarioT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
-import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared, useFile } from '@/state/scenario.ts'
+import {
+  updateScenario,
+  useActiveScenario,
+  useEffectiveFile,
+  useEffectivePrepared,
+  useFile,
+  usePlanAccountRows,
+} from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
 import { DebtPayoffReport, MortgagePaydownReport } from '../building/DebtReports.tsx'
 import { PageHeader } from '../PageHeader.tsx'
@@ -290,8 +297,11 @@ function FundingChart({ prep, goalIndex, stats }: { prep: Prepared; goalIndex: n
 }
 
 /** The accounts that fund the goal, linked to their registers [FR-UI-24]. */
-function Funding({ goal, scenario }: { goal: GoalT; scenario: ScenarioT }) {
-  const accounts = goal.funding.map((ref) => scenario.accounts.find((a) => a.id === ref || a.label === ref))
+function Funding({ goal, scenario }: { goal: GoalT; scenario: PlanScenarioT }) {
+  // Balances as the plan starts with them: the ledger's for a linked account, unless overridden [P15.2].
+  const rows = usePlanAccountRows()
+  const planned = rows?.map((r) => r.account) ?? scenario.accounts
+  const accounts = goal.funding.map((ref) => planned.find((a) => a.id === ref || a.label === ref))
   return (
     <Panel
       title="Funded from"
@@ -316,7 +326,7 @@ function Funding({ goal, scenario }: { goal: GoalT; scenario: ScenarioT }) {
               ) : (
                 <span>{a?.label ?? goal.funding[i]}</span>
               )}
-              {a && <span className="text-muted-foreground"> · {money(a.balance)} now</span>}
+              {a?.balance !== undefined && <span className="text-muted-foreground"> · {money(a.balance)} now</span>}
               {!a && <span className="text-destructive"> · no such account in this scenario</span>}
             </li>
           ))}
@@ -338,7 +348,7 @@ function GoalEditor({
   update,
 }: {
   goal: GoalT
-  accounts: ScenarioT['accounts']
+  accounts: PlanScenarioT['accounts']
   update: (recipe: (g: GoalT) => void, label?: string) => void
 }) {
   const refs = accounts.map((a) => a.id ?? a.label ?? '').filter(Boolean)
@@ -700,7 +710,7 @@ function KindSettings({
 }: {
   goal: GoalT
   update: (recipe: (g: GoalT) => void, label?: string) => void
-  accounts: ScenarioT['accounts']
+  accounts: PlanScenarioT['accounts']
 }) {
   const file = useFile()
   const children = file?.household.dependents.map((d) => d.name) ?? []

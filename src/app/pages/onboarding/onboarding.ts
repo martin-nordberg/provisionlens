@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ChartId } from '@/ledger/charts/charts.ts'
-import { CURRENT_SCHEMA_VERSION, type GoalT, HouseholdFile } from '@/schema/model.ts'
+import { CURRENT_SCHEMA_VERSION, type GoalT, PlanDocument } from '@/schema/model.ts'
 
 // Onboarding answers and what they suggest [FR-HLP-3, FR-LED-8, FR-PRD-4]: the life-stage questions pick a chart of
 // accounts, a budget template and goals for the stage, and become the plan's household. Pure functions besides the
@@ -213,7 +213,7 @@ export function suggestedGoals(a: Answers, savingsAccount: string | null): { goa
 }
 
 /** The plan's household and base scenario from the answers: spending from the budget, pay in the work model. */
-export function planFromAnswers(a: Answers, existing: HouseholdFile | null): HouseholdFile {
+export function planFromAnswers(a: Answers, existing: PlanDocument | null): PlanDocument {
   const y = thisYear()
   const person = (x: AdultAnswer, i: number) => ({
     name: x.name,
@@ -244,7 +244,7 @@ export function planFromAnswers(a: Answers, existing: HouseholdFile | null): Hou
     dependents: a.dependents.map((d) => ({ name: d.name, birthDate: `${d.birthYear}-06-01` })),
   }
   const prior = existing?.scenarios[0]
-  return HouseholdFile.parse({
+  return PlanDocument.parse({
     schemaVersion: CURRENT_SCHEMA_VERSION,
     household,
     scenarios: [

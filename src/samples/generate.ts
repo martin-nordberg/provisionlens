@@ -1,4 +1,4 @@
-import { HouseholdFile, type HouseholdFileInput } from '@/schema/model.ts'
+import { PlanDocument, type PlanDocumentInput } from '@/schema/model.ts'
 import type { SampleAdult, SampleDef } from './definitions.ts'
 
 // The sample generator [FR-HLP-1, D: OQ-HLP-3, D: OQ-HLP-7, NFR-TEST-12]: turns a sample's seeded parameters into a
@@ -16,7 +16,7 @@ export interface SampleCommand {
 
 export interface SampleBuild {
   commands: SampleCommand[]
-  plan: HouseholdFile
+  plan: PlanDocument
   /** Ledger account ids by the sample's keys (for tests). */
   accounts: Map<string, string>
 }
@@ -482,7 +482,7 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
 }
 
 /** The sample's plan: the household, its work and saving, debts, home, goals; spending from the budget. */
-function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal: Map<string, number>): HouseholdFile {
+function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal: Map<string, number>): PlanDocument {
   const Y = Number(today.slice(0, 4))
   const month = (seedOffset: number) => pad(1 + ((def.seed + seedOffset) % 12))
   const rel = (s: string | undefined) => {
@@ -515,9 +515,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
     return { name: a.name, birthDate: `${birthYear}-${month(i)}-15`, sex: a.sex, ss, earningsRecord }
   }
   const linked = (key: string, type: string, extra: object = {}) =>
-    ids.has(key)
-      ? [{ id: key, label: undefined, type, ledgerAcctId: ids.get(key), balanceFrom: 'ledger', balance: 0, ...extra }]
-      : []
+    ids.has(key) ? [{ id: key, label: undefined, type, ledgerAcctId: ids.get(key), ...extra }] : []
   const work = (a: SampleAdult | undefined, i: number) => {
     if (!a || (!a.salary && !a.selfEmployed)) return {}
     const p = i + 1
@@ -555,8 +553,8 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
       ]
     }),
   ]
-  const input: HouseholdFileInput = {
-    schemaVersion: 4,
+  const input: PlanDocumentInput = {
+    schemaVersion: 5,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,
@@ -641,7 +639,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
       },
     ],
   }
-  return HouseholdFile.parse(input)
+  return PlanDocument.parse(input)
 }
 
 const two = (def: SampleDef) => def.adults.length === 2

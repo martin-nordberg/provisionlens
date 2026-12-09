@@ -1,6 +1,6 @@
 // Turns a validated household file + scenario into the engine's prepared form: everything that does not depend
 // on random draws or the claiming date is resolved once here.
-import type { HouseholdFile, ScenarioT, WorkT } from '../../schema/model.ts'
+import type { EngineHousehold, ScenarioT, WorkT } from '../../schema/model.ts'
 import { type InheritedRules, inheritedRules } from '../accounts/inheritedIra.ts'
 import { makeMortgage } from '../accounts/mortgage.ts'
 import type { EngineProperty } from '../accounts/property.ts'
@@ -256,7 +256,7 @@ function projectedEarnings(
   ]
 }
 
-export function prepare(file: HouseholdFile, scenarioId?: string): Prepared {
+export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
   const hh = file.household
   // A downsizing goal plans the home's sale and any move [FR-GOAL-34].
   const { scenario, moves } = applyDownsizing(file.scenarios.find((s) => s.id === scenarioId) ?? file.scenarios[0]!, hh)

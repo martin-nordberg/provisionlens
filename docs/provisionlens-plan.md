@@ -1410,3 +1410,26 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       first use is P15.3's loan facts.
     - Ledger reports keep "Expenses" and "Income" for account types; only the plan's terms changed.
     - DataGrid: a read-only cell's muted text is dropped while the cell is selected, for contrast (axe).
+  - **P15.2 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The stored plan is
+    `PlanDocument` (schema 5) and the engine's input `EngineHousehold` (`src/schema/model.ts`), frozen at schema 4
+    (`ENGINE_SCHEMA_VERSION`), which the YAML reader stops at, so engine fixtures and goldens are unchanged.
+    `LedgerFacts` (`src/engine/model/ledgerFacts.ts`) is built by one pure function from the store worker
+    (`loadLedgerFacts`), the app (`src/state/ledgerFacts.ts`) or a test. `assemblePlan`
+    (`src/engine/model/assemble.ts`) replaced `planWithLedger`, `planWithBudget` and `makeBudgetLink`. A linked
+    account stores only `override.balance`. The v4→v5 migration reads the ledger: the balance of an account with
+    `balanceFrom: 'entered'` becomes an override unless it equals the ledger's, and an account linked to a ledger
+    account that's gone keeps its balance as an override and gets a note. The store worker's `planGet` loads the
+    facts only when the plan needs migrating, and without them the read stops with a `PlanDocumentError`. The eight
+    samples migrate from v4 to their generated plans with identical year tables (`test/schema/migrateLedger.test.ts`),
+    and their goldens are unchanged through `assemblePlan`. `scripts/planCheck.ts` compares before and after in
+    memory. Where the build differs from the task:
+    - The app builds the facts once, in the shell (`useLedgerFactsSync`), and shares them, so every view sees the
+      same facts. Engine views wait for them: before, they briefly ran on the plan without the ledger's balances.
+    - The pre-P15.2 join is kept as `legacyAssembleV4` (`src/engine/model/legacyAssemble.ts`), the "before" for
+      `planCheck` and the migration tests. Each later migrating task adds its own version's join there. It goes in
+      P15.13.
+    - `planCheck` needs the file before the app has upgraded it: opening the file in the new version migrates the
+      plan and saves it right away. Run it first, or on a backup from before.
+    - The type split showed two places that read the stored plan where they needed the assembled one, now fixed. A
+      goal's "Funded from" showed stored balances ($0 for a linked account), and the Console's "At least one account"
+      check counted only the scenario's stored entries; both now use `planAccountRows`.

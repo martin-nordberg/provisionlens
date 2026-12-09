@@ -4,7 +4,7 @@ import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
-import type { BusinessT, PlanContributionT, ScenarioT, WorkT } from '@/schema/model.ts'
+import type { BusinessT, PlanContributionT, PlanScenarioT, WorkT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
 
 // Setup › Work [FR-BLD-1, FR-BLD-2, FR-BLD-8, FR-BLD-10]: each adult's pay with growth, dated changes and bonuses, the
@@ -27,14 +27,14 @@ const typeLabels: Record<string, string> = {
 }
 
 /** Accounts as options: the value is the account's id, given one when picked (`#n` until then). */
-function accountOptions(s: ScenarioT, filter: (a: ScenarioT['accounts'][number]) => boolean = () => true) {
+function accountOptions(s: PlanScenarioT, filter: (a: PlanScenarioT['accounts'][number]) => boolean = () => true) {
   return s.accounts.flatMap((a, i) =>
     filter(a) ? [{ value: a.id ?? `#${i}`, label: a.label ?? `${typeLabels[a.type] ?? a.type} ${i + 1}` }] : [],
   )
 }
 
 /** The id to store for a picked account, giving it one if it has none. */
-function idFor(d: ScenarioT, v: string): string {
+function idFor(d: PlanScenarioT, v: string): string {
   if (!v.startsWith('#')) return v
   const i = Number(v.slice(1))
   const acc = d.accounts[i]!
@@ -50,7 +50,7 @@ export function WorkPanel() {
   const two = file.household.people.person2 !== undefined
   const key: Key = two ? who : 'person1'
   const w = s.work[key]
-  const set = (recipe: (w: WorkT, d: ScenarioT) => void) =>
+  const set = (recipe: (w: WorkT, d: PlanScenarioT) => void) =>
     updateScenario((d) => {
       recipe(d.work[key], d)
     })

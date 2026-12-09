@@ -3,13 +3,13 @@ import { netWorthOf } from '@/engine/building/outputs.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile, type HouseholdFileInput } from '@/schema/model.ts'
+import { EngineHousehold, type EngineHouseholdInput } from '@/schema/model.ts'
 
 // P9.11 [FR-GOAL-27, FR-GOAL-28, FR-GOAL-29, D: OQ-BLD-30]: child-owned accounts show in net worth but not in the money
 // available for goals; adult education with a pay cut and a raise; trips and sabbaticals.
 
-const household = (goals: unknown[], over: Partial<HouseholdFileInput['scenarios'][number]> = {}) =>
-  HouseholdFile.parse({
+const household = (goals: unknown[], over: Partial<EngineHouseholdInput['scenarios'][number]> = {}) =>
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

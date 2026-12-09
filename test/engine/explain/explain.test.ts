@@ -4,7 +4,7 @@ import { explainValue, formatNote } from '@/engine/explain/explain.ts'
 import type { YearTrace } from '@/engine/explain/trace.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // FR-UI-14: every explained year-table value is the total of its breakdown, and additive sections add up.
@@ -14,7 +14,7 @@ const base = await (async () => {
   return r.value
 })()
 
-function traced(year: number, edit: (f: HouseholdFile) => void = () => {}) {
+function traced(year: number, edit: (f: EngineHousehold) => void = () => {}) {
   const f = structuredClone(base)
   f.scenarios[0]!.assumptions.mortality.mode = 'fixed'
   edit(f)
@@ -24,7 +24,7 @@ function traced(year: number, edit: (f: HouseholdFile) => void = () => {}) {
   return { prep: p, row: rows.find((r) => r.year === year)!, data: trace.data! }
 }
 
-function checkAll(year: number, edit?: (f: HouseholdFile) => void) {
+function checkAll(year: number, edit?: (f: EngineHousehold) => void) {
   const { prep, row, data } = traced(year, edit)
   expect(data.year).toBe(year)
   let explained = 0

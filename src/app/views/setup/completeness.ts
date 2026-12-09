@@ -1,4 +1,4 @@
-import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
+import type { HouseholdT, PlanScenarioT } from '@/schema/model.ts'
 
 /** A plan item of the Setup tab (an id in setupItems.ts). */
 export type SectionId =
@@ -20,8 +20,11 @@ export type SectionId =
 
 export type CheckItem = { label: string; done: boolean; section: SectionId }
 
-/** Minimum facts before the Console is enabled [§8.1]. */
-export function completeness(file: HouseholdFile, s: ScenarioT): CheckItem[] {
+/**
+ * Minimum facts before the Console is enabled [§8.1]. `accounts` is how many accounts the plan has: the ledger's in
+ * modeled roles and the scenario's planned ones (`planAccountRows`), not only those the scenario stores [P15.2].
+ */
+export function completeness(file: { household: HouseholdT }, s: PlanScenarioT, accounts: number): CheckItem[] {
   const people = [file.household.people.person1, file.household.people.person2].filter((p) => p !== undefined)
   return [
     { label: 'Birth dates', done: people.every((p) => !!p.birthDate), section: 'family' },
@@ -37,7 +40,7 @@ export function completeness(file: HouseholdFile, s: ScenarioT): CheckItem[] {
       done: people.every((p) => p.ss.status !== 'claiming' || p.ss.currentMonthly > 0),
       section: 'socialSecurity',
     },
-    { label: 'At least one account', done: s.accounts.length > 0, section: 'investmentAccounts' },
+    { label: 'At least one account', done: accounts > 0, section: 'investmentAccounts' },
     {
       label: 'Living expenses',
       // Taken from the budget, or entered.

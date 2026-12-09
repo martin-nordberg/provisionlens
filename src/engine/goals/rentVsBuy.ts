@@ -1,4 +1,4 @@
-import type { HouseholdFile, ScenarioT } from '../../schema/model.ts'
+import type { EngineHousehold, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
 import { amortize, levelPayment } from '../building/loans.ts'
 import { homeRate, isHouseGoal, PMI_CANCEL_LTV, PMI_DOWN } from './kinds/house.ts'
 
@@ -114,7 +114,7 @@ export function rentVsBuySensitivity(i: RentVsBuyInputs, step = 0.01): Sensitivi
 }
 
 /** The quick comparison's inputs from a house goal: its price, loan and costs, and the rent line it stops. */
-export function inputsFromGoal(s: ScenarioT, goalId: string, years = 30): RentVsBuyInputs | null {
+export function inputsFromGoal(s: PlanScenarioT, goalId: string, years = 30): RentVsBuyInputs | null {
   const g = s.goals.find((x) => x.id === goalId)
   if (!g || !isHouseGoal(g)) return null
   const h = g.house!
@@ -154,7 +154,7 @@ export const pairIds = (scenarioId: string) => ({ buy: `${scenarioId}~buy`, rent
  * goal removed: no purchase, the rent continues, the down payment stays in its fund). A rent growth on the goal sets
  * the rent line's growth in both.
  */
-export function rentVsBuyFile(file: HouseholdFile, scenarioId: string, goalId: string): HouseholdFile {
+export function rentVsBuyFile(file: EngineHousehold, scenarioId: string, goalId: string): EngineHousehold {
   const s = file.scenarios.find((x) => x.id === scenarioId)!
   const g = s.goals.find((x) => x.id === goalId)
   const growth = g?.house?.rentGrowth

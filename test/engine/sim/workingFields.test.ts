@@ -2,13 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { netSpending, readinessByYear, retirementNeed } from '@/engine/goals/independence.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // P13.4 [FR-BLD-5, D: OQ-UI-16]: the fields Building Years › Results needs that the year rows didn't carry: wages per
 // adult, self-employment profit and tax, interest paid, the tax traditional saving saved, and retirement readiness.
 
 const worker = (extra: Record<string, unknown> = {}) =>
-  HouseholdFile.parse({
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',
@@ -39,7 +39,7 @@ const worker = (extra: Record<string, unknown> = {}) =>
     ],
   })
 
-const firstYear = (file: HouseholdFile) => {
+const firstYear = (file: EngineHousehold) => {
   const prep = prepare(file)
   return runDeterministic(prep, prep.people[0].age.fraMonth).rows![0]!
 }

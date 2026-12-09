@@ -1,6 +1,6 @@
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
-import type { DebtT, ScenarioT } from '@/schema/model.ts'
+import type { DebtT, PlanScenarioT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
 
 // Setup › Debts [FR-GOAL-5, FR-GOAL-7, D: OQ-BLD-7]: student loans, auto loans, cards and other debts other than the
@@ -93,7 +93,7 @@ export function DebtsPanel() {
   const file = useFile()
   if (!s || !file) return null
   const st = s.debtStrategy
-  const set = (recipe: (d: ScenarioT) => void) => updateScenario(recipe)
+  const set = (recipe: (d: PlanScenarioT) => void) => updateScenario(recipe)
   return (
     <Panel
       title="Debts"

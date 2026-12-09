@@ -110,7 +110,7 @@ export interface PreparedDebts {
 }
 
 /** The scenario's debts as loans for the loan engine. */
-export function debtSpecs(scenario: ScenarioT): LoanSpec[] {
+export function debtSpecs(scenario: Pick<ScenarioT, 'debts'>): LoanSpec[] {
   return scenario.debts.map((d) => ({
     id: d.id ?? d.label,
     balance: d.balance,

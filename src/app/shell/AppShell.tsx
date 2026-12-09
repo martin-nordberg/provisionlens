@@ -11,6 +11,7 @@ import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
 import { usePwa } from '@/app/pwa/usePwa.ts'
 import { Button } from '@/components/ui/button'
 import { useDocument } from '@/state/documentStore.ts'
+import { useLedgerFactsSync } from '@/state/ledgerFacts.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { CommandPalette } from './CommandPalette.tsx'
@@ -27,6 +28,7 @@ import { useShortcuts } from './useShortcuts.ts'
 
 export function AppShell() {
   usePlanSync()
+  useLedgerFactsSync()
   useShortcuts()
   useWhatsNew()
   usePwa()

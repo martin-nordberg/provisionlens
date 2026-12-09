@@ -3,7 +3,7 @@ import { prepare } from '@/engine/model/prepare.ts'
 import { premiumTaxCreditRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { applicablePercentage, povertyPercent, premiumTaxCredit } from '@/engine/tax/premiumTaxCredit.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // FR-RET-6, FR-TAX-10: the premium tax credit. Sources: IRC 36B; Rev. Proc. 2025-25 (2026 applicable percentages,
 // 2.10% to 9.96%), https://www.irs.gov/pub/irs-drop/rp-25-25.pdf ; HHS 2025 poverty guidelines ($15,650 plus $5,500
@@ -44,7 +44,7 @@ describe('premium tax credit', () => {
 
 describe('in the plan', () => {
   const file = (coverage: 'aca' | 'cobra') =>
-    HouseholdFile.parse({
+    EngineHousehold.parse({
       schemaVersion: 4,
       household: { people: { person1: { birthDate: '1966-03-01', sex: 'female', ss: { status: 'not_claiming' } } } },
       scenarios: [

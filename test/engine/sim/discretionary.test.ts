@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // Discretionary and nondiscretionary expenses each follow their own scale; healthcare and home costs follow neither.
@@ -12,7 +12,7 @@ const base = await (async () => {
 })()
 
 function row2027(need: number, want: number) {
-  const f: HouseholdFile = structuredClone(base)
+  const f: EngineHousehold = structuredClone(base)
   const s = f.scenarios[0]!
   s.assumptions.mortality.mode = 'fixed'
   s.expenses.discretionary = [

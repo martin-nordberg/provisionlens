@@ -5,11 +5,11 @@ import fc from 'fast-check'
 import { formatYM } from '@/engine/core/dates.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { CURRENT_SCHEMA_VERSION, HouseholdFile } from '@/schema/model.ts'
+import { ENGINE_SCHEMA_VERSION, EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 import { referenceRun } from './reference/referenceEngine.ts'
 
-function compare(file: HouseholdFile, claimIndexes: number[]) {
+function compare(file: EngineHousehold, claimIndexes: number[]) {
   const prep = prepare(file)
   for (const ci of claimIndexes) {
     const claim = prep.candidates[Math.min(ci, prep.candidates.length - 1)]
@@ -92,7 +92,7 @@ describe('production vs reference engine', () => {
       const sY = Number(h.sBirth.slice(0, 4))
       const claimY = Math.min(Math.max(sY + 62, 2020), 2026)
       const raw = {
-        schemaVersion: CURRENT_SCHEMA_VERSION,
+        schemaVersion: ENGINE_SCHEMA_VERSION,
         household: {
           people: {
             person1: {
@@ -170,7 +170,7 @@ describe('production vs reference engine', () => {
         ],
       }
       void pY
-      return HouseholdFile.parse(raw)
+      return EngineHousehold.parse(raw)
     })
 
   test('random synthetic households', () => {

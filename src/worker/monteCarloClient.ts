@@ -17,7 +17,7 @@ import {
   pathAtPercentile,
 } from '@/engine/sim/monteCarlo.ts'
 import type { YearRow } from '@/engine/sim/path.ts'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { EngineHousehold } from '@/schema/model.ts'
 import type { WorkerPool } from './pool.ts'
 
 export type McOptions = {
@@ -37,7 +37,7 @@ function shards(paths: number, n: number): [number, number][] {
 
 export async function runMonteCarlo(
   pool: WorkerPool,
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   o: McOptions,
 ): Promise<CandidateSamples[]> {
@@ -87,7 +87,7 @@ export type PercentilePath = {
 
 export async function runDetail(
   pool: WorkerPool,
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   claim: number,
   o: Omit<McOptions, 'candidates'>,
@@ -152,7 +152,7 @@ export type RecommendationRun = {
  */
 export async function runRecommendation(
   pool: WorkerPool,
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   o: McOptions & { fra: number; objective: ObjectiveSettings; refine: boolean },
 ): Promise<RecommendationRun> {
@@ -195,7 +195,7 @@ export type SensitivityRow = {
 /** Runs the recommendation for each sensitivity variant on the same paths [FR-REC-4]. */
 export async function runSensitivity(
   pool: WorkerPool,
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   o: Omit<McOptions, 'onProgress'> & { fra: number; objective: ObjectiveSettings; onProgress?: (f: number) => void },
 ): Promise<SensitivityRow[]> {

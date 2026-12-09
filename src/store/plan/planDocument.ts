@@ -1,14 +1,16 @@
 import type { PayloadCodec } from '@/store/actionLog/encryption/PayloadCodec.ts'
 import { bumpContentVersion } from '@/store/actionLog/meta.ts'
 import type { DbDriver } from '@/store/driver/DbDriver.ts'
-import { migrate } from '../../schema/migrations.ts'
-import { CURRENT_SCHEMA_VERSION, HouseholdFile } from '../../schema/model.ts'
+import type { LedgerFacts } from '../../engine/model/ledgerFacts.ts'
+import { MigrationNeedsLedger, migrate } from '../../schema/migrations.ts'
+import { CURRENT_SCHEMA_VERSION, PlanDocument } from '../../schema/model.ts'
 
 // The planning document [FR-STO-8, D: OQ-STO-6]: the household's long-range plan (people, dependents, scenarios,
 // assumptions) as one versioned JSON document in a table of the .plens file, beside the ledger's change log. It is
 // encoded with the file's payload codec, so it is encrypted when the file is. Reads migrate older versions with the
 // household schema's migrations (src/schema/migrations.ts) and validate with Zod; writes validate before storing.
-// The ledger's entities are referred to by ID.
+// The ledger's entities are referred to by ID. Migrations from version 4 on read the file's ledger [P15.2], so a read
+// that migrates is given a way to load the ledger's facts for the plan's base date.
 
 export class PlanDocumentError extends Error {}
 
@@ -31,15 +33,21 @@ function planTableExists(db: DbDriver): boolean {
 type Row = { schema_version: number; iv: string; payload: string }
 
 export type StoredPlan = {
-  doc: HouseholdFile
+  doc: PlanDocument
   /** Read from an older schema version; saving writes the current one. */
   migrated: boolean
   /** Messages from migrations for the user. */
   notes: string[]
 }
 
-/** The file's plan, migrated and validated; null when the file has none yet. */
-export async function readPlan(db: DbDriver, codec: PayloadCodec): Promise<StoredPlan | null> {
+/** The ledger's facts for a base date, for migrations that need them. */
+export type FactsLoader = (baseDate: string) => Promise<LedgerFacts>
+
+/** The stored plan as written, before migrating or validating: its schema version and its JSON. */
+export async function readRawPlan(
+  db: DbDriver,
+  codec: PayloadCodec,
+): Promise<{ version: number; raw: unknown } | null> {
   if (!planTableExists(db)) return null
   const row = db.get<Row>(`SELECT schema_version, iv, payload FROM plan_document WHERE id = 1`)
   if (!row) return null
@@ -48,25 +56,39 @@ export async function readPlan(db: DbDriver, codec: PayloadCodec): Promise<Store
       `The plan was saved by a newer version of the app (schema ${row.schema_version}); update the app to open it.`,
     )
   }
-  let raw: unknown
   try {
-    raw = JSON.parse(await codec.decode(row.iv, row.payload))
+    return { version: row.schema_version, raw: JSON.parse(await codec.decode(row.iv, row.payload)) }
   } catch (err) {
     throw new PlanDocumentError(`The plan can't be read: ${err instanceof Error ? err.message : String(err)}`)
   }
+}
+
+/** The file's plan, migrated and validated; null when the file has none yet. */
+export async function readPlan(db: DbDriver, codec: PayloadCodec, loadFacts?: FactsLoader): Promise<StoredPlan | null> {
+  const stored = await readRawPlan(db, codec)
+  if (!stored) return null
+  const { version } = stored
   const notes: string[] = []
-  const migrated = migrate(raw as Record<string, unknown>, row.schema_version, notes)
-  const parsed = HouseholdFile.safeParse(migrated)
+  const rawDoc = stored.raw as Record<string, unknown>
+  let migrated: Record<string, unknown>
+  try {
+    const facts = version < CURRENT_SCHEMA_VERSION && loadFacts ? await loadFacts(baseDateOf(rawDoc)) : undefined
+    migrated = migrate(rawDoc, version, notes, facts)
+  } catch (err) {
+    if (err instanceof MigrationNeedsLedger) throw new PlanDocumentError(`The plan can't be upgraded: ${err.message}`)
+    throw err
+  }
+  const parsed = PlanDocument.safeParse(migrated)
   if (!parsed.success) {
     const first = parsed.error.issues[0]!
     throw new PlanDocumentError(`The plan is not valid at ${first.path.join('.') || 'its top'}: ${first.message}`)
   }
-  return { doc: parsed.data, migrated: row.schema_version < CURRENT_SCHEMA_VERSION, notes }
+  return { doc: parsed.data, migrated: version < CURRENT_SCHEMA_VERSION, notes }
 }
 
 /** Validates and stores the plan, replacing any earlier one; a change to the file (FR-STO-3). */
-export async function writePlan(db: DbDriver, codec: PayloadCodec, doc: unknown): Promise<HouseholdFile> {
-  const parsed = HouseholdFile.safeParse(doc)
+export async function writePlan(db: DbDriver, codec: PayloadCodec, doc: unknown): Promise<PlanDocument> {
+  const parsed = PlanDocument.safeParse(doc)
   if (!parsed.success) {
     const first = parsed.error.issues[0]!
     throw new PlanDocumentError(`The plan is not valid at ${first.path.join('.') || 'its top'}: ${first.message}`)
@@ -81,6 +103,13 @@ export async function writePlan(db: DbDriver, codec: PayloadCodec, doc: unknown)
   )
   bumpContentVersion(db)
   return parsed.data
+}
+
+/** A raw plan's base date, as the schema defaults it. */
+export function baseDateOf(raw: Record<string, unknown>): string {
+  const hh = raw.household
+  const d = typeof hh === 'object' && hh !== null ? (hh as Record<string, unknown>).baseDate : undefined
+  return typeof d === 'string' && /^\d{4}-\d{2}$/.test(d) ? d : '2027-01'
 }
 
 /** Removes the plan (the file keeps its ledger). */

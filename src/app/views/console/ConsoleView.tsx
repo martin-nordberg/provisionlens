@@ -16,7 +16,13 @@ import { pathRows } from '@/engine/sim/monteCarlo.ts'
 import { cn } from '@/lib/utils'
 import { pinBaseline, shownClaim, useConsole } from '@/state/consoleStore.ts'
 import { useDocument, withOverrides } from '@/state/documentStore.ts'
-import { useActiveScenario, useEffectiveFile, useEffectivePrepared, useFile } from '@/state/scenario.ts'
+import {
+  useActiveScenario,
+  useEffectiveFile,
+  useEffectivePrepared,
+  useFile,
+  usePlanAccountCount,
+} from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { completeness, isComplete } from '../setup/completeness.ts'
 import { BuildingOutputs, PhaseSelector } from './BuildingOutputs.tsx'
@@ -31,8 +37,12 @@ import { useConsoleRunner } from './useConsoleRunner.ts'
 export function ConsoleView() {
   const file = useFile()
   const saved = useActiveScenario()
+  const accounts = usePlanAccountCount()
+  // The plan runs once the ledger's facts are in [P15.2].
+  const engineFile = useEffectiveFile()
   if (!file || !saved) return null
-  if (!isComplete(completeness(file, saved))) return <Incomplete />
+  if (!isComplete(completeness(file, saved, accounts))) return <Incomplete />
+  if (!engineFile) return null
   return <ConsoleBody />
 }
 
@@ -40,8 +50,9 @@ function Incomplete() {
   const navigate = useNavigate()
   const file = useFile()!
   const saved = useActiveScenario()!
+  const accounts = usePlanAccountCount()
   // The first item still missing something, or Family.
-  const first = completeness(file, saved).find((c) => !c.done)?.section ?? 'family'
+  const first = completeness(file, saved, accounts).find((c) => !c.done)?.section ?? 'family'
   return (
     <div className="p-4">
       <CurrentPageHeader />

@@ -1,10 +1,18 @@
 import { z } from 'zod'
 import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/index.ts'
 
-// Input model for a household file (requirements §9). Facts live under `household`; plan and levers live per
-// scenario. Every nested object uses `.prefault({})` so minimal files parse with defaults filled in.
+// Input model for a household (requirements §9). Facts live under `household`; plan and levers live per scenario.
+// Every nested object uses `.prefault({})` so minimal files parse with defaults filled in.
+//
+// Two shapes [P15.2, Q24 in docs/unification.md]: `PlanDocument` is what the .plens file stores (versioned, migrated);
+// `EngineHousehold` is the engine's input, frozen at schema version 4, which the YAML fixtures and engine tests are
+// written in. `assemblePlan` (src/engine/model/assemble.ts) builds one from the other and the ledger's facts. Until a
+// part of the plan moves to the ledger, the two shapes share its schema.
 
-export const CURRENT_SCHEMA_VERSION = 4
+/** The stored plan's schema version. */
+export const CURRENT_SCHEMA_VERSION = 5
+/** The engine's input shape, frozen at the last version before the plan and the engine split. */
+export const ENGINE_SCHEMA_VERSION = 4
 
 export const YearMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'expected YYYY-MM')
 export const DateStr = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'expected YYYY-MM-DD')
@@ -110,84 +118,103 @@ export const Household = z.object({
 // ---------- scenario: accounts ----------
 
 /**
- * The plan's link to a ledger account [FR-STO-8], and where its starting balance comes from: the entered `balance`
- * (the default), or the ledger's balance at the base date (FR-LED-6, P6.3).
+ * The engine's account fields for a ledger link [FR-STO-8] and its starting balance (FR-LED-6, P6.3). In the engine
+ * shape the balance is always filled in; `balanceFrom` is kept for the frozen v4 shape and is unused.
  */
-const ledgerLink = {
+const engineBalance = {
   ledgerAcctId: z.string().optional(),
   balanceFrom: z.enum(['entered', 'ledger']).optional(),
+  balance: NonNegMoney.default(0),
 }
 
-const accountBase = {
-  id: z.string().optional(),
-  label: z.string().optional(),
-  ...ledgerLink,
-  balance: NonNegMoney.default(0),
-  return: ReturnSpec,
-  fee: z.number().finite().min(0).max(0.05).default(0),
+/** Facts of a linked account that a scenario replaces [P15.2, U8]: shown as "Overridden in this scenario". */
+export const AccountOverride = z.object({ balance: NonNegMoney.optional() })
+
+/**
+ * The stored plan's account fields [P15.2]: a linked entry (`ledgerAcctId`) takes its balance from the ledger unless
+ * `override.balance` replaces it; a planned entry (no `ledgerAcctId`, FR-ROLE-11) holds its own `balance`.
+ */
+const planBalance = {
+  ledgerAcctId: z.string().optional(),
+  balance: NonNegMoney.optional(),
+  override: AccountOverride.optional(),
 }
 
 export const BeneficiaryClass = z.enum(['designated', 'eligible_designated'])
 export const InheritedSchedule = z.enum(['even', 'back_loaded', 'bracket_aware'])
 
-export const Account = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('traditional_ira'), owner: Person, ...accountBase }),
-  z.object({ type: z.literal('roth_ira'), owner: Person, ...accountBase }),
-  z.object({
-    type: z.literal('traditional_401k'),
-    owner: Person,
-    ...accountBase,
-    /** Current employer's plan: RMDs deferred while the owner has wages [§3.4]. */
-    currentEmployer: z.boolean().default(false),
-  }),
-  z.object({ type: z.literal('roth_401k'), owner: Person, ...accountBase }),
-  z.object({
-    type: z.literal('inherited_ira'),
-    flavor: z.enum(['traditional', 'roth']).default('traditional'),
-    beneficiary: Person,
-    ...accountBase,
-    decedentBirthDate: DateStr,
-    decedentDeathDate: DateStr,
-    beneficiaryClass: BeneficiaryClass.default('designated'),
-    /** Overrides strategy.inheritedIraSchedule for this account. */
-    schedule: InheritedSchedule.optional(),
-  }),
-  z.object({
-    type: z.literal('hsa'),
-    owner: Person,
-    ...accountBase,
-    annualContribution: NonNegMoney.default(0),
-    payMedicalFirst: z.boolean().default(true),
-  }),
-  z.object({
-    type: z.literal('taxable'),
-    owner: OwnerJ.default('joint'),
-    ...accountBase,
-    costBasis: NonNegMoney.optional(),
-    dividendYield: z.number().finite().min(0).max(0.2).default(0.015),
-  }),
-  /**
-   * A 529 education savings plan [FR-GOAL-3, FR-GOAL-12]: grows tax-free and pays only the goals it funds (college,
-   * K–12 tuition, adult education); the withdrawal strategy never draws it.
-   */
-  z.object({
-    type: z.literal('education_529'),
-    owner: OwnerJ.default('joint'),
-    /** Who it's for (a dependent's name, or an adult). */
-    beneficiary: z.string().optional(),
-    ...accountBase,
-  }),
-  z.object({
-    type: z.literal('cash'),
-    owner: OwnerJ.default('joint'),
+/** The account types, with the balance fields of one shape or the other. */
+function accountUnion<B extends z.ZodRawShape>(balance: B) {
+  const accountBase = {
     id: z.string().optional(),
     label: z.string().optional(),
-    ...ledgerLink,
-    balance: NonNegMoney.default(0),
-    rate: z.number().finite().min(0).max(0.2).default(0.03),
-    targetMonths: z.number().finite().min(0).max(60).default(0),
-  }),
-])
+    ...balance,
+    return: ReturnSpec,
+    fee: z.number().finite().min(0).max(0.05).default(0),
+  }
+  return z.discriminatedUnion('type', [
+    z.object({ type: z.literal('traditional_ira'), owner: Person, ...accountBase }),
+    z.object({ type: z.literal('roth_ira'), owner: Person, ...accountBase }),
+    z.object({
+      type: z.literal('traditional_401k'),
+      owner: Person,
+      ...accountBase,
+      /** Current employer's plan: RMDs deferred while the owner has wages [§3.4]. */
+      currentEmployer: z.boolean().default(false),
+    }),
+    z.object({ type: z.literal('roth_401k'), owner: Person, ...accountBase }),
+    z.object({
+      type: z.literal('inherited_ira'),
+      flavor: z.enum(['traditional', 'roth']).default('traditional'),
+      beneficiary: Person,
+      ...accountBase,
+      decedentBirthDate: DateStr,
+      decedentDeathDate: DateStr,
+      beneficiaryClass: BeneficiaryClass.default('designated'),
+      /** Overrides strategy.inheritedIraSchedule for this account. */
+      schedule: InheritedSchedule.optional(),
+    }),
+    z.object({
+      type: z.literal('hsa'),
+      owner: Person,
+      ...accountBase,
+      annualContribution: NonNegMoney.default(0),
+      payMedicalFirst: z.boolean().default(true),
+    }),
+    z.object({
+      type: z.literal('taxable'),
+      owner: OwnerJ.default('joint'),
+      ...accountBase,
+      costBasis: NonNegMoney.optional(),
+      dividendYield: z.number().finite().min(0).max(0.2).default(0.015),
+    }),
+    /**
+     * A 529 education savings plan [FR-GOAL-3, FR-GOAL-12]: grows tax-free and pays only the goals it funds (college,
+     * K–12 tuition, adult education); the withdrawal strategy never draws it.
+     */
+    z.object({
+      type: z.literal('education_529'),
+      owner: OwnerJ.default('joint'),
+      /** Who it's for (a dependent's name, or an adult). */
+      beneficiary: z.string().optional(),
+      ...accountBase,
+    }),
+    z.object({
+      type: z.literal('cash'),
+      owner: OwnerJ.default('joint'),
+      id: z.string().optional(),
+      label: z.string().optional(),
+      ...balance,
+      rate: z.number().finite().min(0).max(0.2).default(0.03),
+      targetMonths: z.number().finite().min(0).max(60).default(0),
+    }),
+  ])
+}
+
+/** An account as the engine sees it, with its starting balance. */
+export const Account = accountUnion(engineBalance)
+/** An account as the plan stores it: linked to the ledger, or planned [P15.2]. */
+export const PlanAccount = accountUnion(planBalance)
 
 // ---------- scenario: home, inheritances, income, expenses, healthcare ----------
 
@@ -1016,33 +1043,63 @@ export const Scenario = z.object({
   consoleLevers: z.array(ConsoleLever).default([]),
 })
 
-export const HouseholdFile = z
+/** With one adult, nothing may belong to Person 2. */
+function noPerson2(
+  f: {
+    household: { people: { person2?: unknown } }
+    scenarios: {
+      accounts: ({ owner?: string } | { beneficiary?: string })[]
+      inheritances: { heir: string }[]
+      income: { annuities: { owner: string }[]; streams: { owner: string }[] }
+    }[]
+  },
+  ctx: z.RefinementCtx,
+) {
+  if (f.household.people.person2) return
+  const bad = (path: (string | number)[]) =>
+    ctx.addIssue({ code: 'custom', path, message: 'there is no Person 2 in this household' })
+  for (const [i, s] of f.scenarios.entries()) {
+    for (const [j, a] of s.accounts.entries()) {
+      if ('owner' in a && a.owner === 'person2') bad(['scenarios', i, 'accounts', j, 'owner'])
+      if ('beneficiary' in a && a.beneficiary === 'person2') bad(['scenarios', i, 'accounts', j, 'beneficiary'])
+    }
+    for (const [j, h] of s.inheritances.entries())
+      if (h.heir === 'person2') bad(['scenarios', i, 'inheritances', j, 'heir'])
+    for (const [j, a] of s.income.annuities.entries())
+      if (a.owner === 'person2') bad(['scenarios', i, 'income', 'annuities', j, 'owner'])
+    for (const [j, a] of s.income.streams.entries())
+      if (a.owner === 'person2') bad(['scenarios', i, 'income', 'streams', j, 'owner'])
+  }
+}
+
+/** The engine's input [P15.2]: the plan with every fact filled in from the ledger (frozen at schema version 4). */
+export const EngineHousehold = z
   .object({
-    schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+    schemaVersion: z.literal(ENGINE_SCHEMA_VERSION),
     household: Household,
     scenarios: z.array(Scenario).min(1),
   })
-  .superRefine((f, ctx) => {
-    // With one adult, nothing may belong to Person 2.
-    if (f.household.people.person2) return
-    const bad = (path: (string | number)[]) =>
-      ctx.addIssue({ code: 'custom', path, message: 'there is no Person 2 in this household' })
-    for (const [i, s] of f.scenarios.entries()) {
-      for (const [j, a] of s.accounts.entries()) {
-        if ('owner' in a && a.owner === 'person2') bad(['scenarios', i, 'accounts', j, 'owner'])
-        if ('beneficiary' in a && a.beneficiary === 'person2') bad(['scenarios', i, 'accounts', j, 'beneficiary'])
-      }
-      for (const [j, h] of s.inheritances.entries())
-        if (h.heir === 'person2') bad(['scenarios', i, 'inheritances', j, 'heir'])
-      for (const [j, a] of s.income.annuities.entries())
-        if (a.owner === 'person2') bad(['scenarios', i, 'income', 'annuities', j, 'owner'])
-      for (const [j, a] of s.income.streams.entries())
-        if (a.owner === 'person2') bad(['scenarios', i, 'income', 'streams', j, 'owner'])
-    }
-  })
+  .superRefine(noPerson2)
 
-export type HouseholdFile = z.output<typeof HouseholdFile>
-export type HouseholdFileInput = z.input<typeof HouseholdFile>
+/** A scenario as the plan stores it [P15.2]: accounts are linked or planned. */
+export const PlanScenario = Scenario.extend({ accounts: z.array(PlanAccount).default([]) })
+
+/** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
+export const PlanDocument = z
+  .object({
+    schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+    household: Household,
+    scenarios: z.array(PlanScenario).min(1),
+  })
+  .superRefine(noPerson2)
+
+export type EngineHousehold = z.output<typeof EngineHousehold>
+export type EngineHouseholdInput = z.input<typeof EngineHousehold>
+export type PlanDocument = z.output<typeof PlanDocument>
+export type PlanDocumentInput = z.input<typeof PlanDocument>
+export type PlanScenarioT = z.output<typeof PlanScenario>
+export type PlanAccountT = z.output<typeof PlanAccount>
+export type AccountOverrideT = z.output<typeof AccountOverride>
 export type HouseholdT = z.output<typeof Household>
 export type ScenarioT = z.output<typeof Scenario>
 export type AccountT = z.output<typeof Account>

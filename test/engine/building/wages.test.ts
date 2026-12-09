@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { projectWages } from '@/engine/building/wages.ts'
 import { ym } from '@/engine/core/dates.ts'
 import { prepare } from '@/engine/model/prepare.ts'
-import { HouseholdFile, Work } from '@/schema/model.ts'
+import { EngineHousehold, Work } from '@/schema/model.ts'
 
 // FR-BLD-1, FR-SS-2, D: OQ-BLD-19: wages with growth, dated changes, gaps and bonuses, through the retirement month,
 // extending the earnings record.
@@ -57,7 +57,7 @@ describe('wages', () => {
 
 describe('the plan’s earnings record', () => {
   test('projected wages replace the household’s rows and extend the earnings record', () => {
-    const file = HouseholdFile.parse({
+    const file = EngineHousehold.parse({
       schemaVersion: 4,
       household: {
         baseDate: '2027-01',

@@ -52,7 +52,7 @@ describe('Setup items', () => {
     const parsed = parseHouseholdYaml(yaml)
     if (!parsed.ok) throw new Error('fixture')
     const s = { ...parsed.value.scenarios[0]!, expenses: { ...parsed.value.scenarios[0]!.expenses, items: [] } }
-    const living = (x: typeof s) => completeness(parsed.value, x).find((c) => c.label === 'Living expenses')!.done
+    const living = (x: typeof s) => completeness(parsed.value, x, 1).find((c) => c.label === 'Living expenses')!.done
     expect(living({ ...s, expenses: { ...s.expenses, discretionary: [] } })).toBe(false)
     expect(living({ ...s, expenses: { ...s.expenses, discretionary: [] }, expensesFrom: 'budget' })).toBe(true)
   })
@@ -62,7 +62,7 @@ describe('Setup items', () => {
     const parsed = parseHouseholdYaml(yaml)
     if (!parsed.ok) throw new Error('fixture')
     const file = parsed.value
-    for (const c of completeness(file, file.scenarios[0]!)) {
+    for (const c of completeness(file, file.scenarios[0]!, 0)) {
       const item = SETUP_ITEMS.find((i) => i.id === c.section)
       expect([c.label, item?.needs]).toEqual([c.label, 'plan'])
       expect(setupItemTo(c.section)).toBe(item!.to)

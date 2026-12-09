@@ -5,12 +5,12 @@ import {
   earliestAffordable,
   fundedProbability,
 } from '@/engine/goals/earliestDate.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // P9.3 [FR-GOAL-11, D: OQ-BLD-22]: a flexible goal's earliest affordable date, searched deterministically and confirmed
 // by Monte Carlo, matches a brute-force Monte Carlo check of every date in its range.
 
-const file = HouseholdFile.parse({
+const file = EngineHousehold.parse({
   schemaVersion: 4,
   household: {
     baseDate: '2027-01',

@@ -1,6 +1,6 @@
 import { applyPatches, enablePatches, type Patch, produce, produceWithPatches } from 'immer'
 import { create } from 'zustand'
-import { type HouseholdFile, Scenario, type ScenarioT } from '@/schema/model.ts'
+import { type PlanDocument, PlanScenario } from '@/schema/model.ts'
 
 enablePatches()
 
@@ -16,7 +16,7 @@ const UNDO_LIMIT = 200
  * back to the file shortly after they're made (src/app/files/planSync.ts).
  */
 export type DocumentState = {
-  file: HouseholdFile | null
+  file: PlanDocument | null
   /** Edited since it was last written back to the file. */
   dirty: boolean
   /** Migration notes from the last load (an older plan version was upgraded). */
@@ -27,8 +27,8 @@ export type DocumentState = {
   redoStack: Change[]
 
   /** Opens the .plens file's plan; `dirty` when it was migrated and needs writing back. */
-  loadPlan(file: HouseholdFile, notes: string[], migrated: boolean): void
-  update(recipe: (draft: HouseholdFile) => void, label?: string): void
+  loadPlan(file: PlanDocument, notes: string[], migrated: boolean): void
+  update(recipe: (draft: PlanDocument) => void, label?: string): void
   undo(): void
   redo(): void
   close(): void
@@ -76,7 +76,7 @@ export function getPath(target: unknown, path: string): unknown {
 }
 
 /** The scenario with what-if overrides applied (the input to the Console's runs). */
-export function withOverrides(s: ScenarioT, ov: Record<string, unknown> | undefined): ScenarioT {
+export function withOverrides<S extends object>(s: S, ov: Record<string, unknown> | undefined): S {
   if (!ov || Object.keys(ov).length === 0) return s
   return produce(s, (d) => {
     for (const [path, value] of Object.entries(ov)) setPath(d as unknown as Record<string, unknown>, path, value)
@@ -220,7 +220,7 @@ export const useDocument = create<DocumentState>()((set, get) => {
     addScenario() {
       const file = get().file
       if (!file) return
-      const s = Scenario.parse({ id: newScenarioId(), name: `Scenario ${file.scenarios.length + 1}` })
+      const s = PlanScenario.parse({ id: newScenarioId(), name: `Scenario ${file.scenarios.length + 1}` })
       get().update((f) => {
         f.scenarios.push(s)
       }, 'new scenario')

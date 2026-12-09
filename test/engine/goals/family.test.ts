@@ -5,13 +5,13 @@ import { childNeeds, giftFlags, vehicleLoans } from '@/engine/goals/kinds/family
 import { prepare } from '@/engine/model/prepare.ts'
 import { giftRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { Goal, HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold, Goal } from '@/schema/model.ts'
 
 // P9.7 [FR-GOAL-8, FR-GOAL-9, FR-GOAL-13 to FR-GOAL-16, D: OQ-BLD-16, D: OQ-BLD-24]: a new child adds a dependent,
 // childcare and the child tax credit in its year; vehicles with loans; career breaks; gifts to adult children.
 
 const family = (goals: unknown[]) =>
-  HouseholdFile.parse({
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

@@ -69,9 +69,26 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
  * Opens the app (`/?e2e`, plus `params`) with a new, unencrypted Household.plens whose plan is `yaml`, a fixture
  * plan written as YAML, then goes to the page at `at` (a route). Install the file-system mock first.
  */
+/**
+ * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2]: its accounts are planned accounts with
+ * their balances, so only the version and the unused `balanceFrom` change. Plans written at version 5 pass through.
+ */
+function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
+  if (doc.schemaVersion !== 4) return doc
+  const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
+  return {
+    ...doc,
+    schemaVersion: 5,
+    scenarios: scenarios.map((s) => ({
+      ...s,
+      accounts: ((s.accounts as Record<string, unknown>[] | undefined) ?? []).map(({ balanceFrom: _, ...a }) => a),
+    })),
+  }
+}
+
 export async function openPlan(page: Page, yaml: string, { params = '', at }: { params?: string; at?: string } = {}) {
   // The store worker validates the plan (and fills in defaults) as it stores it.
-  const doc = parse(yaml) as unknown
+  const doc = asPlanDocument(parse(yaml) as Record<string, unknown>)
   await page.goto(`/?e2e${params ? `&${params}` : ''}`)
   await createFile(page, undefined)
   await page.evaluate(async (doc) => {

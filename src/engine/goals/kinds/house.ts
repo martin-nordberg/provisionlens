@@ -29,7 +29,8 @@ export interface PurchasePlan {
 export const isHouseGoal = (g: GoalT) => (g.kind === 'house' || g.kind === 'second-home') && g.house !== undefined
 
 /** The home's expected yearly appreciation: the goal's own, else the current home's, else 3%. */
-export const homeRate = (g: GoalT, s: ScenarioT) => g.house?.appreciation?.mean ?? s.home?.appreciation.mean ?? 0.03
+export const homeRate = (g: GoalT, s: Pick<ScenarioT, 'home'>) =>
+  g.house?.appreciation?.mean ?? s.home?.appreciation.mean ?? 0.03
 
 /** The need at purchase: down payment and closing costs, as a share of the price. */
 export const upFrontShare = (g: GoalT) => (g.house ? g.house.downPct + g.house.closingPct : 1)

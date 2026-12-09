@@ -1,4 +1,4 @@
-import type { HouseholdFile } from '../../schema/model.ts'
+import type { EngineHousehold } from '../../schema/model.ts'
 import { prepare } from '../model/prepare.ts'
 import { fraKey } from '../recommend/claims.ts'
 import { runDeterministic } from '../sim/deterministic.ts'
@@ -19,13 +19,13 @@ export interface BunchingRow {
 }
 
 export function bunchingComparison(
-  file: HouseholdFile,
+  file: EngineHousehold,
   scenarioId: string,
   goalId: string,
   options: readonly number[] = [1, 2, 3, 4, 5],
 ): BunchingRow[] {
   const run = (n: number) => {
-    const f: HouseholdFile = {
+    const f: EngineHousehold = {
       ...file,
       scenarios: file.scenarios.map((s) =>
         s.id === scenarioId

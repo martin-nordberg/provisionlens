@@ -1,21 +1,19 @@
 // The plan's accounts from the ledger [FR-LED-5, FR-LED-6, FR-ROLE-7, FR-ROLE-11, FR-HH-7]. There is one account
 // concept: the engine's accounts are the ledger accounts whose roles the retirement engine models, described by their
 // roles and role attributes, never their names or categories. Each scenario keeps only assumptions about them (return,
-// fees) and any balance override, keyed by the ledger account's ID (D: OQ-ROLE-7). Starting balances are ledger
-// balances as of the day before the base date, converted from cents at the money boundary (NFR-ARCH-12). Plan
-// entries without a ledger account are planned accounts (FR-ROLE-11): they exist in the plan only.
-import type { Account } from '../../ledger/accounts/Account.ts'
+// fees) and any balance override (`override.balance`, P15.2), keyed by the ledger account's ID (D: OQ-ROLE-7).
+// Starting balances are ledger balances as of the day before the base date, converted from cents at the money
+// boundary (NFR-ARCH-12). Plan entries without a ledger account are planned accounts (FR-ROLE-11): they exist in the
+// plan only.
 import { type RoleId, roleCatalog } from '../../ledger/roles/catalog.ts'
-import type { AccountT, HouseholdFile, ScenarioT } from '../../schema/model.ts'
+import type { AccountT, PlanAccountT, PlanScenarioT } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
+import type { LedgerFacts } from './ledgerFacts.ts'
 
-export type LedgerSnapshot = {
-  accounts: readonly (Pick<Account, 'id' | 'acctType' | 'role' | 'roleAttrs'> & { name?: string })[]
-  /** Each account's balance in its normal direction, in cents, at the end of `asOf`. */
-  balances: ReadonlyMap<string, number>
-  /** The day before the base date. */
-  asOf: string
-}
+export { balanceDate } from './ledgerFacts.ts'
+
+/** The part of the ledger's facts the plan's accounts need. */
+export type LedgerSnapshot = Pick<LedgerFacts, 'accounts' | 'balances' | 'asOf'>
 
 type Owner = 'person1' | 'person2' | 'joint'
 
@@ -26,7 +24,7 @@ export function engineAccountFor(a: LedgerSnapshot['accounts'][number], balance:
   const attrs = (a.roleAttrs ?? {}) as Record<string, unknown>
   const owner = (attrs.owner as Owner | undefined) ?? 'joint'
   const person = owner === 'person2' ? 'person2' : 'person1'
-  const base = { ledgerAcctId: a.id as string, balanceFrom: 'ledger' as const, balance }
+  const base = { ledgerAcctId: a.id as string, balance }
   // A 529 plan pays only the goals it funds [FR-GOAL-3].
   if (a.role === 'plan-529') {
     const beneficiary = typeof attrs.beneficiary === 'string' ? { beneficiary: attrs.beneficiary } : {}
@@ -84,13 +82,21 @@ export type PlanAccountRow = {
   overridden: boolean
 }
 
+/** A stored entry as the engine sees it, with its balance. */
+function engineAccount(entry: PlanAccountT, balance: number): AccountT {
+  const { override: _, ...rest } = entry
+  return { ...rest, balance } as AccountT
+}
+
 /**
- * The scenario's accounts with the ledger's, each with its source: linked entries take the ledger's balance when
- * `balanceFrom` is 'ledger' (otherwise the entered balance is an override); ledger accounts in modeled roles that the
- * scenario doesn't mention join with default assumptions; unlinked entries stay as planned accounts. Accounts whose
- * ledger account is gone are dropped.
+ * The scenario's accounts with the ledger's, each with its source: linked entries take the ledger's balance unless
+ * `override.balance` replaces it; ledger accounts in modeled roles that the scenario doesn't mention join with default
+ * assumptions; unlinked entries stay as planned accounts. Accounts whose ledger account is gone are dropped.
  */
-export function planAccountRows(s: ScenarioT, ledger: LedgerSnapshot): PlanAccountRow[] {
+export function planAccountRows(
+  s: Pick<PlanScenarioT, 'accounts' | 'ledgerAccounts'>,
+  ledger: LedgerSnapshot,
+): PlanAccountRow[] {
   const byId = new Map(ledger.accounts.map((a) => [a.id as string, a]))
   const dollars = (id: string) => centsToDollars(Math.max(0, ledger.balances.get(id) ?? 0))
   const source = (id: string) => ({
@@ -103,17 +109,17 @@ export function planAccountRows(s: ScenarioT, ledger: LedgerSnapshot): PlanAccou
   const linked = new Set<string>()
   s.accounts.forEach((entry, i) => {
     if (!entry.ledgerAcctId) {
-      out.push({ account: entry, storedIndex: i, overridden: false }) // a planned account
+      out.push({ account: engineAccount(entry, entry.balance ?? 0), storedIndex: i, overridden: false }) // planned
       return
     }
     if (!byId.has(entry.ledgerAcctId)) return
     linked.add(entry.ledgerAcctId)
-    const fromLedger = entry.balanceFrom === 'ledger'
+    const override = entry.override?.balance
     out.push({
-      account: fromLedger ? ({ ...entry, balance: dollars(entry.ledgerAcctId) } as AccountT) : entry,
+      account: engineAccount(entry, override ?? dollars(entry.ledgerAcctId)),
       storedIndex: i,
       ledger: source(entry.ledgerAcctId),
-      overridden: !fromLedger,
+      overridden: override !== undefined,
     })
   })
   for (const a of ledger.accounts) {
@@ -131,13 +137,11 @@ export function planAccountRows(s: ScenarioT, ledger: LedgerSnapshot): PlanAccou
 }
 
 /** The scenario's accounts as the engine sees them (see `planAccountRows`). */
-export function scenarioAccountsFromLedger(s: ScenarioT, ledger: LedgerSnapshot): AccountT[] {
+export function scenarioAccountsFromLedger(
+  s: Pick<PlanScenarioT, 'accounts' | 'ledgerAccounts'>,
+  ledger: LedgerSnapshot,
+): AccountT[] {
   return planAccountRows(s, ledger).map((r) => r.account)
-}
-
-/** The household file the engine runs: every scenario's accounts built from the ledger. */
-export function planWithLedger(file: HouseholdFile, ledger: LedgerSnapshot): HouseholdFile {
-  return { ...file, scenarios: file.scenarios.map((s) => ({ ...s, accounts: scenarioAccountsFromLedger(s, ledger) })) }
 }
 
 /**
@@ -150,11 +154,4 @@ export function defaultBaseDate(latestLedgerDate: string | null): string {
   const m = Number(latestLedgerDate.slice(5, 7))
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
   return next < '2027-01' ? '2027-01' : next
-}
-
-/** The day before the base date, for ledger balances. */
-export function balanceDate(baseDate: string): string {
-  const d = new Date(`${baseDate}-01T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() - 1)
-  return d.toISOString().slice(0, 10)
 }

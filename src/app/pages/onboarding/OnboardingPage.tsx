@@ -13,7 +13,7 @@ import { chartCommands } from '@/ledger/charts/applyChart.ts'
 import { type ChartId, chartById, charts } from '@/ledger/charts/charts.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { cn } from '@/lib/utils'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { PlanDocument } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { updateScenario } from '@/state/scenario.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
@@ -151,7 +151,7 @@ function HouseholdStep({ onDone }: { onDone: () => void }) {
   const save = async () => {
     if (!file) return onDone()
     const stored = await getStoreClient().request('planGet', {})
-    const plan = planFromAnswers(a, (stored?.doc as HouseholdFile | undefined) ?? null)
+    const plan = planFromAnswers(a, (stored?.doc as PlanDocument | undefined) ?? null)
     await getStoreClient().request('planPut', { doc: plan })
     await loadFilePlan()
     onDone()
@@ -527,8 +527,6 @@ function GoalsStep({ onDone }: { onDone: () => void }) {
           label: savings.name as string,
           owner: 'joint',
           ledgerAcctId: savings.id as string,
-          balanceFrom: 'ledger',
-          balance: 0,
           rate: 0.03,
           targetMonths: 0,
         })

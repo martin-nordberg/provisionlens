@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { prepare } from '@/engine/model/prepare.ts'
 import { pathAtPercentile, pathRows, pathWithStory } from '@/engine/sim/monteCarlo.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // FR-OUT-9: single paths at percentiles of after-tax estate, with a summary of what each path drew.
@@ -52,7 +52,7 @@ test('fixed mortality: death ages are the fixed ages; deterministic returns give
     { type: 'traditional_ira', owner: 'person1', balance: 900_000, return: { mean: 0.06, sd: 0.1 } },
   ] as never
   s.strategy.rothConversions.enabled = false
-  const prep = prepare(HouseholdFile.parse(f))
+  const prep = prepare(EngineHousehold.parse(f))
   const { story } = pathWithStory(prep, 1, 0, prep.people[0].age.fraMonth)
   expect(story.deaths.map((d) => d?.age)).toEqual([85, 90])
   const a = prep.accounts.find((x) => x.balance > 0)!

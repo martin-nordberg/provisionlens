@@ -10,7 +10,7 @@ import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { type CheckItem, completeness } from '@/app/views/setup/completeness.ts'
 import { cn } from '@/lib/utils'
 import { useDocument } from '@/state/documentStore.ts'
-import { useActiveScenario, useFile } from '@/state/scenario.ts'
+import { useActiveScenario, useFile, usePlanAccountCount } from '@/state/scenario.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { NoFilePage } from '../home/NoPlensFile.tsx'
@@ -58,7 +58,8 @@ export function SetupIndex() {
 function useChecks(): CheckItem[] {
   const file = useFile()
   const scenario = useActiveScenario()
-  return file && scenario ? completeness(file, scenario) : []
+  const accounts = usePlanAccountCount()
+  return file && scenario ? completeness(file, scenario, accounts) : []
 }
 
 /** Which items still need something, by id; an item missing from the map has no check of its own. */

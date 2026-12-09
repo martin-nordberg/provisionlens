@@ -7,11 +7,11 @@
 import { prepare } from '../src/engine/model/prepare.ts'
 import { runDeterministic } from '../src/engine/sim/deterministic.ts'
 import { runShard } from '../src/engine/sim/monteCarlo.ts'
-import { HouseholdFile } from '../src/schema/model.ts'
+import { EngineHousehold } from '../src/schema/model.ts'
 
 const WORKERS = 7
 
-const file = HouseholdFile.parse({
+const file = EngineHousehold.parse({
   schemaVersion: 4,
   household: {
     people: {

@@ -1,15 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import {
-  balanceDate,
-  defaultBaseDate,
-  type LedgerSnapshot,
-  planAccountRows,
-  planWithLedger,
-} from '@/engine/model/fromLedger.ts'
+import { assemblePlan } from '@/engine/model/assemble.ts'
+import { balanceDate, defaultBaseDate, planAccountRows } from '@/engine/model/fromLedger.ts'
+import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import type { IsoDate } from '@/ledger/core/IsoDate.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { PlanDocument } from '@/schema/model.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession } from '@/store/ledger/session.ts'
@@ -64,16 +59,13 @@ async function ledger() {
     open('stuff', 100_000),
     open('inherited', 5_000_000),
   ])
-  const snapshot = async (asOf: string): Promise<LedgerSnapshot> => {
-    const accounts = await f.store.svcs.accounts.findAccountsAll()
-    const rows = await f.store.svcs.transactions.findAccountBalancesAsOf(asOf as IsoDate)
-    return { accounts, balances: new Map(rows.map((r) => [r.acctId as string, r.debit - r.credit])), asOf }
-  }
-  return { s, snapshot }
+  // The ledger's facts the day before the plan's base date, 2027-01.
+  const facts = () => loadLedgerFacts(f.store.svcs, '2027-01')
+  return { s, facts }
 }
 
-const plan = HouseholdFile.parse({
-  schemaVersion: 4,
+const plan = PlanDocument.parse({
+  schemaVersion: 5,
   household: {
     baseDate: '2027-01',
     people: {
@@ -95,7 +87,6 @@ const plan = HouseholdFile.parse({
           type: 'roth_ira',
           owner: 'person1',
           ledgerAcctId: id('acct', 'roth'),
-          balanceFrom: 'ledger',
           return: { preset: 'aggressive' },
         },
         // A planned account: in the plan only.
@@ -109,8 +100,8 @@ const plan = HouseholdFile.parse({
 
 describe('plan accounts from the ledger', () => {
   test('accounts in modeled roles, with ledger balances; assumptions and planned accounts kept', async () => {
-    const { snapshot } = await ledger()
-    const accounts = planWithLedger(plan, await snapshot(balanceDate('2027-01'))).scenarios[0]!.accounts
+    const { facts } = await ledger()
+    const accounts = assemblePlan(plan, await facts()).scenarios[0]!.accounts
     const brief = accounts.map((a) => [a.type, 'owner' in a ? a.owner : a.beneficiary, a.balance])
     expect(brief).toEqual([
       ['roth_ira', 'person1', 150000],
@@ -124,30 +115,28 @@ describe('plan accounts from the ledger', () => {
   })
 
   test('a plan imported from YAML uses only its linked accounts', async () => {
-    const { snapshot } = await ledger()
+    const { facts } = await ledger()
     const linked = structuredClone(plan)
     linked.scenarios[0]!.ledgerAccounts = 'linked'
-    const accounts = planWithLedger(linked, await snapshot('2026-12-31')).scenarios[0]!.accounts
+    const accounts = assemblePlan(linked, await facts()).scenarios[0]!.accounts
     expect(accounts.map((a) => a.type)).toEqual(['roth_ira', 'roth_401k'])
   })
 
   test('a scenario can override a ledger balance', async () => {
-    const { snapshot } = await ledger()
+    const { facts } = await ledger()
     const override = structuredClone(plan)
-    override.scenarios[0]!.accounts[0] = {
-      ...override.scenarios[0]!.accounts[0]!,
-      balanceFrom: 'entered',
-      balance: 99000,
-    }
-    const accounts = planWithLedger(override, await snapshot('2026-12-31')).scenarios[0]!.accounts
+    override.scenarios[0]!.accounts[0] = { ...override.scenarios[0]!.accounts[0]!, override: { balance: 99000 } }
+    const accounts = assemblePlan(override, await facts()).scenarios[0]!.accounts
     expect(accounts[0]!.balance).toBe(99000)
+    // The engine's account doesn't carry the override itself.
+    expect(accounts[0]).not.toHaveProperty('override')
   })
 
   test('each plan account says where it comes from: stored or not, its ledger account, overridden or not', async () => {
-    const { snapshot } = await ledger()
+    const { facts } = await ledger()
     const override = structuredClone(plan)
-    override.scenarios[0]!.accounts[0] = { ...override.scenarios[0]!.accounts[0]!, balanceFrom: 'entered', balance: 1 }
-    const rows = planAccountRows(override.scenarios[0]!, await snapshot('2026-12-31'))
+    override.scenarios[0]!.accounts[0] = { ...override.scenarios[0]!.accounts[0]!, override: { balance: 1 } }
+    const rows = planAccountRows(override.scenarios[0]!, await facts())
     const brief = rows.map((r) => [r.account.type, r.storedIndex, r.ledger?.name, r.ledger?.balance, r.overridden])
     expect(brief).toEqual([
       ['roth_ira', 0, 'roth', 150000, true],
@@ -160,9 +149,9 @@ describe('plan accounts from the ledger', () => {
   })
 
   test('renaming or moving any account leaves the results unchanged (NFR-TEST-15)', async () => {
-    const { s, snapshot } = await ledger()
+    const { s, facts } = await ledger()
     const run = async () => {
-      const prep = prepare(planWithLedger(plan, await snapshot('2026-12-31')))
+      const prep = prepare(assemblePlan(plan, await facts()))
       return runDeterministic(prep, prep.people[0].age.fraMonth)
     }
     const before = await run()

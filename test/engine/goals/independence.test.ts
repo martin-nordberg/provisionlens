@@ -4,14 +4,14 @@ import { earliestRetirement, fiAnalysis, retirementSuccess, withRetirementAt } f
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile, type HouseholdFileInput } from '@/schema/model.ts'
+import { EngineHousehold, type EngineHouseholdInput } from '@/schema/model.ts'
 
 // P9.9 [FR-GOAL-20, FR-GOAL-21, FR-GOAL-30, FR-GOAL-33 to FR-GOAL-35, FR-RET-8, D: OQ-BLD-20, D: OQ-BLD-26, D: OQ-BLD-33,
 // RPT-BLD-9, RPT-RET-3]: the financial independence target from the plan's spending, with the bridge check; the
 // earliest retirement date for both adults; the shape of retirement.
 
-const couple = (over: Partial<HouseholdFileInput['scenarios'][number]> = {}) =>
-  HouseholdFile.parse({
+const couple = (over: Partial<EngineHouseholdInput['scenarios'][number]> = {}) =>
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

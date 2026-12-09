@@ -1,14 +1,14 @@
 import { type Document, isMap, isScalar, isSeq, LineCounter, type Node, parseDocument } from 'yaml'
 import type { ZodError } from 'zod'
 import { migrate } from './migrations.ts'
-import { CURRENT_SCHEMA_VERSION, HouseholdFile } from './model.ts'
+import { ENGINE_SCHEMA_VERSION, EngineHousehold } from './model.ts'
 
 export type FileError = { path: string; line?: number; message: string }
 
 export type ParseResult =
   | {
       ok: true
-      value: HouseholdFile
+      value: EngineHousehold
       doc: Document
       /** The file was on an older schema version and was migrated. */
       migrated: boolean
@@ -18,7 +18,8 @@ export type ParseResult =
   | { ok: false; errors: FileError[]; doc?: Document }
 
 // A plan written as YAML, for test fixtures, benchmarks and dev scripts: the app itself keeps plans only in the .plens
-// file (src/store/plan/planDocument.ts), and neither imports nor exports YAML.
+// file (src/store/plan/planDocument.ts), and neither imports nor exports YAML. YAML plans are in the engine's shape
+// (`EngineHousehold`, schema version 4 at most), with every fact filled in, since they have no ledger [P15.2].
 
 /** Parse, migrate and validate a plan written as YAML, with located errors. */
 export function parseHouseholdYaml(text: string): ParseResult {
@@ -40,28 +41,28 @@ export function parseHouseholdYaml(text: string): ParseResult {
   if (typeof version !== 'number' || !Number.isInteger(version)) {
     return { ok: false, errors: [{ path: 'schemaVersion', message: 'missing or invalid schemaVersion' }], doc }
   }
-  if (version > CURRENT_SCHEMA_VERSION) {
+  if (version > ENGINE_SCHEMA_VERSION) {
     return {
       ok: false,
       errors: [
         {
           path: 'schemaVersion',
-          message: `file uses schema version ${version}, but this app supports up to ${CURRENT_SCHEMA_VERSION}; update the app`,
+          message: `file uses schema version ${version}, but this app supports up to ${ENGINE_SCHEMA_VERSION}; update the app`,
         },
       ],
       doc,
     }
   }
   const notes: string[] = []
-  const migrated = migrate(raw as Record<string, unknown>, version, notes)
+  const migrated = migrate(raw as Record<string, unknown>, version, notes, undefined, ENGINE_SCHEMA_VERSION)
   // Keys the v4 migration renamed are renamed in the document too, so their comments survive a save.
   if (version < 4) renameV4Keys(doc)
-  const parsed = HouseholdFile.safeParse(migrated)
+  const parsed = EngineHousehold.safeParse(migrated)
   if (!parsed.success) {
     return { ok: false, errors: zodErrors(parsed.error, doc, lineOf), doc }
   }
   // A migrated file keeps its original document: saving merges the new structure into it, so comments survive.
-  return { ok: true, value: parsed.data, doc, migrated: version < CURRENT_SCHEMA_VERSION, notes }
+  return { ok: true, value: parsed.data, doc, migrated: version < ENGINE_SCHEMA_VERSION, notes }
 }
 
 /** Renames a map key in place (keeping its comments and position). */

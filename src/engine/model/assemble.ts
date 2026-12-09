@@ -1,0 +1,46 @@
+// The plan the engine runs [P15.2, Q24 in docs/unification.md, FR-LED-5, FR-LED-6, FR-BUD-23]: the stored
+// `PlanDocument` holds links, assumptions, planned entries and overrides; `assemblePlan` fills in the ledger's facts
+// and returns the engine's input, `EngineHousehold`. It is the only bridge between the two shapes: every engine call
+// in the app (the worker pool, the Consoles, Results, Compare, goals) runs on its output. Pure.
+//
+// What it fills in so far:
+// - accounts: every ledger account in a modeled role, with the ledger's balance unless the scenario overrides it, and
+//   the scenario's planned accounts (`planAccountRows`);
+// - spending: for a scenario that takes it from the budget, the budgets for years 1 and 2 as its expense items (the
+//   stored items stay, for switching back).
+import type { EngineHousehold, PlanDocument, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
+import { ENGINE_SCHEMA_VERSION } from '../../schema/model.ts'
+import { type BudgetPlan, budgetPlanItems } from '../budget/toPlan.ts'
+import { scenarioAccountsFromLedger } from './fromLedger.ts'
+import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
+
+/** The budget's expense items for a scenario, from years 1 and 2 [FR-BUD-23]; null without a budget. */
+export function budgetPlanFor(
+  s: Pick<PlanScenarioT, 'assumptions' | 'home'>,
+  budget: BudgetFacts | null,
+): BudgetPlan | null {
+  if (!budget) return null
+  const ctx = {
+    typeOf: (t: string) => budget.types.get(t),
+    roleOf: (t: string) => budget.roles.get(t),
+    inflation: s.assumptions.inflation.mean,
+  }
+  return budgetPlanItems(budget.year1, budget.year2, ctx, s.home !== undefined)
+}
+
+/** One scenario as the engine sees it. */
+export function assembleScenario(s: PlanScenarioT, facts: LedgerFacts): ScenarioT {
+  const accounts = scenarioAccountsFromLedger(s, facts)
+  const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget) : null
+  const expenses = plan ? { ...s.expenses, items: plan.items, discretionary: plan.discretionary } : s.expenses
+  return { ...s, accounts, expenses }
+}
+
+/** The engine's input: the stored plan with the ledger's facts filled in. */
+export function assemblePlan(doc: PlanDocument, facts: LedgerFacts): EngineHousehold {
+  return {
+    schemaVersion: ENGINE_SCHEMA_VERSION,
+    household: doc.household,
+    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts)),
+  }
+}

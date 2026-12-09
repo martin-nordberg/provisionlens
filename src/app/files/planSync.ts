@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
-import type { HouseholdFile } from '@/schema/model.ts'
+import type { PlanDocument } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { getStoreClient } from '@/state/storeClient.ts'
 import { usePlensFile } from './plensFile.ts'
@@ -20,7 +20,7 @@ export async function loadFilePlan(): Promise<boolean> {
     useDocument.getState().close()
     return false
   }
-  useDocument.getState().loadPlan(stored.doc as HouseholdFile, stored.notes, stored.migrated)
+  useDocument.getState().loadPlan(stored.doc as PlanDocument, stored.notes, stored.migrated)
   return true
 }
 

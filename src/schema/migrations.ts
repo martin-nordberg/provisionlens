@@ -1,14 +1,22 @@
 import { levelPayment } from '../engine/accounts/mortgage.ts'
 import { parseYM } from '../engine/core/dates.ts'
+import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
+import { centsToDollars } from '../engine/money/index.ts'
 import { CURRENT_SCHEMA_VERSION } from './model.ts'
 
 type Raw = Record<string, unknown>
 
+/** A migration that needs the ledger ran without it [P15.2, D: OQ-ROLE-11]. */
+export class MigrationNeedsLedger extends Error {}
+
 /**
  * Migrations keyed by the version they upgrade *from*. Each takes a raw (unvalidated) object of version n and
  * returns version n + 1 [FR-FILE-3]. A step may push notes for the user about anything it could not carry over.
+ * From version 4 on, steps may read the ledger's facts (`docs/unification.md`, "Migrations that need the ledger"):
+ * they link what they can, keep any value that differs from the ledger as an override so results don't move, and
+ * never change the ledger. Versions up to 4 are also the engine's shape, which the YAML fixtures use.
  */
-export const migrations: Record<number, (raw: Raw, notes: string[]) => Raw> = {
+export const migrations: Record<number, (raw: Raw, notes: string[], facts?: LedgerFacts) => Raw> = {
   // v2: the home's mortgage moved from a linked expense row to the home itself (balance, rate, payoff), with
   // property tax, insurance and maintenance as home costs. The balance and rate cannot be derived from the row,
   // so the link is dropped and the row is left in place (it no longer stops when the home is sold).
@@ -114,16 +122,78 @@ export const migrations: Record<number, (raw: Raw, notes: string[]) => Raw> = {
       }),
     }
   },
+  // v5 [P15.2]: the plan stores facts of a linked account only as overrides. A linked account's `balanceFrom` and
+  // `balance` become nothing when it took the ledger's balance, or when the balance entered in the plan equals the
+  // ledger's; otherwise the entered balance becomes `override.balance`. Planned accounts keep their balance.
+  4: (raw, notes, facts) => {
+    if (!facts) throw new MigrationNeedsLedger('Upgrading this plan needs the ledger in its file.')
+    const byId = new Map(facts.accounts.map((a) => [a.id as string, a]))
+    const cents = (id: string) => Math.max(0, facts.balances.get(id) ?? 0)
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => {
+        if (!isObj(s) || !Array.isArray(s.accounts)) return s
+        const scenario = `Scenario "${String(s.name ?? s.id)}"`
+        const fromLedger: string[] = []
+        const accounts = s.accounts.map((a: unknown) => {
+          if (!isObj(a)) return a
+          const { balanceFrom, balance, ...rest } = a
+          const id = rest.ledgerAcctId
+          if (typeof id !== 'string') return balance === undefined ? rest : { ...rest, balance }
+          if (balanceFrom === 'ledger') return rest
+          const entered = typeof balance === 'number' ? balance : 0
+          const acct = byId.get(id)
+          const name = acct?.name ?? String(rest.label ?? rest.id ?? id)
+          if (!acct) {
+            notes.push(
+              `${scenario}: "${name}" is linked to a ledger account that no longer exists, so the plan leaves it ` +
+                'out, as before. Delete it on Accounts in the plan, or add it again as a planned account.',
+            )
+            return { ...rest, override: { balance: entered } }
+          }
+          if (entered === centsToDollars(cents(id))) {
+            fromLedger.push(name)
+            return rest
+          }
+          notes.push(
+            `${scenario}: "${name}" keeps the starting balance entered in the plan, ${usd(entered)}, as an override ` +
+              `in this scenario; the ledger has ${usd(centsToDollars(cents(id)))} on ${facts.asOf}. On Accounts in ` +
+              'the plan, choose Use the ledger’s to clear it, or keep it on purpose.',
+          )
+          return { ...rest, override: { balance: entered } }
+        })
+        if (fromLedger.length > 0)
+          notes.push(
+            `${scenario}: the balance entered for ${fromLedger.map((n) => `"${n}"`).join(', ')} matched the ` +
+              'ledger’s, so it now comes from the ledger.',
+          )
+        return { ...s, accounts }
+      }),
+    }
+  },
 }
+
+const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-export function migrate(raw: Raw, fromVersion: number, notes: string[] = []): Raw {
+/**
+ * Migrates `raw` from `fromVersion` up to `to` (the stored plan's current version unless given; the YAML reader stops
+ * at the engine's). Steps that need the ledger read `facts`, and throw `MigrationNeedsLedger` without them.
+ */
+export function migrate(
+  raw: Raw,
+  fromVersion: number,
+  notes: string[] = [],
+  facts?: LedgerFacts,
+  to: number = CURRENT_SCHEMA_VERSION,
+): Raw {
   let current = raw
-  for (let v = fromVersion; v < CURRENT_SCHEMA_VERSION; v++) {
+  for (let v = fromVersion; v < to; v++) {
     const step = migrations[v]
     if (!step) throw new Error(`no migration from schema version ${v}`)
-    current = { ...step(current, notes), schemaVersion: v + 1 }
+    current = { ...step(current, notes, facts), schemaVersion: v + 1 }
   }
   return current
 }

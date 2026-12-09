@@ -6,13 +6,13 @@ import { candidateMetrics } from '@/engine/recommend/metrics.ts'
 import { federalRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { runShard } from '@/engine/sim/monteCarlo.ts'
-import { HouseholdFile, type HouseholdFileInput } from '@/schema/model.ts'
+import { EngineHousehold, type EngineHouseholdInput } from '@/schema/model.ts'
 
 // P9.10 [FR-GOAL-23 to FR-GOAL-26, D: OQ-BLD-27 to OQ-BLD-29]: gift bunching compares itemizing every N years with
 // giving yearly through the itemized-deduction logic (FR-TAX-6); pledges, legacy targets and floors, windfall giving.
 
-const givers = (over: Partial<HouseholdFileInput['scenarios'][number]> = {}) =>
-  HouseholdFile.parse({
+const givers = (over: Partial<EngineHouseholdInput['scenarios'][number]> = {}) =>
+  EngineHousehold.parse({
     schemaVersion: 4,
     household: {
       baseDate: '2027-01',

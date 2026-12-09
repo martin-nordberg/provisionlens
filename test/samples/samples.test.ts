@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { makeBudgetLink } from '@/engine/budget/link.ts'
-import { planWithBudget } from '@/engine/budget/toPlan.ts'
-import { planWithLedger } from '@/engine/model/fromLedger.ts'
+import { assemblePlan } from '@/engine/model/assemble.ts'
+import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
@@ -25,22 +24,12 @@ async function open(id: (typeof SAMPLES)[number]['id']) {
   const session = new LedgerSession(f.store, f.origId, () => {})
   await session.commandBatch(built.commands as never)
   const s = f.store.svcs
+  const facts = await loadLedgerFacts(s, built.plan.household.baseDate)
   const accounts = await s.accounts.findAccountsAll()
-  const categories = await s.accountCategories.findAccountCategoriesAll()
   const budgets = await s.budgets.findBudgetsAll()
   const lines = await s.budgetLines.findBudgetLinesAll()
-  const asOf = `${Number(TODAY.slice(0, 4))}-12-31`
-  const balances = new Map<string, number>()
-  for (const r of await s.transactions.findAccountBalancesAsOf(asOf as never)) {
-    const t = accounts.find((a) => a.id === r.acctId)?.acctType
-    balances.set(r.acctId as string, (t === 'LIABILITY' ? -1 : 1) * (r.debit - r.credit))
-  }
-  const snapshot = { accounts, balances, asOf }
-  const joined = planWithLedger(built.plan, snapshot)
-  const engineFile = planWithBudget(
-    joined,
-    makeBudgetLink({ file: joined, snapshot, budgets, lines, categories, accounts }),
-  )
+  const balances = facts.balances
+  const engineFile = assemblePlan(built.plan, facts)
   return { def, built, accounts, budgets, lines, balances, engineFile }
 }
 

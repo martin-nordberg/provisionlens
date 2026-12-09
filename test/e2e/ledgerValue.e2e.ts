@@ -10,7 +10,9 @@ import { openPlan, store, storedPlan } from './plensHelpers.ts'
 
 const yaml = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8')
 
-type Saved = { scenarios: { accounts: { ledgerAcctId?: string; balanceFrom?: string; balance: number }[] }[] }
+type Saved = {
+  scenarios: { accounts: { ledgerAcctId?: string; balance?: number; override?: { balance?: number } }[] }[]
+}
 const linkedEntry = async (page: Parameters<typeof storedPlan>[0]) =>
   ((await storedPlan(page)) as Saved).scenarios[0]!.accounts.find((a) => a.ledgerAcctId === ids.checking)
 
@@ -38,13 +40,19 @@ test('override a ledger balance in this scenario, use the ledger’s again, and 
   const overridden = page.locator('[data-ledger-value="overridden"]')
   await expect(overridden).toContainText('Overridden in this scenario.')
   await expect(overridden).toContainText('The ledger’s is $2,950')
-  await expect.poll(() => linkedEntry(page)).toMatchObject({ balanceFrom: 'entered', balance: 5000 })
+  await expect.poll(() => linkedEntry(page)).toMatchObject({ override: { balance: 5000 } })
   await page.screenshot({ path: 'test-results/ledger-value.png', fullPage: true })
 
   // Back to the ledger's.
   await page.getByRole('button', { name: 'Use the ledger’s' }).click()
   await expect(page.locator('[data-ledger-value="ledger"]').filter({ hasText: 'Checking' })).toContainText('$2,950')
-  await expect.poll(() => linkedEntry(page)).toMatchObject({ balanceFrom: 'ledger' })
+  // The scenario keeps no balance for it: it comes from the ledger [P15.2].
+  await expect
+    .poll(async () => {
+      const e = await linkedEntry(page)
+      return e && !('override' in e) && !('balance' in e)
+    })
+    .toBe(true)
 
   // Undo the reset, the new figure and the override, one at a time.
   await page.locator('main').click({ position: { x: 5, y: 5 } })

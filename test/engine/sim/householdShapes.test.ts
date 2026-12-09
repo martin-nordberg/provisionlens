@@ -3,7 +3,7 @@ import { parseYM } from '@/engine/core/dates.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { runShard } from '@/engine/sim/monteCarlo.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // FR-HH-1, FR-HH-3, FR-RET-1: one or two adults, each claiming or not yet claiming.
 
@@ -11,7 +11,7 @@ const record = (from: number, amount: number) =>
   Array.from({ length: 35 }, (_, i) => ({ year: from + i, amount: amount * 1.03 ** i }))
 
 function household(people: Record<string, unknown>, scenario: Record<string, unknown> = {}) {
-  return HouseholdFile.parse({
+  return EngineHousehold.parse({
     schemaVersion: 4,
     household: { people },
     scenarios: [

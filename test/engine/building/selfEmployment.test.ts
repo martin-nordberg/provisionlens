@@ -10,7 +10,7 @@ import {
 import { prepare } from '@/engine/model/prepare.ts'
 import { limitRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { EngineHousehold } from '@/schema/model.ts'
 
 // FR-BLD-8 to FR-BLD-11, NFR-TEST-11: self-employment tax, SEP IRA and solo 401(k) limits, the QBI amount and the
 // estimated-tax safe harbor, from their IRS sources, and a worked example of a self-employed household's year.
@@ -78,7 +78,7 @@ describe('qualified business income and estimated tax', () => {
 
 describe('a self-employed household’s year in the simulation', () => {
   test('SE tax, the SEP deduction, SE health insurance and QBI reach the tax return', () => {
-    const file = HouseholdFile.parse({
+    const file = EngineHousehold.parse({
       schemaVersion: 4,
       household: {
         baseDate: '2027-01',

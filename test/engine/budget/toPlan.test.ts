@@ -1,14 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { estimateBudgetTax } from '@/engine/budget/estimatedTax.ts'
 import { type ExpandLine, expandBudget } from '@/engine/budget/expand.ts'
-import { budgetPlanItems, planWithBudget } from '@/engine/budget/toPlan.ts'
+import { budgetPlanItems } from '@/engine/budget/toPlan.ts'
+import { assemblePlan } from '@/engine/model/assemble.ts'
+import type { LedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { centsToDollars } from '@/engine/money/index.ts'
 import { federalRules } from '@/engine/rules/tables.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { emptyFederalInput, federalTax } from '@/engine/tax/federal.ts'
 import { type Pattern, patternSchema } from '@/ledger/budget/pattern.ts'
-import { HouseholdFile } from '@/schema/model.ts'
+import { PlanDocument } from '@/schema/model.ts'
 
 // FR-BUD-23, FR-BUD-25, FR-TAX-12, D: OQ-BUD-8, D: OQ-BUD-12: next year's budget is the plan's year 1, by planning group;
 // the estimated tax sits beside withholding.
@@ -65,8 +67,8 @@ const budgetYear = (year: number) => {
 // gym 300, and property tax since the plan has no home; not federal tax (the engine's) or the doctor (healthcare's).
 const joined = 7_200 + 3_600 + 5_000 + 9_600 + 1_200 + 10_000 + 300 + 3_600 // property tax: no home in the plan
 
-const plan = HouseholdFile.parse({
-  schemaVersion: 4,
+const plan = PlanDocument.parse({
+  schemaVersion: 5,
   household: {
     baseDate: '2027-01',
     people: {
@@ -115,15 +117,25 @@ describe('the budget as the plan’s year 1', () => {
   })
 
   test('the engine’s year 1 expenses equal the budget’s annual totals', () => {
-    const file = planWithBudget(plan, () => budgetPlanItems(budgetYear(2027), null, ctx, false))
-    const prep = prepare(file)
+    // The ledger's facts: no accounts, only the budget for year 1 (P15.2's assemblePlan joins it).
+    const facts: LedgerFacts = {
+      asOf: '2026-12-31',
+      accounts: [],
+      balances: new Map(),
+      lastYear: { from: '2026-01-01', to: '2026-12-31', totals: new Map() },
+      budget: {
+        year1: budgetYear(2027),
+        year2: null,
+        types: new Map(Object.keys(roles).map((t) => [t, typeOf(t)])),
+        roles: new Map(Object.entries(roles)),
+      },
+    }
+    const prep = prepare(assemblePlan(plan, facts))
     const rows = runDeterministic(prep, prep.people[0].age.fraMonth).rows!
     const year1 = rows.find((r) => r.year === 2027)!
     expect(year1.expenses).toBeCloseTo(joined, 4)
     // A scenario that keeps its entered expenses is untouched.
-    const entered = planWithBudget({ ...plan, scenarios: [{ ...plan.scenarios[0]!, expensesFrom: 'entered' }] }, () => {
-      throw new Error('not asked')
-    })
+    const entered = assemblePlan({ ...plan, scenarios: [{ ...plan.scenarios[0]!, expensesFrom: 'entered' }] }, facts)
     expect(entered.scenarios[0]!.expenses.items[0]!.annual).toBe(99_999)
   })
 

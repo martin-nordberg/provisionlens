@@ -1,7 +1,7 @@
 import type { AcctTypeStr } from '../../ledger/accounts/AcctType.ts'
 import type { Pattern } from '../../ledger/budget/pattern.ts'
 import { type Indexing, type PlanningGroup, type RoleId, roleCatalog } from '../../ledger/roles/catalog.ts'
-import type { ExpenseItemT, HouseholdFile, ScenarioT } from '../../schema/model.ts'
+import type { ExpenseItemT } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
 import { toDay } from './calendar.ts'
 import type { ExpandLine, Occurrence } from './expand.ts'
@@ -215,21 +215,5 @@ export function budgetPlanItems(
     items: all.filter((t) => t.group !== 'discretionary').map((t) => t.item),
     discretionary: all.filter((t) => t.group === 'discretionary').map((t) => t.item),
     excluded: [...one.excluded, ...two.excluded],
-  }
-}
-
-/**
- * The household file the engine runs: scenarios whose expenses come from the budget take the budget's items in place
- * of their own (stored ones stay, for when the scenario is switched back).
- */
-export function planWithBudget(file: HouseholdFile, link: (s: ScenarioT) => BudgetPlan | null): HouseholdFile {
-  return {
-    ...file,
-    scenarios: file.scenarios.map((s) => {
-      if (s.expensesFrom !== 'budget') return s
-      const plan = link(s)
-      if (!plan) return s
-      return { ...s, expenses: { ...s.expenses, items: plan.items, discretionary: plan.discretionary } }
-    }),
   }
 }

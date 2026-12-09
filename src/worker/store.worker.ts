@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { createId } from '@paralleldrive/cuid2'
+import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { AesGcmCodec } from '@/store/actionLog/encryption/AesGcmCodec.ts'
 import { hasRecoveryKey } from '@/store/actionLog/encryption/keys.ts'
 import type { PayloadCodec } from '@/store/actionLog/encryption/PayloadCodec.ts'
@@ -283,8 +284,9 @@ const handlers: Handlers = {
   },
 
   async planGet() {
-    const { file, codec } = requireOpen()
-    return readPlan(file, codec)
+    const { file, codec, session } = requireOpen()
+    // An older plan migrates with the file's ledger [P15.2].
+    return readPlan(file, codec, (baseDate) => loadLedgerFacts(session.store.svcs, baseDate))
   },
 
   async planPut({ doc }) {

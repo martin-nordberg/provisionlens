@@ -1,29 +1,21 @@
 import { useMemo } from 'react'
-import { planWithBudget } from '@/engine/budget/toPlan.ts'
-import {
-  balanceDate,
-  type LedgerSnapshot,
-  type PlanAccountRow,
-  planAccountRows,
-  planWithLedger,
-} from '@/engine/model/fromLedger.ts'
+import { assemblePlan, budgetPlanFor } from '@/engine/model/assemble.ts'
+import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
-import type { IsoDate } from '@/ledger/core/IsoDate.ts'
-import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
-import { useBudgetLink } from './budgetLink.ts'
+import type { EngineHousehold, PlanDocument, PlanScenarioT } from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
-import { getStoreClient, useStoreQuery } from './storeClient.ts'
+import { useLedgerFacts } from './ledgerFacts.ts'
 
-export function useActiveScenario(): ScenarioT | null {
+export function useActiveScenario(): PlanScenarioT | null {
   return useDocument(activeScenario)
 }
 
-export function useFile(): HouseholdFile | null {
+export function useFile(): PlanDocument | null {
   return useDocument((s) => s.file)
 }
 
 /** Update the active scenario in place (one undo step). */
-export function updateScenario(recipe: (s: ScenarioT) => void, label?: string) {
+export function updateScenario(recipe: (s: PlanScenarioT) => void, label?: string) {
   const st = useDocument.getState()
   const id = st.activeScenarioId
   st.update((d) => {
@@ -32,38 +24,18 @@ export function updateScenario(recipe: (s: ScenarioT) => void, label?: string) {
   }, label)
 }
 
-export function updateFile(recipe: (f: HouseholdFile) => void, label?: string) {
+export function updateFile(recipe: (f: PlanDocument) => void, label?: string) {
   useDocument.getState().update(recipe, label)
 }
 
-/** The ledger's accounts and balances the day before the plan's base date (FR-LED-6); null until they arrive. */
-function useLedgerSnapshot(file: HouseholdFile | null): LedgerSnapshot | null {
-  const asOf = balanceDate(file?.household.baseDate ?? '2027-01')
-  const client = getStoreClient()
-  const accounts = useStoreQuery(client, 'accounts', 'findAccountsAll').data
-  const rows = useStoreQuery(client, 'transactions', 'findAccountBalancesAsOf', asOf as IsoDate).data
-  return useMemo(() => {
-    if (!accounts || !rows) return null
-    const type = new Map(accounts.map((a) => [a.id as string, a.acctType]))
-    const balances = new Map(
-      rows.map((r) => [r.acctId as string, (type.get(r.acctId) === 'LIABILITY' ? -1 : 1) * (r.debit - r.credit)]),
-    )
-    return { accounts, balances, asOf }
-  }, [accounts, rows, asOf])
-}
-
 /**
- * The plan as the engine sees it: with the .plens file's ledger accounts and balances joined in [FR-LED-5], and the
- * budget's spending for scenarios that take their expenses from it [FR-BUD-23].
+ * The plan as the engine sees it [P15.2]: the stored plan with the ledger's facts filled in by `assemblePlan`
+ * (accounts and balances [FR-LED-5], and the budget's spending for scenarios that take it from the budget
+ * [FR-BUD-23]). Null until the plan and the facts are both in.
  */
-function useEngineFile(file: HouseholdFile | null): HouseholdFile | null {
-  const snapshot = useLedgerSnapshot(file)
-  const link = useBudgetLink(file, snapshot)
-  return useMemo(() => {
-    if (!file || !snapshot) return file
-    const joined = planWithLedger(file, snapshot)
-    return link ? planWithBudget(joined, link) : joined
-  }, [file, snapshot, link])
+function useEngineFile(file: PlanDocument | null): EngineHousehold | null {
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (file && facts ? assemblePlan(file, facts) : null), [file, facts])
 }
 
 /**
@@ -73,20 +45,26 @@ function useEngineFile(file: HouseholdFile | null): HouseholdFile | null {
 export function usePlanAccountRows(): PlanAccountRow[] | null {
   const file = useFile()
   const s = useActiveScenario()
-  const snapshot = useLedgerSnapshot(file)
-  return useMemo(() => (s && snapshot ? planAccountRows(s, snapshot) : null), [s, snapshot])
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (s && facts ? planAccountRows(s, facts) : null), [s, facts])
+}
+
+/** How many accounts the active scenario's plan has (ledger and planned); the stored count until the ledger is in. */
+export function usePlanAccountCount(): number {
+  const rows = usePlanAccountRows()
+  const stored = useActiveScenario()?.accounts.length ?? 0
+  return rows?.length ?? stored
 }
 
 /** The budget's expense items for a scenario that takes them from the budget (null otherwise, or without a budget). */
-export function useBudgetPlanFor(s: ScenarioT | null) {
+export function useBudgetPlanFor(s: PlanScenarioT | null) {
   const file = useDocument((st) => st.file)
-  const snapshot = useLedgerSnapshot(file)
-  const link = useBudgetLink(file, snapshot)
-  return useMemo(() => (s && link ? link({ ...s, expensesFrom: 'budget' }) : null), [s, link])
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (s && facts ? budgetPlanFor(s, facts.budget) : null), [s, facts])
 }
 
 /** The file with the active scenario's what-if overrides applied; what the Console and Results compute on. */
-export function useEffectiveFile(): HouseholdFile | null {
+export function useEffectiveFile(): EngineHousehold | null {
   const file = useDocument((s) => s.file)
   const id = useDocument((s) => s.activeScenarioId)
   const ov = useDocument((s) => (id ? s.overrides[id] : undefined))
@@ -102,7 +80,7 @@ export function useOverrideCount(scenarioId: string | null): number {
   return useDocument((s) => (scenarioId ? Object.keys(s.overrides[scenarioId] ?? {}).length : 0))
 }
 
-function usePreparedFor(file: HouseholdFile | null) {
+function usePreparedFor(file: EngineHousehold | null) {
   const id = useDocument((s) => s.activeScenarioId)
   return useMemo(() => {
     if (!file) return null

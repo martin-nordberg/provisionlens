@@ -19,7 +19,7 @@ import { SocialSecurityPanel } from '@/app/views/setup/panels/SocialSecurityPane
 import { StrategyPanel } from '@/app/views/setup/panels/StrategyPanel.tsx'
 import { WorkPanel } from '@/app/views/setup/panels/WorkPanel.tsx'
 import { Button } from '@/components/ui/button'
-import type { HouseholdFile, ScenarioT } from '@/schema/model.ts'
+import type { HouseholdT, PlanScenarioT } from '@/schema/model.ts'
 import { useActiveScenario, useFile } from '@/state/scenario.ts'
 import { SETUP_ITEMS } from './setupItems.ts'
 
@@ -64,7 +64,11 @@ export function PlanItemPage({ id }: { id: SectionId }) {
  * Items that don't apply yet at the household's ages are collapsed with a one-line explanation, not hidden
  * [FR-UI-35, D: OQ-UI-3]: Medicare for adults under 50; inheritances, when none is entered, are off until turned on.
  */
-export function lifeStageNote(file: HouseholdFile, scenario: ScenarioT, section: SectionId): string | null {
+export function lifeStageNote(
+  file: { household: HouseholdT },
+  scenario: PlanScenarioT,
+  section: SectionId,
+): string | null {
   const base = Number(file.household.baseDate.slice(0, 4))
   const people = [file.household.people.person1, file.household.people.person2].filter((p) => p !== undefined)
   const oldest = Math.max(...people.map((p) => base - Number(p.birthDate.slice(0, 4))))
