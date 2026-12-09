@@ -1410,7 +1410,8 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       first use is P15.3's loan facts.
     - Ledger reports keep "Expenses" and "Income" for account types; only the plan's terms changed.
     - DataGrid: a read-only cell's muted text is dropped while the cell is selected, for contrast (axe).
-  - **P15.2 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The stored plan is
+  - **P15.2 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The owner's file passed
+    `planCheck` with no differences (2026-12-09); the notes and overrides are still to be settled in the app. The stored plan is
     `PlanDocument` (schema 5) and the engine's input `EngineHousehold` (`src/schema/model.ts`), frozen at schema 4
     (`ENGINE_SCHEMA_VERSION`), which the YAML reader stops at, so engine fixtures and goldens are unchanged.
     `LedgerFacts` (`src/engine/model/ledgerFacts.ts`) is built by one pure function from the store worker

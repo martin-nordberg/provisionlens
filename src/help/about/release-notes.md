@@ -2,6 +2,14 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.09
+
+- **New words**: Setup says **Accounts in the plan**, **Other income** (pensions and annuities, and other income) and **Spending** (needs and wants). The Console's levers say "Spending on needs" and "Spending on wants", and Results says Spending. The glossary points from the old words to the new.
+- **Accounts in the plan** shows every ledger account the plan uses, with this scenario's returns and fees, then each starting balance as the ledger has it, with its account and date. **Override in this scenario** replaces a balance for one scenario, and **Use the ledger's** goes back. Planned accounts, ones that don't exist yet, are listed after them. Before, an account taken from the ledger could show a balance of $0 here.
+- **Your plan is upgraded when you open the file**: a balance you'd typed in that matches the ledger's now comes from the ledger. One that differs is kept as an override in its scenario, and a note says so. Your results don't change.
+- **A goal's "Funded from"** shows the account's starting balance from the ledger, and the Console counts the ledger's accounts toward "At least one account".
+- **Tables**: a read-only cell is easier to read while it's selected.
+
 ## 26.12.08
 
 The first version on the web at provisionlens.emmenwood.com, for the people invited to it.
