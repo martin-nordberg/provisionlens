@@ -2,8 +2,13 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
-## Unreleased
+## 26.12.09.12.15
 
+- **Debts come from your loans**: every loan in the ledger is a debt in the plan, the mortgage among them, with its balance from the ledger and its rate and payment from the account (Role map). **Debts** lists them; a scenario can override a balance, rate or payment, **Use the ledger's** goes back, and **Save to the account** writes a new rate or payment to the loan for every scenario. Debts that don't exist yet, such as a future car loan, are listed after them as planned debts.
+- **The mortgage is on Debts**: Home no longer has mortgage fields. It shows when the mortgage is paid off and links to Debts, where its extra principal is set too.
+- **A loan without a rate or payment** is left out of the plan until they're entered, with a warning on Debts and in the Role map. A credit card can have a payment: with a rate and a payment it's a debt; without them it's paid in full each month.
+- **Loan interest isn't counted twice**: interest the budget plans on student and other loans used to count as spending while the plan's debts paid it too. Now only the debts pay it.
+- **Your plan is upgraded when you open the file**: each debt and the mortgage is linked to its loan account. A figure that differs from the account's is kept as an override in its scenario, a loan the plan didn't include is left out of it, and a note says so.
 - **Signing in again works**: after "Your sign-in to the app's site has expired", **Sign in** used to come back to the same notice, and the app couldn't update. If you're stuck there, see "Sign-in and the installed app" in the setup notes, or ask whoever invited you.
 
 ## 26.12.09
