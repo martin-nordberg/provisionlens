@@ -4,10 +4,13 @@
 //
 // Version 4 (before P15.2): a linked account took the ledger's balance when `balanceFrom` was 'ledger', and its
 // entered `balance` otherwise. The v4 shape is the engine's (`EngineHousehold`), so only the join differs.
-import { type AccountT, EngineHousehold, type ScenarioT } from '../../schema/model.ts'
+// Version 5 (P15.2, before P15.3): accounts as now (`override.balance`); debts and the home's mortgage held their own
+// facts, in the engine's shape.
+import { z } from 'zod'
+import { type AccountT, EngineHousehold, PlanAccount, type ScenarioT } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
 import { budgetPlanFor } from './assemble.ts'
-import { engineAccountFor } from './fromLedger.ts'
+import { engineAccountFor, scenarioAccountsFromLedger } from './fromLedger.ts'
 import type { LedgerFacts } from './ledgerFacts.ts'
 
 function v4Accounts(s: ScenarioT, facts: LedgerFacts): AccountT[] {
@@ -33,15 +36,42 @@ function v4Accounts(s: ScenarioT, facts: LedgerFacts): AccountT[] {
 }
 
 /** A stored plan at schema version 4, as the engine ran it then. */
-export function legacyAssembleV4(raw: unknown, facts: LedgerFacts): EngineHousehold {
+/**
+ * `debtsFromLoans` leaves the budget's loan interest out of spending as schema 6 does (P15.3), for tests that isolate
+ * a migration from that change; planCheck leaves it off, so the "before" is the plan as the engine really ran it.
+ */
+export function legacyAssembleV4(raw: unknown, facts: LedgerFacts, debtsFromLoans = false): EngineHousehold {
   const file = EngineHousehold.parse(raw)
   return {
     ...file,
     scenarios: file.scenarios.map((s) => {
-      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget) : null
+      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans) : null
       return {
         ...s,
         accounts: v4Accounts(s, facts),
+        ...(plan ? { expenses: { ...s.expenses, items: plan.items, discretionary: plan.discretionary } } : {}),
+      }
+    }),
+  }
+}
+
+/** A stored plan at schema version 5, as the engine ran it then (`debtsFromLoans` as for v4). */
+export function legacyAssembleV5(raw: unknown, facts: LedgerFacts, debtsFromLoans = false): EngineHousehold {
+  const r = raw as { scenarios: { accounts?: unknown }[] }
+  // The engine's schema reads everything but the accounts, which were already in the plan's shape.
+  const file = EngineHousehold.parse({
+    ...r,
+    schemaVersion: 4,
+    scenarios: r.scenarios.map((s) => ({ ...s, accounts: [] })),
+  })
+  return {
+    ...file,
+    scenarios: file.scenarios.map((s, i) => {
+      const stored = z.array(PlanAccount).parse(r.scenarios[i]!.accounts ?? [])
+      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans) : null
+      return {
+        ...s,
+        accounts: scenarioAccountsFromLedger({ accounts: stored, ledgerAccounts: s.ledgerAccounts }, facts),
         ...(plan ? { expenses: { ...s.expenses, items: plan.items, discretionary: plan.discretionary } } : {}),
       }
     }),

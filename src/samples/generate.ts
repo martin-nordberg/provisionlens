@@ -474,6 +474,20 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
     })
     for (const s of spends) line(s.key, s.name, s.monthly, s.day ?? 10)
     line('health', 'Health insurance', def.healthPremium, 2)
+    // Loan payments at the role's payment, split into principal and interest by the loan's amortization, on the
+    // days the ledger pays them (P15.3: the budget and the plan's debts agree).
+    for (const l of def.loans)
+      commands.push({
+        entity: 'budgetLines',
+        method: 'createBudgetLine',
+        input: {
+          id: id('bdln'),
+          bdgtId,
+          acctId: ids.get(l.key),
+          description: `${l.name} payment`,
+          pattern: { kind: 'loan-payment', day: l.role === 'mortgage' ? 1 : 18 },
+        },
+      })
   }
   budgetLines(Y, 1)
   budgetLines(Y + 1, 1 + GROWTH)
@@ -536,7 +550,6 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
         : [],
     }
   }
-  const mortgage = def.loans.find((l) => l.role === 'mortgage')
   const accounts = [
     ...linked('cash', 'cash', { owner: 'joint' }),
     ...linked('savings', 'cash', { owner: 'joint' }),
@@ -554,7 +567,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,
@@ -571,33 +584,15 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>, bal
         expensesFrom: 'budget',
         accounts: accounts as never,
         work: { person1: work(def.adults[0], 0), person2: work(def.adults[1], 1) } as never,
+        // Debts and the mortgage are the loan accounts, with their roles' rates and payments [P15.3].
         debts: def.loans
-          .filter((l) => l.role !== 'mortgage')
-          .map((l) => ({
-            id: l.key,
-            label: l.name,
-            kind: l.role === 'federal-student-loan' ? 'federal-student' : 'auto',
-            ledgerAcctId: ids.get(l.key),
-            balance: Math.max(0, dollars(l.key)),
-            asOf: today.slice(0, 7),
-            rate: l.rate,
-            payment: l.payment,
-          })),
+          .filter((l) => ids.has(l.key) && (l.role !== 'mortgage' || ids.has('home')))
+          .map((l) => ({ id: l.key, ledgerAcctId: ids.get(l.key) })),
         ...(ids.has('home')
           ? {
               home: {
                 value: dollars('home'),
                 basis: (def.balances.home ?? 0) * 0.7,
-                ...(mortgage && dollars(mortgage.key) > 0
-                  ? {
-                      mortgage: {
-                        balance: dollars(mortgage.key),
-                        asOf: today.slice(0, 7),
-                        rate: mortgage.rate,
-                        payment: mortgage.payment,
-                      },
-                    }
-                  : {}),
                 costs: {
                   propertyTax: (def.spending.find((s) => s.role === 'property-tax')?.monthly ?? 0) * 12,
                   insurance: (def.spending.find((s) => s.role === 'home-insurance')?.monthly ?? 0) * 12,

@@ -279,7 +279,10 @@ in the tree.
   - **investment roles:** return model and fee (FR-ACC-1 in ssmodel), cost basis for taxable accounts, inherited-IRA
     facts (FR-ACC-2 in ssmodel), optional glide path *(D: OQ-BLD-18)*;
   - **employer plan roles:** the job (wage account) it belongs to, contribution settings and match (FR-BLD-2);
-  - **loan roles:** rate, payment, term, kind, the asset it's secured by, and optional forgiveness (FR-GOAL-5);
+  - **loan roles:** rate, payment, term, kind, the asset it's secured by, and optional forgiveness (FR-GOAL-5). Every
+    account in a loan role is a plan debt, with its balance from the ledger and its rate and payment from these
+    attributes; a scenario may override them. A credit card has an optional rate and payment, and is a debt only with
+    both. A loan missing its rate or payment is left out of the plan and flagged, on Debts and in the role map;
   - **home roles:** cost basis, appreciation, property tax, insurance and maintenance (ssmodel's home model);
   - **wage roles:** the person, the employer's name and the paycheck template (FR-LED-10);
   - **links** between accounts: mortgage interest to its mortgage, property tax to its home, an employer plan to its
@@ -309,7 +312,8 @@ in the tree.
 - **FR-ROLE-11** **Planned accounts.** Goals and plan events may need accounts that don't exist yet: the mortgage
   from a future house purchase, a 529 for a planned child, a Roth 401(k) at a future job. A planned account exists in
   the plan only, with a role, attributes and a zero balance. It never appears in the ledger. When the real account
-  is opened, the user links it and the plan uses the real account from then on *(D: OQ-ROLE-3)*.
+  is opened, the user links it and the plan uses the real account from then on *(D: OQ-ROLE-3)*. A planned debt
+  (a future loan) keeps its own balance, rate and payment in the scenario until its loan account exists.
 - **FR-ROLE-12** **One real account, two roles.** A 401(k) holding both traditional and Roth money is recorded as two
   ledger accounts, one per role, usually under one category named for the plan *(D: OQ-ROLE-4)*.
 
@@ -482,6 +486,9 @@ in the tree.
   - "Every N years" lines repeat every N years *(D: OQ-BUD-8)*.
   - The budgets reach the plan with the rest of the ledger's facts, each time it runs; the scenario stores only
     that its spending comes from the budget (FR-LED-5).
+  - Loan payments aren't spending items: the plan's debts pay them from the same balance, rate and payment, so
+    year 1's loan payments agree with the budget's. Loan interest lines stay out of spending (a mortgage's only
+    while the scenario has a home).
 - **FR-BUD-24** Budget lines to ASSET and LIABILITY accounts that are linked to a goal (FR-GOAL-1) become that goal's
   year-1 contributions or payments. The same number is never entered twice *(D: OQ-BUD-17)*.
 - **FR-BUD-25** Taxes in the budget come from the user, usually from pay stubs. Next to them, the tax engine shows
@@ -609,6 +616,7 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
   - a payoff strategy: minimum payments only, extra toward the highest rate first (avalanche), extra toward the
     smallest balance first (snowball), or extra to a chosen loan;
   - the student loan interest deduction applies through the tax engine.
+  Each loan is its loan account (FR-ROLE-5); the scenario stores only refinances, forgiveness and any overrides.
   Outputs: payoff date and total interest for each strategy.
 - **FR-GOAL-6** **Mortgage paydown:**
   - ssmodel's mortgage model (balance, as-of month, rate, actual monthly principal and interest), with extra
@@ -616,7 +624,9 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
   - refinance as a dated change of rate, term and closing costs *(D: OQ-BLD-9)*.
   Outputs: payoff date, interest saved, and a comparison with investing the same extra amount.
 - **FR-GOAL-7** **Other debts** (auto loans, credit cards, HELOC, personal loans) use the same loan model and payoff
-  strategies as student loans. Credit card debt can be modeled as a balance with a rate and a payment.
+  strategies as student loans. Credit card debt can be modeled as a balance with a rate and a payment. The home's
+  mortgage is the loan in the mortgage role secured by the home account; a mortgage on other real estate is another
+  debt. The scenario keeps the mortgage's extra principal and lump sums.
 - **FR-GOAL-8** **Vehicles and major purchases:** a one-time or "every N years" goal, for example replacing a car
   every 8 years. It is paid from savings, or partly with a loan that then enters the debt model *(D: OQ-BLD-16)*.
   Vehicles carry personal property tax where the state levies it (FR-TAX-13).

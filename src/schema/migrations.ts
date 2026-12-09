@@ -1,5 +1,6 @@
 import { levelPayment } from '../engine/accounts/mortgage.ts'
 import { parseYM } from '../engine/core/dates.ts'
+import { type LoanFacts, loanFacts } from '../engine/model/debtsFromLedger.ts'
 import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
 import { centsToDollars } from '../engine/money/index.ts'
 import { CURRENT_SCHEMA_VERSION } from './model.ts'
@@ -172,8 +173,136 @@ export const migrations: Record<number, (raw: Raw, notes: string[], facts?: Ledg
       }),
     }
   },
+  // v6 [P15.3, U1]: debts and the home's mortgage come from loan accounts. Each plan debt, and the home's mortgage,
+  // is matched to a loan account by `ledgerAcctId`, then by kind and balance; a matched entry keeps only its future
+  // choices, and any fact that differs from the account (balance and its month, rate, payment, kind) becomes an
+  // override, so results don't move. Unmatched entries stay planned (the mortgage as a planned debt of kind
+  // 'mortgage'). A loan account the plan didn't model is kept out with `included: false`.
+  5: (raw, notes, facts) => {
+    if (!facts) throw new MigrationNeedsLedger('Upgrading this plan needs the ledger in its file.')
+    const loans = facts.accounts.map((a) => loanFacts(a, facts)).filter((l): l is LoanFacts => l !== null)
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => (isObj(s) ? debtsV6(s, loans, notes) : s)),
+    }
+  },
 }
 
+/** Whether a loan account, left alone, would be modeled in a scenario (see debtsFromLedger.ts). */
+function modeledByDefault(l: LoanFacts, hasHome: boolean): boolean {
+  if (l.rate === undefined || l.payment === undefined) return false
+  return l.kind !== 'mortgage' || hasHome
+}
+
+function debtsV6(s: Raw, loans: LoanFacts[], notes: string[]): Raw {
+  const scenario = `Scenario "${String(s.name ?? s.id)}"`
+  const debts = (Array.isArray(s.debts) ? s.debts : []).filter(isObj)
+  const home = isObj(s.home) ? s.home : undefined
+  const mortgage = home && isObj(home.mortgage) ? home.mortgage : undefined
+  const taken = new Set<string>()
+  const pick = (byId: unknown, kind: string, balance: number): LoanFacts | undefined => {
+    const linked = typeof byId === 'string' ? loans.find((l) => l.acctId === byId && !taken.has(l.acctId)) : undefined
+    if (linked) return linked
+    const near = loans
+      .filter((l) => !taken.has(l.acctId) && l.kind === kind)
+      .filter((l) => Math.abs(l.balance - balance) <= Math.max(1000, 0.2 * Math.max(l.balance, balance)))
+      .sort((a, b) => Math.abs(a.balance - balance) - Math.abs(b.balance - balance))
+    return near[0]
+  }
+  const fromLedger: string[] = []
+  const link = (d: Raw, kind: string, l: LoanFacts, extra: Raw): Raw => {
+    taken.add(l.acctId)
+    const name = String(d.label ?? 'Mortgage')
+    const override: Raw = {}
+    const said: string[] = []
+    const balance = Number(d.balance)
+    if (balance !== l.balance || d.asOf !== l.asOf) {
+      override.balance = balance
+      override.asOf = d.asOf
+      said.push(`balance ${usd(balance)} as of ${String(d.asOf)} (the ledger has ${usd(l.balance)} on ${l.asOfDate})`)
+    }
+    if (d.rate !== l.rate) {
+      override.rate = d.rate
+      said.push(
+        `rate ${pct(Number(d.rate))} (${l.rate === undefined ? 'the account has none' : `the account has ${pct(l.rate)}`})`,
+      )
+    }
+    if (d.payment !== l.payment) {
+      override.payment = d.payment
+      said.push(
+        `payment ${usd(Number(d.payment))} (${l.payment === undefined ? 'the account has none' : `the account has ${usd(l.payment)}`})`,
+      )
+    }
+    if (kind !== l.kind) override.kind = kind
+    if (said.length === 0) fromLedger.push(name)
+    else
+      notes.push(
+        `${scenario}: "${name}" is now the loan account "${l.name}" and keeps the plan's ${said.join(', ')} as ` +
+          'overrides in this scenario. On Debts, choose Use the ledger’s to clear one, or Save to the account.',
+      )
+    const refinances = Array.isArray(d.refinances) ? d.refinances : []
+    return {
+      id: d.id ?? d.label ?? l.acctId,
+      ledgerAcctId: l.acctId,
+      ...(d.forgiveness !== undefined ? { forgiveness: d.forgiveness } : {}),
+      refinances,
+      ...extra,
+      ...(Object.keys(override).length > 0 ? { override } : {}),
+    }
+  }
+  const out: Raw[] = debts.map((d) => {
+    const kind = String(d.kind ?? 'other')
+    const l = pick(d.ledgerAcctId, kind, Number(d.balance))
+    if (l) return link(d, kind, l, {})
+    notes.push(`${scenario}: "${String(d.label)}" matches no loan account, so it stays a planned debt.`)
+    const { ledgerAcctId: _, ...planned } = d
+    return planned
+  })
+  if (mortgage) {
+    const extra: Raw = {
+      ...(mortgage.extraMonthly !== undefined ? { extraMonthly: mortgage.extraMonthly } : {}),
+      ...(Array.isArray(mortgage.lumpSums) ? { lumpSums: mortgage.lumpSums } : {}),
+    }
+    const l = pick(undefined, 'mortgage', Number(mortgage.balance))
+    if (l) out.push(link({ ...mortgage, id: 'mortgage', label: 'Mortgage' }, 'mortgage', l, extra))
+    else {
+      notes.push(`${scenario}: the home's mortgage matches no loan account, so it stays a planned debt on Debts.`)
+      const { extraMonthly: _e, lumpSums: _l, refinances, ...facts } = mortgage
+      out.push({
+        id: 'mortgage',
+        label: 'Mortgage',
+        kind: 'mortgage',
+        ...facts,
+        refinances: Array.isArray(refinances) ? refinances : [],
+        ...extra,
+      })
+    }
+  }
+  for (const l of loans) {
+    if (taken.has(l.acctId) || !modeledByDefault(l, home !== undefined)) continue
+    out.push({ ledgerAcctId: l.acctId, included: false, refinances: [] })
+    notes.push(
+      `${scenario}: the loan account "${l.name}" wasn't in the plan, so it's left out of this scenario. ` +
+        'Include it on Debts.',
+    )
+  }
+  if (fromLedger.length > 0)
+    notes.push(
+      `${scenario}: ${fromLedger.map((n) => `"${n}"`).join(', ')} now ${fromLedger.length === 1 ? 'comes' : 'come'} ` +
+        'from ' +
+        (fromLedger.length === 1 ? 'its loan account' : 'their loan accounts') +
+        ', which agreed with the plan.',
+    )
+  const rest: Raw = { ...s, debts: out }
+  if (home) {
+    const { mortgage: _m, ...h } = home
+    rest.home = h
+  }
+  return rest
+}
+
+const pct = (r: number) => `${Number((r * 100).toFixed(3))}%`
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
 
 const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v)

@@ -1,5 +1,6 @@
 import { parseYM } from '@/engine/core/dates.ts'
-import { useActiveScenario, useFile } from '@/state/scenario.ts'
+import { useDocument } from '@/state/documentStore.ts'
+import { useEffectiveFile } from '@/state/scenario.ts'
 import { PageHeader } from '../PageHeader.tsx'
 import { DebtPayoffReport, MortgagePaydownReport } from './DebtReports.tsx'
 
@@ -7,8 +8,10 @@ import { DebtPayoffReport, MortgagePaydownReport } from './DebtReports.tsx'
 // strategies compared, and the mortgage's amortization with its extra principal.
 
 export function DebtPayoffPage() {
-  const s = useActiveScenario()
-  const file = useFile()
+  // The plan as it runs: debts and the mortgage come from loan accounts [P15.3].
+  const file = useEffectiveFile()
+  const id = useDocument((st) => st.activeScenarioId)
+  const s = file?.scenarios.find((x) => x.id === id) ?? file?.scenarios[0]
   if (!s || !file) return null
   const baseYM = parseYM(file.household.baseDate)
   const ret = s.accounts.find((a) => a.type === 'taxable')

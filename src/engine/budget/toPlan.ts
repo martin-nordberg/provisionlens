@@ -30,6 +30,11 @@ export interface PlanLinkContext {
   roleOf: (target: string) => string | undefined
   /** Expected inflation, to state year 2's amounts in base-date (year 1) dollars. */
   inflation: number
+  /**
+   * The plan's debts come from the loan accounts (P15.3), so it pays their interest itself and the budget's loan
+   * interest lines stay out (a mortgage's only while the home models it). Off for plans before schema 6.
+   */
+  debtsFromLoans?: boolean
 }
 
 const groupLabel: Record<PlanningGroup, string> = {
@@ -53,8 +58,10 @@ const homeRoles: ReadonlySet<string> = new Set([
 ])
 
 /** Why the plan leaves a line's amounts out, or null to join them. */
-export function excludedBecause(role: string | undefined, hasHome: boolean): string | null {
+export function excludedBecause(role: string | undefined, hasHome: boolean, debtsFromLoans = false): string | null {
   const def = role ? roleCatalog[role as RoleId] : undefined
+  if (debtsFromLoans && def?.planningGroup === 'debt-interest' && role !== 'mortgage-interest')
+    return 'The plan’s debts carry their interest (Setup › Debts).'
   if (def?.planningGroup === 'taxes') return 'The plan computes taxes itself.'
   if (role === 'personal-property-tax') return 'Personal property tax comes from the plan’s own list (Setup).'
   if (def?.planningGroup === 'healthcare') return 'Healthcare comes from the plan’s healthcare settings.'
@@ -108,7 +115,7 @@ function itemsForYear(
     const target = (o.acctId ?? o.acctCtgId) as string
     if (ctx.typeOf(target) !== 'EXPENSE') continue
     const role = ctx.roleOf(target)
-    const reason = excludedBecause(role, hasHome)
+    const reason = excludedBecause(role, hasHome, ctx.debtsFromLoans)
     const line = byLine.get(o.lineId)
     if (reason) {
       if (!seen.has(o.lineId)) excluded.push({ lineId: o.lineId, reason })

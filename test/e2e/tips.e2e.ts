@@ -42,8 +42,8 @@ test('every setup input label and column heading has a tooltip', async ({ page }
 
   // Hovering a label shows its tip; so does a column heading.
   await nav.getByRole('link', { name: 'Home' }).click()
-  await page.getByText('Monthly principal + interest', { exact: true }).hover()
-  await expect(page.getByRole('tooltip')).toContainText('extra principal', { timeout: 10_000 })
+  await page.getByText('Value today', { exact: true }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('market value', { timeout: 10_000 })
   await page.screenshot({ path: 'test-results/tip-home.png' })
   await nav.getByRole('link', { name: 'Accounts in the plan' }).click()
   await page.getByRole('grid', { name: 'Planned accounts' }).getByText('Return preset', { exact: true }).hover()

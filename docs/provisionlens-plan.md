@@ -1434,3 +1434,28 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
     - The type split showed two places that read the stored plan where they needed the assembled one, now fixed. A
       goal's "Funded from" showed stored balances ($0 for a linked account), and the Console's "At least one account"
       check counted only the scenario's stored entries; both now use `planAccountRows`.
+  - **P15.3 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The owner's file passed
+    `planCheck` (2026-12-09); the notes and overrides are still to be settled in the app. The stored plan is schema 6. Every account in a loan role is a plan debt
+    (`src/engine/model/debtsFromLedger.ts`): balance from the ledger the day before the base date, rate and payment
+    from the role. A linked entry stores only `override` (balance with its month, rate, payment, kind), `included`,
+    refinances, forgiveness, and the mortgage's extra principal and lump sums. Planned debts keep their facts. The
+    home's mortgage is the first included debt of kind `mortgage` when the scenario has a home; `assembleDebts` puts it
+    in `home.mortgage`, so the engine's input is unchanged. The v5→v6 migration matches each debt and the home's
+    mortgage to a loan account by `ledgerAcctId`, then by kind and the closest balance (within $1,000 or 20%), keeps
+    differing facts as overrides, leaves unmatched debts planned, and adds a loan account the plan didn't model with
+    `included: false`, each with a note. `legacyAssembleV5` is the "before" for version 5. Debts lists the loan
+    accounts (balance, rate and payment as `LedgerValue`s, with **Save to the account** for rate and payment), then
+    planned debts; Home shows its mortgage's payoff and links to Debts. Reports and goals read the assembled
+    scenario. Where the build differs from the task:
+    - The samples didn't budget their loan payments, so the budget and the plan couldn't agree on them. The generator
+      now adds a loan-payment line per loan, and the agreement is tested for every sample
+      (`test/engine/model/debtsFromLedger.test.ts`).
+    - That exposed a double count: the budget's interest on student and other loans became plan spending while the
+      plan's debts also paid it. From schema 6, `toPlan` leaves loan interest out (`debtsFromLoans`; a mortgage's
+      only while the home models it). `planCheck` keeps the old treatment in its "before", so a file that budgets
+      such interest shows a difference there, which is the fix. The migration tests opt the reference into the new
+      treatment to isolate the migration.
+    - The generator gave its debts' balances the month before the ledger's (November for a December 31 balance), so
+      the plan ran one payment too many. They now come from the ledger: four samples' estates move by $2,000–4,000
+      (goldens updated, with two more budget lines each).
+    - The credit-card role got an optional `payment` (Q2); a card without both is paid in full and left out quietly.

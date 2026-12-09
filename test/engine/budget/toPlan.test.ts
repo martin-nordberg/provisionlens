@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { estimateBudgetTax } from '@/engine/budget/estimatedTax.ts'
 import { type ExpandLine, expandBudget } from '@/engine/budget/expand.ts'
-import { budgetPlanItems } from '@/engine/budget/toPlan.ts'
+import { budgetPlanItems, excludedBecause } from '@/engine/budget/toPlan.ts'
 import { assemblePlan } from '@/engine/model/assemble.ts'
 import type { LedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
@@ -68,7 +68,7 @@ const budgetYear = (year: number) => {
 const joined = 7_200 + 3_600 + 5_000 + 9_600 + 1_200 + 10_000 + 300 + 3_600 // property tax: no home in the plan
 
 const plan = PlanDocument.parse({
-  schemaVersion: 5,
+  schemaVersion: 6,
   household: {
     baseDate: '2027-01',
     people: {
@@ -198,5 +198,18 @@ describe('the estimated tax beside withholding', () => {
     )
     expect(est.stateIncomeTax).toBeGreaterThan(0)
     expect(est.stateBalance).toBe(-est.stateIncomeTax)
+  })
+})
+
+// P15.3: the plan's debts are the loan accounts and pay their own interest, so the budget's loan interest isn't also
+// spending; a mortgage's interest stays out only while the home models the mortgage (with no home, it isn't a debt).
+describe('loan interest in the budget', () => {
+  test('is left out once debts come from the loan accounts', () => {
+    expect(excludedBecause('student-loan-interest', false, true)).toContain('debts carry their interest')
+    expect(excludedBecause('other-interest', true, true)).toContain('debts carry their interest')
+    expect(excludedBecause('mortgage-interest', true, true)).toContain('home model')
+    expect(excludedBecause('mortgage-interest', false, true)).toBeNull()
+    // Before schema 6 (the reference join), it was spending.
+    expect(excludedBecause('student-loan-interest', false)).toBeNull()
   })
 })

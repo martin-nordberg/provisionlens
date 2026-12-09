@@ -11,7 +11,7 @@ import {
   extraNeeded,
   mortgagePaydown,
 } from '@/engine/goals/debtFree.ts'
-import type { PlanScenarioT } from '@/schema/model.ts'
+import type { ScenarioT } from '@/schema/model.ts'
 
 // Debt payoff and mortgage amortization reports [RPT-BLD-4, RPT-BLD-5, FR-GOAL-5, FR-GOAL-6, FR-GOAL-7, FR-GOAL-22],
 // on P8.2's loan engine, shared by Building Years › Debt payoff and the debt goals' pages.
@@ -31,7 +31,7 @@ export function DebtPayoffReport({
   settings,
   target,
 }: {
-  scenario: PlanScenarioT
+  scenario: ScenarioT
   baseYM: YM
   settings: DebtFreeSettings
   /** A debt-free goal's target date and the strategy its extra payment is figured for. */
@@ -116,12 +116,12 @@ export function MortgagePaydownReport({
   baseYM,
   investReturn,
 }: {
-  scenario: PlanScenarioT
+  scenario: ScenarioT
   baseYM: YM
   investReturn: number
 }) {
   const m = scenario.home?.mortgage
-  if (!m) return <p className="text-muted-foreground text-sm">The plan has no mortgage (Setup › Home).</p>
+  if (!m) return <p className="text-muted-foreground text-sm">The plan has no mortgage (Setup › Debts).</p>
   const r = mortgagePaydown(m, baseYM, investReturn)
   const extra = (m.extraMonthly ?? 0) > 0 || (m.lumpSums?.length ?? 0) > 0
   return (

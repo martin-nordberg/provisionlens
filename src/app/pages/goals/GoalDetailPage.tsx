@@ -38,12 +38,14 @@ import { cn } from '@/lib/utils'
 import type { GoalT, PlanScenarioT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import {
+  updatePlanDebt,
   updateScenario,
   useActiveScenario,
   useEffectiveFile,
   useEffectivePrepared,
   useFile,
   usePlanAccountRows,
+  usePlanDebtRows,
 } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
 import { DebtPayoffReport, MortgagePaydownReport } from '../building/DebtReports.tsx'
@@ -713,6 +715,9 @@ function KindSettings({
   accounts: PlanScenarioT['accounts']
 }) {
   const file = useFile()
+  // Debts and the mortgage as the plan runs them, from loan accounts [P15.3].
+  const engineFile = useEffectiveFile()
+  const debtRows = usePlanDebtRows()
   const children = file?.household.dependents.map((d) => d.name) ?? []
   const childField = (
     <SelectField
@@ -1453,7 +1458,7 @@ function KindSettings({
   }
   if (goal.kind === 'debt-free' || goal.kind === 'debt-payoff') {
     const d = goal.debtFree ?? { debts: [], includeMortgage: goal.kind === 'debt-free', strategy: 'avalanche' as const }
-    const sc = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
+    const sc = engineFile?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
     if (!sc || !file) return null
     const set = (patch: Partial<typeof d>) =>
       update((g) => {
@@ -1517,8 +1522,9 @@ function KindSettings({
     )
   }
   if (goal.kind === 'mortgage-paydown') {
-    const sc = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
+    const sc = engineFile?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))
     const m = sc?.home?.mortgage
+    const mortgageRow = debtRows?.find((r) => r.kind === 'mortgage' && r.debt !== null)
     if (!sc || !file) return null
     return (
       <Panel
@@ -1533,11 +1539,16 @@ function KindSettings({
               type="currency"
               value={m.extraMonthly ?? 0}
               min={0}
-              onCommit={(v) =>
-                updateScenario((x) => {
-                  if (x.home?.mortgage) x.home.mortgage.extraMonthly = Number(v)
-                }, 'mortgage extra principal')
-              }
+              onCommit={(v) => {
+                if (!mortgageRow) return
+                updatePlanDebt(
+                  mortgageRow,
+                  (e) => {
+                    e.extraMonthly = Number(v)
+                  },
+                  'mortgage extra principal',
+                )
+              }}
             />
           </FieldRow>
         )}

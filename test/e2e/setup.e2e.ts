@@ -122,19 +122,31 @@ test('setup sections show the loaded household', async ({ page }) => {
   await section(page, 'Home').click()
   const note = page.getByTestId('mortgage-note')
   await expect(note).toContainText('Paid off in Aug 2031 (56 more payments)')
-  // Paying extra principal shortens the loan: n = −ln(1 − 92,340·0.003125/2,500) / ln(1.003125) = 39.3 -> 40.
-  const pay = page.getByLabel('Monthly principal + interest')
-  await pay.fill('2500')
-  await pay.press('Enter')
+  // The mortgage is a debt (P15.3): this fixture has no ledger, so it's a planned debt on Debts. Paying more
+  // shortens the loan: n = −ln(1 − 92,340·0.003125/2,500) / ln(1.003125) = 39.3 -> 40.
+  await note.getByRole('link', { name: 'Debts' }).click()
+  const planned = page.getByRole('grid', { name: 'Planned debts' })
+  await expect(planned).toContainText('Mortgage')
+  const payment = async () => {
+    const headers = (await planned.getByRole('columnheader').allTextContents()).map((h) => h.trim())
+    return planned.getByRole('row').nth(1).getByRole('gridcell').nth(headers.indexOf('Monthly payment'))
+  }
+  await (await payment()).click()
+  await page.keyboard.type('2500')
+  await page.keyboard.press('Enter')
+  await section(page, 'Home').click()
   await expect(note).toContainText('Paid off in Apr 2030 (40 more payments)')
-  await pay.fill('250')
-  await pay.press('Enter')
-  await expect(page.getByRole('alert')).toContainText('more than the monthly interest ($288.56)')
+  await note.getByRole('link', { name: 'Debts' }).click()
+  await (await payment()).click()
+  await page.keyboard.type('250')
+  await page.keyboard.press('Enter')
+  await section(page, 'Home').click()
+  await expect(page.getByRole('alert')).toContainText('more than its monthly interest ($288.56)')
   await expect(page.getByLabel('Property tax reduction')).toHaveCount(0) // no replacement home
 })
 
 // A household with only the facts the schema requires, as the guided setup's first questions give.
-const bare = `schemaVersion: 5
+const bare = `schemaVersion: 6
 household:
   people:
     person1: { birthDate: 1961-05-14, sex: male, ss: { status: not_claiming } }

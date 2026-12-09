@@ -6,7 +6,7 @@
   2026,
   2027
  ],
- "budgetLines": 18,
+ "budgetLines": 20,
  "netWorth": 152409,
  "people": [
   "Dana"
@@ -20,5 +20,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 2913000
+ "estate": 2911000
 }

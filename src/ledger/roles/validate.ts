@@ -98,7 +98,8 @@ export function validateRoles(
           issues.push({
             code: 'missing-attribute',
             severity: 'warning',
-            message: `${acct.name} (${def.label}) has no ${spec.label.toLowerCase()}.`,
+            // A loan without its rate or payment isn't a plan debt until it has them (P15.3).
+            message: `${acct.name} (${def.label}) has no ${spec.label.toLowerCase()}.${def.budget.loanPayment && (spec.key === 'rate' || spec.key === 'payment') ? ' The plan leaves the loan out until it’s entered.' : ''}`,
             acctIds: [acct.id],
             role: def.id,
             attr: spec.key,

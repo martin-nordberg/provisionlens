@@ -101,7 +101,9 @@ describe('validating roles', () => {
     expect(issues).toEqual([
       expect.objectContaining({ code: 'missing-attribute', severity: 'warning', attr: 'rate', acctIds: [loan.id] }),
     ])
-    expect(issues[0]?.message).toBe('Home loan (Mortgage) has no interest rate.')
+    expect(issues[0]?.message).toBe(
+      'Home loan (Mortgage) has no interest rate. The plan leaves the loan out until it’s entered.',
+    )
   })
 
   test('links must point at existing accounts in the right roles', () => {

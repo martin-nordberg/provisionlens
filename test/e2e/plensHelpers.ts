@@ -70,19 +70,29 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
  * plan written as YAML, then goes to the page at `at` (a route). Install the file-system mock first.
  */
 /**
- * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2]: its accounts are planned accounts with
- * their balances, so only the version and the unused `balanceFrom` change. Plans written at version 5 pass through.
+ * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2, P15.3]: its accounts and debts are planned
+ * entries with their facts (accounts lose the unused `balanceFrom`), and the home's mortgage is a planned debt of kind
+ * `mortgage`. Plans written at the current version pass through.
  */
 function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
   if (doc.schemaVersion !== 4) return doc
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
   return {
     ...doc,
-    schemaVersion: 5,
-    scenarios: scenarios.map((s) => ({
-      ...s,
-      accounts: ((s.accounts as Record<string, unknown>[] | undefined) ?? []).map(({ balanceFrom: _, ...a }) => a),
-    })),
+    schemaVersion: 6,
+    scenarios: scenarios.map((s) => {
+      const home = s.home as Record<string, unknown> | undefined
+      const { mortgage, ...rest } = home ?? {}
+      const debts = (s.debts as Record<string, unknown>[] | undefined) ?? []
+      return {
+        ...s,
+        accounts: ((s.accounts as Record<string, unknown>[] | undefined) ?? []).map(({ balanceFrom: _, ...a }) => a),
+        debts: mortgage
+          ? [...debts, { id: 'mortgage', label: 'Mortgage', kind: 'mortgage', ...(mortgage as object) }]
+          : debts,
+        ...(home ? { home: rest } : {}),
+      }
+    }),
   }
 }
 

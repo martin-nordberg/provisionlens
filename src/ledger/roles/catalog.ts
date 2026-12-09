@@ -720,7 +720,17 @@ const defs: RoleDef[] = [
     section: liab,
     acctType: 'LIABILITY',
     cardinality: 'many',
-    attrs: [{ key: 'rate', label: 'Interest rate', kind: 'rate' }],
+    // A card carrying a balance is a plan debt when it has both (Q2 in docs/unification.md); one paid in full each
+    // month leaves them empty, and its balance is just spending.
+    attrs: [
+      { key: 'rate', label: 'Interest rate', kind: 'rate' },
+      {
+        key: 'payment',
+        label: 'Monthly payment',
+        kind: 'money',
+        tip: 'Only for a balance you carry: the monthly payment you plan to make. Leave it empty for a card paid in full each month.',
+      },
+    ],
     tax: 'none',
     hints: ['card', 'visa', 'mastercard', 'amex', 'american express', 'discover'],
   }),

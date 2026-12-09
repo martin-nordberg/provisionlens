@@ -232,13 +232,6 @@ export const TIPS = {
     'What you paid for the home plus improvements. A sale is taxed on the gain above it, after excluding $500,000 ($250,000 single).',
   'home.appreciation.mean': "Expected yearly growth in the home's value.",
   'home.appreciation.sd': volatility("the home's value"),
-  'home.mortgage.on':
-    'Turn on if the home has a mortgage. It is paid until payoff or a sale; a replacement home is never financed.',
-  'home.mortgage.balance': "Principal still owed, from a mortgage statement, after that month's payment.",
-  'home.mortgage.asOf': 'Month of the statement the balance comes from. Payments are modelled from the next month.',
-  'home.mortgage.rate': 'Fixed annual interest rate on the loan.',
-  'home.mortgage.payment':
-    'Monthly principal and interest you actually pay, without escrowed tax and insurance. Include any regular extra principal; the payoff month is calculated from it.',
   'home.costs.propertyTax':
     "Yearly property tax in today's dollars, rising with inflation. It also counts toward itemized deductions as state and local tax, subject to the cap.",
   'home.costs.insurance':

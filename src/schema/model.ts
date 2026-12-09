@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 5
+export const CURRENT_SCHEMA_VERSION = 6
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -444,12 +444,20 @@ export const Work = z
  * and required monthly payment, with an optional forgiveness (date and amount; the rest of the balance when no amount)
  * and refinances. Income-driven federal plans aren't modeled.
  */
+export const DebtKind = z.enum([
+  'federal-student',
+  'private-student',
+  'auto',
+  'credit-card',
+  'heloc',
+  'personal',
+  'other',
+])
+
 export const Debt = z.object({
   id: z.string().optional(),
   label: z.string(),
-  kind: z
-    .enum(['federal-student', 'private-student', 'auto', 'credit-card', 'heloc', 'personal', 'other'])
-    .default('other'),
+  kind: DebtKind.default('other'),
   ledgerAcctId: z.string().optional(),
   balance: NonNegMoney,
   asOf: YearMonth,
@@ -458,6 +466,49 @@ export const Debt = z.object({
   forgiveness: z.object({ date: YearMonth, amount: NonNegMoney.optional() }).optional(),
   refinances: z.array(Refinance).default([]),
 })
+
+/** A debt's kind in the stored plan: the engine's kinds, and the home's mortgage [P15.3]. */
+export const PlanDebtKind = z.enum([...DebtKind.options, 'mortgage'])
+
+/** Facts of a linked loan that a scenario replaces [P15.3, U8]. */
+export const DebtOverride = z.object({
+  balance: NonNegMoney.optional(),
+  asOf: YearMonth.optional(),
+  rate: z.number().finite().min(0).max(0.5).optional(),
+  payment: NonNegMoney.optional(),
+  kind: PlanDebtKind.optional(),
+})
+
+/**
+ * A debt as the plan stores it [P15.3, U1]. A linked entry (`ledgerAcctId`) takes its balance from the ledger and its
+ * rate, payment and kind from the loan account's role attributes, unless `override` replaces them; it keeps only the
+ * scenario's choices about the future: refinances, forgiveness, and for the mortgage extra principal and lump sums.
+ * `included: false` leaves a loan account out of this scenario. A planned entry (no `ledgerAcctId`) holds its own
+ * facts, as before; kind `mortgage` makes it the home's mortgage.
+ */
+export const PlanDebt = z
+  .object({
+    id: z.string().optional(),
+    label: z.string().optional(),
+    kind: PlanDebtKind.optional(),
+    ledgerAcctId: z.string().optional(),
+    included: z.boolean().optional(),
+    balance: NonNegMoney.optional(),
+    asOf: YearMonth.optional(),
+    rate: z.number().finite().min(0).max(0.5).optional(),
+    payment: NonNegMoney.optional(),
+    forgiveness: z.object({ date: YearMonth, amount: NonNegMoney.optional() }).optional(),
+    refinances: z.array(Refinance).default([]),
+    /** The mortgage's extra principal each month, and dated lump sums [FR-GOAL-6]. */
+    extraMonthly: NonNegMoney.optional(),
+    lumpSums: z.array(z.object({ date: YearMonth, amount: NonNegMoney })).optional(),
+    override: DebtOverride.optional(),
+  })
+  .superRefine((d, ctx) => {
+    if (d.ledgerAcctId) return
+    for (const k of ['label', 'balance', 'asOf', 'rate', 'payment'] as const)
+      if (d[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: `a planned debt needs its ${k}` })
+  })
 
 /**
  * How extra money goes to debts [FR-GOAL-5]: minimum payments only, or a monthly extra (and the payments of loans
@@ -1082,7 +1133,15 @@ export const EngineHousehold = z
   .superRefine(noPerson2)
 
 /** A scenario as the plan stores it [P15.2]: accounts are linked or planned. */
-export const PlanScenario = Scenario.extend({ accounts: z.array(PlanAccount).default([]) })
+/** The home as the plan stores it [P15.3]: its mortgage is one of the debts. */
+export const PlanHome = Home.omit({ mortgage: true })
+
+/** A scenario as the plan stores it [P15.2, P15.3]: accounts and debts are linked to the ledger or planned. */
+export const PlanScenario = Scenario.extend({
+  accounts: z.array(PlanAccount).default([]),
+  debts: z.array(PlanDebt).default([]),
+  home: PlanHome.optional(),
+})
 
 /** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
 export const PlanDocument = z
@@ -1099,6 +1158,10 @@ export type PlanDocument = z.output<typeof PlanDocument>
 export type PlanDocumentInput = z.input<typeof PlanDocument>
 export type PlanScenarioT = z.output<typeof PlanScenario>
 export type PlanAccountT = z.output<typeof PlanAccount>
+export type PlanDebtT = z.output<typeof PlanDebt>
+export type PlanDebtKindT = z.output<typeof PlanDebtKind>
+export type DebtOverrideT = z.output<typeof DebtOverride>
+export type PlanHomeT = z.output<typeof PlanHome>
 export type AccountOverrideT = z.output<typeof AccountOverride>
 export type HouseholdT = z.output<typeof Household>
 export type ScenarioT = z.output<typeof Scenario>

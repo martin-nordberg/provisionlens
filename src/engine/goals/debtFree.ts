@@ -1,4 +1,4 @@
-import type { GoalT, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
+import type { GoalT, ScenarioT } from '../../schema/model.ts'
 import { DebtBook, type DebtPlan, type LoanSpec } from '../building/loans.ts'
 import { debtSpecs, mortgageSpec } from '../building/prepareBuilding.ts'
 import { parseYM, type YM } from '../core/dates.ts'
@@ -22,7 +22,7 @@ export interface DebtFreeSettings {
 }
 
 /** The loans a debt-free goal covers. */
-export function chosenLoans(s: PlanScenarioT, settings: DebtFreeSettings): LoanSpec[] {
+export function chosenLoans(s: ScenarioT, settings: DebtFreeSettings): LoanSpec[] {
   const pick = new Set(settings.debts)
   const debts = debtSpecs(s).filter(
     (d, i) => pick.size === 0 || pick.has(d.id) || pick.has(s.debts[i]!.label) || pick.has(s.debts[i]!.id ?? ''),

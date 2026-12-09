@@ -6,11 +6,14 @@
 // What it fills in so far:
 // - accounts: every ledger account in a modeled role, with the ledger's balance unless the scenario overrides it, and
 //   the scenario's planned accounts (`planAccountRows`);
+// - debts and the home's mortgage: every loan account, with the ledger's balance and its role's rate, payment and
+//   kind unless the scenario overrides them, and the scenario's planned debts (`assembleDebts`, P15.3);
 // - spending: for a scenario that takes it from the budget, the budgets for years 1 and 2 as its expense items (the
 //   stored items stay, for switching back).
 import type { EngineHousehold, PlanDocument, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
 import { ENGINE_SCHEMA_VERSION } from '../../schema/model.ts'
 import { type BudgetPlan, budgetPlanItems } from '../budget/toPlan.ts'
+import { assembleDebts } from './debtsFromLedger.ts'
 import { scenarioAccountsFromLedger } from './fromLedger.ts'
 import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
 
@@ -18,12 +21,15 @@ import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
 export function budgetPlanFor(
   s: Pick<PlanScenarioT, 'assumptions' | 'home'>,
   budget: BudgetFacts | null,
+  /** False for the reference join of plans before schema 6, whose debts didn't come from the loan accounts. */
+  debtsFromLoans = true,
 ): BudgetPlan | null {
   if (!budget) return null
   const ctx = {
     typeOf: (t: string) => budget.types.get(t),
     roleOf: (t: string) => budget.roles.get(t),
     inflation: s.assumptions.inflation.mean,
+    debtsFromLoans,
   }
   return budgetPlanItems(budget.year1, budget.year2, ctx, s.home !== undefined)
 }
@@ -31,9 +37,11 @@ export function budgetPlanFor(
 /** One scenario as the engine sees it. */
 export function assembleScenario(s: PlanScenarioT, facts: LedgerFacts): ScenarioT {
   const accounts = scenarioAccountsFromLedger(s, facts)
+  const { debts, home } = assembleDebts(s, facts)
   const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget) : null
   const expenses = plan ? { ...s.expenses, items: plan.items, discretionary: plan.discretionary } : s.expenses
-  return { ...s, accounts, expenses }
+  const { home: _, ...rest } = s
+  return { ...rest, accounts, debts, expenses, ...(home ? { home } : {}) }
 }
 
 /** The engine's input: the stored plan with the ledger's facts filled in. */

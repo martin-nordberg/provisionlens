@@ -6,7 +6,7 @@
   2026,
   2027
  ],
- "budgetLines": 22,
+ "budgetLines": 24,
  "netWorth": 4820303,
  "people": [
   "Sam",
@@ -22,5 +22,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 11937000
+ "estate": 11933000
 }

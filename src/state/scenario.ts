@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { assemblePlan, budgetPlanFor } from '@/engine/model/assemble.ts'
+import { type PlanDebtRow, planDebtRows } from '@/engine/model/debtsFromLedger.ts'
 import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
-import type { EngineHousehold, PlanDocument, PlanScenarioT } from '@/schema/model.ts'
+import type { EngineHousehold, PlanDebtT, PlanDocument, PlanScenarioT } from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
 import { useLedgerFacts } from './ledgerFacts.ts'
 
@@ -47,6 +48,28 @@ export function usePlanAccountRows(): PlanAccountRow[] | null {
   const s = useActiveScenario()
   const facts = useLedgerFacts(file?.household.baseDate ?? null)
   return useMemo(() => (s && facts ? planAccountRows(s, facts) : null), [s, facts])
+}
+
+/**
+ * The active scenario's debts with their sources [P15.3]: the loan account behind each, whether the scenario stores
+ * it, what it overrides, and what's missing. Null until the ledger arrives.
+ */
+export function usePlanDebtRows(): PlanDebtRow[] | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (s && facts ? planDebtRows(s, facts) : null), [s, facts])
+}
+
+/** Edits a debt's entry in the active scenario, first storing one for a loan account it doesn't mention yet. */
+export function updatePlanDebt(row: PlanDebtRow, recipe: (e: PlanDebtT) => void, label?: string) {
+  updateScenario((d) => {
+    if (row.storedIndex === null) {
+      if (!row.ledger) return
+      d.debts.push({ ledgerAcctId: row.ledger.acctId, refinances: [] })
+      recipe(d.debts[d.debts.length - 1]!)
+    } else recipe(d.debts[row.storedIndex]!)
+  }, label)
 }
 
 /** How many accounts the active scenario's plan has (ledger and planned); the stored count until the ledger is in. */

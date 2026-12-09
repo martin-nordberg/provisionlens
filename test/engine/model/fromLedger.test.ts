@@ -65,7 +65,7 @@ async function ledger() {
 }
 
 const plan = PlanDocument.parse({
-  schemaVersion: 5,
+  schemaVersion: 6,
   household: {
     baseDate: '2027-01',
     people: {
