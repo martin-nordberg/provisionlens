@@ -262,7 +262,7 @@ in the tree.
   | **Asset: investments** | taxable brokerage; traditional IRA; Roth IRA; traditional employer plan (401(k), 403(b), 457(b), TSP); Roth employer plan; SEP IRA; solo 401(k), traditional and Roth; inherited traditional IRA; inherited Roth IRA; HSA; 529 plan; custodial account (UTMA/UGMA); child's Roth IRA |
   | **Asset: property** | primary home; other real estate (second home); vehicle; money owed to the household; other asset |
   | **Liability** | mortgage; home equity loan or HELOC; federal student loan; private student loan; auto loan; credit card; personal or family loan; other liability |
-  | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension; annuity; gifts received; inheritance received; tax refund; other taxable income; rental income (linked to a property); other non-taxable income |
+  | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension and annuity (each with its payout facts, FR-RET-7); gifts received; inheritance received; tax refund; other taxable income and other non-taxable income (each with a yearly amount when it continues, FR-RET-7); rental income (linked to a property) |
   | **Expense: taxes** | federal income tax (one); state income tax (one) *(D: OQ-ROLE-5)*; Social Security tax (one shared, or one per person); Medicare tax (one shared, or one per person); self-employment tax (per person); estimated tax payments, federal and state; property tax (linked to a home); personal property tax (linked to a vehicle or other property) |
   | **Expense: housing** | rent; mortgage interest (linked to a mortgage); home insurance, HOA dues, home maintenance and repairs (each optionally linked to a property, the home if not); utilities |
   | **Expense: healthcare** | health insurance premiums (pre-tax or after-tax); Medicare premiums (per person); medical out-of-pocket |
@@ -320,7 +320,8 @@ in the tree.
   from a future house purchase, a 529 for a planned child, a Roth 401(k) at a future job. A planned account exists in
   the plan only, with a role, attributes and a zero balance. It never appears in the ledger. When the real account
   is opened, the user links it and the plan uses the real account from then on *(D: OQ-ROLE-3)*. A planned debt
-  (a future loan) keeps its own balance, rate and payment in the scenario until its loan account exists.
+  (a future loan) keeps its own balance, rate and payment in the scenario until its loan account exists, and a
+  planned pension, annuity or income stream keeps its own facts until its income account exists.
 - **FR-ROLE-12** **One real account, two roles.** A 401(k) holding both traditional and Roth money is recorded as two
   ledger accounts, one per role, usually under one category named for the plan *(D: OQ-ROLE-4)*.
 
@@ -899,7 +900,11 @@ ssmodel's requirements carry forward, with these changes:
 - **FR-RET-6** **Health coverage before 65:** employer coverage (from the paycheck or budget), COBRA, or an ACA
   marketplace plan with the premium tax credit from rule data. Q-EXP-5 (COBRA only) is replaced *(D: OQ-TAX-1)*.
 - **FR-RET-7** **Pensions:** defined-benefit pensions as a monthly amount with a start date, COLA and survivor
-  percentage, using ssmodel's annuity model *(D: OQ-RET-6)*.
+  percentage, using ssmodel's annuity model *(D: OQ-RET-6)*. These are facts on the pension's or annuity's income
+  account (its role attributes, with a non-qualified annuity's exclusion ratio and basis), and each such account with
+  a monthly amount and first payment is a plan annuity, any fact overridable in a scenario (U4, Q8). Once payments
+  start, Setup shows what the ledger received over the twelve months before the base date beside what the plan
+  expects. An other-income account with a yearly amount is an income stream the same way, its tax from its role.
 - **FR-RET-8** **Retirement age search:** "the earliest retirement date for each adult with at least X% success" as
   an output, searched the same way as claiming dates *(D: OQ-BLD-20)*.
 - **FR-RET-9** **Goals in retirement:** goals dated in retirement are funded through the withdrawal strategy as in

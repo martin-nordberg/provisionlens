@@ -1,9 +1,41 @@
-import { Panel } from '@/app/components/fields.tsx'
+import { Link } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
+import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
+import { LedgerValue } from '@/app/components/LedgerValue.tsx'
+import { runCommand, useAccounts } from '@/app/ledger/ledgerData.ts'
 import { TIPS } from '@/app/tips.ts'
-import type { AnnuityT, IncomeStreamT } from '@/schema/model.ts'
-import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
+import { Button } from '@/components/ui/button'
+import {
+  annuityAttrs,
+  annuityExpected,
+  type PlanAnnuityRow,
+  type PlanStreamRow,
+  streamAttrs,
+} from '@/engine/model/incomeFromLedger.ts'
+import { dollarsToCents } from '@/engine/money/index.ts'
+import type {
+  AnnuityOverrideT,
+  AnnuityT,
+  IncomeStreamT,
+  PlanAnnuityT,
+  PlanStreamT,
+  StreamOverrideT,
+} from '@/schema/model.ts'
+import {
+  updatePlanAnnuity,
+  updatePlanStream,
+  updateScenario,
+  useActiveScenario,
+  useFile,
+  usePlanIncomeRows,
+} from '@/state/scenario.ts'
 import { includedColumn, isExcluded } from './includedColumn.ts'
+
+// Setup › Other income [P15.6, U4, Q8, FR-RET-7, FR-ROLE-5, FR-ROLE-11]: each pension or annuity income account, with
+// its payout facts from the account's attributes, and each other-income account with a yearly amount; any fact
+// overridable in this scenario, and Save to the account writes the scenario's figures to the account. Once payments
+// start, the ledger's last twelve months show what was received. Below, planned income with no account.
 
 const people = [
   { value: 'person1', label: 'Person 1' },
@@ -182,20 +214,470 @@ const streamColumns: GridColumn<IncomeStreamT>[] = [
   includedColumn(TIPS['streams.included']),
 ]
 
-/** Income other than Social Security and earnings [FR-INC-2, FR-INC-3]. No pensions in this household. */
+const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
+const PEOPLE = people as { value: 'person1' | 'person2'; label: string }[]
+const OWNERS = [...PEOPLE, { value: 'joint' as const, label: 'Joint' }]
+
+/** A fact that isn't a number: the account's value, or this scenario's, with a way back to the account's. */
+function Fact({
+  shown,
+  ledger,
+  overridden,
+  onReset,
+  children,
+}: {
+  shown: string
+  ledger: string | undefined
+  overridden: boolean
+  onReset: () => void
+  children: (hint: ReactNode) => ReactNode
+}) {
+  const hint = overridden ? (
+    <>
+      This scenario’s; the account has {ledger ?? 'none'}.{' '}
+      <button type="button" className="text-brand underline" onClick={onReset}>
+        Use the account’s
+      </button>
+    </>
+  ) : ledger === undefined ? (
+    'Not in the account yet.'
+  ) : (
+    `From the account: ${shown}.`
+  )
+  return <>{children(hint)}</>
+}
+
+function source(acctId: string, name: string) {
+  return (
+    <Link
+      to="/setup/accounts"
+      search={{ type: 'INCOME', select: acctId }}
+      className="text-brand underline underline-offset-2"
+    >
+      {name}
+    </Link>
+  )
+}
+
+/** Writes role attributes to an income account, then clears the overrides they replace. */
+function useSaveToAccount() {
+  const accounts = useAccounts()
+  return (acctId: string, attrs: Record<string, unknown>, then: () => void) => {
+    const acct = accounts.find((a) => a.id === acctId)
+    if (!acct) return
+    void runCommand('accounts', 'patchAccount', {
+      id: acct.id,
+      roleAttrs: { ...(acct.roleAttrs ?? {}), ...attrs } as never,
+    }).then((ok) => ok && then())
+  }
+}
+
+function setOverride<O extends object>(e: { override?: O }, key: keyof O, v: unknown) {
+  const o = { ...e.override } as Record<string, unknown>
+  if (v === undefined) delete o[key as string]
+  else o[key as string] = v
+  e.override = Object.keys(o).length > 0 ? (o as O) : undefined
+}
+
+function SaveAll({ count, onSave }: { count: number; onSave: () => void }) {
+  if (count === 0) return null
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="text-muted-foreground">
+        {count === 1 ? 'One figure is' : `${count} figures are`} this scenario’s, not the account’s.
+      </span>
+      <Button variant="outline" size="sm" className="h-6 px-1.5 text-xs" onClick={onSave}>
+        Save to the account
+      </Button>
+    </div>
+  )
+}
+
+const monthYear = (d: string) =>
+  new Date(`${d.slice(0, 7)}-15T00:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+/** The ledger's last twelve months before the base date, as "from Jan 2026 to Dec 2026". */
+const periodOf = (p: { from: string; to: string }) => `from ${monthYear(p.from)} to ${monthYear(p.to)}`
+
+type LastYear = { from: string; to: string }
+
+function LinkedAnnuity({
+  r,
+  lastYear,
+}: {
+  r: PlanAnnuityRow & { ledger: NonNullable<PlanAnnuityRow['ledger']> }
+  lastYear: LastYear
+}) {
+  const save = useSaveToAccount()
+  const period = periodOf(lastYear)
+  const l = r.ledger
+  const name = l.name
+  const o = r.entry?.override ?? {}
+  const edit = (recipe: (e: PlanAnnuityT) => void, label: string) => updatePlanAnnuity(r, recipe, label)
+  const override = (key: keyof AnnuityOverrideT, v: unknown) =>
+    edit((e) => setOverride(e, key, v), v === undefined ? 'use the account’s value' : 'override a pension fact')
+  const src = source(l.acctId, name)
+  const qualified = o.qualified ?? l.qualified ?? true
+  const start = o.start ?? l.start
+  const owner = o.owner ?? l.owner ?? 'person1'
+  const ownerLabel = (v: string | undefined) => PEOPLE.find((p) => p.value === v)?.label
+  // Once payments start, the ledger confirms or corrects the amount.
+  const due = r.annuity ? annuityExpected(r.annuity, lastYear.from) : 0
+  const expected = due > 0 || l.received > 0 ? due : null
+  return (
+    <section aria-label={name} className="grid gap-2 rounded-md border p-2" data-testid="linked-annuity">
+      <SwitchField
+        label={`${name}: in this scenario`}
+        tip="Whether this scenario includes this pension or annuity. Left out, its payments aren’t counted."
+        checked={r.included}
+        onChange={(v) =>
+          edit(
+            (e) => {
+              e.included = v ? undefined : false
+            },
+            v ? 'include a pension' : 'leave a pension out',
+          )
+        }
+      />
+      {r.included && (
+        <>
+          {r.missing.length > 0 && (
+            <p className="text-warning text-xs">
+              The plan leaves it out until its{' '}
+              {r.missing.map((m) => (m === 'monthly' ? 'monthly payment' : 'first payment')).join(' and ')}{' '}
+              {r.missing.length > 1 ? 'are' : 'is'} entered: in {src}, or here for this scenario.
+            </p>
+          )}
+          <FieldRow>
+            <LedgerValue
+              label={`${name}: monthly payment`}
+              tip={TIPS['annuities.monthly']}
+              type="currency"
+              min={0}
+              ledgerValue={l.monthly}
+              source={src}
+              override={o.monthly}
+              onOverride={(v) => override('monthly', v)}
+              onSaveToAccount={(v) =>
+                save(l.acctId, { monthly: dollarsToCents(v) }, () => override('monthly', undefined))
+              }
+            />
+            <Fact
+              shown={l.start ?? ''}
+              ledger={l.start}
+              overridden={o.start !== undefined}
+              onReset={() => override('start', undefined)}
+            >
+              {(hint) => (
+                <Field
+                  label={`${name}: first payment`}
+                  tip={TIPS['annuities.start']}
+                  type="yearMonth"
+                  value={start}
+                  hint={hint}
+                  onCommit={(v) => override('start', v === l.start ? undefined : v)}
+                />
+              )}
+            </Fact>
+            <Fact
+              shown={ownerLabel(l.owner) ?? ''}
+              ledger={ownerLabel(l.owner)}
+              overridden={o.owner !== undefined}
+              onReset={() => override('owner', undefined)}
+            >
+              {(hint) => (
+                <SelectField
+                  label={`${name}: owner`}
+                  tip={TIPS['annuities.owner']}
+                  value={owner}
+                  options={PEOPLE}
+                  hint={hint}
+                  onChange={(v) => override('owner', v === l.owner ? undefined : v)}
+                />
+              )}
+            </Fact>
+            <LedgerValue
+              label={`${name}: COLA`}
+              tip={TIPS['annuities.cola']}
+              type="percent"
+              min={0}
+              max={0.2}
+              ledgerValue={l.colaPercent ?? 0}
+              source={src}
+              override={o.colaPercent}
+              onOverride={(v) => override('colaPercent', v)}
+              onSaveToAccount={(v) => save(l.acctId, { cola: v }, () => override('colaPercent', undefined))}
+            />
+            <LedgerValue
+              label={`${name}: survivor share`}
+              tip={TIPS['annuities.surv']}
+              type="percent"
+              min={0}
+              max={1}
+              ledgerValue={l.survivorPercent ?? 0}
+              source={src}
+              override={o.survivorPercent}
+              onOverride={(v) => override('survivorPercent', v)}
+              onSaveToAccount={(v) =>
+                save(l.acctId, { survivorPercent: v }, () => override('survivorPercent', undefined))
+              }
+            />
+            <Fact
+              shown={l.qualified === false ? 'after-tax' : 'pre-tax'}
+              ledger={l.qualified === undefined ? undefined : l.qualified ? 'pre-tax' : 'after-tax'}
+              overridden={o.qualified !== undefined}
+              onReset={() => override('qualified', undefined)}
+            >
+              {(hint) => (
+                <SelectField
+                  label={`${name}: paid for with`}
+                  tip={TIPS['annuities.qual']}
+                  value={qualified ? 'pre' : 'after'}
+                  options={[
+                    { value: 'pre' as const, label: 'Pre-tax money (fully taxable)' },
+                    { value: 'after' as const, label: 'After-tax money' },
+                  ]}
+                  hint={hint}
+                  onChange={(v) =>
+                    override('qualified', (v === 'pre') === (l.qualified ?? true) ? undefined : v === 'pre')
+                  }
+                />
+              )}
+            </Fact>
+            {!qualified && (
+              <>
+                <LedgerValue
+                  label={`${name}: exclusion ratio`}
+                  tip={TIPS['annuities.excl']}
+                  type="percent"
+                  min={0}
+                  max={1}
+                  ledgerValue={l.exclusionRatio ?? 0}
+                  source={src}
+                  override={o.exclusionRatio}
+                  onOverride={(v) => override('exclusionRatio', v)}
+                  onSaveToAccount={(v) =>
+                    save(l.acctId, { exclusionRatio: v }, () => override('exclusionRatio', undefined))
+                  }
+                />
+                <LedgerValue
+                  label={`${name}: investment (basis)`}
+                  tip={TIPS['annuities.basis']}
+                  type="currency"
+                  min={0}
+                  ledgerValue={l.basis}
+                  source={src}
+                  override={o.basis}
+                  onOverride={(v) => override('basis', v)}
+                  onSaveToAccount={(v) =>
+                    save(l.acctId, { basis: dollarsToCents(v) }, () => override('basis', undefined))
+                  }
+                />
+              </>
+            )}
+          </FieldRow>
+          {expected !== null && (
+            <p className="text-muted-foreground text-xs" data-testid="received">
+              Received {usd(l.received)} {period}; the plan expects {usd(expected)}.
+            </p>
+          )}
+          <SaveAll
+            count={r.overridden.length}
+            onSave={() =>
+              save(l.acctId, annuityAttrs(o), () =>
+                edit((e) => {
+                  e.override = undefined
+                }, 'save a pension’s figures to its account'),
+              )
+            }
+          />
+        </>
+      )}
+    </section>
+  )
+}
+
+function LinkedStream({
+  r,
+  lastYear,
+}: {
+  r: PlanStreamRow & { ledger: NonNullable<PlanStreamRow['ledger']> }
+  lastYear: LastYear
+}) {
+  const save = useSaveToAccount()
+  const period = periodOf(lastYear)
+  const l = r.ledger
+  const name = l.name
+  const o = r.entry?.override ?? {}
+  const edit = (recipe: (e: PlanStreamT) => void, label: string) => updatePlanStream(r, recipe, label)
+  const override = (key: keyof StreamOverrideT, v: unknown) =>
+    edit((e) => setOverride(e, key, v), v === undefined ? 'use the account’s value' : 'override an income fact')
+  const src = source(l.acctId, name)
+  const ownerLabel = (v: string | undefined) => OWNERS.find((p) => p.value === v)?.label
+  return (
+    <section aria-label={name} className="grid gap-2 rounded-md border p-2" data-testid="linked-stream">
+      <SwitchField
+        label={`${name}: in this scenario`}
+        tip="Whether this scenario includes this income. Left out, it isn’t counted."
+        checked={r.included}
+        onChange={(v) =>
+          edit(
+            (e) => {
+              e.included = v ? undefined : false
+            },
+            v ? 'include income' : 'leave income out',
+          )
+        }
+      />
+      {r.included && (
+        <>
+          {r.missing.length > 0 && (
+            <p className="text-warning text-xs">
+              The plan leaves it out until its{' '}
+              {r.missing.map((m) => (m === 'annual' ? 'yearly amount' : 'start')).join(' and ')}{' '}
+              {r.missing.length > 1 ? 'are' : 'is'} entered: in {src}, or here for this scenario.
+            </p>
+          )}
+          <FieldRow>
+            <LedgerValue
+              label={`${name}: yearly amount`}
+              tip={TIPS['streams.annual']}
+              type="currency"
+              min={0}
+              ledgerValue={l.annual}
+              source={src}
+              override={o.annual}
+              onOverride={(v) => override('annual', v)}
+              onSaveToAccount={(v) =>
+                save(l.acctId, { annual: dollarsToCents(v) }, () => override('annual', undefined))
+              }
+            />
+            {(['start', 'end'] as const).map((k) => (
+              <Fact
+                key={k}
+                shown={l[k] ?? ''}
+                ledger={l[k]}
+                overridden={o[k] !== undefined}
+                onReset={() => override(k, undefined)}
+              >
+                {(hint) => (
+                  <Field
+                    label={`${name}: ${k === 'start' ? 'starts' : 'ends'}`}
+                    tip={TIPS[`streams.${k}`]}
+                    type="yearMonth"
+                    optional={k === 'end'}
+                    value={o[k] ?? l[k]}
+                    hint={hint}
+                    onCommit={(v) => override(k, v === l[k] ? undefined : v)}
+                  />
+                )}
+              </Fact>
+            ))}
+            <Fact
+              shown={ownerLabel(l.owner) ?? ''}
+              ledger={ownerLabel(l.owner)}
+              overridden={o.owner !== undefined}
+              onReset={() => override('owner', undefined)}
+            >
+              {(hint) => (
+                <SelectField
+                  label={`${name}: owner`}
+                  tip={TIPS['streams.owner']}
+                  value={o.owner ?? l.owner ?? 'joint'}
+                  options={OWNERS}
+                  hint={hint}
+                  onChange={(v) => override('owner', v === l.owner ? undefined : v)}
+                />
+              )}
+            </Fact>
+          </FieldRow>
+          {l.received > 0 && (
+            <p className="text-muted-foreground text-xs" data-testid="received">
+              Received {usd(l.received)} {period}; the plan expects {usd(r.stream?.annual ?? 0)} a year (today’s
+              dollars). {l.tax === 'ordinary' ? 'Taxable' : 'Tax-free'}, from the account’s role.
+            </p>
+          )}
+          <SaveAll
+            count={r.overridden.length}
+            onSave={() =>
+              save(l.acctId, streamAttrs(o), () =>
+                edit((e) => {
+                  e.override = undefined
+                }, 'save income figures to its account'),
+              )
+            }
+          />
+        </>
+      )}
+    </section>
+  )
+}
+
+const plannedAnnuity = (e: PlanAnnuityT): AnnuityT => ({
+  label: e.label ?? 'Annuity',
+  owner: e.owner ?? 'person1',
+  monthly: e.monthly ?? 0,
+  start: e.start ?? '',
+  colaPercent: e.colaPercent ?? 0,
+  survivorPercent: e.survivorPercent ?? 0,
+  qualified: e.qualified ?? true,
+  exclusionRatio: e.exclusionRatio ?? 0,
+  ...(e.basis !== undefined ? { basis: e.basis } : {}),
+  included: e.included !== false,
+})
+
+const plannedStream = (e: PlanStreamT): IncomeStreamT => ({
+  label: e.label ?? 'Income',
+  owner: e.owner ?? 'joint',
+  annual: e.annual ?? 0,
+  start: e.start ?? '',
+  ...(e.end ? { end: e.end } : {}),
+  indexing: e.indexing ?? 'inflation',
+  tax: e.tax ?? 'ordinary',
+  included: e.included !== false,
+})
+
+/** Income other than Social Security and earnings [FR-INC-2, FR-INC-3, P15.6]. */
 export function IncomePanel() {
   const s = useActiveScenario()
   const file = useFile()
+  const rows = usePlanIncomeRows()
   if (!s || !file) return null
+  const linkedAnnuities = (rows?.annuities ?? []).filter(
+    (r): r is PlanAnnuityRow & { ledger: NonNullable<PlanAnnuityRow['ledger']> } => r.ledger !== undefined,
+  )
+  const linkedStreams = (rows?.streams ?? []).filter(
+    (r): r is PlanStreamRow & { ledger: NonNullable<PlanStreamRow['ledger']> } => r.ledger !== undefined,
+  )
+  const plannedAnnuities = s.income.annuities.filter((e) => !e.ledgerAcctId)
+  const plannedStreams = s.income.streams.filter((e) => !e.ledgerAcctId)
+  const roleMap = (
+    <Link to="/setup/roles" className="text-brand underline underline-offset-2">
+      Role map
+    </Link>
+  )
   return (
     <Panel
       title="Other income"
-      description="Income besides pay and Social Security: pensions and annuities, and other income such as rent or part-time work after the earnings grid ends."
+      description="Income besides pay and Social Security: pensions and annuities from their income accounts, other income with a yearly amount, and income planned with no account yet."
     >
       <h3 className="font-medium text-xs">Pensions and annuities</h3>
+      {rows === null ? (
+        <p className="text-muted-foreground text-xs">Reading the ledger…</p>
+      ) : linkedAnnuities.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          No pension or annuity accounts in the ledger. Give an income account the Pension or Annuity role in {roleMap}{' '}
+          and enter its payment there, or plan one below.
+        </p>
+      ) : (
+        linkedAnnuities.map((r) => <LinkedAnnuity key={r.ledger.acctId} r={r} lastYear={rows.lastYear} />)
+      )}
       <DataGrid
-        label="Pensions and annuities"
-        rows={s.income.annuities}
+        label="Planned pensions and annuities"
+        rows={plannedAnnuities.map(plannedAnnuity)}
         columns={annuityColumns}
         dimRow={isExcluded}
         newRow={(): AnnuityT => ({
@@ -209,16 +691,17 @@ export function IncomePanel() {
           exclusionRatio: 0,
           included: true,
         })}
-        onChange={(rows) =>
+        onChange={(planned) =>
           updateScenario((d) => {
-            d.income.annuities = rows
+            d.income.annuities = [...d.income.annuities.filter((e) => e.ledgerAcctId), ...planned]
           })
         }
       />
       <h3 className="font-medium text-xs">Other income</h3>
+      {linkedStreams.map((r) => rows && <LinkedStream key={r.ledger.acctId} r={r} lastYear={rows.lastYear} />)}
       <DataGrid
-        label="Other income"
-        rows={s.income.streams}
+        label="Planned other income"
+        rows={plannedStreams.map(plannedStream)}
         columns={streamColumns}
         dimRow={isExcluded}
         newRow={(): IncomeStreamT => ({
@@ -230,9 +713,9 @@ export function IncomePanel() {
           tax: 'ordinary',
           included: true,
         })}
-        onChange={(rows) =>
+        onChange={(planned) =>
           updateScenario((d) => {
-            d.income.streams = rows
+            d.income.streams = [...d.income.streams.filter((e) => e.ledgerAcctId), ...planned]
           })
         }
       />

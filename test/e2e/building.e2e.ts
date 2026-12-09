@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
-import { openPlan } from './plensHelpers.ts'
+import { openPlan, PLAN_SCHEMA } from './plensHelpers.ts'
 
 // P8.6 [FR-BLD-5, FR-BLD-6, FR-UI-21, D: OQ-UI-4]: the shared Console for the working years: a savings-rate lever
 // moves the outcome in both phases, against a pinned baseline.
 
-const yaml = `schemaVersion: 7
+const yaml = `schemaVersion: ${PLAN_SCHEMA}
 household:
   baseDate: 2027-01
   state: TX

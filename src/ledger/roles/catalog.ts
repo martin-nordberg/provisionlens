@@ -349,6 +349,61 @@ const propertyLink: AttrSpec = {
   ...link('property', 'Property', ['primary-home', 'other-real-estate'], false),
   tip: 'The home or other property this cost is for. Leave it empty for the home; a cabin’s or rental’s costs are linked to it.',
 }
+/**
+ * A pension's or annuity's payout facts, from its statement or contract [P15.6, U4, Q8]: they make the account a plan
+ * annuity. Without a monthly amount and first payment it isn't modeled, and Other income says so.
+ */
+const payout: AttrSpec[] = [
+  {
+    key: 'monthly',
+    label: 'Monthly payment',
+    kind: 'money',
+    tip: 'The gross monthly payment at the first payment date, before withholding.',
+  },
+  {
+    key: 'startDate',
+    label: 'First payment',
+    kind: 'date',
+    tip: 'When payments start (or started).',
+  },
+  {
+    key: 'cola',
+    label: 'Yearly increase (COLA)',
+    kind: 'rate',
+    tip: 'The fixed yearly cost-of-living increase, if any.',
+  },
+  {
+    key: 'survivorPercent',
+    label: 'Survivor share',
+    kind: 'rate',
+    tip: 'The share of the payment the spouse keeps after the owner dies: 0 for single life, 0.5 or 1 for joint and survivor.',
+  },
+  {
+    key: 'nonQualified',
+    label: 'Bought with after-tax money',
+    kind: 'boolean',
+    tip: 'A non-qualified annuity: part of each payment is a tax-free return of what was paid in (the exclusion ratio), until the basis is recovered.',
+  },
+  {
+    key: 'exclusionRatio',
+    label: 'Exclusion ratio',
+    kind: 'rate',
+    tip: 'The tax-free share of each payment of a non-qualified annuity, from the contract or IRS Pub. 939.',
+  },
+  { key: 'basis', label: 'Investment in the contract', kind: 'money', tip: 'What was paid in with after-tax money.' },
+]
+/** An income stream's facts [P15.6, U4]: an account with a yearly amount is a plan income stream. */
+const stream: AttrSpec[] = [
+  { key: 'owner', label: 'Owner', kind: 'owner', allowJoint: true, tip: 'Whose income this is.' },
+  {
+    key: 'annual',
+    label: 'Yearly amount',
+    kind: 'money',
+    tip: 'For income that continues, such as part-time pay in retirement or royalties: the yearly amount in today’s dollars. Leave it empty for one-off income.',
+  },
+  { key: 'startDate', label: 'Starts', kind: 'date', tip: 'When the income starts (or started).' },
+  { key: 'endDate', label: 'Ends', kind: 'date', tip: 'When it ends, if it does.' },
+]
 const indexingAttr: AttrSpec = {
   key: 'indexing',
   label: 'Indexing',
@@ -848,7 +903,7 @@ const defs: RoleDef[] = [
     id: 'pension',
     label: 'Pension',
     cardinality: 'many',
-    attrs: [owner(false)],
+    attrs: [owner(false), ...payout],
     tax: 'pension',
     hints: ['pension'],
   }),
@@ -856,7 +911,7 @@ const defs: RoleDef[] = [
     id: 'annuity',
     label: 'Annuity',
     cardinality: 'many',
-    attrs: [owner(false)],
+    attrs: [owner(false), ...payout],
     tax: 'pension',
     hints: ['annuity'],
   }),
@@ -885,6 +940,7 @@ const defs: RoleDef[] = [
     id: 'other-taxable-income',
     label: 'Other taxable income',
     cardinality: 'many',
+    attrs: stream,
     tax: 'taxable-other',
   }),
   // Rent from other real estate [P15.5, Q21]: taxable, less the property's costs (no depreciation in the plan).
@@ -900,6 +956,7 @@ const defs: RoleDef[] = [
     id: 'other-non-taxable-income',
     label: 'Other non-taxable income',
     cardinality: 'many',
+    attrs: stream,
     tax: 'non-taxable',
   }),
   income({

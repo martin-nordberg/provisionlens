@@ -10,7 +10,12 @@
 import { formatYM } from '../src/engine/core/dates.ts'
 import { assemblePlan } from '../src/engine/model/assemble.ts'
 import { loadLedgerFacts } from '../src/engine/model/ledgerFacts.ts'
-import { legacyAssembleV4, legacyAssembleV5, legacyAssembleV6 } from '../src/engine/model/legacyAssemble.ts'
+import {
+  legacyAssembleV4,
+  legacyAssembleV5,
+  legacyAssembleV6,
+  legacyAssembleV7,
+} from '../src/engine/model/legacyAssemble.ts'
 import { prepare } from '../src/engine/model/prepare.ts'
 import { describeClaim, fraKey } from '../src/engine/recommend/claims.ts'
 import { runDeterministic } from '../src/engine/sim/deterministic.ts'
@@ -71,7 +76,8 @@ function before(): EngineHousehold {
   if (stored!.version === CURRENT_SCHEMA_VERSION) return assemblePlan(PlanDocument.parse(raw), facts)
   if (stored!.version === 5) return legacyAssembleV5(raw, facts)
   if (stored!.version === 6) return legacyAssembleV6(raw, facts)
-  if (stored!.version > 6) throw new Error(`no reference join for schema version ${stored!.version}`)
+  if (stored!.version === 7) return legacyAssembleV7(raw, facts)
+  if (stored!.version > 7) throw new Error(`no reference join for schema version ${stored!.version}`)
   return legacyAssembleV4(migrate(raw, stored!.version, [], undefined, 4), facts)
 }
 

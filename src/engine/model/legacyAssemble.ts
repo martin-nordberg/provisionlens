@@ -9,7 +9,14 @@
 // Version 6 (P15.3, before P15.4): accounts and debts as now; the home held its own value, basis and costs (a planned
 // home today), and with a home the budget's home-role lines were all left out of spending.
 import { z } from 'zod'
-import { type AccountT, EngineHousehold, PlanAccount, PlanDocument, type ScenarioT } from '../../schema/model.ts'
+import {
+  type AccountT,
+  CURRENT_SCHEMA_VERSION,
+  EngineHousehold,
+  PlanAccount,
+  PlanDocument,
+  type ScenarioT,
+} from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
 import { assembleScenario, budgetPlanFor } from './assemble.ts'
 import { engineAccountFor, scenarioAccountsFromLedger } from './fromLedger.ts'
@@ -89,10 +96,23 @@ export function legacyAssembleV5(raw: unknown, facts: LedgerFacts, debtsFromLoan
 /** A stored plan at schema version 6, as the engine ran it then. */
 export function legacyAssembleV6(raw: unknown, facts: LedgerFacts): EngineHousehold {
   // A v6 home is a planned home today: no link, its own value, basis and costs.
-  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: 7 })
+  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: CURRENT_SCHEMA_VERSION })
   return {
     schemaVersion: 4,
     household: doc.household,
-    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { homeCostsFromBudget: false })),
+    scenarios: doc.scenarios.map((s) =>
+      assembleScenario(s, facts, { homeCostsFromBudget: false, incomeFromLedger: false }),
+    ),
+  }
+}
+
+/** A stored plan at schema version 7, as the engine ran it then: its income the plan's own, with no accounts. */
+export function legacyAssembleV7(raw: unknown, facts: LedgerFacts): EngineHousehold {
+  // A v7 annuity or stream has all its facts, so it reads as a planned one today.
+  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: CURRENT_SCHEMA_VERSION })
+  return {
+    schemaVersion: 4,
+    household: doc.household,
+    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { incomeFromLedger: false })),
   }
 }

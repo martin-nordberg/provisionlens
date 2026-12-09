@@ -7,6 +7,8 @@
 // - accounts: every ledger account in a modeled role, with the ledger's balance unless the scenario overrides it, and
 //   the scenario's planned accounts (`planAccountRows`);
 // - the home: the `primary-home` account's value and basis, and its costs from the budget (`assembleHome`, P15.4);
+// - income: pension and annuity accounts with their payout facts, other-income accounts with a yearly amount, and the
+//   scenario's planned income (`assembleIncome`, P15.6);
 // - other real estate: every `other-real-estate` account, value and basis from it, costs and rent from the budget
 //   (`assembleRealEstate`, P15.5);
 // - debts and the home's mortgage: every loan account, with the ledger's balance and its role's rate, payment and
@@ -19,6 +21,7 @@ import { type BudgetPlan, budgetPlanItems } from '../budget/toPlan.ts'
 import { assembleDebts } from './debtsFromLedger.ts'
 import { scenarioAccountsFromLedger } from './fromLedger.ts'
 import { assembleHome } from './homeFromLedger.ts'
+import { assembleIncome } from './incomeFromLedger.ts'
 import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
 import { assembleRealEstate } from './realEstateFromLedger.ts'
 
@@ -49,7 +52,7 @@ export function assembleScenario(
   s: PlanScenarioT,
   facts: LedgerFacts,
   /** For the reference join of schema 6 (`legacyAssembleV6`): the budget's home lines as before P15.4. */
-  legacy?: { homeCostsFromBudget: false },
+  legacy?: { homeCostsFromBudget?: false; incomeFromLedger?: false },
 ): ScenarioT {
   const accounts = scenarioAccountsFromLedger(s, facts)
   const { debts, mortgage } = assembleDebts(s, facts)
@@ -67,7 +70,12 @@ export function assembleScenario(
       : null
   const expenses = plan ? { ...s.expenses, items: plan.items, discretionary: plan.discretionary } : s.expenses
   const { home: _, ...rest } = s
-  return { ...rest, accounts, debts, realEstate, expenses, ...(home ? { home } : {}) }
+  // Before schema 8 (the reference join), income was the plan's own, with no ledger accounts behind it.
+  const income =
+    legacy?.incomeFromLedger === false
+      ? assembleIncome({ income: s.income, ledgerAccounts: 'linked' }, facts)
+      : assembleIncome(s, facts)
+  return { ...rest, accounts, debts, realEstate, income, expenses, ...(home ? { home } : {}) }
 }
 
 /** The engine's input: the stored plan with the ledger's facts filled in. */

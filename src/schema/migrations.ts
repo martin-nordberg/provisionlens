@@ -2,6 +2,7 @@ import { levelPayment } from '../engine/accounts/mortgage.ts'
 import { parseYM } from '../engine/core/dates.ts'
 import { type LoanFacts, loanFacts } from '../engine/model/debtsFromLedger.ts'
 import { budgetHomeCosts, homeFacts } from '../engine/model/homeFromLedger.ts'
+import { annuityFacts, streamFacts } from '../engine/model/incomeFromLedger.ts'
 import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
 import { centsToDollars } from '../engine/money/index.ts'
 import { CURRENT_SCHEMA_VERSION } from './model.ts'
@@ -200,6 +201,143 @@ export const migrations: Record<number, (raw: Raw, notes: string[], facts?: Ledg
       scenarios: scenarios.map((s: unknown) => (isObj(s) ? homeV7(s, facts, notes) : s)),
     }
   },
+  // v8 [P15.6, U4]: pensions, annuities and income streams come from income accounts. Each of the plan's annuities is
+  // linked to a `pension` or `annuity` account, and each stream to an other-income account of the same tax, by owner
+  // and label; its facts become overrides, since no account has them yet (Setup › Other income offers Save to the
+  // account). Unmatched ones stay planned. An account that would join the plan on its own is left out, so results
+  // don't move.
+  7: (raw, notes, facts) => {
+    if (!facts) throw new MigrationNeedsLedger('Upgrading this plan needs the ledger in its file.')
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => (isObj(s) ? incomeV8(s, facts, notes) : s)),
+    }
+  },
+}
+
+const norm = (v: unknown) =>
+  String(v ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/**
+ * Pairs plan entries with accounts: the same label first (an account with no owner matches any owner), then an entry
+ * and an account that are each the only unmatched one for an owner the account names.
+ */
+function pair<A extends { acctId: string; name: string; owner?: string }>(
+  entries: Raw[],
+  accounts: A[],
+  fits: (e: Raw, a: A) => boolean,
+): Map<number, A> {
+  const out = new Map<number, A>()
+  const used = new Set<string>()
+  const ownerFits = (e: Raw, a: A) => a.owner === undefined || a.owner === e.owner
+  entries.forEach((e, i) => {
+    const a = accounts.find(
+      (a) => !used.has(a.acctId) && fits(e, a) && ownerFits(e, a) && norm(a.name) === norm(e.label),
+    )
+    if (a) {
+      out.set(i, a)
+      used.add(a.acctId)
+    }
+  })
+  entries.forEach((e, i) => {
+    if (out.has(i)) return
+    const free = accounts.filter(
+      (a) => !used.has(a.acctId) && fits(e, a) && a.owner !== undefined && a.owner === e.owner,
+    )
+    const rivals = entries.filter((f, j) => !out.has(j) && f.owner === e.owner && free.some((a) => fits(f, a)))
+    if (free.length === 1 && rivals.length === 1) {
+      out.set(i, free[0]!)
+      used.add(free[0]!.acctId)
+    }
+  })
+  return out
+}
+
+/** Each fact a linked entry can override, with the value assembly uses when the account leaves it empty. */
+const ANNUITY_FACTS: Record<string, unknown> = {
+  owner: 'person1',
+  monthly: undefined,
+  start: undefined,
+  colaPercent: 0,
+  survivorPercent: 0,
+  qualified: true,
+  exclusionRatio: 0,
+  basis: undefined,
+}
+const STREAM_FACTS: Record<string, unknown> = {
+  owner: 'joint',
+  annual: undefined,
+  start: undefined,
+  end: undefined,
+  indexing: 'inflation',
+}
+
+function incomeV8(s: Raw, facts: LedgerFacts, notes: string[]): Raw {
+  const scenario = `Scenario "${String(s.name ?? s.id)}"`
+  const income = isObj(s.income) ? s.income : {}
+  const annuities = (Array.isArray(income.annuities) ? income.annuities : []).filter(isObj)
+  const streams = (Array.isArray(income.streams) ? income.streams : []).filter(isObj)
+  const pensions = facts.accounts.flatMap((a) => annuityFacts(a, facts) ?? [])
+  const others = facts.accounts.flatMap((a) => streamFacts(a, facts) ?? [])
+  const linked: string[] = []
+
+  const toEntry = <A extends { acctId: string; name: string }>(
+    e: Raw,
+    a: A | undefined,
+    defaults: Record<string, unknown>,
+  ): Raw => {
+    const { included, label, ...fields } = e
+    const kept = {
+      ...(included === false ? { included: false } : {}),
+      ...(a && norm(label) === norm(a.name) ? {} : { label }),
+    }
+    if (!a) return { ...kept, ...fields }
+    const override: Raw = {}
+    for (const [k, d] of Object.entries(defaults)) {
+      const v = fields[k]
+      const l = (a as unknown as Raw)[k] ?? d
+      if (v !== undefined && JSON.stringify(v) !== JSON.stringify(l)) override[k] = v
+    }
+    linked.push(`"${String(label)}" to "${a.name}"`)
+    return { ledgerAcctId: a.acctId, ...kept, ...(Object.keys(override).length > 0 ? { override } : {}) }
+  }
+
+  const annuityPairs = pair(annuities, pensions, () => true)
+  const streamPairs = pair(streams, others, (e, a) => (e.tax ?? 'ordinary') === a.tax)
+  const nextAnnuities = annuities.map((e, i) => toEntry(e, annuityPairs.get(i), ANNUITY_FACTS))
+  const nextStreams = streams.map((e, i) => toEntry(e, streamPairs.get(i), STREAM_FACTS))
+  // Accounts that would now join on their own, which the plan didn't have.
+  const left: string[] = []
+  if (s.ledgerAccounts !== 'linked') {
+    const usedA = new Set([...annuityPairs.values()].map((a) => a.acctId))
+    for (const a of pensions)
+      if (!usedA.has(a.acctId) && a.monthly !== undefined && a.start !== undefined) {
+        nextAnnuities.push({ ledgerAcctId: a.acctId, included: false })
+        left.push(a.name)
+      }
+    const usedS = new Set([...streamPairs.values()].map((a) => a.acctId))
+    for (const a of others)
+      if (!usedS.has(a.acctId) && a.annual !== undefined && a.start !== undefined) {
+        nextStreams.push({ ledgerAcctId: a.acctId, included: false })
+        left.push(a.name)
+      }
+  }
+  if (linked.length > 0)
+    notes.push(
+      `${scenario}: income now comes from income accounts, linking ${linked.join(', ')}. Figures the accounts don't ` +
+        'have yet are overrides until they’re saved to the accounts on Other income.',
+    )
+  if (left.length > 0)
+    notes.push(
+      `${scenario} leaves out ${left.map((n) => `"${n}"`).join(', ')}, which the plan didn't have. Turn it on in ` +
+        'Other income to plan with it.',
+    )
+  if (annuities.length === 0 && streams.length === 0 && left.length === 0) return s
+  return { ...s, income: { ...income, annuities: nextAnnuities, streams: nextStreams } }
 }
 
 const COSTS = [

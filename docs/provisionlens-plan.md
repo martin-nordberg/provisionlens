@@ -1503,3 +1503,22 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       housing-role line was dropped, a rental's too; the sample migration test skips the year-table check for S5.
     - Correction to P15.4: the home's costs grow with inflation (the engine's `price`), as they always have, not with
       the home's value; the help, UI text and requirements said otherwise and now don't.
+  - **P15.6 done** (2026-12-09), paused for the owner's plan check. The `pension` and `annuity` roles gained the
+    payout facts (monthly payment, first payment, COLA, survivor share, after-tax purchase, exclusion ratio, basis)
+    and the other-income roles a stream's (owner, yearly amount, start, end, indexing); all start empty, so the ledger
+    needs no migration. Each account with a monthly payment and first payment is a plan annuity, and each other-income
+    account with a yearly amount a stream taxed by its role (`src/engine/model/incomeFromLedger.ts`); a scenario
+    overrides any fact, leaves one out, or plans income with no account. Setup › Other income shows linked income as
+    `LedgerValue`s and fields with the account's value or the scenario's, **Save to the account** for one figure or all,
+    and "Received $X from Jan to Dec; the plan expects $Y" once payments start. Schema 8: migration step 7 links each
+    annuity and stream by owner and label (then the only unmatched one for an owner the account names; a stream only to
+    an account of the same tax), keeps each figure the account lacks as an override (defaults it has no need of
+    aren't), leaves planned what doesn't match, and leaves out an account that would join on its own, so results don't
+    move; `legacyAssembleV7` is planCheck's "before". Tests: `test/engine/model/incomeFromLedger.test.ts` (assembly,
+    expected payments, the migration, and that saving every override to the accounts leaves the income unchanged),
+    and a v7 case in the sample migration test. Where the build differs from the task:
+    - Samples aren't identical: S8's plan never had June's pension, which was only in the ledger. Its account now has
+      the facts, so the plan counts it: S8's estate rises from $1,820,000 to $3,102,000, and with the pension left out
+      it's $1,820,000 again. No other sample changed.
+    - "Received" covers the twelve months before the base date, so before the base date arrives it's a partial year;
+      the page names the months.

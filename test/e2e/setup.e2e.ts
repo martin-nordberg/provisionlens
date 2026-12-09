@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock, setPickers } from './fsaMock.ts'
 import { openPage } from './nav.ts'
-import { createFile, openPlan, storedPlan } from './plensHelpers.ts'
+import { createFile, openPlan, PLAN_SCHEMA, storedPlan } from './plensHelpers.ts'
 
 const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'utf8')
 
@@ -146,7 +146,7 @@ test('setup sections show the loaded household', async ({ page }) => {
 })
 
 // A household with only the facts the schema requires, as the guided setup's first questions give.
-const bare = `schemaVersion: 7
+const bare = `schemaVersion: ${PLAN_SCHEMA}
 household:
   people:
     person1: { birthDate: 1961-05-14, sex: male, ss: { status: not_claiming } }
@@ -264,7 +264,7 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
 
   await section(page, 'Other income').click()
   await page.getByRole('button', { name: 'Add row' }).first().click()
-  await expect(page.getByRole('grid', { name: 'Pensions and annuities' })).toContainText('Annuity')
+  await expect(page.getByRole('grid', { name: 'Planned pensions and annuities' })).toContainText('Annuity')
 
   await section(page, 'Home').click()
   await page.getByLabel('We own a home').click()

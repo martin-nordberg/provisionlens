@@ -4,6 +4,9 @@ import { setPickers } from './fsaMock.ts'
 
 // Shared steps for the .plens e2e tests.
 
+/** The stored plan's schema version (`CURRENT_SCHEMA_VERSION`), for fixtures written as plan documents. */
+export const PLAN_SCHEMA = 8
+
 export const category = {
   id: 'actge2ecategory0000000000001',
   parentCtgId: 'actgassets000000000000000000',
@@ -79,7 +82,7 @@ function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
   return {
     ...doc,
-    schemaVersion: 7,
+    schemaVersion: PLAN_SCHEMA,
     scenarios: scenarios.map((s) => {
       const home = s.home as Record<string, unknown> | undefined
       const { mortgage, ...rest } = home ?? {}

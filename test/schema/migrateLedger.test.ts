@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan, assembleScenario } from '@/engine/model/assemble.ts'
+import { planAnnuityRows, planStreamRows } from '@/engine/model/incomeFromLedger.ts'
 import { type LedgerFacts, loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
-import { legacyAssembleV4, legacyAssembleV5, legacyAssembleV6 } from '@/engine/model/legacyAssemble.ts'
+import {
+  legacyAssembleV4,
+  legacyAssembleV5,
+  legacyAssembleV6,
+  legacyAssembleV7,
+} from '@/engine/model/legacyAssemble.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
@@ -19,6 +25,8 @@ import { LedgerSession } from '@/store/ledger/session.ts'
 // - v5 (P15.2): a linked account's balance becomes the ledger's, or an override.
 // - v6 (P15.3): debts and the home's mortgage become their loan accounts, with differing facts as overrides.
 // - v7 (P15.4): the home becomes its `primary-home` account; a differing value, basis or budget cost is an override.
+// - v8 (P15.6): annuities and streams link to income accounts by owner and label; an account the plan didn't have is
+//   left out.
 // The reference joins here leave the budget's loan interest out of spending as v6 does (`debtsFromLoans`), so the
 // tests isolate the migrations from that deliberate change (tested in toPlan.test.ts).
 
@@ -35,9 +43,20 @@ async function sample(id: string) {
   return { built, facts }
 }
 
+/** The plan as version 7 stored it: income with its own facts, as the engine reads them (none for account income). */
+function asV7(plan: PlanDocument, facts: LedgerFacts, withAccountIncome: boolean): Raw {
+  const raw = structuredClone(plan) as unknown as Raw
+  raw.schemaVersion = 7
+  raw.scenarios.forEach((s, i) => {
+    const income = assembleScenario(plan.scenarios[i]!, facts).income
+    s.income = withAccountIncome ? structuredClone(income) : { annuities: [], streams: [] }
+  })
+  return raw
+}
+
 /** The plan as version 6 stored it: the home with its own value, basis and costs, as the engine reads them. */
 function asV6(plan: PlanDocument, facts: LedgerFacts): Raw {
-  const raw = structuredClone(plan) as unknown as Raw
+  const raw = asV7(plan, facts, false)
   raw.schemaVersion = 6
   raw.scenarios.forEach((s, i) => {
     // Other real estate joined the plan in P15.5, with no migration; older plans had none.
@@ -63,8 +82,8 @@ function asV5(plan: PlanDocument, facts: LedgerFacts): Raw {
 }
 
 /**
- * The generated plan with the costs a migrated home keeps (the ones it had, which were the budget's), and without the
- * real estate older plans couldn't hold.
+ * The generated plan with the costs a migrated home keeps (the ones it had, which were the budget's), without the
+ * real estate older plans couldn't hold, and with account income the plan didn't have left out (P15.6).
  */
 function expectedPlan(plan: PlanDocument, facts: LedgerFacts): PlanDocument {
   const out = structuredClone(plan)
@@ -72,8 +91,19 @@ function expectedPlan(plan: PlanDocument, facts: LedgerFacts): PlanDocument {
     const home = assembleScenario(plan.scenarios[i]!, facts).home
     if (s.home && home) s.home.costs = home.costs
     s.realEstate = []
+    s.income.annuities.push(...leftOut(planAnnuityRows(plan.scenarios[i]!, facts), (r) => r.annuity))
+    s.income.streams.push(...leftOut(planStreamRows(plan.scenarios[i]!, facts), (r) => r.stream))
   })
   return out
+}
+
+function leftOut<R extends { storedIndex: number | null; ledger?: { acctId: string } }>(
+  rows: R[],
+  modeled: (r: R) => unknown,
+) {
+  return rows
+    .filter((r) => r.storedIndex === null && modeled(r))
+    .map((r) => ({ ledgerAcctId: r.ledger!.acctId, included: false }))
 }
 
 /** A migrated plan as the old engine ran it: other real estate (P15.5) left out, as it was then. */
@@ -125,17 +155,36 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
     const v5 = asV5(built.plan, facts)
     const from5 = upgrade(v5, facts)
     expect(from5.doc).toEqual(expected)
-    // Only notes that debts and the home now come from their accounts: nothing differed, so nothing is overridden.
-    const agreed = (notes: string[]) => notes.every((n) => n.endsWith('which agreed with the plan.'))
+    // Only notes that debts and the home now come from their accounts (nothing differed, so nothing is overridden),
+    // and that account income the plan didn't have is left out.
+    const leftOutNote = (n: string) => n.includes("which the plan didn't have")
+    const agreed = (notes: string[]) => notes.every((n) => leftOutNote(n) || n.endsWith('which agreed with the plan.'))
     expect(agreed(from5.notes)).toBe(true)
-    const sc = built.plan.scenarios[0]!
-    expect(from5.notes.length).toBe((sc.debts.length > 0 ? 1 : 0) + (sc.home ? 1 : 0))
+    const sc = expected.scenarios[0]!
+    const hasLeftOut = sc.income.annuities.length + sc.income.streams.length > 0
+    expect(from5.notes.length).toBe((sc.debts.length > 0 ? 1 : 0) + (sc.home ? 1 : 0) + (hasLeftOut ? 1 : 0))
     same(legacyAssembleV5(v5, facts, true))
     const v4 = asV4(v5)
     const from4 = upgrade(v4, facts)
     expect(from4.doc).toEqual(expected)
     expect(from4.notes).toEqual(from5.notes)
     same(legacyAssembleV4(v4, facts, true))
+  }, 30_000)
+
+  test('migrates from v7, linking income to its accounts by label, with the same year table', async () => {
+    const { built, facts } = await sample(id)
+    const v7 = asV7(built.plan, facts, true)
+    const from7 = upgrade(v7, facts)
+    // The plan's income was the accounts' (S8's pension): each links, and nothing differs.
+    const expected = structuredClone(built.plan)
+    expected.scenarios.forEach((s, i) => {
+      for (const r of planAnnuityRows(built.plan.scenarios[i]!, facts))
+        if (r.storedIndex === null && r.annuity) s.income.annuities.push({ ledgerAcctId: r.ledger!.acctId })
+      for (const r of planStreamRows(built.plan.scenarios[i]!, facts))
+        if (r.storedIndex === null && r.stream) s.income.streams.push({ ledgerAcctId: r.ledger!.acctId })
+    })
+    expect(from7.doc).toEqual(expected)
+    expect(yearTables(assemblePlan(from7.doc, facts))).toEqual(yearTables(legacyAssembleV7(v7, facts)))
   }, 30_000)
 })
 

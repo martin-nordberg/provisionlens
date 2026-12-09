@@ -3,15 +3,24 @@ import { assemblePlan, budgetPlanFor } from '@/engine/model/assemble.ts'
 import { type PlanDebtRow, planDebtRows } from '@/engine/model/debtsFromLedger.ts'
 import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
 import { type HomeFacts, homeFacts, type PlanHomeView, planHomeView } from '@/engine/model/homeFromLedger.ts'
+import {
+  type PlanAnnuityRow,
+  type PlanStreamRow,
+  planAnnuityRows,
+  planStreamRows,
+} from '@/engine/model/incomeFromLedger.ts'
+import type { LedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { modeledProperties, type PlanRealEstateRow, planRealEstateRows } from '@/engine/model/realEstateFromLedger.ts'
 import {
   type EngineHousehold,
+  type PlanAnnuityT,
   type PlanDebtT,
   type PlanDocument,
   PlanRealEstate,
   type PlanRealEstateT,
   type PlanScenarioT,
+  type PlanStreamT,
 } from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
 import { useLedgerFacts } from './ledgerFacts.ts'
@@ -97,6 +106,46 @@ export function updatePlanRealEstate(row: PlanRealEstateRow, recipe: (e: PlanRea
       d.realEstate.push(PlanRealEstate.parse({ ledgerAcctId: row.ledger.acctId }))
       recipe(d.realEstate[d.realEstate.length - 1]!)
     } else recipe(d.realEstate[row.storedIndex]!)
+  }, label)
+}
+
+/** The scenario's pensions, annuities and income streams with their sources [P15.6]; null until the ledger arrives. */
+export function usePlanIncomeRows(): {
+  annuities: PlanAnnuityRow[]
+  streams: PlanStreamRow[]
+  lastYear: LedgerFacts['lastYear']
+} | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(
+    () =>
+      s && facts
+        ? { annuities: planAnnuityRows(s, facts), streams: planStreamRows(s, facts), lastYear: facts.lastYear }
+        : null,
+    [s, facts],
+  )
+}
+
+/** Edits a linked annuity's entry in the active scenario, first storing one for an account it doesn't mention yet. */
+export function updatePlanAnnuity(row: PlanAnnuityRow, recipe: (e: PlanAnnuityT) => void, label?: string) {
+  updateScenario((d) => {
+    if (row.storedIndex === null) {
+      if (!row.ledger) return
+      d.income.annuities.push({ ledgerAcctId: row.ledger.acctId })
+      recipe(d.income.annuities[d.income.annuities.length - 1]!)
+    } else recipe(d.income.annuities[row.storedIndex]!)
+  }, label)
+}
+
+/** Edits a linked stream's entry in the active scenario, first storing one for an account it doesn't mention yet. */
+export function updatePlanStream(row: PlanStreamRow, recipe: (e: PlanStreamT) => void, label?: string) {
+  updateScenario((d) => {
+    if (row.storedIndex === null) {
+      if (!row.ledger) return
+      d.income.streams.push({ ledgerAcctId: row.ledger.acctId })
+      recipe(d.income.streams[d.income.streams.length - 1]!)
+    } else recipe(d.income.streams[row.storedIndex]!)
   }, label)
 }
 

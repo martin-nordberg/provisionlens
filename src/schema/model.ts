@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 7
+export const CURRENT_SCHEMA_VERSION = 8
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -1121,7 +1121,7 @@ function noPerson2(
     scenarios: {
       accounts: ({ owner?: string } | { beneficiary?: string })[]
       inheritances: { heir: string }[]
-      income: { annuities: { owner: string }[]; streams: { owner: string }[] }
+      income: { annuities: { owner?: string }[]; streams: { owner?: string }[] }
     }[]
   },
   ctx: z.RefinementCtx,
@@ -1223,12 +1223,86 @@ export const PlanRealEstate = z
       ctx.addIssue({ code: 'custom', path: ['value'], message: 'A planned property needs its value.' })
   })
 
-/** A scenario as the plan stores it [P15.2–P15.5]: accounts, debts, the home and real estate link to the ledger. */
+/** A linked annuity's facts that a scenario replaces [P15.6]: the pension statement's or contract's, as entered. */
+export const AnnuityOverride = z.object({
+  owner: Person.optional(),
+  monthly: NonNegMoney.optional(),
+  start: YearMonth.optional(),
+  colaPercent: z.number().finite().min(0).max(0.2).optional(),
+  survivorPercent: Fraction.optional(),
+  qualified: z.boolean().optional(),
+  exclusionRatio: Fraction.optional(),
+  basis: NonNegMoney.optional(),
+})
+
+/**
+ * A pension or annuity as the plan stores it [P15.6, U4]: linked to an income account in the `pension` or `annuity`
+ * role, whose attributes give the payout facts, each overridable; or planned (a pension that hasn't started and has
+ * no account yet), with its own facts.
+ */
+export const PlanAnnuity = z
+  .object({
+    ledgerAcctId: z.string().optional(),
+    included: z.boolean().optional(),
+    label: z.string().optional(),
+    owner: Person.optional(),
+    monthly: NonNegMoney.optional(),
+    start: YearMonth.optional(),
+    colaPercent: z.number().finite().min(0).max(0.2).optional(),
+    survivorPercent: Fraction.optional(),
+    qualified: z.boolean().optional(),
+    exclusionRatio: Fraction.optional(),
+    basis: NonNegMoney.optional(),
+    override: AnnuityOverride.optional(),
+  })
+  .superRefine((a, ctx) => {
+    if (a.ledgerAcctId) return
+    for (const k of ['label', 'owner', 'monthly', 'start'] as const)
+      if (a[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: `A planned annuity needs its ${k}.` })
+  })
+
+/** A linked income stream's facts that a scenario replaces [P15.6]. */
+export const StreamOverride = z.object({
+  owner: OwnerJ.optional(),
+  annual: NonNegMoney.optional(),
+  start: YearMonth.optional(),
+  end: YearMonth.optional(),
+  indexing: Indexing.optional(),
+})
+
+/**
+ * An income stream as the plan stores it [P15.6, U4]: linked to an `other-taxable-income` or
+ * `other-non-taxable-income` account (the role gives its tax) with a yearly amount; or planned ("consulting after I
+ * retire"), with its own facts.
+ */
+export const PlanStream = z
+  .object({
+    ledgerAcctId: z.string().optional(),
+    included: z.boolean().optional(),
+    label: z.string().optional(),
+    owner: OwnerJ.optional(),
+    annual: NonNegMoney.optional(),
+    start: YearMonth.optional(),
+    end: YearMonth.optional(),
+    indexing: Indexing.optional(),
+    tax: z.enum(['ordinary', 'tax_free']).optional(),
+    override: StreamOverride.optional(),
+  })
+  .superRefine((a, ctx) => {
+    if (a.ledgerAcctId) return
+    for (const k of ['label', 'annual', 'start'] as const)
+      if (a[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: `A planned stream needs its ${k}.` })
+  })
+
+/** A scenario as the plan stores it [P15.2–P15.6]: accounts, debts, the home, real estate and income link to the ledger. */
 export const PlanScenario = Scenario.extend({
   accounts: z.array(PlanAccount).default([]),
   debts: z.array(PlanDebt).default([]),
   home: PlanHome.optional(),
   realEstate: z.array(PlanRealEstate).default([]),
+  income: z
+    .object({ annuities: z.array(PlanAnnuity).default([]), streams: z.array(PlanStream).default([]) })
+    .prefault({}),
 })
 
 /** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
@@ -1252,6 +1326,10 @@ export type DebtOverrideT = z.output<typeof DebtOverride>
 export type PlanHomeT = z.output<typeof PlanHome>
 export type HomeOverrideT = z.output<typeof HomeOverride>
 export type RealEstateT = z.output<typeof RealEstate>
+export type PlanAnnuityT = z.output<typeof PlanAnnuity>
+export type PlanStreamT = z.output<typeof PlanStream>
+export type AnnuityOverrideT = z.output<typeof AnnuityOverride>
+export type StreamOverrideT = z.output<typeof StreamOverride>
 export type PlanRealEstateT = z.output<typeof PlanRealEstate>
 export type RealEstateOverrideT = z.output<typeof RealEstateOverride>
 export type AccountOverrideT = z.output<typeof AccountOverride>

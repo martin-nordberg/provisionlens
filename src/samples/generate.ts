@@ -165,7 +165,14 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
       acct(`ssb${p}`, `Social Security (${a.name})`, 'INCOME', 'Retirement income', 'social-security-benefits', {
         owner: who,
       })
-    if (a.pension) acct(`pension${p}`, `Pension (${a.name})`, 'INCOME', 'Retirement income', 'pension', { owner: who })
+    // The pension's payout facts, as from its statement: paid since the ledger's first year, with a COLA [P15.6].
+    if (a.pension)
+      acct(`pension${p}`, `Pension (${a.name})`, 'INCOME', 'Retirement income', 'pension', {
+        owner: who,
+        monthly: Math.round(a.pension * (1 + GROWTH) ** (startYear - Y) * 100),
+        startDate: `${startYear}-01-01`,
+        cola: GROWTH,
+      })
     if (def.balances[`roth${p}`] !== undefined || (def.monthlySaving.roth && i === 0))
       acct(`roth${p}`, `Roth IRA (${a.name})`, 'ASSET', 'Retirement', 'roth-ira', { owner: who })
     if (def.balances[`ira${p}`] !== undefined)
@@ -623,7 +630,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 7,
+    schemaVersion: 8,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,
