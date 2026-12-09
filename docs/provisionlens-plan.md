@@ -832,7 +832,7 @@ inventory, rules and decisions are in `docs/table-styles.md`.
 
 Goal: every fact the ledger holds (balances, loans, the home, pay, pensions, spending) reaches the plan from the
 ledger, and the plan keeps only assumptions about the future, planned entries for what doesn't exist yet, and
-visible per-scenario overrides (D: OQ-ROLE-11). The analysis, decisions (Q1–Q17), open questions (Q18–Q25) and the
+visible per-scenario overrides (D: OQ-ROLE-11). The analysis, decisions (Q1–Q25) and the
 shared design are in `docs/unification.md`; the tasks below cite its proposals as U1–U9.
 
 **How the work runs.** The design's pieces every task uses: the stored `PlanDocument` and the engine's
@@ -846,7 +846,6 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
     run `scripts/planCheck.ts` on it (before-and-after year table and recommendation), read the migration notes, and
     saved or cleared each override. A non-migrating task can go ahead during a pause.
 - **Every task** updates its help pages, tooltips and requirements (the FRs it names), and the status section below.
-- **Answer the open questions** a task names before starting it. The task descriptions assume the proposed answers.
 
 **P15.1 One vocabulary and the "from the ledger" field** (U7, U8)
 - Covers: FR-UI-19, FR-LED-6, FR-GOAL-10.
@@ -864,7 +863,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.2 Plan document, ledger facts and ledger-aware migrations** (foundation) ⏸ pause
 - Covers: FR-LED-5, FR-LED-6, FR-BUD-23, FR-STO-3.
-- Questions first: Q24.
+- Decisions: Q24 in `docs/unification.md`.
 - Steps:
   - split `PlanDocument` (stored, versioned) from `EngineHousehold` (today's `HouseholdFile` shape, the engine's
     input, still read from YAML by engine tests and fixtures); at first they're identical;
@@ -916,7 +915,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.5 Other real estate** (U2, Q4)
 - Covers: FR-ROLE-4, FR-ROLE-5, FR-TAX-13.
-- Questions first: Q21.
+- Decisions: Q21 in `docs/unification.md`.
 - Steps:
   - `other-real-estate` accounts join the plan as illiquid assets: value from the ledger, appreciation and an
     optional sale plan in the scenario, carrying costs from budget lines linked to the property, rental income from
@@ -944,12 +943,12 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.7 Pay and saving from paycheck templates; Work and pay** (U3) ⏸ pause
 - Covers: FR-BLD-1, FR-BLD-2, FR-LED-10, FR-SS-2.
-- Questions first: Q18, Q22.
+- Decisions: Q18, Q22 in `docs/unification.md`.
 - Steps:
   - paycheck templates gain a pay frequency (Q18), defaulting from the budget's wage line; a ledger migration fills
     it where the budget shows it;
   - salary defaults to gross per paycheck times paychecks per year; contributions default from the template's lines
-    to retirement and HSA accounts, kept as a share of gross (Q22), with the Roth share from each account's role;
+    to retirement and HSA accounts, kept as a share of gross and capped at the IRS limits (Q22), with the Roth share from each account's role;
     the match stays entered and is checked against the template's employer lines;
   - Work keeps growth, dated changes, bonuses and the retirement date; a raise that has happened is a template edit
     (Q6);
@@ -958,7 +957,8 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
   - migration: link each adult's work to their wage accounts; a salary or contribution that differs from the template
     becomes an override.
 - Done when: samples identical; Social Security earnings records unchanged for every sample; an e2e test edits a
-  paycheck template and sees the plan's salary follow.
+  paycheck template and sees the plan's salary follow; a unit test that a contribution share growing with pay stops
+  at the year's IRS limit, with the warning.
 
 **P15.8 Goals and the budget** (U6) ⏸ pause
 - Covers: FR-GOAL-1, FR-GOAL-40, FR-BUD-20, FR-BUD-24.
@@ -976,7 +976,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.9 Spending by planning group** (U5, engine side)
 - Covers: FR-BUD-23, FR-LED-7.
-- Questions first: Q19.
+- Decisions: Q19 in `docs/unification.md`.
 - Steps:
   - the stored model for spending: the base from the budget's planning groups (years 1 and 2), and dated **spending
     changes** per group or per budget account (amount or percent, start, end, indexing, in today's dollars, Q11);
@@ -989,7 +989,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.10 One spending model: migration and the Spending page** (U5) ⏸ pause
 - Covers: FR-BUD-23, FR-UI-19.
-- Questions first: Q20.
+- Decisions: Q20 in `docs/unification.md`.
 - Steps:
   - migration: `expensesFrom` and the entered lists go. Each entered item becomes a spending change on its group (by
     its account's role, else its needs-or-wants list); a scenario that used entered expenses keeps each group's
@@ -1013,7 +1013,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.12 Pension decisions** (Q9)
 - Covers: FR-RET-7 (extended with a pension choice).
-- Questions first: Q23.
+- Decisions: Q23 in `docs/unification.md`.
 - Steps:
   - a pension account can carry a pending choice among options: a lump sum, single life, joint and survivor at a
     percentage, each with its amounts and start date;
@@ -1025,7 +1025,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 
 **P15.13 Retire the migration code**
 - Covers: FR-STO-3, NFR-TEST-8.
-- Questions first: Q25.
+- Decisions: Q25 in `docs/unification.md`.
 - Starts only when the owner's file is at the final schema version and every override from P15.2–P15.10 has been
   saved or kept on purpose.
 - Steps: remove every plan migration (v1 onward), the ledger-aware migration context, the legacy schema fields and
@@ -1392,5 +1392,5 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
   - P14.5: the audit (`tableStyles.e2e.ts`) found five blank headings, now named: "Account" (budget vs. actual, the
     budget summary, draft vs. last year), "Tax" (estimated tax) and "Floor" (This Year's cash flow). Contrast in
     both themes stays with `a11y.e2e.ts`. The summary tiles' figures (`<dd>`, not tables) are still monospace.
-- **P15 planned** (2026-12-08). Unifying ledger and plan (D: OQ-ROLE-11), from `docs/unification.md`. Open
-  questions Q18–Q25 there are to be answered before the tasks that name them. Not started.
+- **P15 planned** (2026-12-08). Unifying ledger and plan (D: OQ-ROLE-11), from `docs/unification.md`. Its
+  questions Q1–Q25 are answered (2026-12-08 and 2026-12-09). Not started.

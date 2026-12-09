@@ -1,9 +1,9 @@
 # Unification: one set of concepts from ledger to plan
 
-**Status: decided, 2026-12-08; planned as P15.** Q1–Q17 below were answered inline; the decisions are summarized
-under "Decisions" and recorded as OQ-ROLE-11 in `docs/provisionlens-requirements.md`. Q18–Q25 arose while planning
-the work. Each has a proposed answer that the plan assumes, so work can start; answer them before the task that
-names them. The design is under "How it's built" and the tasks are P15 in `docs/provisionlens-plan.md`.
+**Status: decided, 2026-12-09; planned as P15.** Q1–Q17 (answered 2026-12-08) and Q18–Q25, which arose while
+planning the work (answered 2026-12-09), are answered inline. The decisions are summarized under "Decisions" and
+recorded as OQ-ROLE-11 in `docs/provisionlens-requirements.md`. The design is under "How it's built" and the tasks
+are P15 in `docs/provisionlens-plan.md`.
 
 # Issue
 
@@ -48,6 +48,22 @@ From the answers to Q1–Q17 (2026-12-08):
   repeat for life (Q13).
 - **U7 vocabulary** and **U8 the "from the ledger" field,** as proposed (Q14).
 - **U9 Setup,** as proposed; the ledger's fact pages stay in Setup (Q15).
+- **From planning (Q18–Q25, 2026-12-09),** all as proposed, with one addition to Q22:
+  - paycheck templates gain a pay frequency, defaulting from the budget's wage line (Q18);
+  - after the first death, needs and wants scale by the survivor fraction; housing, debt interest and giving don't;
+    healthcare is per person already (Q19);
+  - a scenario with entered expenses keeps each planning group's entered total as an override, with its differences
+    from the budget listed for review (Q20);
+  - other real estate is modeled without depreciation; depreciation and recapture wait until after the first release
+    (Q21);
+  - contributions from the paycheck are kept as a share of gross, so they grow with pay, **capped at the IRS limits**
+    (elective deferral, catch-up, IRA and HSA limits from rule data, FR-BLD-2), unless the scenario overrides them
+    with a fixed amount (Q22);
+  - pension decisions compare options on the Retiring Years Console, with a lump sum rolled into a traditional IRA
+    (Q23);
+  - the stored `PlanDocument` and the engine's `EngineHousehold` split, with `assemblePlan` between them (Q24);
+  - the YAML reader stays for tests and dev scripts; fixtures that only test old schema versions go with the
+    migrations (Q25).
 - **Order** as suggested (Q16), in **one phase, P15** (Q17). Tasks that migrate the plan end with a **pause**: the
   owner opens the real file, checks the migration notes and results, and resolves the overrides before the next
   task. A final task removes the migration code once the file is fully migrated.
@@ -476,55 +492,55 @@ needs the ledger, so plan migrations gain an optional context: `migrate(raw, fro
 
 # Questions from planning
 
-Each has a proposed answer that the plan assumes.
+Answered 2026-12-09; summarized under "Decisions".
 
 **Q18.** Paycheck templates have gross pay per paycheck but no pay frequency, so U3 can't turn them into a salary.
 Add a frequency to the template (weekly, biweekly, twice a month, monthly), defaulting from the budget's wage line
 pattern when there is one (proposal), or read it only from the budget?
 
-Answer:
+Answer: as proposed
 
 **Q19.** Survivor scaling: today each expense item is marked per-person (scaled by the survivor fraction after the
 first death) or not. With spending by planning group (U5), which groups scale? Proposal: essentials and wants scale;
 housing, debt interest and giving don't; healthcare is modeled per person already.
 
-Answer:
+Answer: as proposed
 
 **Q20.** A scenario that uses entered expenses today (the owner's converted plan may) would get the budget as its
 base under U5, which changes results. Proposal: the migration keeps each group's entered annual total as an override
 ("set essentials to $X"), so results don't move, and lists the differences from the budget for the owner to resolve
 one by one.
 
-Answer:
+Answer: as proposed
 
 **Q21.** Other real estate (U2): a rental's depreciation and its recapture on sale are real tax effects but a lot of
 rule work. Proposal: model the value, appreciation, carrying costs, rental income (taxed as ordinary income, with no
 depreciation deduction) and the sale's capital gain; depreciation and recapture go on the "after the first release"
 list.
 
-Answer:
+Answer: as proposed
 
 **Q22.** Contributions from the paycheck (U3) are dollars per paycheck. As pay grows, should a contribution stay a
 fixed dollar amount or grow as a percent of pay? Proposal: the share of gross on today's paycheck, kept as a percent,
 so it grows with pay, unless the scenario overrides it with a fixed amount.
 
-Answer:
+Answer: as proposed, but limited to max allowed by IRS
 
 **Q23.** Pension decisions (Q9): proposal for the later task (P15.12): a pension account can have a pending choice
 among options (a lump sum, single life, joint and survivor at a percentage), each with its amounts. The Retiring Years
 Console compares them like claiming dates, with the lump sum rolled into a traditional IRA, and recommends one.
 
-Answer:
+Answer: ok
 
 **Q24.** The split into `EngineHousehold` (the engine's input, today's shape, used by YAML fixtures and engine tests)
 and `PlanDocument` (what the file stores), with `assemblePlan` between them. The alternative, one schema with
 optional facts everywhere, is less code but lets ledger facts leak back into the stored plan, which is what P15
 removes. Proposal: split.
 
-Answer:
+Answer: as proposed
 
 **Q25.** When the migration code is removed (P15.13), should the household YAML reader go too? Tests and the sample
 fixtures use YAML (`src/schema/yamlio.ts`), but the app no longer reads YAML. Proposal: keep the reader for tests and
 dev scripts, drop the YAML fixtures that exist only to test old schema versions.
 
-Answer:
+Answer: as proposed
