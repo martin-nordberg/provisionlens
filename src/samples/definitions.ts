@@ -73,6 +73,8 @@ export interface SampleDef {
     date?: string
     end?: string
   })[]
+  /** Other real estate rented out (S5) [P15.5]: its value and basis today, and its rent, tax and insurance monthly. */
+  rental?: { name: string; value: number; basis: number; rent: number; propertyTax: number; insurance: number }
   /** An inheritance expected (S6). */
   inheritance?: { from: string; age: number; amount: number }
 }
@@ -305,7 +307,7 @@ export const SAMPLES: readonly SampleDef[] = [
     id: 'S5',
     title: 'Sam and Riley: peak earning',
     story:
-      'Married, 55 and 53, high income, large 401(k)s and a lake cabin: a giving pledge, gift bunching, financial independence and Roth choices.',
+      'Married, 55 and 53, high income, large 401(k)s, a rental condo and a lake cabin to buy: a giving pledge, gift bunching, financial independence and Roth choices.',
     seed: 505,
     state: 'SC',
     adults: [
@@ -332,6 +334,7 @@ export const SAMPLES: readonly SampleDef[] = [
       { name: 'Cars and gas', category: 'Transportation', role: 'essential-living', monthly: 520, card: true },
       { name: 'Giving', category: 'Giving', role: 'charitable-giving', monthly: 1_500, day: 1 },
     ]),
+    rental: { name: 'Rental condo', value: 260_000, basis: 190_000, rent: 1_850, propertyTax: 180, insurance: 70 },
     healthPremium: 640,
     monthlySaving: { brokerage: 3_000 },
     goals: [

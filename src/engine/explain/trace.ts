@@ -39,6 +39,10 @@ export type TraceData = {
   dividends: number
   interest: number
   propertyIncome: number
+  /** Rent as taxed: other real estate's less its costs (P15.5), inherited real estate's whole. */
+  rentalTaxable: number
+  /** Capital gain from property sales this year. */
+  saleGain: number
   inheritances: number
   required: number[]
   rmd: number

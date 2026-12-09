@@ -1042,7 +1042,8 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
   need them (D: OQ-TAX-3).
 - **Later reports:** RPT-LED-20 recurring charges, RPT-LED-21 unusual transactions, RPT-BUD-11 budget history,
   RPT-RET-2 joint claiming map.
-- **Rental depreciation** and its recapture on sale, for other real estate (P15.5, Q21 in `docs/unification.md`).
+- **Rental depreciation** and its recapture on sale, and a rental loss against other income (passive activity rules,
+  IRS Pub. 925), for other real estate (P15.5, Q21 in `docs/unification.md`).
 - **Deferred decisions:** the American Opportunity credit next (D: OQ-TAX-1); the 529-to-Roth rollover
   (D: OQ-BLD-6); budget pattern detection (D: OQ-BUD-13); a read-only SQL page (D: OQ-RPT-2); money-weighted
   returns (D: OQ-RPT-8); optional stewardship content (D: OQ-PRD-4).
@@ -1480,3 +1481,25 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       so the budget carries every home cost. The plan's entered costs were this year's while year 1's budget is next
       year's, 3% higher, so six samples' estates fall 0.3–0.6% (goldens updated, with one more account and two more
       budget lines). With the 3% taken out, the estates match the old goldens.
+  - **P15.5 done** (2026-12-09). Each `other-real-estate` account is a property in the plan
+    (`src/engine/model/realEstateFromLedger.ts`): value from its balance, basis from its `costBasis`, and with spending
+    from the budget, its property tax, other costs and rent from the budget's ongoing lines linked to it
+    (`propertyFlows` in `toPlan.ts`). A new `rental-income` role links to its property, and home insurance, HOA dues
+    and upkeep gained an optional `property` link (unlinked, they're the home's); property tax already had one. The
+    ledger facts carry each account's property (`BudgetFacts.propertyOf`), and linked lines leave spending and the
+    home's costs. The scenario stores `realEstate` entries (appreciation, sale, `proceedsTo`, `included`, overrides)
+    and planned properties; with no entry, an account joins with the defaults unless the scenario takes only linked
+    accounts. The engine appends each as a property after the others, so no other random draw moves: carrying costs
+    rise with inflation, rent is taxed less its costs and floored at zero (IRS Pub. 527, Q21), an unrented
+    property's tax is itemized, and a sale's gain is figured from the basis with no exclusion (Pub. 544, 523) and its
+    proceeds go to the chosen account. Results count it in "Home + real estate". Tests:
+    `test/engine/sim/realEstate.test.ts` (appreciation, costs, rental tax, sale) and
+    `test/engine/model/realEstateFromLedger.test.ts` (S5). Where the build differs from the task:
+    - S5 (Sam and Riley) gained a rental condo with its rent, tax and insurance in the ledger and budget; its golden
+      moves (net worth and estate up, four accounts, 107 transactions and six budget lines more).
+    - No schema version: `realEstate` defaults to empty, and nothing stored moves. A file whose ledger has other real
+      estate now shows it in results.
+    - A property left out of a scenario has its linked costs counted as spending. Before P15.5, with a home, every
+      housing-role line was dropped, a rental's too; the sample migration test skips the year-table check for S5.
+    - Correction to P15.4: the home's costs grow with inflation (the engine's `price`), as they always have, not with
+      the home's value; the help, UI text and requirements said otherwise and now don't.

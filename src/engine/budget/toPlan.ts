@@ -41,6 +41,16 @@ export interface PlanLinkContext {
    * home-role line out while the scenario had a home.
    */
   homeCostsFromBudget?: boolean
+  /** The property a cost or income account is linked to (P15.5); unlinked housing costs are the home's. */
+  propertyOf?: (target: string) => string | undefined
+  /** The other real estate the scenario models: its ongoing linked lines are its costs, not spending (P15.5). */
+  realEstate?: ReadonlySet<string>
+}
+
+/** The other real estate a line's account is linked to, if any (not the home). */
+function otherProperty(ctx: Pick<PlanLinkContext, 'roleOf' | 'propertyOf'>, target: string): string | undefined {
+  const p = ctx.propertyOf?.(target)
+  return p !== undefined && ctx.roleOf(p) === 'other-real-estate' ? p : undefined
 }
 
 /** The home's annual costs, in the engine's three kinds; HOA dues count as upkeep (the engine has no fourth). */
@@ -93,14 +103,17 @@ function isHomeCost(line: ExpandLine | undefined, year: number): boolean {
 
 /**
  * The home's annual costs from year 1's budget [P15.4, FR-BUD-23]: the ongoing lines on property tax, insurance,
- * upkeep and HOA roles, in dollars. The engine grows them with the home's value and stops them at a sale.
+ * upkeep and HOA roles, in dollars. The engine grows them with inflation and stops them at a sale.
  */
-export function homeCosts(b: BudgetYear, ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf'>): Record<HomeCostKey, number> {
+export function homeCosts(
+  b: BudgetYear,
+  ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf' | 'propertyOf'>,
+): Record<HomeCostKey, number> {
   const byLine = new Map(b.lines.map((l) => [l.id, l]))
   const cents: Record<HomeCostKey, number> = { propertyTax: 0, insurance: 0, maintenance: 0 }
   for (const o of b.occurrences) {
     const target = (o.acctId ?? o.acctCtgId) as string
-    if (ctx.typeOf(target) !== 'EXPENSE') continue
+    if (ctx.typeOf(target) !== 'EXPENSE' || otherProperty(ctx, target) !== undefined) continue
     const key = homeCostOf[ctx.roleOf(target) ?? '']
     if (key && isHomeCost(byLine.get(o.lineId), b.year)) cents[key] += o.amount
   }
@@ -156,11 +169,16 @@ function itemsForYear(
     if (ctx.typeOf(target) !== 'EXPENSE') continue
     const role = ctx.roleOf(target)
     const line = byLine.get(o.lineId)
+    const property = ctx.homeCostsFromBudget ? otherProperty(ctx, target) : undefined
     const reason =
       ctx.homeCostsFromBudget && role && homeCostOf[role]
-        ? hasHome && isHomeCost(line, b.year)
-          ? 'Part of the home’s costs, which end with a sale (Setup › Home).'
-          : null
+        ? property !== undefined
+          ? ctx.realEstate?.has(property) && isHomeCost(line, b.year)
+            ? 'Part of the property’s costs, which end with its sale (Setup › Home).'
+            : null
+          : hasHome && isHomeCost(line, b.year)
+            ? 'Part of the home’s costs, which end with a sale (Setup › Home).'
+            : null
         : excludedBecause(role, hasHome, ctx.debtsFromLoans)
     if (reason) {
       if (!seen.has(o.lineId)) excluded.push({ lineId: o.lineId, reason })
@@ -267,5 +285,32 @@ export function budgetPlanItems(
     items: all.filter((t) => t.group !== 'discretionary').map((t) => t.item),
     discretionary: all.filter((t) => t.group === 'discretionary').map((t) => t.item),
     excluded: [...one.excluded, ...two.excluded],
+  }
+}
+
+/**
+ * A property's yearly flows from year 1's budget [P15.5, FR-BUD-23]: its ongoing linked cost lines (property tax
+ * apart, for itemizing) and the rent on rental income accounts linked to it, in dollars.
+ */
+export function propertyFlows(
+  b: BudgetYear,
+  ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf' | 'propertyOf'>,
+  property: string,
+): { propertyTax: number; otherCosts: number; rent: number } {
+  const byLine = new Map(b.lines.map((l) => [l.id, l]))
+  const cents = { propertyTax: 0, otherCosts: 0, rent: 0 }
+  for (const o of b.occurrences) {
+    const target = (o.acctId ?? o.acctCtgId) as string
+    if (ctx.propertyOf?.(target) !== property || !isHomeCost(byLine.get(o.lineId), b.year)) continue
+    const role = ctx.roleOf(target)
+    const type = ctx.typeOf(target)
+    if (type === 'INCOME' && role === 'rental-income') cents.rent += o.amount
+    else if (type === 'EXPENSE' && role === 'property-tax') cents.propertyTax += o.amount
+    else if (type === 'EXPENSE' && role && homeCostOf[role]) cents.otherCosts += o.amount
+  }
+  return {
+    propertyTax: centsToDollars(cents.propertyTax),
+    otherCosts: centsToDollars(cents.otherCosts),
+    rent: centsToDollars(cents.rent),
   }
 }

@@ -62,7 +62,7 @@ describe('the home from its account', () => {
     const s = plan.scenarios[0]!
     s.home!.sale = { ...s.home!.sale, mode: 'planned', date: '2030-06' }
     // The budget's home lines aren't spending items; they're the home's costs, with the reason shown on Spending.
-    const items = budgetPlanFor(s, facts.budget)!
+    const items = budgetPlanFor({ assumptions: s.assumptions, home: s.home }, facts.budget)!
     const homeLines = facts.budget!.year1.lines.filter((l) =>
       ['property-tax', 'home-insurance', 'home-maintenance'].includes(facts.budget!.roles.get(l.acctId!) ?? ''),
     )

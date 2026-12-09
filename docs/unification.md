@@ -183,7 +183,7 @@ Revalue).
 - The home's value is the `primary-home` account's balance; its basis is the account's cost-basis attribute.
 - Appreciation, the sale plan and replacement-cost cuts stay in the scenario, as assumptions.
 - Home costs (property tax, insurance, upkeep, HOA) come from the budget's lines on those roles when expenses come
-  from the budget, growing with the home's value. Without a budget they're entered, as now. This removes today's
+  from the budget, growing with inflation (as the engine's home costs always have; P15.4 first said the home's value). Without a budget they're entered, as now. This removes today's
   either-or rule in `toPlan.ts`, where a home in the scenario silently drops the budget's housing lines.
 - Other real estate accounts (a cabin, a rental) appear in the plan the same way, as illiquid assets that appreciate
   and can have a sale plan. Today the engine ignores them, so they're missing from projected net worth.

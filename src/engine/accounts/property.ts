@@ -37,6 +37,13 @@ export type EngineProperty = {
   propertyTax: number
   propertyTaxReplacement: number
   rent: number
+  /**
+   * Other real estate [P15.5]: its rent is taxed less its carrying costs, floored at zero (no depreciation and no
+   * passive loss, Q21); inherited real estate's rent is taxed whole, as before.
+   */
+  rentNet?: boolean
+  /** The account (index) a sale's proceeds go to; the first taxable account otherwise. */
+  proceedsTo?: number
   sale: { mode: SaleMode; month: number | null; floor: number; costPct: number; replacement: number }
   /** Index of the inheritance that delivers it, or null for the home owned today. */
   inheritance: number | null

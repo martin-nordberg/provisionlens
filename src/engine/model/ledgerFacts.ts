@@ -26,6 +26,11 @@ export type BudgetFacts = {
   types: ReadonlyMap<string, AcctTypeStr>
   /** Each account's role, and a category's when all its accounts share one. */
   roles: ReadonlyMap<string, string>
+  /**
+   * The property each cost or income account is for, from its `home` or `property` link (P15.5): a property tax,
+   * insurance, HOA or upkeep account, or a rental income account. Unlinked housing costs are the home's.
+   */
+  propertyOf?: ReadonlyMap<string, string>
 }
 
 export type LedgerFacts = {
@@ -129,7 +134,13 @@ function budgetFacts(
     const expanded = expandBudget(ls, y, { profiles: b.profiles, roles, loans })
     return { year: y, lines: ls, occurrences: expanded.occurrences }
   }
-  return { year1: yearOf(year1)!, year2: yearOf(year1 + 1), types, roles }
+  const propertyOf = new Map<string, string>()
+  for (const a of accounts) {
+    const attrs = (a.roleAttrs ?? {}) as Record<string, unknown>
+    const p = attrs.property ?? (a.role === 'property-tax' ? attrs.home : undefined)
+    if (typeof p === 'string' && p) propertyOf.set(a.id as string, p)
+  }
+  return { year1: yearOf(year1)!, year2: yearOf(year1 + 1), types, roles, propertyOf }
 }
 
 /** The facts from an open ledger's services: the store worker's, a script's or a test's. */

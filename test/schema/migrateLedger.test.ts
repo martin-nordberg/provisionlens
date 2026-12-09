@@ -8,7 +8,7 @@ import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { SAMPLES } from '@/samples/definitions.ts'
 import { buildSample } from '@/samples/generate.ts'
 import { MigrationNeedsLedger, migrate } from '@/schema/migrations.ts'
-import { type EngineHousehold, PlanDocument } from '@/schema/model.ts'
+import { type EngineHousehold, PlanDocument, PlanRealEstate } from '@/schema/model.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession } from '@/store/ledger/session.ts'
@@ -40,6 +40,8 @@ function asV6(plan: PlanDocument, facts: LedgerFacts): Raw {
   const raw = structuredClone(plan) as unknown as Raw
   raw.schemaVersion = 6
   raw.scenarios.forEach((s, i) => {
+    // Other real estate joined the plan in P15.5, with no migration; older plans had none.
+    delete s.realEstate
     const home = assembleScenario(plan.scenarios[i]!, facts).home
     if (!home) return
     const { mortgage: _, ...h } = structuredClone(home)
@@ -60,13 +62,26 @@ function asV5(plan: PlanDocument, facts: LedgerFacts): Raw {
   return raw
 }
 
-/** The generated plan with the costs a migrated home keeps: the ones it had, which were the budget's. */
+/**
+ * The generated plan with the costs a migrated home keeps (the ones it had, which were the budget's), and without the
+ * real estate older plans couldn't hold.
+ */
 function expectedPlan(plan: PlanDocument, facts: LedgerFacts): PlanDocument {
   const out = structuredClone(plan)
   out.scenarios.forEach((s, i) => {
     const home = assembleScenario(plan.scenarios[i]!, facts).home
     if (s.home && home) s.home.costs = home.costs
+    s.realEstate = []
   })
+  return out
+}
+
+/** A migrated plan as the old engine ran it: other real estate (P15.5) left out, as it was then. */
+function withoutRealEstate(doc: PlanDocument, facts: LedgerFacts): PlanDocument {
+  const out = structuredClone(doc)
+  const props = facts.accounts.filter((a) => a.role === 'other-real-estate').map((a) => a.id as string)
+  for (const s of out.scenarios)
+    s.realEstate = props.map((ledgerAcctId) => PlanRealEstate.parse({ ledgerAcctId, included: false }))
   return out
 }
 
@@ -100,8 +115,13 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
     const v6 = asV6(built.plan, facts)
     const from6 = upgrade(v6, facts)
     expect(from6.doc).toEqual(expected)
-    const after = yearTables(assemblePlan(from6.doc, facts))
-    expect(after).toEqual(yearTables(legacyAssembleV6(v6, facts)))
+    const after = yearTables(assemblePlan(withoutRealEstate(from6.doc, facts), facts))
+    // A household with other real estate (S5) can't match: before P15.5 a home dropped every housing-role line,
+    // the rental's too, and today a left-out property's costs are spending. Its documents still must match.
+    const same = (before: EngineHousehold) => {
+      if (!SAMPLES.find((d) => d.id === id)!.rental) expect(after).toEqual(yearTables(before))
+    }
+    same(legacyAssembleV6(v6, facts))
     const v5 = asV5(built.plan, facts)
     const from5 = upgrade(v5, facts)
     expect(from5.doc).toEqual(expected)
@@ -110,12 +130,12 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
     expect(agreed(from5.notes)).toBe(true)
     const sc = built.plan.scenarios[0]!
     expect(from5.notes.length).toBe((sc.debts.length > 0 ? 1 : 0) + (sc.home ? 1 : 0))
-    expect(after).toEqual(yearTables(legacyAssembleV5(v5, facts, true)))
+    same(legacyAssembleV5(v5, facts, true))
     const v4 = asV4(v5)
     const from4 = upgrade(v4, facts)
     expect(from4.doc).toEqual(expected)
     expect(from4.notes).toEqual(from5.notes)
-    expect(after).toEqual(yearTables(legacyAssembleV4(v4, facts, true)))
+    same(legacyAssembleV4(v4, facts, true))
   }, 30_000)
 })
 

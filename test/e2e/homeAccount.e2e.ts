@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
 
-// P15.4 [FR-ROLE-5, FR-BUD-23]: Home takes its value and basis from the home's account and its costs from the budget;
+// P15.4, P15.5 [FR-ROLE-5, FR-BUD-23]: Home takes its value and basis from the home's account and its costs from the budget;
 // a scenario overrides the value, and "Use the ledger's" goes back.
 
 async function trySample(page: Page, title: string) {
@@ -37,4 +37,23 @@ test('the home’s value from its account, overridden in a scenario and back; co
   await page.getByRole('button', { name: 'Use the ledger’s' }).click()
   await expect(main).not.toContainText('Overridden in this scenario.')
   await expect(main.locator('[data-ledger-value="ledger"]').first()).toContainText('$222,789')
+})
+
+test('other real estate: the rental condo from its account, with rent from the budget', async ({ page }) => {
+  test.setTimeout(120_000)
+  await installFsaMock(page)
+  await trySample(page, 'Sam and Riley: peak earning')
+  await openPage(page, 'Setup')
+  await page
+    .getByRole('navigation', { name: 'Setup sections' })
+    .getByRole('link', { name: /^Home( \(incomplete\))?$/ })
+    .click()
+  const condo = page.getByRole('region', { name: 'Rental condo' })
+  await expect(condo).toContainText('$190,000') // the account's cost basis
+  // Rent: $1,850 a month in this year's budget, 3% more in next year's.
+  await expect(condo).toContainText('$22,866')
+  await condo.getByLabel('Rental condo: sale').selectOption({ label: 'Planned date' })
+  await expect(condo.getByLabel('Rental condo: proceeds to')).toBeVisible()
+  await page.getByLabel('Rental condo: in this scenario').click()
+  await expect(condo.getByLabel('Rental condo: sale')).toHaveCount(0)
 })

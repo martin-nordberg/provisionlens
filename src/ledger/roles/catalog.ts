@@ -188,6 +188,7 @@ export const roleIds = [
   'inheritance-received',
   'tax-refund',
   'other-taxable-income',
+  'rental-income',
   'other-non-taxable-income',
   'other-income',
   // Expense: taxes
@@ -343,6 +344,11 @@ const link = (key: string, label: string, roles: readonly RoleId[], required = t
   roles,
   required,
 })
+/** The property a housing cost is for; empty means the home [P15.5]. */
+const propertyLink: AttrSpec = {
+  ...link('property', 'Property', ['primary-home', 'other-real-estate'], false),
+  tip: 'The home or other property this cost is for. Leave it empty for the home; a cabin’s or rental’s costs are linked to it.',
+}
 const indexingAttr: AttrSpec = {
   key: 'indexing',
   label: 'Indexing',
@@ -881,6 +887,15 @@ const defs: RoleDef[] = [
     cardinality: 'many',
     tax: 'taxable-other',
   }),
+  // Rent from other real estate [P15.5, Q21]: taxable, less the property's costs (no depreciation in the plan).
+  income({
+    id: 'rental-income',
+    label: 'Rental income',
+    cardinality: 'many',
+    attrs: [link('property', 'Property', ['other-real-estate'])],
+    tax: 'taxable-other',
+    hints: ['rental income', 'rent received', 'tenant'],
+  }),
   income({
     id: 'other-non-taxable-income',
     label: 'Other non-taxable income',
@@ -1014,6 +1029,7 @@ const defs: RoleDef[] = [
     label: 'Home insurance',
     section: housing,
     cardinality: 'many',
+    attrs: [propertyLink],
     planningGroup: 'housing',
     tax: 'none',
     hints: ['homeowners', 'home insurance', 'renters insurance', 'flood insurance'],
@@ -1023,6 +1039,7 @@ const defs: RoleDef[] = [
     label: 'HOA dues',
     section: housing,
     cardinality: 'many',
+    attrs: [propertyLink],
     planningGroup: 'housing',
     tax: 'none',
     hints: ['hoa', 'association dues', 'condo fee'],
@@ -1032,6 +1049,7 @@ const defs: RoleDef[] = [
     label: 'Home maintenance and repairs',
     section: housing,
     cardinality: 'many',
+    attrs: [propertyLink],
     planningGroup: 'housing',
     tax: 'none',
     hints: ['maintenance', 'repair', 'lawn', 'pest'],

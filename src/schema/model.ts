@@ -284,6 +284,25 @@ export const Home = z.object({
   sale: SalePlan,
 })
 
+/**
+ * Other real estate the household owns [P15.5, U2, Q4, Q21]: a cabin, a rental, land. An illiquid asset that
+ * appreciates, with yearly costs (property tax apart, for itemizing when it isn't rented) and rent, and an optional
+ * sale whose gain is taxed from its basis, the proceeds going to `proceedsTo` (an account's id) or the taxable account.
+ */
+export const RealEstate = z.object({
+  id: z.string().optional(),
+  label: z.string(),
+  ledgerAcctId: z.string().optional(),
+  value: NonNegMoney,
+  basis: NonNegMoney.default(0),
+  appreciation: Volatile.prefault({ mean: 0.03, sd: 0.06 }),
+  propertyTax: NonNegMoney.default(0),
+  otherCosts: NonNegMoney.default(0),
+  rent: NonNegMoney.default(0),
+  sale: SalePlan,
+  proceedsTo: z.string().optional(),
+})
+
 export const InheritedRealEstate = z.object({
   label: z.string(),
   value: NonNegMoney,
@@ -1071,6 +1090,7 @@ export const Scenario = z.object({
   goals: z.array(Goal).default([]),
   goalSettings: GoalSettings,
   home: Home.optional(),
+  realEstate: z.array(RealEstate).default([]),
   inheritances: z.array(Inheritance).default([]),
   income: z
     .object({ annuities: z.array(Annuity).default([]), streams: z.array(IncomeStream).default([]) })
@@ -1165,11 +1185,50 @@ export const PlanHome = Home.omit({ mortgage: true, value: true, basis: true })
       ctx.addIssue({ code: 'custom', path: ['value'], message: 'A planned home needs its value.' })
   })
 
-/** A scenario as the plan stores it [P15.2, P15.3]: accounts and debts are linked to the ledger or planned. */
+/** A linked property's facts that a scenario replaces [P15.5]. */
+export const RealEstateOverride = z.object({
+  value: NonNegMoney.optional(),
+  basis: NonNegMoney.optional(),
+  propertyTax: NonNegMoney.optional(),
+  otherCosts: NonNegMoney.optional(),
+  rent: NonNegMoney.optional(),
+})
+
+/**
+ * Other real estate as the plan stores it [P15.5]: linked to an `other-real-estate` account, whose balance is the
+ * value and cost basis the basis, with costs and rent from the budget's lines linked to the property; or planned, with
+ * its own facts. The scenario keeps appreciation, the sale plan and where the proceeds go.
+ */
+export const PlanRealEstate = z
+  .object({
+    id: z.string().optional(),
+    label: z.string().optional(),
+    ledgerAcctId: z.string().optional(),
+    /** False leaves a linked property out of this scenario. */
+    included: z.boolean().optional(),
+    value: NonNegMoney.optional(),
+    basis: NonNegMoney.optional(),
+    propertyTax: NonNegMoney.optional(),
+    otherCosts: NonNegMoney.optional(),
+    rent: NonNegMoney.optional(),
+    appreciation: Volatile.prefault({ mean: 0.03, sd: 0.06 }),
+    sale: SalePlan,
+    proceedsTo: z.string().optional(),
+    override: RealEstateOverride.optional(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.ledgerAcctId) return
+    if (!r.label) ctx.addIssue({ code: 'custom', path: ['label'], message: 'A planned property needs a name.' })
+    if (r.value === undefined)
+      ctx.addIssue({ code: 'custom', path: ['value'], message: 'A planned property needs its value.' })
+  })
+
+/** A scenario as the plan stores it [P15.2–P15.5]: accounts, debts, the home and real estate link to the ledger. */
 export const PlanScenario = Scenario.extend({
   accounts: z.array(PlanAccount).default([]),
   debts: z.array(PlanDebt).default([]),
   home: PlanHome.optional(),
+  realEstate: z.array(PlanRealEstate).default([]),
 })
 
 /** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
@@ -1192,6 +1251,9 @@ export type PlanDebtKindT = z.output<typeof PlanDebtKind>
 export type DebtOverrideT = z.output<typeof DebtOverride>
 export type PlanHomeT = z.output<typeof PlanHome>
 export type HomeOverrideT = z.output<typeof HomeOverride>
+export type RealEstateT = z.output<typeof RealEstate>
+export type PlanRealEstateT = z.output<typeof PlanRealEstate>
+export type RealEstateOverrideT = z.output<typeof RealEstateOverride>
 export type AccountOverrideT = z.output<typeof AccountOverride>
 export type HouseholdT = z.output<typeof Household>
 export type ScenarioT = z.output<typeof Scenario>

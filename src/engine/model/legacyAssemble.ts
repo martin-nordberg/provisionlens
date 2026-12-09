@@ -47,7 +47,10 @@ export function legacyAssembleV4(raw: unknown, facts: LedgerFacts, debtsFromLoan
   return {
     ...file,
     scenarios: file.scenarios.map((s) => {
-      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans, false) : null
+      const plan =
+        s.expensesFrom === 'budget'
+          ? budgetPlanFor({ assumptions: s.assumptions, home: s.home }, facts.budget, debtsFromLoans, false)
+          : null
       return {
         ...s,
         accounts: v4Accounts(s, facts),
@@ -70,7 +73,10 @@ export function legacyAssembleV5(raw: unknown, facts: LedgerFacts, debtsFromLoan
     ...file,
     scenarios: file.scenarios.map((s, i) => {
       const stored = z.array(PlanAccount).parse(r.scenarios[i]!.accounts ?? [])
-      const plan = s.expensesFrom === 'budget' ? budgetPlanFor(s, facts.budget, debtsFromLoans, false) : null
+      const plan =
+        s.expensesFrom === 'budget'
+          ? budgetPlanFor({ assumptions: s.assumptions, home: s.home }, facts.budget, debtsFromLoans, false)
+          : null
       return {
         ...s,
         accounts: scenarioAccountsFromLedger({ accounts: stored, ledgerAccounts: s.ledgerAccounts }, facts),

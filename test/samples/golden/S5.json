@@ -1,13 +1,13 @@
 {
  "id": "S5",
- "accounts": 31,
- "transactions": 1268,
+ "accounts": 35,
+ "transactions": 1375,
  "budgets": [
   2026,
   2027
  ],
- "budgetLines": 26,
- "netWorth": 4820303,
+ "budgetLines": 32,
+ "netWorth": 5153090,
  "people": [
   "Sam",
   "Riley"
@@ -22,5 +22,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 11899000
+ "estate": 13268000
 }

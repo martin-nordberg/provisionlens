@@ -14,6 +14,7 @@ import { IncomePanel } from '@/app/views/setup/panels/IncomePanel.tsx'
 import { InheritancesPanel } from '@/app/views/setup/panels/InheritancesPanel.tsx'
 import { InvestmentAccountsPanel } from '@/app/views/setup/panels/InvestmentAccountsPanel.tsx'
 import { ProjectedEarningsPanel } from '@/app/views/setup/panels/ProjectedEarningsPanel.tsx'
+import { RealEstatePanel } from '@/app/views/setup/panels/RealEstatePanel.tsx'
 import { SavingPanel } from '@/app/views/setup/panels/SavingPanel.tsx'
 import { SocialSecurityPanel } from '@/app/views/setup/panels/SocialSecurityPanel.tsx'
 import { StrategyPanel } from '@/app/views/setup/panels/StrategyPanel.tsx'
@@ -26,11 +27,21 @@ import { SETUP_ITEMS } from './setupItems.ts'
 // Setup's plan items [§8.1, §8.2]: ssmodel's Setup panels, one route each. They edit the open file's plan; a file
 // without a plan offers the guided setup instead.
 
+/** Home, then other real estate (P15.5). */
+function HomeAndRealEstate() {
+  return (
+    <>
+      <HomePanel />
+      <RealEstatePanel />
+    </>
+  )
+}
+
 const PANELS: Record<SectionId, () => React.ReactNode> = {
   family: FamilyPanel,
   work: WorkPanel,
   projectedEarnings: ProjectedEarningsPanel,
-  home: HomePanel,
+  home: HomeAndRealEstate,
   saving: SavingPanel,
   debts: DebtsPanel,
   earningsHistory: EarningsHistoryPanel,

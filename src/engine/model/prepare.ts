@@ -593,6 +593,37 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
 
   // After the inherited real estate, so the other properties' random draws are unchanged.
   for (const p of purchases) properties.push(p.property)
+  // Other real estate last, so every other property's random draws are unchanged [P15.5, Q21]. Its mortgage, if any,
+  // is one of the debts. Rented, its costs are a rental expense against the rent (IRS Pub. 527, "Rental Expenses"),
+  // so its property tax isn't itemized; not rented, its property tax is itemized like the home's (Schedule A, line 5b).
+  for (const re of scenario.realEstate) {
+    const carrying = re.propertyTax + re.otherCosts
+    const rented = re.rent > 0
+    const to = re.proceedsTo
+      ? scenario.accounts.findIndex(
+          (a) => a.id === re.proceedsTo || a.ledgerAcctId === re.proceedsTo || a.label === re.proceedsTo,
+        )
+      : -1
+    properties.push({
+      label: re.label,
+      primaryResidence: false,
+      mortgage: null,
+      value: re.value,
+      basis: re.basis,
+      mean: re.appreciation.mean,
+      sd: re.appreciation.sd,
+      carrying,
+      carryingReplacement: carrying,
+      propertyTax: rented ? 0 : re.propertyTax,
+      propertyTaxReplacement: rented ? 0 : re.propertyTax,
+      rent: re.rent,
+      rentNet: true,
+      sale: { ...saleOf(re.sale), replacement: 0 },
+      inheritance: null,
+      sellOnReceipt: false,
+      ...(to >= 0 ? { proceedsTo: to } : {}),
+    })
+  }
 
   const younger = people[0].birthYear >= people[1].birthYear ? people[0] : people[1]
   const endYear = younger.birthYear + scenario.simulation.maxAge

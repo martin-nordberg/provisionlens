@@ -4,7 +4,15 @@ import { type PlanDebtRow, planDebtRows } from '@/engine/model/debtsFromLedger.t
 import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
 import { type HomeFacts, homeFacts, type PlanHomeView, planHomeView } from '@/engine/model/homeFromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
-import type { EngineHousehold, PlanDebtT, PlanDocument, PlanScenarioT } from '@/schema/model.ts'
+import { modeledProperties, type PlanRealEstateRow, planRealEstateRows } from '@/engine/model/realEstateFromLedger.ts'
+import {
+  type EngineHousehold,
+  type PlanDebtT,
+  type PlanDocument,
+  PlanRealEstate,
+  type PlanRealEstateT,
+  type PlanScenarioT,
+} from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
 import { useLedgerFacts } from './ledgerFacts.ts'
 
@@ -73,6 +81,25 @@ export function usePlanHomeView(): PlanHomeView | null {
   return useMemo(() => (s && facts ? planHomeView(s, facts) : null), [s, facts])
 }
 
+/** The active scenario's other real estate with its sources [P15.5]; null until the ledger arrives. */
+export function usePlanRealEstateRows(): PlanRealEstateRow[] | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (s && facts ? planRealEstateRows(s, facts) : null), [s, facts])
+}
+
+/** Edits a property's entry in the active scenario, first storing one for an account it doesn't mention yet. */
+export function updatePlanRealEstate(row: PlanRealEstateRow, recipe: (e: PlanRealEstateT) => void, label?: string) {
+  updateScenario((d) => {
+    if (row.storedIndex === null) {
+      if (!row.ledger) return
+      d.realEstate.push(PlanRealEstate.parse({ ledgerAcctId: row.ledger.acctId }))
+      recipe(d.realEstate[d.realEstate.length - 1]!)
+    } else recipe(d.realEstate[row.storedIndex]!)
+  }, label)
+}
+
 /** The ledger's `primary-home` account, for a scenario turning its home on; undefined until the ledger arrives. */
 export function useLedgerHome(): HomeFacts | null | undefined {
   const file = useFile()
@@ -102,7 +129,16 @@ export function usePlanAccountCount(): number {
 export function useBudgetPlanFor(s: PlanScenarioT | null) {
   const file = useDocument((st) => st.file)
   const facts = useLedgerFacts(file?.household.baseDate ?? null)
-  return useMemo(() => (s && facts ? budgetPlanFor(s, facts.budget) : null), [s, facts])
+  return useMemo(
+    () =>
+      s && facts
+        ? budgetPlanFor(
+            { assumptions: s.assumptions, home: s.home, modeledProperties: modeledProperties(s, facts) },
+            facts.budget,
+          )
+        : null,
+    [s, facts],
+  )
 }
 
 /** The file with the active scenario's what-if overrides applied; what the Console and Results compute on. */

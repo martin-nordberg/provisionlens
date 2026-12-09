@@ -120,6 +120,14 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
     // Upkeep is budgeted, a yearly 1% of the home's value, and paid as it comes (no transactions) [P15.4].
     acct('upkeep', 'Home upkeep', 'EXPENSE', 'Housing', 'home-maintenance')
   }
+  // A rental condo [P15.5]: its rent, property tax and insurance are linked to it, so they're its flows in the plan.
+  const rental = def.rental
+  if (rental) {
+    acct('rental', rental.name, 'ASSET', 'Property', 'other-real-estate', { costBasis: Math.round(rental.basis * 100) })
+    acct('rentIn', `${rental.name} rent`, 'INCOME', 'Rental', 'rental-income', { property: ids.get('rental') })
+    acct('rentTax', `${rental.name} property tax`, 'EXPENSE', 'Rental', 'property-tax', { home: ids.get('rental') })
+    acct('rentIns', `${rental.name} insurance`, 'EXPENSE', 'Rental', 'home-insurance', { property: ids.get('rental') })
+  }
   if (def.balances.college !== undefined || def.monthlySaving.college) {
     const child = def.dependents[0]?.name ?? 'Child'
     acct('college', `${child}’s 529`, 'ASSET', 'Education savings', 'plan-529', { beneficiary: child })
@@ -228,6 +236,11 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
       ['networth', 0, c(v)],
     ])
   }
+  if (rental)
+    txn(start, 'Opening balance', [
+      ['rental', c(rental.value), 0],
+      ['networth', 0, c(rental.value)],
+    ])
   for (const l of def.loans) {
     txn(start, 'Opening balance', [
       ['networth', c(l.balance), 0],
@@ -362,6 +375,23 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
           )
         }
       }
+      if (rental) {
+        const rent = c(rental.rent * g)
+        txn(date(y, m, 3), `${rental.name} rent`, [
+          ['cash', rent, 0],
+          ['rentIn', 0, rent],
+        ])
+        for (const [key, monthly, day, what] of [
+          ['rentTax', rental.propertyTax, 15, 'property tax'],
+          ['rentIns', rental.insurance, 20, 'insurance'],
+        ] as const) {
+          const amt = c(monthly * g)
+          txn(date(y, m, day), `${rental.name} ${what}`, [
+            [key, amt, 0],
+            ['cash', 0, amt],
+          ])
+        }
+      }
       // The card is paid in full on the 25th.
       const owed = bal.get('card') ?? 0
       if (owed > 0)
@@ -430,13 +460,14 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
               ],
         )
       }
-      if (ids.has('home') && m === 12) {
-        const change = Math.round((bal.get('home') ?? 0) * 0.03)
-        txn(date(y, 12, 31), 'Home value', [
-          ['home', change, 0],
-          ['networth', 0, change],
-        ])
-      }
+      for (const key of ['home', 'rental'])
+        if (ids.has(key) && m === 12) {
+          const change = Math.round((bal.get(key) ?? 0) * 0.03)
+          txn(date(y, 12, 31), key === 'home' ? 'Home value' : `${rental?.name} value`, [
+            [key, change, 0],
+            ['networth', 0, change],
+          ])
+        }
       // A balance check on checking at each month's end.
       const end = date(y, m, lastDay(y, m))
       if (end <= today)
@@ -478,6 +509,11 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
     })
     for (const s of spends) line(s.key, s.name, s.monthly, s.day ?? 10)
     line('health', 'Health insurance', def.healthPremium, 2)
+    if (rental) {
+      line('rentIn', `${rental.name} rent`, rental.rent, 3)
+      line('rentTax', `${rental.name} property tax`, rental.propertyTax, 15)
+      line('rentIns', `${rental.name} insurance`, rental.insurance, 20)
+    }
     if (ids.has('upkeep'))
       commands.push({
         entity: 'budgetLines',
@@ -604,6 +640,8 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
         expensesFrom: 'budget',
         accounts: accounts as never,
         work: { person1: work(def.adults[0], 0), person2: work(def.adults[1], 1) } as never,
+        // Other real estate is its account; its costs and rent come from the budget's lines linked to it [P15.5].
+        realEstate: def.rental ? [{ id: 'rental', ledgerAcctId: ids.get('rental') }] : [],
         // Debts and the mortgage are the loan accounts, with their roles' rates and payments [P15.3].
         debts: def.loans
           .filter((l) => ids.has(l.key) && (l.role !== 'mortgage' || ids.has('home')))

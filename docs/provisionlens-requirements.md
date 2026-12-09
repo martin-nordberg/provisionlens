@@ -262,9 +262,9 @@ in the tree.
   | **Asset: investments** | taxable brokerage; traditional IRA; Roth IRA; traditional employer plan (401(k), 403(b), 457(b), TSP); Roth employer plan; SEP IRA; solo 401(k), traditional and Roth; inherited traditional IRA; inherited Roth IRA; HSA; 529 plan; custodial account (UTMA/UGMA); child's Roth IRA |
   | **Asset: property** | primary home; other real estate (second home); vehicle; money owed to the household; other asset |
   | **Liability** | mortgage; home equity loan or HELOC; federal student loan; private student loan; auto loan; credit card; personal or family loan; other liability |
-  | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension; annuity; gifts received; inheritance received; tax refund; other taxable income; other non-taxable income |
+  | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension; annuity; gifts received; inheritance received; tax refund; other taxable income; rental income (linked to a property); other non-taxable income |
   | **Expense: taxes** | federal income tax (one); state income tax (one) *(D: OQ-ROLE-5)*; Social Security tax (one shared, or one per person); Medicare tax (one shared, or one per person); self-employment tax (per person); estimated tax payments, federal and state; property tax (linked to a home); personal property tax (linked to a vehicle or other property) |
-  | **Expense: housing** | rent; mortgage interest (linked to a mortgage); home insurance; HOA dues; home maintenance and repairs; utilities |
+  | **Expense: housing** | rent; mortgage interest (linked to a mortgage); home insurance, HOA dues, home maintenance and repairs (each optionally linked to a property, the home if not); utilities |
   | **Expense: healthcare** | health insurance premiums (pre-tax or after-tax); Medicare premiums (per person); medical out-of-pocket |
   | **Expense: family and education** | childcare; tuition and education |
   | **Expense: giving** | charitable giving (deductible); gifts to people (not deductible) |
@@ -286,7 +286,11 @@ in the tree.
   - **home roles:** cost basis, appreciation, property tax, insurance and maintenance (ssmodel's home model). A
     scenario's home is the `primary-home` account: its value is the account's balance and its basis the account's
     cost basis, overridable per scenario; appreciation, the sale plan and replacement-cost cuts stay in the scenario.
-    Without the account, the home is a planned home with its own value and basis;
+    Without the account, the home is a planned home with its own value and basis. Each `other-real-estate` account
+    joins the plan the same way: value and basis from the account; costs and rent from the budget's lines linked to
+    it (property tax, insurance, HOA, upkeep, rental income); appreciation, a sale plan and where its proceeds go in
+    the scenario. Rent is taxed as ordinary income less the property's costs, with no depreciation and no loss
+    deduction; a sale's gain over the basis is a capital gain;
   - **wage roles:** the person, the employer's name and the paycheck template (FR-LED-10);
   - **links** between accounts: mortgage interest to its mortgage, property tax to its home, an employer plan to its
     wages. Links let the engines and reports pair them, for example interest paid per loan.
@@ -490,7 +494,7 @@ in the tree.
   - The budgets reach the plan with the rest of the ledger's facts, each time it runs; the scenario stores only
     that its spending comes from the budget (FR-LED-5).
   - With a home, the budget's ongoing lines on property tax, insurance, upkeep and HOA roles are the home's costs,
-    not spending: they grow with the home's value and end at its sale. One-time and every-N-years home lines stay
+    not spending: they grow with inflation and end at its sale. One-time and every-N-years home lines stay
     spending. A planned home, or spending that isn't from the budget, uses entered costs.
   - Loan payments aren't spending items: the plan's debts pay them from the same balance, rate and payment, so
     year 1's loan payments agree with the budget's. Loan interest lines stay out of spending (a mortgage's only
@@ -935,7 +939,8 @@ ssmodel's FR-TAX-1 to FR-TAX-7 carry forward. Added:
 - **FR-TAX-12** **Estimated tax for the budget year:** the engine estimates the year's federal and state tax from
   the budget and shows it next to withholding (FR-BUD-25).
 - **FR-TAX-13** **Property taxes** *(D: OQ-TAX-5)*:
-  - real property tax on each home, as in ssmodel's home model;
+  - real property tax on each home, as in ssmodel's home model, and on other real estate: itemized when the property
+    isn't rented, a rental expense against the rent when it is (IRS Pub. 527);
   - personal property tax on vehicles and other property, in states that levy it. The state rule table says whether
     the state levies it. The user enters the amount from the bill, and the plan indexes it *(D: OQ-TAX-6)*;
   - both are tracked through their roles in the ledger (FR-ROLE-4) and feed the state and local tax deduction when

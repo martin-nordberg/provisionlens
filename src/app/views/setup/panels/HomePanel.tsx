@@ -209,7 +209,7 @@ function HomeCosts({ home: h }: { home: PlanHomeT }) {
       <>
         <p className="text-muted-foreground text-xs">
           From the ongoing lines in {source} on property tax, insurance, upkeep and HOA dues (dues count as upkeep).
-          They grow with the home’s value and end with a sale; one-time home costs stay in Spending.
+          They rise with inflation and end with a sale; one-time home costs stay in Spending.
         </p>
         <FieldRow>
           {COSTS.map((c) => (
@@ -319,9 +319,7 @@ export function HomePanel() {
           </FieldRow>
           <h3 className="font-medium text-xs">Mortgage</h3>
           <MortgageSummary />
-          <h3 className="font-medium text-xs">
-            Annual costs (today’s $, growing with the home’s value; end when sold)
-          </h3>
+          <h3 className="font-medium text-xs">Annual costs (today’s $, rise with inflation; end when sold)</h3>
           <HomeCosts home={h} />
           <h3 className="font-medium text-xs">Sale</h3>
           <FieldRow>

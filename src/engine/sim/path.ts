@@ -356,6 +356,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
 
     // ---- property sales at the start of the year [FR-ACC-7] ----
     let realizedGain = 0
+    let saleGain = 0
     let saleShortfall = 0
     let liquidStart = 0
     for (let i = 0; i < nAcc; i++) liquidStart += startBal[i]!
@@ -374,8 +375,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       )
       loanClosed[k] = 1
       realizedGain += r.gain
-      const taxable = accounts.find((x) => x.kind === 'taxable')
-      if (r.netProceeds > 0 && taxable) addToTaxable(taxable, r.netProceeds)
+      saleGain += r.gain
+      const chosen = pr.proceedsTo !== undefined ? accounts[pr.proceedsTo] : undefined
+      const taxable = chosen?.kind === 'taxable' ? chosen : accounts.find((x) => x.kind === 'taxable')
+      if (r.netProceeds > 0 && chosen?.kind === 'cash') chosen.balance += r.netProceeds
+      else if (r.netProceeds > 0 && taxable) addToTaxable(taxable, r.netProceeds)
       else if (r.netProceeds < 0) saleShortfall -= r.netProceeds
       propValue[k] = r.newValue
       propBasis[k] = r.newBasis
@@ -726,6 +730,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     // Housing while owned: mortgage principal and interest (nominal) and carrying costs; rent received.
     // Property tax and mortgage interest are also itemizable [FR-TAX-6].
     let propertyIncome = 0
+    let rentalTaxable = 0
     let housing = 0
     const itemizable: ItemizedInput = { propertyTax: 0, mortgageInterest: 0, medical: 0, charity: 0 }
     // Goals due this year: each reserve pays first; the rest is spending, deductible where the goal is [FR-GOAL-37].
@@ -776,6 +781,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         itemizable.mortgageInterest += mg.interest * deductibleInterestShare(loanBalance(k, m0 - 1))
       }
       propertyIncome += pr.rent * price
+      // Rental income less its expenses is ordinary income (IRS Pub. 527); a loss isn't deducted (Q21).
+      rentalTaxable += (pr.rentNet ? Math.max(0, pr.rent - pr.carrying) : pr.rent) * price
     }
     for (const item of deductibleExpenses) {
       const amt = expenseForYear(item, y, ectx)
@@ -885,7 +892,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       ...(saving ? { preTax401kByPerson: saving.preTax } : {}),
       ...(studentInterest > 0 ? { studentLoanInterest: studentInterest } : {}),
       ...selfEmployedItems(),
-      investmentOrdinary: interest + propertyIncome,
+      investmentOrdinary: interest + rentalTaxable,
       qualifiedDividends: dividends,
       ltcg: realizedGain,
       taxExemptInterest: 0,
@@ -984,6 +991,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       td.dividends = dividends
       td.interest = interest
       td.propertyIncome = propertyIncome
+      td.rentalTaxable = rentalTaxable
+      td.saleGain = saleGain
       td.inheritances = inheritedThisYear
       td.required = Array.from(required)
       td.rmd = rmdTotal

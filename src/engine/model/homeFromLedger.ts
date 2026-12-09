@@ -1,7 +1,7 @@
 // The home from its account [P15.4, U2, FR-ROLE-5, FR-LED-9, FR-BUD-23]: a scenario's home linked to the ledger's
 // `primary-home` account takes its value from the account's balance (kept current with Revalue) and its basis from the
 // account's cost-basis attribute; when the scenario's spending comes from the budget, its property tax, insurance and
-// upkeep come from the budget's ongoing lines on those roles (`homeCosts`), which the engine grows with the home's value
+// upkeep come from the budget's ongoing lines on those roles (`homeCosts`), which the engine grows with inflation
 // and stops at a sale. The scenario keeps appreciation, the sale plan, replacement-cost cuts, entered costs (used when
 // spending isn't from the budget) and overrides. A planned home, with no account yet, keeps its own value and basis.
 import type { HomeOverrideT, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
@@ -44,7 +44,11 @@ export function budgetHomeCosts(
   budget: LedgerFacts['budget'],
 ): Record<HomeCostKey, number> | null {
   if (s.expensesFrom !== 'budget' || !budget) return null
-  return homeCosts(budget.year1, { typeOf: (t) => budget.types.get(t), roleOf: (t) => budget.roles.get(t) })
+  return homeCosts(budget.year1, {
+    typeOf: (t) => budget.types.get(t),
+    roleOf: (t) => budget.roles.get(t),
+    propertyOf: (t) => budget.propertyOf?.get(t),
+  })
 }
 
 /** A scenario's home with where its facts come from. */
