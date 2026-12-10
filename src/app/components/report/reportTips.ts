@@ -2,7 +2,7 @@
 
 export const REPORT_TIPS = {
   period:
-    'The dates the report adds up, by posted date: a year, quarter or month, this year so far, the last 12 months, or your own range.',
+    'The dates the report adds up, by each transaction’s date: a year, quarter or month, this year so far, the last 12 months, or your own range.',
   asOf: 'Balances at the end of this period, or today for the period you are in.',
   compare: 'Adds a column for another period and the change from it: the period before, or the same period last year.',
   group:

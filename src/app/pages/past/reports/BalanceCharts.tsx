@@ -168,7 +168,7 @@ export function BalanceHistoryPage() {
     <div className="p-4">
       <PageHeader
         title="Balance History"
-        description="An account’s balance at the end of each month, by posted date, with its balance checks marked."
+        description="An account’s balance at the end of each month, with its balance checks marked."
       />
       {file ? <BalanceHistory /> : <NoPlensFile />}
     </div>

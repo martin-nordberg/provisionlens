@@ -1788,3 +1788,13 @@ section.
     - A duplicate the user imports anyway isn't moved: only a skipped one, which is the entered transaction standing
       for the bank's row.
     - The button reads "Import 0 transactions, move 1 date" when there's nothing new, rather than a separate button.
+  - **P16.3 done** (2026-12-10). The editor's Cleared field, transaction search's Cleared filter and CSV column, and
+    the review queue's "Not cleared" list went in P16.1, with the register's tooltip and help. This sweep found only
+    wording: "by posted date" in the Balance history page's description and the report period tooltip, and in code
+    comments (the report query service, statements, balance charts, budget actuals and tracking, and the balance
+    assertion schema, which now sums entries dated on or before its date). No `clearedDate`, `cleared_date`,
+    `postDate` or cleared filter remains outside the frozen migrations (0004, 0007), their tests, the test that the
+    old fields are refused, and `settingsStore`'s load, which drops an old CSV mapping's purchase-date column. The
+    requirements mention the cleared date only in FR-LED-1's note and the OQ-LED-7 and OQ-LED-10 decisions; the
+    help and glossary never had it. With the list gone, the owner's review queue can't list old transactions as not
+    cleared.

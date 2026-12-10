@@ -7,8 +7,8 @@ import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
 
 // The Balance Sheet and Income Statement [FR-LED-2, FR-LED-3, RPT-LED-1, RPT-LED-2 base versions], in integer cents.
-// From Checquery's buildBalanceSheet, buildIncomeStatementSummary/Details and buildCategoryRollupSection. Reports use
-// the posted date (Checquery's reporting date); registers order by the transaction date.
+// From Checquery's buildBalanceSheet, buildIncomeStatementSummary/Details and buildCategoryRollupSection. Reports and
+// registers use the transaction's one date (D: OQ-LED-10).
 
 export interface RollupLine {
   kind: 'category' | 'account'

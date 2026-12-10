@@ -58,7 +58,7 @@ export interface BalancePoint {
 }
 
 /**
- * One account's month-end balances by posted date (as the balance sheet has them), from the totals of
+ * One account's month-end balances (as the balance sheet has them), from the totals of
  * netWorthRanges.
  */
 export function accountBalanceSeries(

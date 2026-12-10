@@ -13,7 +13,7 @@ import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { useBalances } from './budgetData.ts'
 
 // A budget tracked against its year's actuals [FR-BUD-15 to FR-BUD-18]: the budget's occurrences (the current lines or
-// the original version), with percentage lines following actual income; actuals by posted date, matched to lines.
+// the original version), with percentage lines following actual income; actuals by date, matched to lines.
 
 export type BudgetVersion = 'current' | 'original'
 

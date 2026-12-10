@@ -3,7 +3,7 @@ import { type Months, zeroMonths } from '../../ledger/budget/rollup.ts'
 import { daysInMonth } from './calendar.ts'
 import { splitCents } from './profiles.ts'
 
-// Actuals for the budget [FR-BUD-16, D: OQ-LED-7]: entries posted to accounts, by posted date, month by month, in each
+// Actuals for the budget [FR-BUD-16, D: OQ-LED-7]: entries posted to accounts, by date, month by month, in each
 // account's normal direction (income and liabilities on the credit side, expenses and assets on the debit side), in
 // integer cents. The store answers with totals per account per range (the reports service's rangeTotals).
 

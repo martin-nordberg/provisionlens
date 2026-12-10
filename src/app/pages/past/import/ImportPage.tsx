@@ -33,10 +33,11 @@ import { NoPlensFile } from '../../home/NoPlensFile.tsx'
 import { PageHeader } from '../../PageHeader.tsx'
 
 // Past › Import [FR-IMP-1, FR-IMP-2, FR-IMP-4, FR-IMP-5, D: OQ-IMP-1, D: OQ-IMP-4]: a bank or card CSV into one
-// account, through a saved column mapping per institution, or an OFX or QFX file, whose bank ids catch re-imports. Every line is checked first; one bad line fails the
-// file, naming each bad line. Possible duplicates of transactions already in the account are shown and skipped
-// unless the user says otherwise; a skipped one entered on another date moves to the bank's date (a check written
-// before it cleared) unless the user keeps theirs, in the same undo step as the import. A deposit matching a paycheck template's net pay is offered as that paycheck.
+// account, through a saved column mapping per institution, or an OFX or QFX file, whose bank ids catch re-imports.
+// Every line is checked first; one bad line fails the file, naming each bad line. Possible duplicates of transactions
+// already in the account are shown and skipped unless the user says otherwise; a skipped one entered on another date
+// moves to the bank's date (a check written before it cleared) unless the user keeps theirs, in the same undo step as
+// the import. A deposit matching a paycheck template's net pay is offered as that paycheck.
 // The rest are categorized by the vendors' import rules, their default accounts and past use [FR-IMP-3]; what's
 // guessed or unknown is flagged for review, and unknown ones go to the chosen fallback accounts.
 

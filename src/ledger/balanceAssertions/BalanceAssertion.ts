@@ -8,7 +8,7 @@ import { origIdSchema } from '@/ledger/origins/OrigId.ts'
 
 /**
  * Base schema for a Checquery balance assertion's details. A balance assertion claims that, as of a given
- * date, the sum of every entry posted to the account whose transaction has cleared by that date equals a
+ * date, the sum of every entry posted to the account whose transaction is dated on or before it equals a
  * stated balance -- pinning the ledger to an external source of truth (typically a bank statement). It
  * doesn't reference or create any transactions itself; it's checked by comparing that sum against the
  * asserted balance -- mismatches are flagged to the user as an orange "Out of Balance" row in the Register

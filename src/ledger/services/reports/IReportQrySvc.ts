@@ -2,9 +2,9 @@ import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 
 // The ledger reports' queries [FR-RPT-1, NFR-RPT-1]. Reports ask the store for totals already grouped by account
 // (and optionally vendor) over date ranges, then build their rows in TypeScript (src/ledger/reports), so no report
-// moves every transaction across the worker boundary. Reports use the posted date, as the statements always have.
+// moves every transaction across the worker boundary. Reports use the transaction's date (D: OQ-LED-10).
 
-/** An inclusive range of posted dates. An empty start means from the beginning (a balance as of `end`). */
+/** An inclusive range of dates. An empty start means from the beginning (a balance as of `end`). */
 export interface DateRange {
   start: string
   end: string
@@ -51,7 +51,7 @@ export interface TransactionFilter {
 export interface VendorActivity {
   vndrId: string
   count: number
-  /** The latest posted date. */
+  /** The latest transaction date. */
   lastDate: string
 }
 
@@ -70,7 +70,7 @@ export interface IReportQrySvc {
   /** Totals per account for each range, in request order. Accounts with no entries in a range are left out. */
   rangeTotals(ranges: DateRange[], options?: RangeTotalsOptions): Promise<RangeTotal[]>
 
-  /** Live transactions matching the filter, oldest first by posted date. */
+  /** Live transactions matching the filter, oldest first by date. */
   filterTransactions(filter: TransactionFilter): Promise<Transaction[]>
 
   /**
@@ -79,7 +79,7 @@ export interface IReportQrySvc {
    */
   assetTransfers(ranges: DateRange[]): Promise<number[]>
 
-  /** Each account's first posted date (an entry against Net Worth on it is an opening balance) [RPT-LED-17]. */
+  /** Each account's first transaction date (an entry against Net Worth on it is an opening balance) [RPT-LED-17]. */
   accountFirstDates(): Promise<{ acctId: string; date: string }[]>
 
   /** Each vendor's number of transactions and latest date in a range. */
