@@ -9,6 +9,7 @@ import {
   legacyAssembleV7,
   legacyAssembleV8,
   legacyAssembleV9,
+  legacyAssembleV10,
 } from '@/engine/model/legacyAssemble.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
@@ -33,6 +34,8 @@ import { LedgerSession } from '@/store/ledger/session.ts'
 // - v9 (P15.7): pay and saving from pay link to the paycheck templates; a differing salary or share is an override.
 // - v10 (P15.8): one-time costs become goals; a goal's fixed saving equal to the budget's lines into its account
 //   saves from the budget.
+// - v11 (P15.10): one spending model; entered spending becomes group amounts and spending changes, and with it the
+//   home's and other real estate's entered costs become overrides.
 // The reference joins here leave the budget's loan interest out of spending as v6 does (`debtsFromLoans`), so the
 // tests isolate the migrations from that deliberate change (tested in toPlan.test.ts).
 
@@ -57,6 +60,8 @@ function asV8(plan: PlanDocument, facts: LedgerFacts): Raw {
   const raw = structuredClone(plan) as unknown as Raw
   raw.schemaVersion = 8
   raw.scenarios.forEach((s, i) => {
+    // Before v11 (P15.10) the samples took their spending from the budget by saying so.
+    s.expensesFrom = 'budget'
     const stored = plan.scenarios[i]!
     const work = assembleScenario(stored, facts).work
     const idOf = (ref: string) => stored.accounts.find((a) => a.ledgerAcctId === ref)?.id ?? ref
@@ -381,7 +386,10 @@ describe('v10 migration: goals and the budget', () => {
   const asV9 = (plan: PlanDocument, edit: (s: Raw['scenarios'][number]) => void): Raw => {
     const raw = structuredClone(plan) as unknown as Raw
     raw.schemaVersion = 9
-    for (const s of raw.scenarios) edit(s)
+    for (const s of raw.scenarios) {
+      s.expensesFrom = 'budget'
+      edit(s)
+    }
     return raw
   }
 
@@ -390,14 +398,18 @@ describe('v10 migration: goals and the budget', () => {
     const v9 = asV9(built.plan, (s) => {
       delete s.expensesFrom
       s.expenses = {
-        items: [{ label: 'Living', annual: 40_000, start: '2027-01' }, roof],
+        items: [{ label: 'Living', annual: 40_000, start: '2027-01', perPerson: true }, roof],
         discretionary: [{ label: 'Fun', annual: 6_000, start: '2027-01' }, trip],
       }
     })
     const { doc, notes } = upgrade(v9, facts)
     const sc = doc.scenarios[0]!
-    expect(sc.expenses.items.map((e) => e.label)).toEqual(['Living'])
-    expect(sc.expenses.discretionary.map((e) => e.label)).toEqual(['Fun'])
+    // Since v11 (P15.10) the entered lines that remain are a group's own amount (Living, a need scaled for a survivor
+    // like the group) or a spending change (Fun, which isn't).
+    expect(sc.expenses.override).toMatchObject({ essential: 40_000, discretionary: 0 })
+    expect(sc.spendingChanges).toEqual([
+      { label: 'Fun', group: 'discretionary', annual: 6_000, start: '2027-01', perPerson: false, included: true },
+    ])
     const added = sc.goals.slice(built.plan.scenarios[0]!.goals.length)
     expect(added.map((g) => [g.name, g.kind, g.importance, g.included])).toEqual([
       ['New roof', 'home-project', 'must', true],
@@ -470,5 +482,75 @@ describe('v10 migration: goals and the budget', () => {
     expect(b.notes.some((n) => n.includes('goal "Car": the') && n.includes('$4,800 a year into its account'))).toBe(
       true,
     )
+  }, 30_000)
+})
+
+describe('v11 migration: one spending model', () => {
+  const asV10 = (plan: PlanDocument, edit: (s: Raw['scenarios'][number]) => void): Raw => {
+    const raw = structuredClone(plan) as unknown as Raw
+    raw.schemaVersion = 10
+    for (const s of raw.scenarios) {
+      s.expensesFrom = 'budget'
+      edit(s)
+    }
+    return raw
+  }
+  const line = (label: string, annual: number, more: Obj = {}) => ({ label, annual, start: '2020-01', ...more })
+
+  test('entered spending is kept exactly: group amounts, changes, and the home’s and rental’s entered costs', async () => {
+    // S5 has a home and a rental condo whose costs and rent the budget has.
+    const { built, facts } = await sample('S5')
+    const v10 = asV10(built.plan, (s) => {
+      delete s.expensesFrom
+      s.home = { ...s.home, costs: { propertyTax: 1_234, insurance: 900, maintenance: 4_000 } }
+      s.expenses = {
+        items: [
+          line('Living', 50_000, { perPerson: true }),
+          line('Childcare', 12_000, { start: '2027-01', end: '2032-12', perPerson: true }),
+          line('Car payment', 4_800, { indexing: 'none' }),
+          line('Church', 3_000, { deductible: 'charity' }),
+          line('Old plan', 9_999, { included: false }),
+        ],
+        discretionary: [
+          line('Fun', 8_000, { perPerson: true }),
+          line('Travel', 10_000, { start: '2035-01', perPerson: true }),
+        ],
+      }
+    })
+    const { doc, notes } = upgrade(v10, facts)
+    const sc = doc.scenarios[0]!
+    expect(sc.expenses.override).toMatchObject({ essential: 50_000, discretionary: 8_000, housing: 0 })
+    expect(sc.spendingChanges!.map((c) => [c.label, c.group, c.included])).toEqual([
+      ['Childcare', 'essential', true],
+      ['Car payment', 'essential', true],
+      ['Church', 'essential', true],
+      ['Old plan', 'essential', false],
+      ['Travel', 'discretionary', true],
+    ])
+    expect(sc.spendingChanges![1]).toMatchObject({ indexing: 'none', perPerson: false })
+    expect(sc.spendingChanges![2]).toMatchObject({ deductible: 'charity' })
+    // The home's entered costs and the rental's (none, then) are overrides of the budget's.
+    expect(sc.home!.override?.costs).toMatchObject({ propertyTax: 1_234, insurance: 900, maintenance: 4_000 })
+    expect(sc.realEstate[0]!.override).toMatchObject({ propertyTax: 0, otherCosts: 0, rent: 0 })
+    const all = notes.join('\n')
+    expect(all).toMatch(/Needs \$50,000 \(the budget has \$[\d,.]+\)/)
+    expect(all).toContain('and 5 entered lines with their own dates or settings as spending changes')
+    expect(all).toContain("the home's property tax $1,234 a year")
+    expect(yearTables(assemblePlan(doc, facts))).toEqual(yearTables(legacyAssembleV10(v10, facts)))
+  }, 30_000)
+
+  test('spending from the budget stays the budget’s; unused entered lines become changes, turned off', async () => {
+    const { built, facts } = await sample('S5')
+    const v10 = asV10(built.plan, (s) => {
+      s.expenses = { items: [line('Living', 50_000)], discretionary: [] }
+    })
+    const { doc, notes } = upgrade(v10, facts)
+    const sc = doc.scenarios[0]!
+    expect(sc.expenses.override).toBeUndefined()
+    expect(sc.spendingChanges).toEqual([
+      { label: 'Living', group: 'essential', annual: 50_000, start: '2020-01', perPerson: false, included: false },
+    ])
+    expect(notes.some((n) => n.includes('Its 1 entered expense line wasn’t used'))).toBe(true)
+    expect(yearTables(assemblePlan(doc, facts))).toEqual(yearTables(legacyAssembleV10(v10, facts)))
   }, 30_000)
 })

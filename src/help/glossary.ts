@@ -54,6 +54,11 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'The kind of spending a role belongs to (needs, wants, housing, healthcare, giving, taxes, interest), which sets how it grows in the plan.',
   },
   {
+    term: 'Spending change',
+    definition:
+      'A dated change to the budget’s spending in a scenario, for a planning group or one budget account: an amount a year, or a percent such as −100% when childcare ends.',
+  },
+  {
     term: 'Needs',
     definition:
       'Spending you would pay in any case: food, utilities, insurance, transportation. The Spending on needs lever scales it. For goals, the word is must-have.',

@@ -46,7 +46,9 @@ export function RentVsBuyPage() {
   const houses = s?.goals.filter((g) => g.kind === 'house' && isHouseGoal(g)) ?? []
   const [picked, setPicked] = useState<string>('')
   const goalId = picked || houses[0]?.id || ''
-  const inputs = useMemo(() => (s && goalId ? inputsFromGoal(s, goalId) : null), [s, goalId])
+  // The engine's scenario: its accounts and spending with the ledger's facts filled in.
+  const es = file?.scenarios.find((x) => x.id === scenarioId)
+  const inputs = useMemo(() => (es && goalId ? inputsFromGoal(es, goalId) : null), [es, goalId])
   const quick = useMemo(() => (inputs ? rentVsBuy(inputs) : null), [inputs])
   const sens = useMemo(() => (inputs ? rentVsBuySensitivity(inputs) : []), [inputs])
   const [full, setFull] = useState<{ buy: Series; rent: Series; from: number } | null>(null)

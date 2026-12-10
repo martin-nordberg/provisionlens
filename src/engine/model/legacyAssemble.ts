@@ -8,6 +8,8 @@
 // facts, in the engine's shape.
 // Version 6 (P15.3, before P15.4): accounts and debts as now; the home held its own value, basis and costs (a planned
 // home today), and with a home the budget's home-role lines were all left out of spending.
+// Versions 6–10 (before P15.10): spending was entered (the default) or from the budget (`expensesFrom`), with the
+// entered lists; with entered spending the home's and other real estate's costs were entered too.
 import { z } from 'zod'
 import {
   type AccountT,
@@ -15,16 +17,46 @@ import {
   Household,
   PlanAccount,
   PlanScenarioBase,
+  type PlanScenarioT,
+  Scenario,
   type ScenarioT,
 } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
-import { assembleScenario, budgetPlanFor } from './assemble.ts'
+import { assembleScenario, budgetPlanFor, type LegacyExpenses } from './assemble.ts'
 import { engineAccountFor, scenarioAccountsFromLedger } from './fromLedger.ts'
 import type { LedgerFacts } from './ledgerFacts.ts'
 
-/** A stored plan of an older version read as today's, with one-time expense items still allowed (before P15.8). */
+/**
+ * A stored scenario before schema 11: today's, with spending entered or from the budget (`expensesFrom`) and the
+ * entered lists, one-time items still allowed (before P15.8).
+ */
+const LegacyScenario = PlanScenarioBase.extend({
+  expensesFrom: z.enum(['entered', 'budget']).optional(),
+  expenses: Scenario.shape.expenses,
+})
+
+/** A stored plan of an older version read as today's, with its spending as it was. */
 function legacyDocument(raw: unknown) {
-  return z.object({ household: Household, scenarios: z.array(PlanScenarioBase).min(1) }).parse(raw)
+  return z.object({ household: Household, scenarios: z.array(LegacyScenario).min(1) }).parse(raw)
+}
+
+type LegacyScenarioT = z.output<typeof LegacyScenario>
+
+/** A legacy scenario's spending as it was: entered (the default) or from the budget. */
+const oldSpending = (s: LegacyScenarioT): LegacyExpenses => ({
+  from: s.expensesFrom ?? 'entered',
+  items: s.expenses.items,
+  discretionary: s.expenses.discretionary,
+})
+
+/** Today's assembly of a legacy scenario, with its spending as it was. */
+function assembleLegacy(
+  s: LegacyScenarioT,
+  facts: LedgerFacts,
+  flags: { homeCostsFromBudget?: false; incomeFromLedger?: false; workFromLedger?: false } = {},
+): ScenarioT {
+  const { expensesFrom: _, ...plan } = s
+  return assembleScenario(plan as unknown as PlanScenarioT, facts, { ...flags, expenses: oldSpending(s) })
 }
 
 function v4Accounts(s: ScenarioT, facts: LedgerFacts): AccountT[] {
@@ -60,7 +92,7 @@ export function legacyAssembleV4(raw: unknown, facts: LedgerFacts, debtsFromLoan
     ...file,
     scenarios: file.scenarios.map((s) => {
       const plan =
-        s.expensesFrom === 'budget'
+        s.expensesFrom === 'budget' && facts.budget
           ? budgetPlanFor({ assumptions: s.assumptions, home: s.home }, facts.budget, debtsFromLoans, false)
           : null
       return {
@@ -86,7 +118,7 @@ export function legacyAssembleV5(raw: unknown, facts: LedgerFacts, debtsFromLoan
     scenarios: file.scenarios.map((s, i) => {
       const stored = z.array(PlanAccount).parse(r.scenarios[i]!.accounts ?? [])
       const plan =
-        s.expensesFrom === 'budget'
+        s.expensesFrom === 'budget' && facts.budget
           ? budgetPlanFor({ assumptions: s.assumptions, home: s.home }, facts.budget, debtsFromLoans, false)
           : null
       return {
@@ -106,7 +138,7 @@ export function legacyAssembleV6(raw: unknown, facts: LedgerFacts): EngineHouseh
     schemaVersion: 4,
     household: doc.household,
     scenarios: doc.scenarios.map((s) =>
-      assembleScenario(s, facts, { homeCostsFromBudget: false, incomeFromLedger: false, workFromLedger: false }),
+      assembleLegacy(s, facts, { homeCostsFromBudget: false, incomeFromLedger: false, workFromLedger: false }),
     ),
   }
 }
@@ -118,7 +150,7 @@ export function legacyAssembleV7(raw: unknown, facts: LedgerFacts): EngineHouseh
   return {
     schemaVersion: 4,
     household: doc.household,
-    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { incomeFromLedger: false, workFromLedger: false })),
+    scenarios: doc.scenarios.map((s) => assembleLegacy(s, facts, { incomeFromLedger: false, workFromLedger: false })),
   }
 }
 
@@ -129,7 +161,7 @@ export function legacyAssembleV8(raw: unknown, facts: LedgerFacts): EngineHouseh
   return {
     schemaVersion: 4,
     household: doc.household,
-    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { workFromLedger: false })),
+    scenarios: doc.scenarios.map((s) => assembleLegacy(s, facts, { workFromLedger: false })),
   }
 }
 
@@ -142,6 +174,13 @@ export function legacyAssembleV9(raw: unknown, facts: LedgerFacts): EngineHouseh
   return {
     schemaVersion: 4,
     household: doc.household,
-    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts)),
+    scenarios: doc.scenarios.map((s) => assembleLegacy(s, facts)),
   }
 }
+
+/**
+ * A stored plan at schema version 10 (P15.9, before P15.10), as the engine ran it then: spending entered or from the
+ * budget, and with entered spending the home's and other real estate's costs entered too. A v9 plan reads the same
+ * way, so this is `legacyAssembleV9`.
+ */
+export const legacyAssembleV10 = legacyAssembleV9

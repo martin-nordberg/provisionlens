@@ -1698,7 +1698,9 @@ function KindSettings({
       update((g) => {
         g.house = { ...h, ...patch }
       })
-    const lines = file?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))?.expenses.items.map((e) => e.label)
+    // The engine's spending lines, by label: the budget's groups and the scenario's spending changes (P15.10).
+    const es = engineFile?.scenarios.find((x) => x.goals.some((g) => g.id === goal.id))?.expenses
+    const lines = [...new Set([...(es?.items ?? []), ...(es?.discretionary ?? [])].map((e) => e.label))]
     const pct = (
       label: string,
       tip: string,
@@ -1751,9 +1753,9 @@ function KindSettings({
           {goal.kind === 'house' && (
             <SelectField
               label="Rent line"
-              tip="The expense line that stops at purchase: the rent."
+              tip="The spending that stops at purchase: the rent. Name a spending change (Setup › Spending) for the rent, or the Housing group."
               value={h.rentLine ?? ''}
-              options={[{ value: '', label: '—' }, ...(lines ?? []).map((l) => ({ value: l, label: l }))]}
+              options={[{ value: '', label: '—' }, ...lines.map((l) => ({ value: l, label: l }))]}
               onChange={(v) => set({ rentLine: v || undefined })}
             />
           )}

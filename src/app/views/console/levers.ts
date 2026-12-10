@@ -9,8 +9,12 @@ import type { ScenarioT, WorkT } from '@/schema/model.ts'
  */
 export type LeverScenario = Pick<
   ScenarioT,
-  'assumptions' | 'expenses' | 'goals' | 'inheritances' | 'objective' | 'saving' | 'strategy' | 'trustFund'
-> & { work: Record<'person1' | 'person2', Omit<WorkT, 'salary' | 'contributions'> & { salary?: number }> }
+  'assumptions' | 'goals' | 'inheritances' | 'objective' | 'saving' | 'strategy' | 'trustFund'
+> & {
+  /** The levers read only the survivor fraction and the bequest target, kept alike in the stored plan and the engine's. */
+  expenses: Pick<ScenarioT['expenses'], 'survivorFraction' | 'bequestTarget'>
+  work: Record<'person1' | 'person2', Omit<WorkT, 'salary' | 'contributions'> & { salary?: number }>
+}
 
 export type SliderLever = {
   kind: 'slider'

@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 10
+export const CURRENT_SCHEMA_VERSION = 11
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -1376,6 +1376,10 @@ export const SpendingChange = z
     end: YearMonth.optional(),
     /** An amount's indexing; the target's own (its role's, else inflation) when not set. */
     indexing: Indexing.optional(),
+    /** An amount scaled by the survivor fraction after the first death; its group's rule when not set (Q19). */
+    perPerson: z.boolean().optional(),
+    /** An amount that counts as an itemized deduction; its account's role's rule when not set [FR-TAX-6]. */
+    deductible: z.enum(['charity', 'medical']).optional(),
     /** Off leaves the row in place but out of the model, as if it were not there. */
     included: z.boolean().default(true),
   })
@@ -1384,17 +1388,37 @@ export const SpendingChange = z
       ctx.addIssue({ code: 'custom', path: ['group'], message: 'A change targets a group or an account, not both.' })
     if ((c.annual === undefined) === (c.percent === undefined))
       ctx.addIssue({ code: 'custom', path: ['annual'], message: 'A change is an amount or a percent, not both.' })
-    if (c.percent !== undefined && c.indexing !== undefined)
-      ctx.addIssue({ code: 'custom', path: ['indexing'], message: 'A percent follows its target’s indexing.' })
+    if (c.percent !== undefined && (c.indexing !== undefined || c.perPerson !== undefined || c.deductible))
+      ctx.addIssue({ code: 'custom', path: ['indexing'], message: 'A percent follows its target’s settings.' })
     if (c.end !== undefined && c.end < c.start)
       ctx.addIssue({ code: 'custom', path: ['end'], message: 'A change ends after it starts.' })
   })
 
 /**
- * A scenario as the plan stores it [P15.2–P15.9]: accounts, debts, the home, real estate and income link to the ledger.
- * A one-time cost is a goal, not an expense item (P15.8, U6).
+ * The planning groups a scenario can set its own yearly spending for (Q20): every group the plan takes from the
+ * budget, debt interest included (a mortgage's interest is spending while the scenario has no home).
  */
-export const PlanScenarioBase = Scenario.extend({
+export const SpendingOverrideGroup = z.enum([...SpendingGroup.options, 'debt-interest'])
+
+/**
+ * A scenario's spending [P15.10, U5, FR-BUD-23]: the budget's planning groups for years 1 and 2, carried forward,
+ * with dated changes (`spendingChanges`). `override` sets a group's own yearly amount in base-date dollars, indexed
+ * with inflation from January of the base year, in place of the budget's (Q20: a scenario that had entered expenses
+ * keeps their totals). No expense lists: spending is the budget's.
+ */
+export const PlanExpenses = z
+  .object({
+    survivorFraction: Fraction.default(0.75),
+    bequestTarget: NonNegMoney.default(0),
+    override: z.partialRecord(SpendingOverrideGroup, NonNegMoney).optional(),
+  })
+  .prefault({})
+
+/**
+ * A scenario as the plan stores it [P15.2–P15.10]: accounts, debts, the home, real estate and income link to the
+ * ledger, and spending is the budget's with dated changes. A one-time cost is a goal (P15.8, U6).
+ */
+export const PlanScenarioBase = Scenario.omit({ expensesFrom: true }).extend({
   accounts: z.array(PlanAccount).default([]),
   debts: z.array(PlanDebt).default([]),
   home: PlanHome.optional(),
@@ -1403,24 +1427,15 @@ export const PlanScenarioBase = Scenario.extend({
     .object({ annuities: z.array(PlanAnnuity).default([]), streams: z.array(PlanStream).default([]) })
     .prefault({}),
   work: z.object({ person1: PlanWork, person2: PlanWork }).prefault({}),
+  expenses: PlanExpenses,
   /**
-   * Dated changes to the budget's spending [P15.9, U5], for a scenario that takes its spending from the budget.
-   * Applied in order of start; a percent scales what its target spends at that point.
+   * Dated changes to the budget's spending [P15.9, U5]. Applied in order of start; a percent scales what its target
+   * spends at that point.
    */
   spendingChanges: z.array(SpendingChange).optional(),
 })
 
-export const PlanScenario = PlanScenarioBase.superRefine((s, ctx) => {
-  for (const list of ['items', 'discretionary'] as const)
-    s.expenses[list].forEach((e, i) => {
-      if (e.oneTime)
-        ctx.addIssue({
-          code: 'custom',
-          path: ['expenses', list, i, 'oneTime'],
-          message: 'A one-time cost is a goal (Goals).',
-        })
-    })
-})
+export const PlanScenario = PlanScenarioBase
 
 /** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
 export const PlanDocument = z
@@ -1438,6 +1453,8 @@ export type PlanDocumentInput = z.input<typeof PlanDocument>
 export type PlanScenarioT = z.output<typeof PlanScenario>
 export type SpendingChangeT = z.output<typeof SpendingChange>
 export type SpendingGroupT = z.output<typeof SpendingGroup>
+export type SpendingOverrideGroupT = z.output<typeof SpendingOverrideGroup>
+export type PlanExpensesT = z.output<typeof PlanExpenses>
 export type PlanAccountT = z.output<typeof PlanAccount>
 export type PlanDebtT = z.output<typeof PlanDebt>
 export type PlanDebtKindT = z.output<typeof PlanDebtKind>

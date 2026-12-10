@@ -12,7 +12,7 @@ const yaml = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
   'paths: 200',
 )
 
-test('the 2027 budget becomes the plan’s expenses; the editor shows the estimated tax', async ({ page }) => {
+test('the 2027 budget is the plan’s spending; the editor shows the estimated tax', async ({ page }) => {
   test.setTimeout(120_000)
   await installFsaMock(page)
   await openPlan(page, yaml, { params: 'poolSize=2' })
@@ -50,13 +50,22 @@ test('the 2027 budget becomes the plan’s expenses; the editor shows the estima
     pattern: monthly(90000),
   })
 
-  // Setup › Spending: take it from the budget; groceries come in as Needs, $10,800 a year.
+  // Setup › Spending is the budget's (P15.10): groceries come in as Needs, $10,800 a year; the federal tax line is the
+  // plan's own model.
   await openPage(page, 'Setup', 'Spending')
-  await page.getByRole('switch', { name: 'Take spending from the budget' }).click()
-  const fromBudget = page.getByRole('region', { name: 'Spending from the budget' })
-  await expect(fromBudget).toContainText('From the 2027 budget')
-  await expect(fromBudget.getByRole('row', { name: /Needs/ })).toContainText('$10,800')
-  await expect(fromBudget).toContainText('1 line the plan models itself')
+  const needs = page.getByTestId('spending-groups').locator('[data-group="essential"]')
+  // The fixture's entered Living is this scenario's own Needs since P15.10; Use the ledger's takes the budget's.
+  await expect(needs).toContainText('Overridden in this scenario.')
+  await needs.getByRole('button', { name: 'Use the ledger’s' }).click()
+  await expect(needs.locator('output')).toHaveText('$10,800')
+  await expect(needs).toContainText('from the 2027 budget')
+  await expect(page.getByTestId('spending-excluded')).toContainText('the plan computes income and payroll taxes itself')
+  // A new spending change shows on the timeline.
+  await page.getByRole('button', { name: 'Add row' }).first().click()
+  await page.getByRole('grid', { name: 'Spending changes' }).focus()
+  await page.keyboard.type('Smaller household')
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('spending-timeline')).toContainText('Smaller household (Needs, +$0 a year)')
 
   // The budget editor estimates the year's tax beside the withholding in the budget.
   await page.evaluate(() => {

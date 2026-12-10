@@ -495,11 +495,15 @@ in the tree.
   - One-time lines don't repeat.
   - Lines ending within the year stop.
   - "Every N years" lines repeat every N years *(D: OQ-BUD-8)*.
-  - The budgets reach the plan with the rest of the ledger's facts, each time it runs; the scenario stores only
-    that its spending comes from the budget (FR-LED-5).
+  - The budgets reach the plan with the rest of the ledger's facts, each time it runs; the scenario stores only its
+    own yearly amounts for groups it sets itself and its spending changes (FR-LED-5). Spending always comes from the
+    budget: there are no entered expense lists *(P15.10, Q20)*. Without a budget, Spending points to Next Year's
+    budget, and the plan's spending is only the scenario's amounts and changes.
+  - A scenario may set a group's yearly amount itself (an override, in today's dollars, growing with inflation), in
+    place of the budget's; Spending shows it beside the budget's figure.
   - With a home, the budget's ongoing lines on property tax, insurance, upkeep and HOA roles are the home's costs,
     not spending: they grow with inflation and end at its sale. One-time and every-N-years home lines stay
-    spending. A planned home, or spending that isn't from the budget, uses entered costs.
+    spending. A planned home, or a plan without a budget, uses entered costs.
   - Loan payments aren't spending items: the plan's debts pay them from the same balance, rate and payment, so
     year 1's loan payments agree with the budget's. Loan interest lines stay out of spending (a mortgage's only
     while the scenario has a home).

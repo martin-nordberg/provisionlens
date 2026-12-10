@@ -16,13 +16,20 @@
 //   (`assembleRealEstate`, P15.5);
 // - debts and the home's mortgage: every loan account, with the ledger's balance and its role's rate, payment and
 //   kind unless the scenario overrides them, and the scenario's planned debts (`assembleDebts`, P15.3);
-// - spending: for a scenario that takes it from the budget, the budgets for years 1 and 2 as its expense items, with
-//   the scenario's dated spending changes on top (`applySpendingChanges`, P15.9); the stored items stay, for switching
-//   back.
-import type { EngineHousehold, PlanDocument, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
+// - spending: the budgets for years 1 and 2 by planning group as the expense items, with the groups the scenario sets
+//   itself replaced (Q20) and its dated spending changes on top (`budgetPlanFor`, P15.9, P15.10).
+
+import type { PlanningGroup } from '../../ledger/roles/catalog.ts'
+import type { EngineHousehold, ExpenseItemT, PlanDocument, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
 import { ENGINE_SCHEMA_VERSION } from '../../schema/model.ts'
-import { applySpendingChanges } from '../budget/spending.ts'
-import { accountExcludedBecause, type BudgetPlan, budgetPlanTagged, splitByLever } from '../budget/toPlan.ts'
+import { applySpendingChanges, applySpendingOverride } from '../budget/spending.ts'
+import {
+  accountExcludedBecause,
+  type BudgetPlan,
+  budgetPlanTagged,
+  splitByLever,
+  type Tagged,
+} from '../budget/toPlan.ts'
 import { assembleDebts } from './debtsFromLedger.ts'
 import { scenarioAccountsFromLedger } from './fromLedger.ts'
 import { assembleGoals, goalLinks } from './goalsFromLedger.ts'
@@ -33,22 +40,69 @@ import { assembleWork } from './payFromLedger.ts'
 import { assembleRealEstate } from './realEstateFromLedger.ts'
 
 /** A scenario's spending from the budget, with its spending changes applied, and the changes left out, with why. */
-export type SpendingPlan = BudgetPlan & { ignoredChanges: { index: number; reason: string }[] }
+export type SpendingPlan = BudgetPlan & {
+  ignoredChanges: { index: number; reason: string }[]
+  /**
+   * The budget's year-1 spending by planning group, in dollars, before the scenario's overrides and changes; a group
+   * appears when the budget has any spending in it (in either year).
+   */
+  baseByGroup: Partial<Record<PlanningGroup, number>>
+}
+
+/** Each group's spending in a year, from tagged items: ongoing items running that year, and one-time ones in it. */
+export function yearTotalsByGroup(tagged: readonly Tagged[], year: number): Partial<Record<PlanningGroup, number>> {
+  const out: Partial<Record<PlanningGroup, number>> = {}
+  for (const { group, item } of tagged) {
+    const runs = item.oneTime
+      ? item.start.startsWith(`${year}-`)
+      : item.start <= `${year}-12` && (item.end === undefined || item.end >= `${year}-01`)
+    out[group] = (out[group] ?? 0) + (runs ? item.annual : 0)
+  }
+  return out
+}
+
+/** The base date's year from the ledger facts' date, the day before the base date. */
+export function baseYearOf(asOf: string): number {
+  const d = new Date(`${asOf}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.getUTCFullYear()
+}
+
+const noBudget = (): SpendingPlan => ({
+  items: [],
+  discretionary: [],
+  excluded: [],
+  ignoredChanges: [],
+  baseByGroup: {},
+})
 
 /**
- * The budget's expense items for a scenario, from years 1 and 2 [FR-BUD-23], with the scenario's dated spending
- * changes applied (P15.9); null without a budget.
+ * A scenario's spending [FR-BUD-23, P15.9, P15.10]: the budget's planning groups for years 1 and 2, with the groups the
+ * scenario sets itself replaced (`expenses.override`, needs `baseYear`) and its dated spending changes applied.
+ * Without a budget, only the overrides and changes.
  */
 export function budgetPlanFor(
   s: Pick<PlanScenarioT, 'assumptions' | 'home'> &
-    Partial<Pick<PlanScenarioT, 'goals' | 'spendingChanges'>> & { modeledProperties?: ReadonlySet<string> },
+    Partial<Pick<PlanScenarioT, 'goals' | 'spendingChanges'>> & {
+      expenses?: Pick<PlanScenarioT['expenses'], 'override'>
+      modeledProperties?: ReadonlySet<string>
+    },
   budget: BudgetFacts | null,
   /** False for the reference join of plans before schema 6, whose debts didn't come from the loan accounts. */
   debtsFromLoans = true,
   /** False for the reference join of plans before schema 7, whose home costs didn't come from the budget. */
   homeCostsFromBudget = true,
-): SpendingPlan | null {
-  if (!budget) return null
+  baseYear = budget?.year1.year ?? 0,
+): SpendingPlan {
+  if (!budget) {
+    const plan = noBudget()
+    const tagged = applySpendingOverride([], s.expenses?.override, baseYear)
+    const { tagged: changed, ignored } = applySpendingChanges(tagged, s.spendingChanges ?? [], {
+      roleOf: () => undefined,
+      excludedBecause: () => 'Without a budget, the plan doesn’t know the account (Next Year’s budget).',
+    })
+    return { ...plan, ...splitByLever(changed), ignoredChanges: ignored }
+  }
   const links = goalLinks({ goals: s.goals ?? [] })
   const ctx = {
     typeOf: (t: string) => budget.types.get(t),
@@ -66,41 +120,69 @@ export function budgetPlanFor(
   }
   const hasHome = s.home !== undefined
   const base = budgetPlanTagged(budget.year1, budget.year2, ctx, hasHome)
-  const { tagged, ignored } = applySpendingChanges(base.tagged, s.spendingChanges ?? [], {
+  const overridden = applySpendingOverride(base.tagged, s.expenses?.override, baseYear)
+  const { tagged, ignored } = applySpendingChanges(overridden, s.spendingChanges ?? [], {
     roleOf: ctx.roleOf,
     excludedBecause: (id) => accountExcludedBecause(id, ctx, hasHome),
   })
-  return { ...splitByLever(tagged), excluded: base.excluded, ignoredChanges: ignored }
+  return {
+    ...splitByLever(tagged),
+    excluded: base.excluded,
+    ignoredChanges: ignored,
+    baseByGroup: yearTotalsByGroup(base.tagged, budget.year1.year),
+  }
+}
+
+/** A scenario's spending before schema 11 (the reference join): entered lists, or the budget's groups. */
+export interface LegacyExpenses {
+  from: 'entered' | 'budget'
+  items: ExpenseItemT[]
+  discretionary: ExpenseItemT[]
 }
 
 /** One scenario as the engine sees it. */
 export function assembleScenario(
   s: PlanScenarioT,
   facts: LedgerFacts,
-  /** For the reference join of schema 6 (`legacyAssembleV6`): the budget's home lines as before P15.4. */
-  legacy?: { homeCostsFromBudget?: false; incomeFromLedger?: false; workFromLedger?: false },
+  /** For the reference joins of older schemas (`legacyAssembleV6`–`V10`): what each version did its own way. */
+  legacy?: {
+    homeCostsFromBudget?: false
+    incomeFromLedger?: false
+    workFromLedger?: false
+    /** Before schema 11, spending was entered or from the budget, and with entered spending the home's and other real
+     * estate's costs were entered too. */
+    expenses?: LegacyExpenses
+  },
 ): ScenarioT {
+  const costs = { ...s, expensesFrom: legacy?.expenses?.from }
   const accounts = scenarioAccountsFromLedger(s, facts)
   const { debts, mortgage } = assembleDebts(s, facts)
-  const home = assembleHome(s, facts, mortgage)
-  const realEstate = assembleRealEstate(s, facts)
+  const home = assembleHome(costs, facts, mortgage)
+  const realEstate = assembleRealEstate(costs, facts)
   const modeled = new Set(realEstate.flatMap((p) => (p.ledgerAcctId ? [p.ledgerAcctId] : [])))
+  const old = legacy?.expenses
   const plan =
-    s.expensesFrom === 'budget'
-      ? budgetPlanFor(
+    old && (old.from === 'entered' || !facts.budget)
+      ? { items: old.items, discretionary: old.discretionary }
+      : budgetPlanFor(
           {
             assumptions: s.assumptions,
             home: s.home,
             goals: s.goals,
-            spendingChanges: s.spendingChanges,
+            ...(old ? {} : { expenses: s.expenses, spendingChanges: s.spendingChanges }),
             modeledProperties: modeled,
           },
           facts.budget,
           true,
           legacy?.homeCostsFromBudget ?? true,
+          baseYearOf(facts.asOf),
         )
-      : null
-  const expenses = plan ? { ...s.expenses, items: plan.items, discretionary: plan.discretionary } : s.expenses
+  const expenses = {
+    survivorFraction: s.expenses.survivorFraction,
+    bequestTarget: s.expenses.bequestTarget,
+    items: plan.items,
+    discretionary: plan.discretionary,
+  }
   const { home: _, spendingChanges: _changes, ...rest } = s
   // Before schema 8 (the reference join), income was the plan's own, with no ledger accounts behind it.
   const income =

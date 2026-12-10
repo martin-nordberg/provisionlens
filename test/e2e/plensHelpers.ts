@@ -1,13 +1,19 @@
 import { expect, type Page } from '@playwright/test'
 import { parse } from 'yaml'
 import { oneTimeToGoals } from '../../src/engine/goals/convert.ts'
+import {
+  type EnteredGroup,
+  type EnteredLine,
+  enteredToSpending,
+  lineAsChange,
+} from '../../src/schema/enteredSpending.ts'
 import type { ExpenseItemT, GoalT } from '../../src/schema/model.ts'
 import { setPickers } from './fsaMock.ts'
 
 // Shared steps for the .plens e2e tests.
 
 /** The stored plan's schema version (`CURRENT_SCHEMA_VERSION`), for fixtures written as plan documents. */
-export const PLAN_SCHEMA = 10
+export const PLAN_SCHEMA = 11
 
 export const category = {
   id: 'actge2ecategory0000000000001',
@@ -77,29 +83,69 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
 /**
  * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2, P15.3, P15.8]: its accounts and debts are
  * planned entries with their facts (accounts lose the unused `balanceFrom`), the home's mortgage is a planned debt of
- * kind `mortgage`, and one-time costs are goals, as migration makes them. Plans written at the current version pass
- * through.
+ * kind `mortgage`, one-time costs are goals and entered spending is each group's own amount, as migration makes them.
  */
 function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
-  if (doc.schemaVersion !== 4) return withGoalsForOneTimeCosts(doc)
+  if (doc.schemaVersion !== 4) return withSpending(withGoalsForOneTimeCosts(doc))
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
-  return withGoalsForOneTimeCosts({
+  return withSpending(
+    withGoalsForOneTimeCosts({
+      ...doc,
+      schemaVersion: PLAN_SCHEMA,
+      scenarios: scenarios.map((s) => {
+        const home = s.home as Record<string, unknown> | undefined
+        const { mortgage, ...rest } = home ?? {}
+        const debts = (s.debts as Record<string, unknown>[] | undefined) ?? []
+        return {
+          ...s,
+          accounts: ((s.accounts as Record<string, unknown>[] | undefined) ?? []).map(({ balanceFrom: _, ...a }) => a),
+          debts: mortgage
+            ? [...debts, { id: 'mortgage', label: 'Mortgage', kind: 'mortgage', ...(mortgage as object) }]
+            : debts,
+          ...(home ? { home: rest } : {}),
+        }
+      }),
+    }),
+  )
+}
+
+/**
+ * Entered expense lists as each planning group's own amount and spending changes, and `expensesFrom` gone, as
+ * migration step 10 makes them without a ledger (P15.10). A fixture already in today's shape passes through.
+ */
+function withSpending(doc: Record<string, unknown>): Record<string, unknown> {
+  const year = Number(String((doc.household as Record<string, unknown> | undefined)?.baseDate ?? '').slice(0, 4))
+  const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
+  return {
     ...doc,
-    schemaVersion: PLAN_SCHEMA,
     scenarios: scenarios.map((s) => {
-      const home = s.home as Record<string, unknown> | undefined
-      const { mortgage, ...rest } = home ?? {}
-      const debts = (s.debts as Record<string, unknown>[] | undefined) ?? []
+      const { expensesFrom, ...rest } = s
+      const { items, discretionary, ...kept } = (s.expenses as Record<string, unknown> | undefined) ?? {}
+      const line = (e: Record<string, unknown>): EnteredLine =>
+        ({
+          indexing: 'inflation',
+          oneTime: false,
+          perPerson: false,
+          included: true,
+          ...e,
+        }) as EnteredLine
+      const lines = [
+        ...((items as Record<string, unknown>[] | undefined) ?? []).map((e) => ({ e: line(e), wants: false })),
+        ...((discretionary as Record<string, unknown>[] | undefined) ?? []).map((e) => ({ e: line(e), wants: true })),
+      ]
+      const group = (_: EnteredLine, wants: boolean) => (wants ? 'discretionary' : 'essential') as EnteredGroup
+      if (expensesFrom === 'budget') {
+        const off = lines.map(({ e, wants }) => lineAsChange(e, group(e, wants), false))
+        return { ...rest, expenses: kept, ...(off.length > 0 ? { spendingChanges: off } : {}) }
+      }
+      const { override, changes } = enteredToSpending(lines, year, group)
       return {
-        ...s,
-        accounts: ((s.accounts as Record<string, unknown>[] | undefined) ?? []).map(({ balanceFrom: _, ...a }) => a),
-        debts: mortgage
-          ? [...debts, { id: 'mortgage', label: 'Mortgage', kind: 'mortgage', ...(mortgage as object) }]
-          : debts,
-        ...(home ? { home: rest } : {}),
+        ...rest,
+        expenses: { ...kept, ...(Object.keys(override).length > 0 ? { override } : {}) },
+        ...(changes.length > 0 ? { spendingChanges: changes } : {}),
       }
     }),
-  })
+  }
 }
 
 /** One-time expense items as goals, as migration step 9 makes them (P15.8): the stored plan refuses them. */

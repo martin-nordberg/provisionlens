@@ -1,4 +1,4 @@
-import type { EngineHousehold, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
+import type { EngineHousehold, ScenarioT } from '../../schema/model.ts'
 import { amortize, levelPayment } from '../building/loans.ts'
 import { homeRate, isHouseGoal, PMI_CANCEL_LTV, PMI_DOWN } from './kinds/house.ts'
 
@@ -114,7 +114,7 @@ export function rentVsBuySensitivity(i: RentVsBuyInputs, step = 0.01): Sensitivi
 }
 
 /** The quick comparison's inputs from a house goal: its price, loan and costs, and the rent line it stops. */
-export function inputsFromGoal(s: PlanScenarioT, goalId: string, years = 30): RentVsBuyInputs | null {
+export function inputsFromGoal(s: ScenarioT, goalId: string, years = 30): RentVsBuyInputs | null {
   const g = s.goals.find((x) => x.id === goalId)
   if (!g || !isHouseGoal(g)) return null
   const h = g.house!

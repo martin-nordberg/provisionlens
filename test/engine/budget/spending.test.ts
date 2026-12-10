@@ -7,6 +7,7 @@ import { runDeterministic } from '@/engine/sim/deterministic.ts'
 import { type Pattern, patternSchema } from '@/ledger/budget/pattern.ts'
 import {
   CURRENT_SCHEMA_VERSION,
+  type EngineHousehold,
   type ExpenseItemT,
   PlanDocument,
   type PlanScenarioT,
@@ -153,12 +154,18 @@ describe('spending by planning group with dated changes', () => {
           },
         ],
       })
-    const run = (d: PlanDocument) => {
-      const prep = prepare(assemblePlan(d, facts))
+    const run = (file: EngineHousehold) => {
+      const prep = prepare(file)
       return runDeterministic(prep, prep.people[0].age.fraMonth).rows!.map((r) => [r.year, r.expenses])
     }
-    const fromBudget = run(doc({ expensesFrom: 'budget', spendingChanges: changes }))
-    const byHand = run(doc({ expensesFrom: 'entered', expenses: { items: handItems, discretionary: handWants } }))
+    const assembled = assemblePlan(doc({ spendingChanges: changes }), facts)
+    const fromBudget = run(assembled)
+    // The same household with the hand-written items as the engine's spending.
+    const sc = assembled.scenarios[0]!
+    const byHand = run({
+      ...assembled,
+      scenarios: [{ ...sc, expenses: { ...sc.expenses, items: handItems, discretionary: handWants } }],
+    })
     expect(fromBudget.length).toBeGreaterThan(40)
     fromBudget.forEach(([year, amount], i) => {
       expect(year).toBe(byHand[i]![0]!)
@@ -189,7 +196,29 @@ describe('spending by planning group with dated changes', () => {
     ])
   })
 
-  test('a change only counts in a scenario that takes its spending from the budget', () => {
+  test('a group’s own amount replaces the budget’s, and changes apply to it', () => {
+    const p = budgetPlanFor(
+      {
+        ...scenarioBase,
+        home: undefined,
+        expenses: { override: { essential: 30_000, housing: 0 } },
+        spendingChanges: [change({ group: 'essential', percent: -0.5, start: '2040-01' })],
+      },
+      budget,
+      true,
+      true,
+      2027,
+    )!
+    expect(p.items.map((i) => [i.label, i.annual, i.start, i.end])).toEqual([
+      ['Giving', 6_000, '2027-01', undefined],
+      ['Needs', 30_000, '2027-01', '2039-12'],
+      ['Needs', 15_000, '2040-01', undefined],
+    ])
+    // The budget's figures by group, before the scenario's.
+    expect(p.baseByGroup).toEqual({ essential: 19_200, housing: 18_000, discretionary: 3_600, giving: 6_000 })
+  })
+
+  test('without a budget, the scenario’s own amounts and changes are its spending', () => {
     const d = PlanDocument.parse({
       schemaVersion: CURRENT_SCHEMA_VERSION,
       household: {
@@ -200,14 +229,18 @@ describe('spending by planning group with dated changes', () => {
         {
           id: 'base',
           name: 'Base',
-          expenses: { items: [{ label: 'Entered', annual: 10_000, start: '2027-01' }] },
+          expenses: { override: { essential: 10_000 } },
           spendingChanges: [{ group: 'essential', annual: 6_000, start: '2030-01' }],
         },
       ],
     })
-    const s = assemblePlan(d, facts).scenarios[0]!
-    expect(s.expenses.items.map((i) => i.label)).toEqual(['Entered'])
+    const s = assemblePlan(d, { ...facts, budget: null }).scenarios[0]!
+    expect(s.expenses.items.map((i) => [i.label, i.annual, i.start])).toEqual([
+      ['Needs', 10_000, '2027-01'],
+      ['Needs change', 6_000, '2030-01'],
+    ])
     expect('spendingChanges' in s).toBe(false)
+    expect('override' in s.expenses).toBe(false)
   })
 })
 

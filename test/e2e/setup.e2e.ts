@@ -75,7 +75,10 @@ const INVENTORY: [item: string, shows: (string | RegExp)[]][] = [
   ['Accounts in the plan', ['From the ledger', 'Planned accounts', 'Inherited IRAs']],
   ['Inheritances', ['Inherited real estate']],
   ['Other income', ['Pensions and annuities', 'Other income']],
-  ['Spending', ['Take spending from the budget', 'Survivor spending fraction', 'Bequest target (real, after tax)']],
+  [
+    'Spending',
+    ['Survivor spending fraction', 'Bequest target (real, after tax)', 'Spending changes', 'Modeled elsewhere'],
+  ],
   ['Health care', ['Medicare (per person)', 'Medical inflation above CPI']],
   ['Assumptions', ['Returns', 'Inflation (AR(1))', 'Longevity', 'Future federal tax', 'Simulation', 'Other']],
   ['Strategy', ['Withdrawal strategy', 'Recommendation', 'Roth conversions']],
@@ -116,10 +119,10 @@ test('setup sections show the loaded household', async ({ page }) => {
   await expect(page.getByRole('grid', { name: 'Inherited IRAs' })).toContainText('1938-07-01')
   await page.screenshot({ path: 'test-results/setup-accounts.png', fullPage: true })
   await section(page, 'Spending').click()
-  // The fixture's one-time "Roof + kitchen" is a goal now (P15.8), so Needs keeps the ongoing lines.
-  await expect(page.getByRole('grid', { name: 'Needs' })).toContainText('Living')
-  await expect(page.getByRole('grid', { name: 'Needs' })).not.toContainText('Roof + kitchen')
-  await expect(page.getByRole('grid', { name: 'Wants', exact: true })).toBeVisible()
+  // The fixture's entered "Living" is the scenario's own Needs (P15.10); its one-time "Roof + kitchen" is a goal (P15.8).
+  await expect(page.getByLabel('Needs', { exact: true })).toHaveValue(/72,000/)
+  await expect(page.getByTestId('spending-groups')).toContainText('Overridden in this scenario.')
+  await expect(page.getByTestId('spending-groups')).not.toContainText('Roof + kitchen')
   await section(page, 'Home').click()
   const note = page.getByTestId('mortgage-note')
   await expect(note).toContainText('Paid off in Aug 2031 (56 more payments)')
@@ -185,22 +188,20 @@ test('enter a household by hand and it is saved in the file', async ({ page }) =
   await page.keyboard.press('Enter')
   await expect(accounts).toContainText('$650,000')
 
-  // Spending.
+  // Spending: no budget yet, so this scenario sets its Needs itself, and adds travel as a spending change (P15.10).
   await section(page, 'Spending').click()
+  await expect(page.getByTestId('no-budget')).toContainText('There’s no budget for 2027')
+  await page.getByRole('button', { name: 'Override needs in this scenario' }).click()
+  await page.getByLabel('Needs', { exact: true }).fill('72000')
+  await page.getByLabel('Needs', { exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Add row' }).first().click()
-  const exp = page.getByRole('grid', { name: 'Needs' })
-  await exp.focus()
-  await page.keyboard.type('Living')
-  await page.keyboard.press('Tab')
-  await page.keyboard.type('72000')
-  await page.keyboard.press('Enter')
-  // A discretionary row in the second table.
-  await page.getByRole('button', { name: 'Add row' }).nth(1).click()
-  await page.getByRole('grid', { name: 'Wants', exact: true }).focus()
+  const changes = page.getByRole('grid', { name: 'Spending changes' })
+  await changes.focus()
   await page.keyboard.type('Travel')
-  await page.keyboard.press('Tab')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab')
   await page.keyboard.type('15000')
   await page.keyboard.press('Enter')
+  await expect(page.getByTestId('spending-timeline')).toContainText('Travel (Needs, +$15,000 a year)')
   // Nothing left to enter: the checklist hides.
   await expect(page.getByTestId('completeness')).toHaveCount(0)
 
@@ -208,17 +209,20 @@ test('enter a household by hand and it is saved in the file', async ({ page }) =
     household: { people: { person1: { ss: { fraEstimateMonthly?: number }; earnings?: { amount: number }[] } } }
     scenarios: {
       accounts: { balance: number }[]
-      expenses: { items: { label: string; annual: number }[]; discretionary: { label: string }[] }
+      expenses: { override?: Record<string, number> }
+      spendingChanges?: { label: string; annual: number }[]
     }[]
   }
   await expect
-    .poll(async () => ((await storedPlan(page)) as Saved).scenarios[0]?.expenses.discretionary.map((e) => e.label))
-    .toEqual(['Travel'])
+    .poll(async () =>
+      ((await storedPlan(page)) as Saved).scenarios[0]?.spendingChanges?.map((e) => [e.label, e.annual]),
+    )
+    .toEqual([['Travel', 15_000]])
   const saved = (await storedPlan(page)) as Saved
   expect(saved.household.people.person1.ss.fraEstimateMonthly).toBe(3150)
   expect(JSON.stringify(saved.household)).toContain('"amount":160200')
   expect(saved.scenarios[0]!.accounts.map((a) => a.balance)).toEqual([650000])
-  expect(saved.scenarios[0]!.expenses.items).toMatchObject([{ label: 'Living', annual: 72000 }])
+  expect(saved.scenarios[0]!.expenses.override).toEqual({ essential: 72000 })
 })
 
 test('undo and redo with the keyboard', async ({ page }) => {

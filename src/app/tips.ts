@@ -190,19 +190,22 @@ export const TIPS = {
     'Share of per-person expenses that continues after the first death. 75% means the survivor spends three-quarters of what the couple spent on those items.',
   'expenses.bequestTarget':
     "Amount you'd like to leave at the second death, after tax and in today's dollars. Above zero, the bequest floor also applies to the recommendation.",
-  'expenseItems.included':
-    'No keeps the row but leaves it out of the model, so you can compare choices such as when to buy a car by switching rows on and off.',
-  'expenseItems.label': 'Name for the expense, shown in tables and explanations.',
-  'expenseItems.annual':
-    "Yearly amount in today's dollars, or in that year's dollars when indexing is None. For a one-time expense, the total.",
-  'expenseItems.start': 'First month the expense is paid.',
-  'expenseItems.end': 'Last month the expense is paid. Blank means it continues for life.',
-  'expenseItems.indexing': indexing,
-  'expenseItems.rate': 'Yearly growth rate, used when indexing is Fixed rate.',
-  'expenseItems.perPerson':
-    "Check if the cost falls to the survivor spending fraction after the first death, like food or travel. Leave unchecked for costs that don't drop.",
-  'expenseItems.deductible':
-    'Medical costs above 7.5% of AGI and charitable gifts above 0.5% of AGI count toward itemized deductions. The model itemizes in years when that beats the standard deduction.',
+  'spendingChanges.included':
+    'No keeps the change but leaves it out of the model, so you can compare choices by switching changes on and off.',
+  'spendingChanges.label': 'Name for the change, shown on the timeline: "Childcare ends", "Retired".',
+  'spendingChanges.target':
+    'The planning group the change applies to, or one budget account, such as childcare. Taxes and healthcare take no changes: the plan models them.',
+  'spendingChanges.kind':
+    'Amount adds (or, negative, removes) a yearly amount; Percent scales what the target spends while the change runs. −100% stops it.',
+  'spendingChanges.annual':
+    "Yearly amount in today's dollars, or in that year's dollars when indexing is None. Negative lowers spending.",
+  'spendingChanges.percent':
+    "A share of the target's spending while the change runs: −20% is a fifth less, −100% stops it, +10% is a tenth more.",
+  'spendingChanges.start': 'First month the change applies.',
+  'spendingChanges.end': 'Last month the change applies. Blank means it continues for life.',
+  'spendingChanges.indexing':
+    "How an amount grows: its target's own (the account's role, else inflation), inflation, medical inflation, not at all, or a fixed rate you enter.",
+  'spendingChanges.rate': 'Yearly growth rate, used when indexing is Fixed rate.',
 
   // ---------- healthcare ----------
   'healthcare.medicalInflationSpread':

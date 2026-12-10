@@ -13,7 +13,7 @@ A scenario can override either one, and **Use the ledger's** goes back. Without 
 
 ## Costs
 
-When the scenario's spending comes from the budget, the home's **property tax**, **insurance** and **upkeep** come from the budget's ongoing lines on those roles (HOA dues count as upkeep). They're the home's costs, not spending: they rise with inflation, end with a sale, and fall by the replacement home's cuts after downsizing. A one-time home cost, such as a new roof, stays in Spending unless it's a goal's line, and an earmark a goal owns is the goal's saving. A scenario can override any of the three. When spending is entered instead, the costs are entered here.
+With a budget, the home's **property tax**, **insurance** and **upkeep** come from the budget's ongoing lines on those roles (HOA dues count as upkeep). They're the home's costs, not spending: they rise with inflation, end with a sale, and fall by the replacement home's cuts after downsizing. A one-time home cost, such as a new roof, stays in Spending unless it's a goal's line, and an earmark a goal owns is the goal's saving. A scenario can override any of the three. Without a budget for the plan's first year, the costs are entered here.
 
 ## Mortgage
 

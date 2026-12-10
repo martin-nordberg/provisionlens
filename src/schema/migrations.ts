@@ -1,14 +1,28 @@
 import { levelPayment } from '../engine/accounts/mortgage.ts'
+import { groupLabel } from '../engine/budget/toPlan.ts'
 import { parseYM } from '../engine/core/dates.ts'
 import { oneTimeToGoals } from '../engine/goals/convert.ts'
+import { budgetPlanFor } from '../engine/model/assemble.ts'
 import { type LoanFacts, loanFacts } from '../engine/model/debtsFromLedger.ts'
 import { goalLedgerViews } from '../engine/model/goalsFromLedger.ts'
 import { budgetHomeCosts, homeFacts } from '../engine/model/homeFromLedger.ts'
 import { annuityFacts, streamFacts } from '../engine/model/incomeFromLedger.ts'
 import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
 import { payFacts } from '../engine/model/payFromLedger.ts'
+import { propertyBudget, propertyFacts } from '../engine/model/realEstateFromLedger.ts'
 import { centsToDollars } from '../engine/money/index.ts'
-import { CURRENT_SCHEMA_VERSION, ExpenseItem, type ExpenseItemT, Goal, type GoalT } from './model.ts'
+import { type RoleId, roleCatalog } from '../ledger/roles/catalog.ts'
+import { enteredToSpending, lineAsChange } from './enteredSpending.ts'
+import {
+  CURRENT_SCHEMA_VERSION,
+  ExpenseItem,
+  type ExpenseItemT,
+  Goal,
+  type GoalT,
+  SpendingGroup,
+  type SpendingGroupT,
+  SpendingOverrideGroup,
+} from './model.ts'
 
 type Raw = Record<string, unknown>
 
@@ -241,7 +255,181 @@ export const migrations: Record<number, (raw: Raw, notes: string[], facts?: Ledg
       scenarios: scenarios.map((s: unknown) => (isObj(s) ? goalsV10(s, notes, facts) : s)),
     }
   },
+  // v11 [P15.10, U5, Q20]: one spending model. `expensesFrom` and the entered lists go: spending is the budget's
+  // planning groups with dated changes. A scenario whose spending came from the budget keeps its unused entered lines
+  // as spending changes, turned off. A scenario with entered spending keeps it exactly: each group's lines that ran
+  // all along (from the base year, no end, growing with inflation, the group's survivor rule, no deduction) become the
+  // group's own yearly amount (an override of the budget's, listed beside it), every other line a spending change on
+  // its group with its own dates and settings, and a group the budget has but the lines didn't is set to $0. Its home
+  // and other real estate had entered costs, so a cost that differs from the budget's becomes an override.
+  10: (raw, notes, facts) => {
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    const household = isObj(raw.household) ? raw.household : {}
+    const baseYear = Number(String(household.baseDate ?? '').slice(0, 4))
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => (isObj(s) ? spendingV11(s, baseYear, notes, facts) : s)),
+    }
+  },
 }
+
+/** The planning group an entered line moves to: its account's, when that's spending on the same lever; else its list's. */
+function groupForLine(e: ExpenseItemT, wants: boolean, facts: LedgerFacts | undefined): SpendingGroupT {
+  const listGroup: SpendingGroupT = wants ? 'discretionary' : 'essential'
+  if (!e.ledgerAcctId || !facts) return listGroup
+  const role = facts.budget?.roles.get(e.ledgerAcctId) ?? facts.accounts.find((a) => a.id === e.ledgerAcctId)?.role
+  const g = role ? roleCatalog[role as RoleId]?.planningGroup : undefined
+  if (!g || !SpendingGroup.options.includes(g as SpendingGroupT)) return listGroup
+  return (g === 'discretionary') === wants ? (g as SpendingGroupT) : listGroup
+}
+
+function spendingV11(s: Raw, baseYear: number, notes: string[], facts: LedgerFacts | undefined): Raw {
+  const scenario = `Scenario "${String(s.name ?? s.id)}"`
+  const { expensesFrom, ...rest } = s
+  const expenses = isObj(s.expenses) ? s.expenses : {}
+  const { items: rawItems, discretionary: rawWants, ...kept } = expenses
+  const parse = (list: unknown, wants: boolean) =>
+    (Array.isArray(list) ? list : []).flatMap((e) => {
+      const r = ExpenseItem.safeParse(e)
+      return r.success && !r.data.oneTime ? [{ e: r.data, wants }] : []
+    })
+  const lines = [...parse(rawItems, false), ...parse(rawWants, true)]
+  const changes: Raw[] = Array.isArray(s.spendingChanges) ? [...(s.spendingChanges as Raw[])] : []
+  if (expensesFrom === 'budget') {
+    for (const { e, wants } of lines) changes.push(lineAsChange(e, groupForLine(e, wants, facts), false))
+    if (lines.length > 0)
+      notes.push(
+        `${scenario}: spending is the budget's, as it was. Its ${lines.length} entered expense line` +
+          `${lines.length === 1 ? ' wasn’t' : 's weren’t'} used, and ${lines.length === 1 ? 'is' : 'are'} now ` +
+          'spending changes, turned off (Setup › Spending). Turn one on to add it to the budget’s spending, or ' +
+          'delete it.',
+      )
+    return { ...rest, expenses: kept, ...(changes.length > 0 ? { spendingChanges: changes } : {}) }
+  }
+  // Entered spending: kept exactly, as group amounts and changes on top of the budget's groups.
+  const entered = enteredToSpending(lines, baseYear, (e, wants) => groupForLine(e, wants, facts))
+  const override: Partial<Record<string, number>> = entered.override
+  const moved = entered.moved
+  changes.push(...entered.changes)
+  // Every group the budget could put spending in (without the home, goals or properties that take lines out) is set,
+  // so nothing the entered plan didn't have joins it; the figures listed are the budget's as this scenario sees them.
+  const assumptions = { inflation: { mean: 0 } } as never
+  const every = facts?.budget ? budgetPlanFor({ assumptions, home: undefined }, facts.budget).baseByGroup : {}
+  for (const g of Object.keys(every)) if (SpendingOverrideGroup.options.includes(g as never)) override[g] ??= 0
+  const plan = facts?.budget
+    ? budgetPlanFor(
+        {
+          assumptions,
+          home: isObj(s.home) ? (s.home as never) : undefined,
+          goals: (Array.isArray(s.goals) ? s.goals : []) as never,
+          modeledProperties: modeledV11(s, facts),
+        },
+        facts.budget,
+      )
+    : null
+  const budget = plan?.baseByGroup ?? {}
+  const listed = SpendingOverrideGroup.options
+    .filter((g) => override[g] !== undefined)
+    .map((g) => {
+      const b = budget[g]
+      return `${groupLabel[g]} ${usd(round2(override[g]!))}${plan ? ` (the budget has ${usd(round2(b ?? 0))})` : ''}`
+    })
+  if (listed.length > 0 || moved > 0)
+    notes.push(
+      `${scenario}: spending is the budget's now, with this scenario's own amounts kept so results don't change` +
+        (listed.length > 0 ? `: ${listed.join(', ')} a year` : '') +
+        (moved > 0
+          ? `, and ${moved} entered line${moved === 1 ? '' : 's'} with ${moved === 1 ? 'its' : 'their'} own dates or settings as spending changes`
+          : '') +
+        '. On Setup › Spending, choose Use the ledger’s on a group to take the budget’s, or keep the amount on purpose.',
+    )
+  const out: Raw = {
+    ...rest,
+    expenses: { ...kept, ...(Object.keys(override).length > 0 ? { override } : {}) },
+    ...(changes.length > 0 ? { spendingChanges: changes } : {}),
+  }
+  return costsV11(out, scenario, facts, notes)
+}
+
+/**
+ * With entered spending, the home's and other real estate's costs were entered too (the home's own, a property's $0
+ * unless overridden); the budget's are used now, so a cost that differs becomes an override.
+ */
+function costsV11(s: Raw, scenario: string, facts: LedgerFacts | undefined, notes: string[]): Raw {
+  if (!facts?.budget) return s
+  const differs = (a: number, b: number) => Math.abs(a - b) > 0.005
+  const kept: string[] = []
+  let out = s
+  const home = isObj(s.home) ? s.home : null
+  const budgetCosts = home?.ledgerAcctId ? budgetHomeCosts({ goals: s.goals as never }, facts.budget) : null
+  if (home && budgetCosts) {
+    const costs = isObj(home.costs) ? home.costs : {}
+    const override = isObj(home.override) ? home.override : {}
+    const over: Raw = { ...(isObj(override.costs) ? override.costs : {}) }
+    for (const [k, label] of COSTS) {
+      if (over[k] !== undefined) continue
+      const c = typeof costs[k] === 'number' ? costs[k] : 0
+      if (!differs(c, budgetCosts[k])) continue
+      over[k] = c
+      kept.push(`the home's ${label} ${usd(c)} a year (the budget has ${usd(budgetCosts[k])})`)
+    }
+    if (Object.keys(over).length > 0) out = { ...out, home: { ...home, override: { ...override, costs: over } } }
+  }
+  const entries = (Array.isArray(s.realEstate) ? s.realEstate : []).filter(isObj)
+  const linked = new Set(entries.flatMap((e) => (typeof e.ledgerAcctId === 'string' ? [e.ledgerAcctId] : [])))
+  const props = propertyFacts(facts)
+  const extra: Raw[] =
+    s.ledgerAccounts === 'linked'
+      ? []
+      : props.filter((p) => !linked.has(p.acctId)).map((p) => ({ id: p.acctId, ledgerAcctId: p.acctId }))
+  const withZeroCosts = (e: Raw): Raw => {
+    if (typeof e.ledgerAcctId !== 'string' || e.included === false) return e
+    const b = propertyBudget({ goals: s.goals as never }, facts.budget, e.ledgerAcctId)
+    if (!b) return e
+    const name = props.find((p) => p.acctId === e.ledgerAcctId)?.name ?? e.ledgerAcctId
+    const override: Raw = { ...(isObj(e.override) ? e.override : {}) }
+    let changed = false
+    for (const [k, label] of PROPERTY_FLOWS) {
+      if (override[k] !== undefined || !differs(0, b[k])) continue
+      override[k] = 0
+      changed = true
+      kept.push(`${name}'s ${label} $0 (the budget has ${usd(b[k])})`)
+    }
+    return changed ? { ...e, override } : e
+  }
+  const mapped = entries.map(withZeroCosts)
+  // A property the scenario didn't mention joins with an entry only to hold its override.
+  const added = extra.map(withZeroCosts).filter((e) => isObj(e.override))
+  if (added.length > 0 || mapped.some((e, i) => e !== entries[i])) out = { ...out, realEstate: [...mapped, ...added] }
+  if (kept.length > 0)
+    notes.push(
+      `${scenario}: its spending was entered, so its costs were too; it keeps as overrides ${kept.join(', ')}. ` +
+        'On Home, choose Use the ledger’s to clear one.',
+    )
+  return out
+}
+
+/** The other real estate a stored scenario models: linked entries it keeps, and the rest unless it lists only its own. */
+function modeledV11(s: Raw, facts: LedgerFacts): Set<string> {
+  const entries = (Array.isArray(s.realEstate) ? s.realEstate : []).filter(isObj)
+  const listed = new Map(entries.flatMap((e) => (typeof e.ledgerAcctId === 'string' ? [[e.ledgerAcctId, e]] : [])))
+  return new Set(
+    propertyFacts(facts)
+      .filter((p) => {
+        const e = listed.get(p.acctId)
+        return e ? e.included !== false : s.ledgerAccounts !== 'linked'
+      })
+      .map((p) => p.acctId),
+  )
+}
+
+const PROPERTY_FLOWS = [
+  ['propertyTax', 'property tax'],
+  ['otherCosts', 'other costs'],
+  ['rent', 'rent'],
+] as const
+
+const round2 = (n: number) => Math.round(n * 100) / 100
 
 function goalsV10(s: Raw, notes: string[], facts: LedgerFacts | undefined): Raw {
   const scenario = `Scenario "${String(s.name ?? s.id)}"`

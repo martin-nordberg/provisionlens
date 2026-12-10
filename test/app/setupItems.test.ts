@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { SETUP_GROUPS, SETUP_ITEMS, setupItemTo } from '@/app/pages/setup/setupItems.ts'
 import { completeness } from '@/app/views/setup/completeness.ts'
+import { PlanScenario, SpendingChange } from '@/schema/model.ts'
 import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 
 // P12.2 [FR-UI-19, docs/setup-consolidation.md]: every Setup item has one route, and nothing from the old Building
@@ -46,14 +47,19 @@ describe('Setup items', () => {
     ])
   })
 
-  test('living expenses taken from the budget count as entered', async () => {
+  test('living expenses: from the budget, or the scenario’s own amounts or changes (P15.10)', async () => {
     const yaml = await Bun.file(new URL('../fixtures/minimal.yaml', import.meta.url)).text()
     const parsed = parseHouseholdYaml(yaml)
     if (!parsed.ok) throw new Error('fixture')
-    const s = { ...parsed.value.scenarios[0]!, expenses: { ...parsed.value.scenarios[0]!.expenses, items: [] } }
-    const living = (x: typeof s) => completeness(parsed.value, x, 1).find((c) => c.label === 'Living expenses')!.done
-    expect(living({ ...s, expenses: { ...s.expenses, discretionary: [] } })).toBe(false)
-    expect(living({ ...s, expenses: { ...s.expenses, discretionary: [] }, expensesFrom: 'budget' })).toBe(true)
+    const s = PlanScenario.parse({ id: 'base', name: 'Base' })
+    const living = (x: typeof s, budget = false) =>
+      completeness(parsed.value, x, 1, budget).find((c) => c.label === 'Living expenses')!.done
+    expect(living(s)).toBe(false)
+    expect(living(s, true)).toBe(true)
+    expect(living({ ...s, expenses: { ...s.expenses, override: { essential: 40_000 } } })).toBe(true)
+    expect(
+      living({ ...s, spendingChanges: [SpendingChange.parse({ group: 'essential', annual: 1, start: '2030-01' })] }),
+    ).toBe(true)
   })
 
   test('the Console checklist points at plan items', async () => {
@@ -61,7 +67,7 @@ describe('Setup items', () => {
     const parsed = parseHouseholdYaml(yaml)
     if (!parsed.ok) throw new Error('fixture')
     const file = parsed.value
-    for (const c of completeness(file, file.scenarios[0]!, 0)) {
+    for (const c of completeness(file, PlanScenario.parse({ id: 'base', name: 'Base' }), 0)) {
       const item = SETUP_ITEMS.find((i) => i.id === c.section)
       expect([c.label, item?.needs]).toEqual([c.label, 'plan'])
       expect(setupItemTo(c.section)).toBe(item!.to)

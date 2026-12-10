@@ -666,7 +666,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 10,
+    schemaVersion: 11,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,
@@ -680,7 +680,6 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
       {
         id: 'base',
         name: 'Base plan',
-        expensesFrom: 'budget',
         accounts: accounts as never,
         work: { person1: work(def.adults[0], 0), person2: work(def.adults[1], 1) } as never,
         // Other real estate is its account; its costs and rent come from the budget's lines linked to it [P15.5].

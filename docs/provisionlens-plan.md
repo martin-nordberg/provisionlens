@@ -1601,3 +1601,31 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
     - The needs lever scales every group but wants (housing, giving and other included), as it did for the budget's
       items; changing that would move the Console's lever results.
     - Q20's per-group override (for entered expenses) is left to P15.10's migration, which needs it.
+  - **P15.10 done** (2026-12-10), paused for the owner's plan check. Schema 11: `expensesFrom` and the entered lists
+    are gone. A scenario's spending is the budget's planning groups for years 1 and 2, with `expenses.override` (a
+    group's own yearly amount, today's dollars, indexed with inflation from January of the base year) and its spending
+    changes; spending changes gained `perPerson` and `deductible`, so an entered line keeps its settings. Migration step
+    10 (`src/schema/enteredSpending.ts`, shared with the e2e helpers): with spending from the budget, the unused entered
+    lines become spending changes turned off; with entered spending, a line that ran all along (from the base year, no
+    end, inflation, its group's survivor rule, no deduction) joins its group's amount, any other line becomes a change
+    on its group (by its account's role when that's on the same lever, else needs or wants), and every group the budget
+    has is set ($0 when the lines had none). The notes list each group's amount beside the budget's. With entered
+    spending the home's and other real estate's costs were entered too, so a cost that differs from the budget's
+    becomes an override. **Spending** (Setup) shows each group as a `LedgerValue` (the budget's year-1 figure, or the
+    scenario's), what's modeled elsewhere, the changes in a grid and on a timeline, and points to Next Year's budget
+    without one. The house goal's rent line names one of the engine's spending lines (a change's label, or a group);
+    rent vs. buy reads the assembled scenario. `legacyAssembleV10` (the v9 join with spending as it was) is planCheck's
+    "before". Tests: v11 cases in the sample migration test (S5 with a home and rental: entered lines with dates,
+    nominal and deductible lines, an off line; and unused lines with spending from the budget; year tables identical),
+    group overrides and no budget in `test/engine/budget/spending.test.ts`, and the Setup e2e tests. Where the build
+    differs from the task:
+    - Q20 said each group keeps its entered total. A line with its own dates, growth, survivor rule or deduction can't be
+      part of a group total without moving results, so it's a spending change on its group; only lines that ran all
+      along are the total.
+    - Every group the budget has gets an amount, $0 where the entered plan had nothing in it; debt interest is one of
+      those groups (a mortgage's interest is spending while the scenario has no home).
+    - Unused entered lines (spending from the budget) are kept as changes turned off rather than deleted.
+    - A change made by the migration targets its group, not the line's account, so a change on a home-cost account
+      isn't left out.
+    - The group amount is a scenario override, shown with `LedgerValue`, so its reset button says "Use the ledger's",
+      as everywhere else.

@@ -21,6 +21,7 @@ import {
   useEffectiveFile,
   useEffectivePrepared,
   useFile,
+  useHasBudget,
   usePlanAccountCount,
 } from '@/state/scenario.ts'
 import { useSettings } from '@/state/settingsStore.ts'
@@ -38,10 +39,11 @@ export function ConsoleView() {
   const file = useFile()
   const saved = useActiveScenario()
   const accounts = usePlanAccountCount()
+  const budget = useHasBudget()
   // The plan runs once the ledger's facts are in [P15.2].
   const engineFile = useEffectiveFile()
   if (!file || !saved) return null
-  if (!isComplete(completeness(file, saved, accounts))) return <Incomplete />
+  if (!isComplete(completeness(file, saved, accounts, budget))) return <Incomplete />
   if (!engineFile) return null
   return <ConsoleBody />
 }
@@ -51,8 +53,9 @@ function Incomplete() {
   const file = useFile()!
   const saved = useActiveScenario()!
   const accounts = usePlanAccountCount()
+  const budget = useHasBudget()
   // The first item still missing something, or Family.
-  const first = completeness(file, saved, accounts).find((c) => !c.done)?.section ?? 'family'
+  const first = completeness(file, saved, accounts, budget).find((c) => !c.done)?.section ?? 'family'
   return (
     <div className="p-4">
       <CurrentPageHeader />

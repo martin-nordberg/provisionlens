@@ -250,7 +250,6 @@ export function planFromAnswers(a: Answers, existing: PlanDocument | null): Plan
     scenarios: [
       {
         ...(prior ?? { id: 'base', name: 'Base plan' }),
-        expensesFrom: 'budget',
         work: { person1: work(a.adults[0]), person2: work(a.adults[1]) },
       },
       ...(existing?.scenarios.slice(1) ?? []),

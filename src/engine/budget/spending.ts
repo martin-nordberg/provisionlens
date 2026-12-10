@@ -9,7 +9,8 @@
 // wants scale by the survivor fraction; housing, giving and the rest don't (Q19). Wants are the discretionary list,
 // scaled by the wants lever; every other group is a need, scaled by the needs lever. Pure.
 import { type Indexing, type PlanningGroup, type RoleId, roleCatalog } from '../../ledger/roles/catalog.ts'
-import type { ExpenseItemT, SpendingChangeT } from '../../schema/model.ts'
+import { perPersonGroup } from '../../schema/enteredSpending.ts'
+import type { ExpenseItemT, PlanExpensesT, SpendingChangeT } from '../../schema/model.ts'
 import { groupLabel, type Tagged } from './toPlan.ts'
 
 /** What the changes need to know about an account they target. */
@@ -24,7 +25,7 @@ export interface SpendingTargets {
 const changeable: ReadonlySet<PlanningGroup> = new Set(['essential', 'discretionary', 'housing', 'giving', 'other'])
 
 /** Scaled by the survivor fraction after the first death (Q19). */
-export const perPersonGroup = (g: PlanningGroup): boolean => g === 'essential' || g === 'discretionary'
+export { perPersonGroup }
 
 export interface SpendingResult {
   tagged: Tagged[]
@@ -60,6 +61,37 @@ function scaled(item: ExpenseItemT, from: number, to: number, factor: number): E
   return out
 }
 
+/**
+ * The base with each overridden group's items replaced by one item of the scenario's own yearly amount (Q20), in
+ * base-date dollars indexed with inflation from January of the base year [P15.10].
+ */
+export function applySpendingOverride(
+  base: readonly Tagged[],
+  override: PlanExpensesT['override'],
+  baseYear: number,
+): Tagged[] {
+  if (!override) return [...base]
+  const groups = Object.keys(override) as PlanningGroup[]
+  const kept = base.filter((t) => override[t.group as keyof typeof override] === undefined)
+  for (const group of groups) {
+    const annual = override[group as keyof typeof override] ?? 0
+    if (annual <= 0) continue
+    kept.push({
+      group,
+      item: {
+        label: groupLabel[group],
+        annual,
+        start: `${baseYear}-01`,
+        indexing: 'inflation',
+        oneTime: false,
+        perPerson: perPersonGroup(group),
+        included: true,
+      } as ExpenseItemT,
+    })
+  }
+  return kept
+}
+
 /** The base's items with the scenario's spending changes applied [P15.9]. */
 export function applySpendingChanges(
   base: readonly Tagged[],
@@ -93,7 +125,8 @@ export function applySpendingChanges(
     if (c.annual !== undefined) {
       const def = role ? roleCatalog[role as RoleId] : undefined
       const indexing: Indexing = c.indexing ?? def?.indexing ?? 'inflation'
-      const deductible = def?.tax === 'itemized-deduction' && group === 'giving' ? ('charity' as const) : undefined
+      const deductible =
+        c.deductible ?? (def?.tax === 'itemized-deduction' && group === 'giving' ? ('charity' as const) : undefined)
       tagged.push({
         group,
         item: {
@@ -104,7 +137,7 @@ export function applySpendingChanges(
           ...(c.end ? { end: c.end } : {}),
           indexing,
           oneTime: false,
-          perPerson: perPersonGroup(group),
+          perPerson: c.perPerson ?? perPersonGroup(group),
           ...(deductible ? { deductible } : {}),
           included: true,
         } as ExpenseItemT,

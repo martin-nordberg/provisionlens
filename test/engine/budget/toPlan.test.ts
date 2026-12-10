@@ -80,9 +80,7 @@ const plan = PlanDocument.parse({
     {
       id: 'base',
       name: 'Base',
-      expensesFrom: 'budget',
       accounts: [{ type: 'taxable', owner: 'joint', balance: 2_000_000 }],
-      expenses: { items: [{ label: 'Entered', annual: 99_999, start: '2027-01' }] },
       assumptions: { mortality: { mode: 'fixed' } },
     },
   ],
@@ -134,9 +132,6 @@ describe('the budget as the plan’s year 1', () => {
     const rows = runDeterministic(prep, prep.people[0].age.fraMonth).rows!
     const year1 = rows.find((r) => r.year === 2027)!
     expect(year1.expenses).toBeCloseTo(joined, 4)
-    // A scenario that keeps its entered expenses is untouched.
-    const entered = assemblePlan({ ...plan, scenarios: [{ ...plan.scenarios[0]!, expensesFrom: 'entered' }] }, facts)
-    expect(entered.scenarios[0]!.expenses.items[0]!.annual).toBe(99_999)
   })
 
   test('the year after’s draft is year 2, in base-date dollars', () => {

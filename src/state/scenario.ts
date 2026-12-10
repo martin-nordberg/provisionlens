@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { assemblePlan, budgetPlanFor } from '@/engine/model/assemble.ts'
+import { assemblePlan, baseYearOf, budgetPlanFor } from '@/engine/model/assemble.ts'
 import { type PlanDebtRow, planDebtRows } from '@/engine/model/debtsFromLedger.ts'
 import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
 import { type GoalLedgerView, goalLedgerViews } from '@/engine/model/goalsFromLedger.ts'
@@ -214,7 +214,14 @@ export function usePlanAccountCount(): number {
   return rows?.length ?? stored
 }
 
-/** The budget's expense items for a scenario that takes them from the budget (null otherwise, or without a budget). */
+/** Whether the ledger has a budget for the plan's year 1, where the plan's spending comes from [P15.10]. */
+export function useHasBudget(): boolean {
+  const file = useDocument((st) => st.file)
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return !!facts?.budget
+}
+
+/** A scenario's spending: the budget's groups with its overrides and spending changes (null until the facts are in). */
 export function useBudgetPlanFor(s: PlanScenarioT | null) {
   const file = useDocument((st) => st.file)
   const facts = useLedgerFacts(file?.household.baseDate ?? null)
@@ -222,8 +229,18 @@ export function useBudgetPlanFor(s: PlanScenarioT | null) {
     () =>
       s && facts
         ? budgetPlanFor(
-            { assumptions: s.assumptions, home: s.home, modeledProperties: modeledProperties(s, facts) },
+            {
+              assumptions: s.assumptions,
+              home: s.home,
+              goals: s.goals,
+              expenses: s.expenses,
+              spendingChanges: s.spendingChanges,
+              modeledProperties: modeledProperties(s, facts),
+            },
             facts.budget,
+            true,
+            true,
+            baseYearOf(facts.asOf),
           )
         : null,
     [s, facts],
