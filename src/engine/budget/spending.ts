@@ -9,8 +9,8 @@
 // wants scale by the survivor fraction; housing, giving and the rest don't (Q19). Wants are the discretionary list,
 // scaled by the wants lever; every other group is a need, scaled by the needs lever. Pure.
 import { type Indexing, type PlanningGroup, type RoleId, roleCatalog } from '../../ledger/roles/catalog.ts'
-import { perPersonGroup } from '../../schema/enteredSpending.ts'
 import type { ExpenseItemT, PlanExpensesT, SpendingChangeT } from '../../schema/model.ts'
+import { perPersonGroup } from '../../schema/perPerson.ts'
 import { groupLabel, type Tagged } from './toPlan.ts'
 
 /** What the changes need to know about an account they target. */

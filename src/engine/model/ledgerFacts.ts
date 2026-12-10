@@ -1,5 +1,5 @@
-// The ledger's facts for the plan [P15.2, FR-LED-5, FR-LED-6, FR-BUD-23]: what `assemblePlan` and the plan's
-// migrations read from the ledger. Built in one place from the ledger's raw data, whether that comes from the store
+// The ledger's facts for the plan [P15.2, FR-LED-5, FR-LED-6, FR-BUD-23]: what `assemblePlan` reads from the
+// ledger. Built in one place from the ledger's raw data, whether that comes from the store
 // worker (`loadLedgerFacts`), the app's store queries (src/state/ledgerFacts.ts) or a test's fixture. Amounts are
 // integer cents, as the ledger keeps them; they become dollars only in `assemblePlan` (NFR-ARCH-12).
 import type { AccountCategory } from '../../ledger/accountCategories/AccountCategory.ts'

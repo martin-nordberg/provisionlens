@@ -6,7 +6,7 @@ import { asPlanDocument } from '../planFixture.ts'
 const parsed = parseHouseholdYaml(await Bun.file(new URL('../fixtures/minimal.yaml', import.meta.url)).text())
 if (!parsed.ok) throw new Error('minimal.yaml does not parse')
 const minimal = asPlanDocument(parsed.value)
-const load = () => useDocument.getState().loadPlan(minimal, [], false)
+const load = () => useDocument.getState().loadPlan(minimal)
 
 beforeEach(() => useDocument.getState().close())
 

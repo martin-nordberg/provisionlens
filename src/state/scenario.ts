@@ -238,8 +238,6 @@ export function useBudgetPlanFor(s: PlanScenarioT | null) {
               modeledProperties: modeledProperties(s, facts),
             },
             facts.budget,
-            true,
-            true,
             baseYearOf(facts.asOf),
           )
         : null,

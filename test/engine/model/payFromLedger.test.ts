@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan } from '@/engine/model/assemble.ts'
 import { type FactAccount, type LedgerFacts, loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
-import { legacyAssembleV8 } from '@/engine/model/legacyAssemble.ts'
 import { assembleWork, matchYearly, payFacts, planWorkView } from '@/engine/model/payFromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
@@ -208,15 +207,11 @@ describe('the samples', () => {
         expect(w.contributions[0]!.percent).toBe(a.contribution ?? 0)
       })
       // The plan as it was entered before P15.7: the definition's salaries exactly.
-      const raw = structuredClone(built.plan) as unknown as { schemaVersion: number; scenarios: { work: never }[] }
-      raw.scenarios[0]!.work = Object.fromEntries(
-        (['person1', 'person2'] as const).map((k, i) => {
-          const a = def.adults[i]
-          const w = s.work[k]
-          return [k, { ...w, salary: a?.salary ?? w.salary, contributions: w.contributions }]
-        }),
-      ) as never
-      const before = legacyAssembleV8({ ...raw, schemaVersion: 8 }, facts)
+      const before = structuredClone(file)
+      ;(['person1', 'person2'] as const).forEach((k, i) => {
+        const a = def.adults[i]
+        if (a?.salary) before.scenarios[0]!.work[k].salary = a.salary
+      })
       const [p0, p1] = prepare(file, s.id).people
       const [q0, q1] = prepare(before, s.id).people
       for (const [now, then] of [

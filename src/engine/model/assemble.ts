@@ -20,7 +20,7 @@
 //   itself replaced (Q20) and its dated spending changes on top (`budgetPlanFor`, P15.9, P15.10).
 
 import type { PlanningGroup } from '../../ledger/roles/catalog.ts'
-import type { EngineHousehold, ExpenseItemT, PlanDocument, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
+import type { EngineHousehold, PlanDocument, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
 import { ENGINE_SCHEMA_VERSION } from '../../schema/model.ts'
 import { applySpendingChanges, applySpendingOverride } from '../budget/spending.ts'
 import {
@@ -88,10 +88,6 @@ export function budgetPlanFor(
       modeledProperties?: ReadonlySet<string>
     },
   budget: BudgetFacts | null,
-  /** False for the reference join of plans before schema 6, whose debts didn't come from the loan accounts. */
-  debtsFromLoans = true,
-  /** False for the reference join of plans before schema 7, whose home costs didn't come from the budget. */
-  homeCostsFromBudget = true,
   baseYear = budget?.year1.year ?? 0,
 ): SpendingPlan {
   if (!budget) {
@@ -108,8 +104,8 @@ export function budgetPlanFor(
     typeOf: (t: string) => budget.types.get(t),
     roleOf: (t: string) => budget.roles.get(t),
     inflation: s.assumptions.inflation.mean,
-    debtsFromLoans,
-    homeCostsFromBudget,
+    debtsFromLoans: true,
+    homeCostsFromBudget: true,
     propertyOf: (t: string) => budget.propertyOf?.get(t),
     realEstate: s.modeledProperties ?? new Set<string>(),
     goalIds: links.goalIds,
@@ -133,50 +129,25 @@ export function budgetPlanFor(
   }
 }
 
-/** A scenario's spending before schema 11 (the reference join): entered lists, or the budget's groups. */
-export interface LegacyExpenses {
-  from: 'entered' | 'budget'
-  items: ExpenseItemT[]
-  discretionary: ExpenseItemT[]
-}
-
 /** One scenario as the engine sees it. */
-export function assembleScenario(
-  s: PlanScenarioT,
-  facts: LedgerFacts,
-  /** For the reference joins of older schemas (`legacyAssembleV6`–`V10`): what each version did its own way. */
-  legacy?: {
-    homeCostsFromBudget?: false
-    incomeFromLedger?: false
-    workFromLedger?: false
-    /** Before schema 11, spending was entered or from the budget, and with entered spending the home's and other real
-     * estate's costs were entered too. */
-    expenses?: LegacyExpenses
-  },
-): ScenarioT {
-  const costs = { ...s, expensesFrom: legacy?.expenses?.from }
+export function assembleScenario(s: PlanScenarioT, facts: LedgerFacts): ScenarioT {
   const accounts = scenarioAccountsFromLedger(s, facts)
   const { debts, mortgage } = assembleDebts(s, facts)
-  const home = assembleHome(costs, facts, mortgage)
-  const realEstate = assembleRealEstate(costs, facts)
+  const home = assembleHome(s, facts, mortgage)
+  const realEstate = assembleRealEstate(s, facts)
   const modeled = new Set(realEstate.flatMap((p) => (p.ledgerAcctId ? [p.ledgerAcctId] : [])))
-  const old = legacy?.expenses
-  const plan =
-    old && (old.from === 'entered' || !facts.budget)
-      ? { items: old.items, discretionary: old.discretionary }
-      : budgetPlanFor(
-          {
-            assumptions: s.assumptions,
-            home: s.home,
-            goals: s.goals,
-            ...(old ? {} : { expenses: s.expenses, spendingChanges: s.spendingChanges }),
-            modeledProperties: modeled,
-          },
-          facts.budget,
-          true,
-          legacy?.homeCostsFromBudget ?? true,
-          baseYearOf(facts.asOf),
-        )
+  const plan = budgetPlanFor(
+    {
+      assumptions: s.assumptions,
+      home: s.home,
+      goals: s.goals,
+      expenses: s.expenses,
+      spendingChanges: s.spendingChanges,
+      modeledProperties: modeled,
+    },
+    facts.budget,
+    baseYearOf(facts.asOf),
+  )
   const expenses = {
     survivorFraction: s.expenses.survivorFraction,
     bequestTarget: s.expenses.bequestTarget,
@@ -184,16 +155,8 @@ export function assembleScenario(
     discretionary: plan.discretionary,
   }
   const { home: _, spendingChanges: _changes, ...rest } = s
-  // Before schema 8 (the reference join), income was the plan's own, with no ledger accounts behind it.
-  const income =
-    legacy?.incomeFromLedger === false
-      ? assembleIncome({ income: s.income, ledgerAccounts: 'linked' }, facts)
-      : assembleIncome(s, facts)
-  // Before schema 9 (the reference join), pay was the plan's own, with no paycheck templates behind it.
-  const work =
-    legacy?.workFromLedger === false
-      ? assembleWork({ work: s.work, ledgerAccounts: 'linked' }, { accounts: [], budget: null })
-      : assembleWork(s, facts)
+  const income = assembleIncome(s, facts)
+  const work = assembleWork(s, facts)
   const goals = assembleGoals(s, facts)
   return { ...rest, accounts, debts, realEstate, income, work, expenses, goals, ...(home ? { home } : {}) }
 }

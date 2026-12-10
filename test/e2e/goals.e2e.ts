@@ -292,7 +292,7 @@ test('a child’s own account and a sabbatical trip', async ({ page }) => {
 test('a one-time cost is a goal: Expenses has no one-time column, and the goal is on the timeline', async ({
   page,
 }) => {
-  // P15.8 [U6]: migration step 9 turns every one-time expense item into a goal; the offer to convert went with it.
+  // P15.8 [U6]: every one-time expense item is a goal; the offer to convert went with it.
   test.setTimeout(120_000)
   const old = yaml.replace(
     '        - { label: Living, annual: 60000, start: 2027-01 }',

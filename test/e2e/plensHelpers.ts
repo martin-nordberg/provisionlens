@@ -1,13 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 import { parse } from 'yaml'
 import { oneTimeToGoals } from '../../src/engine/goals/convert.ts'
-import {
-  type EnteredGroup,
-  type EnteredLine,
-  enteredToSpending,
-  lineAsChange,
-} from '../../src/schema/enteredSpending.ts'
 import type { ExpenseItemT, GoalT } from '../../src/schema/model.ts'
+import { withSpending } from '../fixtureSpending.ts'
 import { setPickers } from './fsaMock.ts'
 
 // Shared steps for the .plens e2e tests.
@@ -82,8 +77,8 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
  */
 /**
  * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2, P15.3, P15.8]: its accounts and debts are
- * planned entries with their facts (accounts lose the unused `balanceFrom`), the home's mortgage is a planned debt of
- * kind `mortgage`, one-time costs are goals and entered spending is each group's own amount, as migration makes them.
+ * planned entries with their facts, the home's mortgage is a planned debt of kind `mortgage`, one-time costs are goals
+ * and entered spending is each group's own amount, as the stored plan holds them.
  */
 function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
   if (doc.schemaVersion !== 4) return withSpending(withGoalsForOneTimeCosts(doc))
@@ -98,7 +93,6 @@ function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
         const debts = (s.debts as Record<string, unknown>[] | undefined) ?? []
         return {
           ...s,
-          accounts: ((s.accounts as Record<string, unknown>[] | undefined) ?? []).map(({ balanceFrom: _, ...a }) => a),
           debts: mortgage
             ? [...debts, { id: 'mortgage', label: 'Mortgage', kind: 'mortgage', ...(mortgage as object) }]
             : debts,
@@ -109,46 +103,7 @@ function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
   )
 }
 
-/**
- * Entered expense lists as each planning group's own amount and spending changes, and `expensesFrom` gone, as
- * migration step 10 makes them without a ledger (P15.10). A fixture already in today's shape passes through.
- */
-function withSpending(doc: Record<string, unknown>): Record<string, unknown> {
-  const year = Number(String((doc.household as Record<string, unknown> | undefined)?.baseDate ?? '').slice(0, 4))
-  const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
-  return {
-    ...doc,
-    scenarios: scenarios.map((s) => {
-      const { expensesFrom, ...rest } = s
-      const { items, discretionary, ...kept } = (s.expenses as Record<string, unknown> | undefined) ?? {}
-      const line = (e: Record<string, unknown>): EnteredLine =>
-        ({
-          indexing: 'inflation',
-          oneTime: false,
-          perPerson: false,
-          included: true,
-          ...e,
-        }) as EnteredLine
-      const lines = [
-        ...((items as Record<string, unknown>[] | undefined) ?? []).map((e) => ({ e: line(e), wants: false })),
-        ...((discretionary as Record<string, unknown>[] | undefined) ?? []).map((e) => ({ e: line(e), wants: true })),
-      ]
-      const group = (_: EnteredLine, wants: boolean) => (wants ? 'discretionary' : 'essential') as EnteredGroup
-      if (expensesFrom === 'budget') {
-        const off = lines.map(({ e, wants }) => lineAsChange(e, group(e, wants), false))
-        return { ...rest, expenses: kept, ...(off.length > 0 ? { spendingChanges: off } : {}) }
-      }
-      const { override, changes } = enteredToSpending(lines, year, group)
-      return {
-        ...rest,
-        expenses: { ...kept, ...(Object.keys(override).length > 0 ? { override } : {}) },
-        ...(changes.length > 0 ? { spendingChanges: changes } : {}),
-      }
-    }),
-  }
-}
-
-/** One-time expense items as goals, as migration step 9 makes them (P15.8): the stored plan refuses them. */
+/** One-time expense items as goals, as the stored plan holds them since P15.8: the stored plan refuses them. */
 function withGoalsForOneTimeCosts(doc: Record<string, unknown>): Record<string, unknown> {
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
   return {

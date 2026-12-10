@@ -19,15 +19,13 @@ export type DocumentState = {
   file: PlanDocument | null
   /** Edited since it was last written back to the file. */
   dirty: boolean
-  /** Migration notes from the last load (an older plan version was upgraded). */
-  loadNotes: string[]
   activeScenarioId: string | null
   overrides: Overrides
   undoStack: Change[]
   redoStack: Change[]
 
-  /** Opens the .plens file's plan; `dirty` when it was migrated and needs writing back. */
-  loadPlan(file: PlanDocument, notes: string[], migrated: boolean): void
+  /** Opens the .plens file's plan. */
+  loadPlan(file: PlanDocument): void
   update(recipe: (draft: PlanDocument) => void, label?: string): void
   undo(): void
   redo(): void
@@ -86,7 +84,6 @@ export function withOverrides<S extends object>(s: S, ov: Record<string, unknown
 const initial = {
   file: null,
   dirty: false,
-  loadNotes: [],
   activeScenarioId: null,
   overrides: {},
   undoStack: [],
@@ -112,12 +109,10 @@ export const useDocument = create<DocumentState>()((set, get) => {
   return {
     ...initial,
 
-    loadPlan(file, notes, migrated) {
+    loadPlan(file) {
       set({
         ...initial,
         file,
-        dirty: migrated,
-        loadNotes: notes,
         activeScenarioId: file.scenarios[0]?.id ?? null,
       })
     },

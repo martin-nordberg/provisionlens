@@ -48,10 +48,9 @@ describe('the home from its account', () => {
     expect(over.overridden).toEqual(['value', 'costs.insurance'])
   }, 30_000)
 
-  test('with spending entered, the entered costs; a home whose account is gone is left out', async () => {
+  test('a home whose account is gone is left out', async () => {
     const { built, facts } = await sample('S3')
     const s = built.plan.scenarios[0]!
-    expect(planHomeView({ ...s, expensesFrom: 'entered' }, facts)!.home!.costs).toEqual(s.home!.costs)
     const gone = { ...s, home: { ...s.home!, ledgerAcctId: 'acctgone000000000000000000' } }
     expect(assembleScenario(gone, facts).home).toBeUndefined()
   }, 30_000)

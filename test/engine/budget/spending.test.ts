@@ -205,8 +205,6 @@ describe('spending by planning group with dated changes', () => {
         spendingChanges: [change({ group: 'essential', percent: -0.5, start: '2040-01' })],
       },
       budget,
-      true,
-      true,
       2027,
     )!
     expect(p.items.map((i) => [i.label, i.annual, i.start, i.end])).toEqual([

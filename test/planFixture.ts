@@ -1,10 +1,10 @@
 import { oneTimeToGoals } from '@/engine/goals/convert.ts'
-import { migrations } from '@/schema/migrations.ts'
 import { CURRENT_SCHEMA_VERSION, type EngineHousehold, PlanDocument } from '@/schema/model.ts'
+import { withSpending } from './fixtureSpending.ts'
 
 /**
  * An engine fixture (YAML, no ledger) as a stored plan [P15.2, P15.3, P15.6]: its accounts, debts, annuities and
- * streams become planned entries that keep their facts (an included one stores no flag, as migration writes it), the
+ * streams become planned entries that keep their facts (an included one stores no flag), the
  * home's mortgage a planned debt of kind `mortgage`, no pay stores no salary (P15.7), and one-time costs are goals
  * (P15.8), and entered spending is each planning group's own amount with spending changes (P15.10). For tests of the
  * document store
@@ -34,7 +34,7 @@ export function asPlanDocument(engine: EngineHousehold): PlanDocument {
     delete s.home.mortgage
     s.debts.push({ id: 'mortgage', label: 'Mortgage', kind: 'mortgage', refinances: [], ...m })
   }
-  // Entered spending becomes each group's own amount and spending changes, as migration step 10 writes it (P15.10).
-  const spending = migrations[10]!(raw as unknown as Record<string, unknown>, [])
+  // Entered spending becomes each group's own amount and spending changes (P15.10).
+  const spending = withSpending(raw as unknown as Record<string, unknown>)
   return PlanDocument.parse({ ...spending, schemaVersion: CURRENT_SCHEMA_VERSION })
 }

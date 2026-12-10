@@ -1137,8 +1137,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - On reopen, if the working copy is newer than the file (for example after a crash), the user is offered the
     newer version.
   - Unapplied what-ifs stay a session overlay, marked as such, as in ssmodel.
-  - A plan upgraded on open (FR-STO-8) is written back right away, and the migration's notes are shown; the
-    file's backups keep the plan as it was.
+  - ~~A plan upgraded on open (FR-STO-8) is written back right away, and the migration's notes are shown.~~
+    *Removed with the plan migrations (P15.13).*
 - **FR-STO-4** **One writer:**
   - A Web Lock per file prevents two tabs from writing the same file. A second tab or window opens read-only and
     follows the writer's changes live through a BroadcastChannel *(D: OQ-UI-8)*.
@@ -1165,10 +1165,11 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - The original file is never modified by a migration until the user confirms.
 - **FR-STO-8** **Long-range plan storage:** the household's planning inputs (household, scenarios, assumptions,
   goals) are stored as one versioned JSON document in a table, validated by Zod. Links to ledger entities (account
-  IDs) are by ID *(D: OQ-STO-6)*. Budget lines are change-log entities (FR-BUD-5). An older plan is upgraded as the
-  file opens; an upgrade may read the file's ledger to link what the plan held as its own copy, keeping any figure
-  that differs as an override so the results don't change, and stops with a message if the ledger can't be read. It
-  never changes the ledger *(D: OQ-ROLE-11)*.
+  IDs) are by ID *(D: OQ-STO-6)*. Budget lines are change-log entities (FR-BUD-5). Only the current schema version
+  is read: a plan from an older or a newer version of the app is refused with a message. The migrations that upgraded
+  older plans (through P15.10, some reading the file's ledger) were retired in P15.13, once every file was current;
+  a later change to the plan's shape brings its own migration. Nothing about the plan ever changes the ledger
+  *(D: OQ-ROLE-11)*.
 - **FR-STO-9** ~~**YAML** as an import/export format for the planning document~~. *Removed 2026-12-02*: the
   household's plan moved into its `.plens` file, so the app neither opens, imports nor exports YAML. Test fixtures,
   goldens and dev scripts still write plans as YAML (`src/schema/yamlio.ts`), in the engine's input shape with every

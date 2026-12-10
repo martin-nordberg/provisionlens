@@ -1,27 +1,18 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan } from '@/engine/model/assemble.ts'
-import {
-  annuityAttrs,
-  annuityExpected,
-  assembleIncome,
-  planAnnuityRows,
-  planStreamRows,
-  streamAttrs,
-} from '@/engine/model/incomeFromLedger.ts'
+import { annuityExpected, assembleIncome, planAnnuityRows, planStreamRows } from '@/engine/model/incomeFromLedger.ts'
 import { type FactAccount, type LedgerFacts, loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { roleAttrsSchema } from '@/ledger/roles/attributes.ts'
 import type { RoleId } from '@/ledger/roles/catalog.ts'
 import { SAMPLES } from '@/samples/definitions.ts'
 import { buildSample } from '@/samples/generate.ts'
-import { migrate } from '@/schema/migrations.ts'
-import { type PlanAnnuityT, PlanScenario, type PlanScenarioT, type PlanStreamT } from '@/schema/model.ts'
+import { PlanScenario, type PlanScenarioT } from '@/schema/model.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession } from '@/store/ledger/session.ts'
 
 // P15.6 [U4, Q8, FR-RET-7, FR-ROLE-4, FR-ROLE-5, FR-ROLE-11]: pensions, annuities and other income from income
-// accounts, each fact overridable in a scenario; planned income with no account; and the v8 migration, which links
-// the plan's income to accounts by owner and label and keeps its figures as overrides.
+// accounts, each fact overridable in a scenario; and planned income with no account.
 
 type Facts = Pick<LedgerFacts, 'accounts' | 'lastYear'>
 const acct = (id: string, name: string, role: RoleId, roleAttrs: Record<string, unknown> = {}): FactAccount =>
@@ -145,100 +136,6 @@ describe('income streams from income accounts', () => {
         included: true,
       },
     ])
-  })
-})
-
-describe('the v8 migration', () => {
-  const v7 = (annuities: unknown[], streams: unknown[] = []) => ({
-    schemaVersion: 7,
-    scenarios: [{ id: 's', name: 'Base', income: { annuities, streams } }],
-  })
-  const pension = {
-    label: 'County pension',
-    owner: 'person1',
-    monthly: 2_000,
-    start: '2030-01',
-    colaPercent: 0.02,
-    survivorPercent: 0,
-    qualified: true,
-    exclusionRatio: 0,
-    included: true,
-  } as const
-  const consulting = {
-    label: 'Consulting',
-    owner: 'person1',
-    annual: 15_000,
-    start: '2027-01',
-    end: '2032-12',
-    indexing: 'inflation',
-    tax: 'ordinary',
-    included: true,
-  } as const
-  const run = (raw: unknown, facts: Facts) => {
-    const notes: string[] = []
-    const out = migrate(structuredClone(raw) as never, 7, notes, facts as LedgerFacts) as {
-      scenarios: { income: { annuities: PlanAnnuityT[]; streams: PlanStreamT[] } }[]
-    }
-    return { income: out.scenarios[0]!.income, notes }
-  }
-
-  test('links by label, keeps the figures the account lacks as overrides, and the income doesn’t move', () => {
-    const facts = factsOf([
-      acct('p', 'County Pension', 'pension'),
-      // Named differently, but the only person1 account of its tax for the only person1 stream.
-      acct('c', 'Consulting income', 'other-taxable-income', { owner: 'person1' }),
-      acct('n', 'Gifts', 'other-non-taxable-income', { owner: 'person1' }),
-    ])
-    const { income, notes } = run(v7([pension], [consulting]), facts)
-    expect(income.annuities).toEqual([
-      { ledgerAcctId: 'p', override: { monthly: 2_000, start: '2030-01', colaPercent: 0.02 } },
-    ])
-    expect(income.streams).toEqual([
-      { ledgerAcctId: 'c', label: 'Consulting', override: { annual: 15_000, start: '2027-01', end: '2032-12' } },
-    ])
-    expect(notes[0]).toContain('linking "County pension" to "County Pension", "Consulting" to "Consulting income"')
-    const s = scenario(income)
-    expect(assembleIncome(s, facts).annuities).toEqual([{ ...pension, label: 'County Pension' }])
-    expect(assembleIncome(s, facts).streams).toEqual([consulting])
-  })
-
-  test('after Save to the account for each, no override is left and the income is the same', () => {
-    const facts = factsOf([
-      acct('p', 'County pension', 'pension'),
-      acct('c', 'Consulting', 'other-taxable-income', { owner: 'person1' }),
-    ])
-    const { income } = run(v7([{ ...pension, owner: 'person2' }], [consulting]), facts)
-    const before = assembleIncome(scenario(income), facts)
-    // What Setup › Other income writes: each override as the role's attribute, valid for the role.
-    const saved = factsOf([
-      acct('p', 'County pension', 'pension', annuityAttrs(income.annuities[0]!.override!)),
-      acct('c', 'Consulting', 'other-taxable-income', {
-        owner: 'person1',
-        ...streamAttrs(income.streams[0]!.override!),
-      }),
-    ])
-    const cleared = scenario({
-      annuities: income.annuities.map(({ override: _, ...e }) => e),
-      streams: income.streams.map(({ override: _, ...e }) => e),
-    })
-    expect(assembleIncome(cleared, saved)).toEqual(before)
-  })
-
-  test('unmatched income stays planned; account income the plan didn’t have is left out', () => {
-    const facts = factsOf([
-      acct('p', 'Union pension', 'pension', { monthly: 100_000, startDate: '2029-01-01' }),
-      acct('x', 'Old annuity', 'annuity'), // no facts: it wouldn't join, so nothing to leave out
-    ])
-    const tax_free = { ...consulting, tax: 'tax_free' } as const
-    const { income, notes } = run(v7([pension], [tax_free]), facts)
-    const { included: _a, ...plannedPension } = pension
-    const { included: _b, ...plannedStream } = tax_free
-    expect(income.annuities).toEqual([plannedPension, { ledgerAcctId: 'p', included: false }])
-    expect(income.streams).toEqual([plannedStream])
-    expect(notes).toEqual([
-      'Scenario "Base" leaves out "Union pension", which the plan didn\'t have. Turn it on in Other income to plan with it.',
-    ])
-    expect(assembleIncome(scenario(income), facts).annuities).toEqual([pension])
   })
 })
 

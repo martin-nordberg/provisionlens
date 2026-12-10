@@ -373,7 +373,7 @@ const linkedColumns: GridColumn<Linked>[] = [
  * override [P15.2].
  */
 function linkedEntry(account: AccountT, acctId: string, override: number | undefined): PlanAccountT {
-  const { balance: _b, balanceFrom: _f, ...rest } = account
+  const { balance: _b, ...rest } = account
   return { ...rest, ledgerAcctId: acctId, ...(override === undefined ? {} : { override: { balance: override } }) }
 }
 

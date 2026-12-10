@@ -39,12 +39,12 @@ export function homeFacts(facts: Pick<LedgerFacts, 'accounts' | 'balances' | 'as
   }
 }
 
-/** The budget's home costs (null without a budget, or for the reference join of a plan with entered spending, before schema 11). */
+/** The budget's home costs (null without a budget). */
 export function budgetHomeCosts(
-  s: { expensesFrom?: 'entered' | 'budget' } & Partial<Pick<PlanScenarioT, 'goals'>>,
+  s: Partial<Pick<PlanScenarioT, 'goals'>>,
   budget: LedgerFacts['budget'],
 ): Record<HomeCostKey, number> | null {
-  if (s.expensesFrom === 'entered' || !budget) return null
+  if (!budget) return null
   // A goal's lines (its spending, or an earmark it owns) aren't the home's costs (P15.8).
   const links = goalLinks({ goals: s.goals ?? [] })
   return homeCosts(budget.year1, {
@@ -81,7 +81,7 @@ function overriddenOf(o: HomeOverrideT | undefined): string[] {
 
 /** The scenario's home with its sources; null when the scenario has no home. */
 export function planHomeView(
-  s: Pick<PlanScenarioT, 'home'> & { expensesFrom?: 'entered' | 'budget' } & Partial<Pick<PlanScenarioT, 'goals'>>,
+  s: Pick<PlanScenarioT, 'home'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): PlanHomeView | null {
   const h = s.home
@@ -107,7 +107,7 @@ export function planHomeView(
 
 /** The engine's home: the view's, with the mortgage from the debts. */
 export function assembleHome(
-  s: Pick<PlanScenarioT, 'home'> & { expensesFrom?: 'entered' | 'budget' } & Partial<Pick<PlanScenarioT, 'goals'>>,
+  s: Pick<PlanScenarioT, 'home'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
   mortgage: NonNullable<ScenarioT['home']>['mortgage'],
 ): ScenarioT['home'] {

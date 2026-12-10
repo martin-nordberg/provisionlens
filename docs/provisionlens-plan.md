@@ -1671,3 +1671,20 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
     - Only the `pension` role carries a choice (not `annuity`), as Q23 says. The options share the account's COLA,
       owner and pre-tax treatment; a scenario can override the owner and COLA, but not pick an option.
     - A lump sum dated before the plan starts isn't deposited: by then it's in an account.
+  - **P15.13 done** (2026-12-10), after the owner confirmed the file is at schema 11 with no migration notes. Removed:
+    the plan migrations (`src/schema/migrations.ts`, v1 to v10) and `MigrationNeedsLedger`; the reference joins
+    (`src/engine/model/legacyAssemble.ts`) and `assembleScenario`'s legacy options; `budgetPlanFor`'s
+    `debtsFromLoans`/`homeCostsFromBudget` parameters (always on); the ledger-aware read (`readPlan`'s facts loader,
+    `baseDateOf`); migration notes and `migrated` from the store protocol, `planSync` and the document store
+    (`loadNotes`); the legacy fields `expensesFrom` and `balanceFrom`; `scripts/planCheck.ts`; the v3 YAML fixture and
+    the tests of old versions (`test/schema/migrateLedger.test.ts`, the YAML reader's and plan reader's migration
+    tests, the v3 continuity test, the v8 income migration tests). `readPlan` refuses an older plan with a message, as
+    it does a newer one; the YAML reader reads engine schema 4 only (Q25: it stays for tests and scripts). Entered
+    spending's conversion for engine-shaped fixtures moved to `test/fixtureSpending.ts` (shared by `planFixture` and
+    the e2e helpers); the per-person rule is `src/schema/perPerson.ts`. Tests: refusal of older plans and older YAML.
+    Where the build differs from the task:
+    - `budgetPlanItems`' context keeps its `debtsFromLoans` and `homeCostsFromBudget` options: they're the budget
+      engine's own switches with their own tests, not schema fields; the plan always turns them on.
+    - `oneTimeToGoals` stays: engine-shaped fixtures and ssmodel's continuity tests still convert one-time lines.
+    - The ledger's own change-log migrations (`src/store/actionLog/migrations`) are a separate mechanism and stay.
+    - Earlier status entries and `docs/unification.md` still name the removed files: they record what was done.

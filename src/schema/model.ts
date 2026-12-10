@@ -4,7 +4,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // Input model for a household (requirements §9). Facts live under `household`; plan and levers live per scenario.
 // Every nested object uses `.prefault({})` so minimal files parse with defaults filled in.
 //
-// Two shapes [P15.2, Q24 in docs/unification.md]: `PlanDocument` is what the .plens file stores (versioned, migrated);
+// Two shapes [P15.2, Q24 in docs/unification.md]: `PlanDocument` is what the .plens file stores (versioned);
 // `EngineHousehold` is the engine's input, frozen at schema version 4, which the YAML fixtures and engine tests are
 // written in. `assemblePlan` (src/engine/model/assemble.ts) builds one from the other and the ledger's facts. Until a
 // part of the plan moves to the ledger, the two shapes share its schema.
@@ -119,11 +119,10 @@ export const Household = z.object({
 
 /**
  * The engine's account fields for a ledger link [FR-STO-8] and its starting balance (FR-LED-6, P6.3). In the engine
- * shape the balance is always filled in; `balanceFrom` is kept for the frozen v4 shape and is unused.
+ * shape the balance is always filled in.
  */
 const engineBalance = {
   ledgerAcctId: z.string().optional(),
-  balanceFrom: z.enum(['entered', 'ledger']).optional(),
   balance: NonNegMoney.default(0),
 }
 
@@ -1111,11 +1110,6 @@ export const Scenario = z.object({
    * accounts listed here and linked by ID ('linked': the plan keeps exactly its accounts).
    */
   ledgerAccounts: z.enum(['all', 'linked']).optional(),
-  /**
-   * Where the expenses come from: the entered items (the default), or the budget, with next year's budget as year 1
-   * and the year after's as year 2 [FR-BUD-23]. The entered items stay, for switching back.
-   */
-  expensesFrom: z.enum(['entered', 'budget']).optional(),
   accounts: z.array(Account).default([]),
   /** Each adult's pay and saving from it, through their retirement date [FR-BLD-1, FR-BLD-2]. */
   work: z.object({ person1: Work, person2: Work }).prefault({}),
@@ -1444,7 +1438,7 @@ export const PlanExpenses = z
  * A scenario as the plan stores it [P15.2–P15.10]: accounts, debts, the home, real estate and income link to the
  * ledger, and spending is the budget's with dated changes. A one-time cost is a goal (P15.8, U6).
  */
-export const PlanScenarioBase = Scenario.omit({ expensesFrom: true }).extend({
+export const PlanScenarioBase = Scenario.extend({
   accounts: z.array(PlanAccount).default([]),
   debts: z.array(PlanDebt).default([]),
   home: PlanHome.optional(),
@@ -1463,7 +1457,7 @@ export const PlanScenarioBase = Scenario.omit({ expensesFrom: true }).extend({
 
 export const PlanScenario = PlanScenarioBase
 
-/** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
+/** What the .plens file stores [FR-STO-8, P15.2]: versioned; only the current version is read (P15.13). */
 export const PlanDocument = z
   .object({
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),

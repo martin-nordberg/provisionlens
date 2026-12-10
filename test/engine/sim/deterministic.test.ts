@@ -38,13 +38,6 @@ describe('deterministic path', () => {
     await golden('full-fra', { summary: r.summary, rows: r.rows })
   })
 
-  test('the schema version 3 fixture migrates to the same results [NFR-TEST-8]', async () => {
-    const old = prepare(await load('v3/full.yaml'))
-    for (const claim of [old.candidates[0]!, old.people[0].age.fraMonth, old.candidates.at(-1)!]) {
-      expect(runDeterministic(old, claim)).toEqual(runDeterministic(full, claim))
-    }
-  })
-
   test('golden: minimal fixture', async () => {
     const min = prepare(await load('minimal.yaml'))
     const r = runDeterministic(min, min.candidates[0]!)

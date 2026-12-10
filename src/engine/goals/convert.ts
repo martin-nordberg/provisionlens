@@ -5,8 +5,8 @@ import type { ExpenseItemT, GoalT, ScenarioT } from '../../schema/model.ts'
 // with the same amount, date, growth, survivor scaling, deduction and spending lever, so the plan's results are
 // unchanged; a planned sale of the home becomes a downsizing goal that presents the sale plan as it is. ssmodel has no
 // inheritance-funded items of its own (inheritances flow into accounts), so there is nothing else to map.
-// Since P15.8 (U6) a one-time cost is always a goal: migration step 9 converts every one-time line
-// (`oneTimeToGoals`); the offer to convert went with it.
+// Since P15.8 (U6) a one-time cost is always a goal: the stored plan refuses one-time lines, and test fixtures in the
+// engine's shape convert theirs (`oneTimeToGoals`); the offer to convert went with it.
 
 const HOME_WORDS = /\b(roof|repair|kitchen|bath|remodel|renovat|addition|hvac|siding|deck)/i
 

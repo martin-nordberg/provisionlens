@@ -20,7 +20,7 @@ export async function loadFilePlan(): Promise<boolean> {
     useDocument.getState().close()
     return false
   }
-  useDocument.getState().loadPlan(stored.doc as PlanDocument, stored.notes, stored.migrated)
+  useDocument.getState().loadPlan(stored.doc as PlanDocument)
   return true
 }
 
