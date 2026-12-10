@@ -116,7 +116,9 @@ test('setup sections show the loaded household', async ({ page }) => {
   await expect(page.getByRole('grid', { name: 'Inherited IRAs' })).toContainText('1938-07-01')
   await page.screenshot({ path: 'test-results/setup-accounts.png', fullPage: true })
   await section(page, 'Spending').click()
-  await expect(page.getByRole('grid', { name: 'Needs' })).toContainText('Roof + kitchen')
+  // The fixture's one-time "Roof + kitchen" is a goal now (P15.8), so Needs keeps the ongoing lines.
+  await expect(page.getByRole('grid', { name: 'Needs' })).toContainText('Living')
+  await expect(page.getByRole('grid', { name: 'Needs' })).not.toContainText('Roof + kitchen')
   await expect(page.getByRole('grid', { name: 'Wants', exact: true })).toBeVisible()
   await section(page, 'Home').click()
   const note = page.getByTestId('mortgage-note')

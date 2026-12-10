@@ -8,7 +8,6 @@ import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
-import { convertible, convertToGoals } from '@/engine/goals/convert.ts'
 import { debtGoalMet } from '@/engine/goals/debtFree.ts'
 import { fiAnalysis } from '@/engine/goals/independence.ts'
 import {
@@ -22,10 +21,18 @@ import {
   timeline,
 } from '@/engine/goals/report.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
+import { formatCents } from '@/lib/format.ts'
 import { cn } from '@/lib/utils'
 import type { GoalKindT, GoalT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
-import { updateScenario, useActiveScenario, useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
+import {
+  updateScenario,
+  useActiveScenario,
+  useEffectiveFile,
+  useEffectivePrepared,
+  useGoalLedgerViews,
+  usePlanAccountRows,
+} from '@/state/scenario.ts'
 import { NoFilePage } from '../home/NoPlensFile.tsx'
 import { PageHeader } from '../PageHeader.tsx'
 import { GoalTimeline, STATUS_CLASS } from './GoalTimeline.tsx'
@@ -151,44 +158,9 @@ export function GoalsPage() {
           actions={<span className="text-sm">Add one below, or let the setup suggest some:</span>}
         />
       )}
-      <ConvertOffer />
       {goals.length > 0 && <GoalTable goals={goals} stats={stats} />}
-      <AddGoal accounts={s.accounts.map((a) => a.id ?? a.label ?? '').filter(Boolean)} />
+      <AddGoal />
     </div>
-  )
-}
-
-/**
- * ssmodel's one-time expenses and home sale plan, offered as goals [FR-GOAL-40, D: OQ-BLD-32]: the plan's results
- * don't change, and each becomes a goal with its own outlook. One undo step.
- */
-function ConvertOffer() {
-  const s = useActiveScenario()
-  const items = s ? convertible(s) : []
-  if (items.length === 0) return null
-  return (
-    <section
-      aria-label="Convert to goals"
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed p-3 text-sm"
-    >
-      <span>
-        This plan has {items.length === 1 ? 'an item' : `${items.length} items`} that can become goals:{' '}
-        {items.join(', ')}. Its results stay the same.
-      </span>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() =>
-          updateScenario((sc) => {
-            const c = convertToGoals(JSON.parse(JSON.stringify(sc)))
-            sc.goals = c.scenario.goals
-            sc.expenses = c.scenario.expenses
-          }, 'convert to goals')
-        }
-      >
-        Convert to goals
-      </Button>
-    </section>
   )
 }
 
@@ -214,7 +186,22 @@ function Tile({
   )
 }
 
+/** The plan's saving for a goal per year, in words, beside this year's actual saving [P15.8]. */
+function planSaving(g: GoalT, budgetYearly: number | null | undefined): string {
+  const c = g.contribution
+  if (c.plan === 'budget') return `plan ${formatCents(budgetYearly ?? 0)}/yr (budget)`
+  if (c.plan === 'fixed') return `plan ${money((c.amount ?? 0) * (c.period === 'month' ? 12 : 1))}/yr`
+  if (c.plan === 'percent') return `plan ${Math.round((c.percent ?? 0) * 1000) / 10}% of pay`
+  if (c.plan === 'required') return 'plan: what it takes'
+  return ''
+}
+
 function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)[] }) {
+  const ledger = useGoalLedgerViews()
+  const rows = usePlanAccountRows()
+  const fundName = (ref: string) =>
+    rows?.find((r) => r.storedIndex === null && r.ledger?.acctId === ref)?.ledger?.name ?? ref
+  const thisYear = ledger?.facts.yearToDate
   return (
     <section aria-label="Goal list" className="overflow-auto rounded-lg border">
       <table className={cn(TABLE.compact, 'w-full')}>
@@ -226,6 +213,9 @@ function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)
             <th className={thClass('compact', true)}>Amount</th>
             <th className={thClass('compact')}>Importance</th>
             <th className={thClass('compact')}>Funded from</th>
+            <th className={thClass('compact', true)}>
+              {thisYear ? `Saved in ${thisYear.from.slice(0, 4)}` : 'Saved this year'}
+            </th>
             <th className={thClass('compact', true)}>Chance funded</th>
             <th className={thClass('compact')}>Status</th>
           </tr>
@@ -247,7 +237,19 @@ function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)
                   {g.end && !g.every ? '/yr' : ''}
                 </td>
                 <td className={tdClass('compact')}>{g.importance === 'must' ? 'Must-have' : 'Nice-to-have'}</td>
-                <td className={tdClass('compact')}>{g.funding.join(', ') || 'As it falls due'}</td>
+                <td className={tdClass('compact')}>{g.funding.map(fundName).join(', ') || 'As it falls due'}</td>
+                <td className={tdClass('compact', true)} data-testid="goal-saved">
+                  {(() => {
+                    const v = ledger?.views.get(g.id)
+                    if (!v || v.savedThisYear === null || (v.fundingAccts.length === 0 && !v.earmark)) return '—'
+                    return (
+                      <span className="grid">
+                        <span>{formatCents(v.savedThisYear)}</span>
+                        <span className="text-[11px] text-muted-foreground">{planSaving(g, v.budgetYearly)}</span>
+                      </span>
+                    )
+                  })()}
+                </td>
                 <td className={tdClass('compact', true)}>{st ? pct(st.probability) : '…'}</td>
                 <td className={tdClass('compact')}>
                   {st ? (
@@ -268,13 +270,46 @@ function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)
   )
 }
 
-function AddGoal({ accounts }: { accounts: string[] }) {
+/** Funding choices: the scenario's stored accounts, and the ledger's other accounts by id (P15.8). */
+function useFundingOptions(): { value: string; label: string; ledgerAcctId?: string }[] {
+  const s = useActiveScenario()
+  const rows = usePlanAccountRows()
+  return useMemo(() => {
+    const stored = (s?.accounts ?? []).flatMap((a) => {
+      const ref = a.id ?? a.label
+      if (!ref) return []
+      const name = a.label ?? rows?.find((r) => r.ledger?.acctId === a.ledgerAcctId)?.ledger?.name
+      return [
+        {
+          value: ref,
+          label: name && name !== ref ? name : ref,
+          ...(a.ledgerAcctId ? { ledgerAcctId: a.ledgerAcctId } : {}),
+        },
+      ]
+    })
+    const fromLedger = (rows ?? []).flatMap((r) =>
+      r.storedIndex === null && r.ledger
+        ? [{ value: r.ledger.acctId, label: r.ledger.name, ledgerAcctId: r.ledger.acctId }]
+        : [],
+    )
+    return [...stored, ...fromLedger]
+  }, [s, rows])
+}
+
+function AddGoal() {
+  const accounts = useFundingOptions()
+  const ledger = useGoalLedgerViews()
   const [kind, setKind] = useState<GoalKindT>('major-purchase')
   const [name, setName] = useState('')
   const [amount, setAmount] = useState<number>(10_000)
   const [date, setDate] = useState<string>(`${new Date().getFullYear() + 3}-06`)
   const [importance, setImportance] = useState<'must' | 'nice'>('must')
   const [fund, setFund] = useState('')
+  const budgetFunds = (ref: string) => {
+    const acct = accounts.find((a) => a.value === ref)?.ledgerAcctId
+    const b = ledger?.facts.budget
+    return !!acct && !!b && b.year1.lines.some((l) => l.acctId === acct && b.types.get(acct) === 'ASSET')
+  }
   const add = () => {
     const d = GOAL_KINDS[kind]
     updateScenario((s) => {
@@ -290,7 +325,8 @@ function AddGoal({ accounts }: { accounts: string[] }) {
         priority: 5,
         importance,
         funding: fund ? [fund] : [],
-        contribution: { plan: fund ? 'required' : 'none', period: 'month' },
+        // A funding account the year-1 budget pays into saves from the budget (FR-BUD-24).
+        contribution: { plan: fund ? (budgetFunds(fund) ? 'budget' : 'required') : 'none', period: 'month' },
         perPerson: false,
         included: true,
         ...d.defaults,
@@ -347,7 +383,10 @@ function AddGoal({ accounts }: { accounts: string[] }) {
             label="Funded from"
             tip="An account that saves for this goal; its balance is the starting point. None pays the goal when it falls due."
             value={fund}
-            options={[{ value: '', label: 'None (pay when due)' }, ...accounts.map((a) => ({ value: a, label: a }))]}
+            options={[
+              { value: '', label: 'None (pay when due)' },
+              ...accounts.map(({ value, label }) => ({ value, label })),
+            ]}
             onChange={setFund}
           />
         </FieldRow>

@@ -5,10 +5,12 @@ import type { ExpenseItemT, GoalT, PlanScenarioT } from '../../schema/model.ts'
 // with the same amount, date, growth, survivor scaling, deduction and spending lever, so the plan's results are
 // unchanged; a planned sale of the home becomes a downsizing goal that presents the sale plan as it is. ssmodel has no
 // inheritance-funded items of its own (inheritances flow into accounts), so there is nothing else to map.
+// Since P15.8 (U6) a one-time cost is always a goal: migration step 9 converts every one-time line
+// (`oneTimeToGoals`); the offer to convert went with it.
 
 const HOME_WORDS = /\b(roof|repair|kitchen|bath|remodel|renovat|addition|hvac|siding|deck)/i
 
-const goalId = (label: string, i: number) =>
+export const goalId = (label: string, i: number) =>
   `g-${
     label
       .toLowerCase()
@@ -45,29 +47,43 @@ export interface Conversion<S extends PlanScenarioT = PlanScenarioT> {
   converted: string[]
 }
 
-/** What `convertToGoals` would turn into goals (for offering it). */
-export function convertible(s: PlanScenarioT): string[] {
-  const out = [...s.expenses.items, ...s.expenses.discretionary].filter((e) => e.oneTime).map((e) => e.label)
-  const sale = s.home?.sale
-  const hasSaleGoal = s.goals.some((g) => g.kind === 'downsizing' && g.downsize?.useSalePlan)
-  if (sale?.mode === 'planned' && sale.date && !hasSaleGoal) out.push('the home sale plan')
-  return out
+/**
+ * The one-time expense lines as goals, and the lines left (P15.8): goal ids are new among `taken`. `included` false
+ * keeps the new goals out of the plan (for a scenario whose spending came from the budget, which didn't use them).
+ */
+export function oneTimeToGoals(
+  expenses: { items: readonly ExpenseItemT[]; discretionary: readonly ExpenseItemT[] },
+  taken: ReadonlySet<string>,
+  start: number,
+  included = true,
+): { goals: GoalT[]; items: ExpenseItemT[]; discretionary: ExpenseItemT[]; converted: string[] } {
+  const goals: GoalT[] = []
+  const converted: string[] = []
+  const used = new Set(taken)
+  let n = start
+  const keep = (list: readonly ExpenseItemT[], discretionary: boolean) =>
+    list.filter((e) => {
+      if (!e.oneTime) return true
+      let g = goalFromExpense(e, discretionary, n++)
+      while (used.has(g.id)) g = { ...g, id: goalId(e.label, n++) }
+      used.add(g.id)
+      goals.push(included ? g : { ...g, included: false })
+      converted.push(e.label)
+      return false
+    })
+  const items = keep(expenses.items, false)
+  const discretionary = keep(expenses.discretionary, true)
+  return { goals, items, discretionary, converted }
 }
 
 /** Works on a stored scenario or the engine's (both keep the same goals and expenses). */
 export function convertToGoals<S extends PlanScenarioT>(s: S): Conversion<S> {
-  const converted: string[] = []
-  const goals: GoalT[] = []
-  let n = s.goals.length
-  const keep = (list: readonly ExpenseItemT[], discretionary: boolean) =>
-    list.filter((e) => {
-      if (!e.oneTime) return true
-      goals.push(goalFromExpense(e, discretionary, n++))
-      converted.push(e.label)
-      return false
-    })
-  const items = keep(s.expenses.items, false)
-  const discretionaryItems = keep(s.expenses.discretionary, true)
+  const one = oneTimeToGoals(s.expenses, new Set(s.goals.map((g) => g.id)), s.goals.length)
+  const converted = [...one.converted]
+  const goals: GoalT[] = [...one.goals]
+  let n = s.goals.length + goals.length
+  const items = one.items
+  const discretionaryItems = one.discretionary
   const sale = s.home?.sale
   if (
     sale?.mode === 'planned' &&

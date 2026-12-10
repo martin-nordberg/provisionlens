@@ -64,6 +64,8 @@ export function rollPattern(p: Pattern, fromYear: number, toYear: number, factor
 export function rollForward(lines: readonly Body[], fromYear: number, toYear: number, inflation = 0): Body[] {
   const factor = (1 + inflation) ** (toYear - fromYear)
   return lines.flatMap((l) => {
+    // A goal's line is that year's spending on the goal; the goal offers next year's (P15.8).
+    if (l.goalId) return []
     const pattern = rollPattern(l.pattern, fromYear, toYear, factor)
     return pattern ? [{ ...l, pattern }] : []
   })
@@ -82,6 +84,7 @@ export function fromForecast(
   inflation = 0,
 ): Body[] {
   return lines.flatMap(({ id, ...l }) => {
+    if (l.goalId) return []
     const b = budgeted.get(id) ?? 0
     const ratio = b > 0 ? (forecast.get(id) ?? b) / b : 1
     const pattern = rollPattern(l.pattern, fromYear, fromYear + 1, ratio * (1 + inflation))

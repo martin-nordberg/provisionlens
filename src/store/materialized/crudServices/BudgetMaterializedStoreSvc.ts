@@ -92,6 +92,7 @@ type LineRow = {
   pattern: string
   rollover: number | null
   earmark: number | null
+  goal_id: string | null
 }
 
 function rowToLine(row: LineRow): BudgetLine {
@@ -106,6 +107,7 @@ function rowToLine(row: LineRow): BudgetLine {
     pattern: JSON.parse(row.pattern),
     ...(row.rollover !== null ? { rollover: row.rollover === 1 } : {}),
     ...(row.earmark !== null ? { earmark: row.earmark === 1 } : {}),
+    ...(row.goal_id !== null ? { goalId: row.goal_id } : {}),
   } as BudgetLine
 }
 
@@ -129,13 +131,15 @@ export class BudgetLineMaterializedStoreSvc implements IBudgetLineSvc {
       JSON.stringify(e.pattern),
       flag(e.rollover),
       flag(e.earmark),
+      e.goalId ?? null,
     ]
     const { changes } = this.db.run(
-      `INSERT INTO budget_lines (id, orig_id, bdgt_id, acct_id, acct_ctg_id, vndr_id, description, pattern, rollover, earmark)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO budget_lines (id, orig_id, bdgt_id, acct_id, acct_ctg_id, vndr_id, description, pattern, rollover, earmark, goal_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, bdgt_id = excluded.bdgt_id, acct_id = excluded.acct_id,
          acct_ctg_id = excluded.acct_ctg_id, vndr_id = excluded.vndr_id, description = excluded.description,
-         pattern = excluded.pattern, rollover = excluded.rollover, earmark = excluded.earmark, is_deleted = 0
+         pattern = excluded.pattern, rollover = excluded.rollover, earmark = excluded.earmark, goal_id = excluded.goal_id,
+         is_deleted = 0
        WHERE budget_lines.is_deleted = 1`,
       [e.id, ...values],
     )
@@ -157,6 +161,7 @@ export class BudgetLineMaterializedStoreSvc implements IBudgetLineSvc {
     if (e.pattern !== undefined) set('pattern', JSON.stringify(e.pattern))
     if (e.rollover !== undefined) set('rollover', flag(e.rollover))
     if (e.earmark !== undefined) set('earmark', flag(e.earmark))
+    if (e.goalId !== undefined) set('goal_id', e.goalId)
     params.push(e.id)
     const { changes } = this.db.run(`UPDATE budget_lines SET ${sets.join(', ')} WHERE id = ?`, params)
     if (changes === 0) throw new Error(`patchBudgetLine: no line with id ${e.id}`)

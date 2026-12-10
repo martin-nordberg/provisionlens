@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { assemblePlan, budgetPlanFor } from '@/engine/model/assemble.ts'
 import { type PlanDebtRow, planDebtRows } from '@/engine/model/debtsFromLedger.ts'
 import { type PlanAccountRow, planAccountRows } from '@/engine/model/fromLedger.ts'
+import { type GoalLedgerView, goalLedgerViews } from '@/engine/model/goalsFromLedger.ts'
 import { type HomeFacts, homeFacts, type PlanHomeView, planHomeView } from '@/engine/model/homeFromLedger.ts'
 import {
   type PlanAnnuityRow,
@@ -68,6 +69,17 @@ export function usePlanAccountRows(): PlanAccountRow[] | null {
   const s = useActiveScenario()
   const facts = useLedgerFacts(file?.household.baseDate ?? null)
   return useMemo(() => (s && facts ? planAccountRows(s, facts) : null), [s, facts])
+}
+
+/**
+ * What the ledger says about each of the active scenario's goals [P15.8]: its funding accounts, the year-1 budget's
+ * lines that save for it, its earmark's balance and this year's saving. Null until the ledger arrives.
+ */
+export function useGoalLedgerViews(): { views: Map<string, GoalLedgerView>; facts: LedgerFacts } | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  return useMemo(() => (s && facts ? { views: goalLedgerViews(s, facts), facts } : null), [s, facts])
 }
 
 /**

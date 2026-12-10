@@ -1,12 +1,14 @@
 import { levelPayment } from '../engine/accounts/mortgage.ts'
 import { parseYM } from '../engine/core/dates.ts'
+import { oneTimeToGoals } from '../engine/goals/convert.ts'
 import { type LoanFacts, loanFacts } from '../engine/model/debtsFromLedger.ts'
+import { goalLedgerViews } from '../engine/model/goalsFromLedger.ts'
 import { budgetHomeCosts, homeFacts } from '../engine/model/homeFromLedger.ts'
 import { annuityFacts, streamFacts } from '../engine/model/incomeFromLedger.ts'
 import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
 import { payFacts } from '../engine/model/payFromLedger.ts'
 import { centsToDollars } from '../engine/money/index.ts'
-import { CURRENT_SCHEMA_VERSION } from './model.ts'
+import { CURRENT_SCHEMA_VERSION, ExpenseItem, type ExpenseItemT, Goal, type GoalT } from './model.ts'
 
 type Raw = Record<string, unknown>
 
@@ -228,6 +230,131 @@ export const migrations: Record<number, (raw: Raw, notes: string[], facts?: Ledg
       scenarios: scenarios.map((s: unknown) => (isObj(s) ? workV9(s, pays, notes) : s)),
     }
   },
+  // v10 [P15.8, U6]: a one-time cost is a goal. Every one-time expense item becomes a goal by convert.ts's rules (the
+  // same amount, date, growth, survivor scaling, deduction and spending lever), out of the plan when the scenario's
+  // spending came from the budget, which didn't use the entered items. A goal whose fixed saving equals the year-1
+  // budget's lines into its funding account saves "from the budget"; one that differs keeps its own, with a note.
+  9: (raw, notes, facts) => {
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => (isObj(s) ? goalsV10(s, notes, facts) : s)),
+    }
+  },
+}
+
+function goalsV10(s: Raw, notes: string[], facts: LedgerFacts | undefined): Raw {
+  const scenario = `Scenario "${String(s.name ?? s.id)}"`
+  const expenses = isObj(s.expenses) ? s.expenses : {}
+  const list = (k: string) => (Array.isArray(expenses[k]) ? (expenses[k] as unknown[]) : [])
+  const parse = (e: unknown): ExpenseItemT | null => {
+    const r = ExpenseItem.safeParse(e)
+    return r.success ? r.data : null
+  }
+  const rawGoals = (Array.isArray(s.goals) ? s.goals : []).filter(isObj)
+  let goals: Raw[] = rawGoals
+  let nextExpenses = expenses
+  const items = list('items')
+  const discretionary = list('discretionary')
+  if ([...items, ...discretionary].some((e) => isObj(e) && e.oneTime === true)) {
+    const fromBudget = s.expensesFrom === 'budget'
+    // Only one-time lines are rebuilt; the others are kept as stored.
+    const oneTime = (l: unknown[]) => l.filter((e) => isObj(e) && e.oneTime === true).map(parse)
+    const one = oneTimeToGoals(
+      {
+        items: oneTime(items).filter((e): e is ExpenseItemT => e !== null),
+        discretionary: oneTime(discretionary).filter((e): e is ExpenseItemT => e !== null),
+      },
+      new Set(rawGoals.map((g) => String(g.id))),
+      rawGoals.length,
+      !fromBudget,
+    )
+    goals = [...rawGoals, ...(one.goals as unknown as Raw[])]
+    nextExpenses = {
+      ...expenses,
+      items: items.filter((e) => !(isObj(e) && e.oneTime === true)),
+      discretionary: discretionary.filter((e) => !(isObj(e) && e.oneTime === true)),
+    }
+    notes.push(
+      `${scenario}: one-time costs are goals now: ${one.converted.join(', ')}.${
+        fromBudget
+          ? ' They’re out of the plan, as the entered costs were while spending comes from the budget; turn one on in Goals to plan for it.'
+          : ' Results don’t change.'
+      }`,
+    )
+  }
+  if (facts) goals = budgetSavingV10(scenario, s, goals, facts, notes)
+  return { ...s, expenses: nextExpenses, goals }
+}
+
+/** A goal's fixed saving per year, or null when it isn't fixed. */
+function fixedYearly(g: GoalT): number | null {
+  const c = g.contribution
+  return c.plan === 'fixed' ? (c.amount ?? 0) * (c.period === 'month' ? 12 : 1) : null
+}
+
+/** Goals whose fixed saving equals the budget's lines into their account save from the budget (P15.8). */
+function budgetSavingV10(scenario: string, s: Raw, goals: Raw[], facts: LedgerFacts, notes: string[]): Raw[] {
+  if (!facts.budget) return goals
+  const parsed = goals.map((g) => Goal.safeParse(g))
+  if (parsed.some((p) => !p.success)) return goals
+  const typed = parsed.map((p) => p.data as GoalT)
+  const accounts = (Array.isArray(s.accounts) ? s.accounts : []).filter(isObj) as never
+  const same = (a: number, b: number) => Math.abs(a - b) < 0.005
+  const views = goalLedgerViews({ accounts, goals: typed }, facts)
+  let chosen = new Set(
+    typed
+      .filter((g) => {
+        const v = views.get(g.id)
+        const fixed = fixedYearly(g)
+        return g.included && v && v.lines.length > 0 && fixed !== null && same(fixed, (v.budgetYearly ?? 0) / 100)
+      })
+      .map((g) => g.id),
+  )
+  // Goals that share an account split its lines; keep only those whose share still equals their saving.
+  for (let round = 0; round < 5 && chosen.size > 0; round++) {
+    const trial = typed.map((g) =>
+      chosen.has(g.id) ? { ...g, contribution: { ...g.contribution, plan: 'budget' as const } } : g,
+    )
+    const after = goalLedgerViews({ accounts, goals: trial }, facts)
+    const keep = new Set(
+      [...chosen].filter((id) => {
+        const g = typed.find((x) => x.id === id)!
+        return same(fixedYearly(g) ?? 0, (after.get(id)?.budgetYearly ?? 0) / 100)
+      }),
+    )
+    if (keep.size === chosen.size) break
+    chosen = keep
+  }
+  const year = facts.budget.year1.year
+  const out = goals.map((raw, i) => {
+    const g = typed[i]!
+    const v = views.get(g.id)
+    if (chosen.has(g.id)) {
+      const c = isObj(raw.contribution) ? raw.contribution : {}
+      return { ...raw, contribution: { ...c, plan: 'budget', amount: undefined, period: undefined } }
+    }
+    if (g.included && v && v.lines.length > 0 && v.budgetYearly !== null) {
+      const own = fixedYearly(g)
+      notes.push(
+        `${scenario}: goal "${g.name}": the ${year} budget saves ${usd(v.budgetYearly / 100)} a year into its account; the plan’s own saving (${
+          own !== null
+            ? `${usd(own)} a year`
+            : g.contribution.plan === 'percent'
+              ? 'a share of pay'
+              : g.contribution.plan === 'none'
+                ? 'none'
+                : 'what it takes'
+        }) was kept. Choose “From the budget” on the goal to use the budget’s.`,
+      )
+    }
+    return raw
+  })
+  return out.map((g) => {
+    if (!isObj(g.contribution)) return g
+    const c = Object.fromEntries(Object.entries(g.contribution).filter(([, v]) => v !== undefined))
+    return { ...g, contribution: c }
+  })
 }
 
 function workV9(s: Raw, pays: ReturnType<typeof payFacts>, notes: string[]): Raw {

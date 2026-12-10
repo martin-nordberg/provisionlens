@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { convertible, convertToGoals } from '@/engine/goals/convert.ts'
+import { convertToGoals } from '@/engine/goals/convert.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { candidateMetrics } from '@/engine/recommend/metrics.ts'
 import { recommend } from '@/engine/recommend/recommend.ts'
@@ -43,7 +43,7 @@ const converted: EngineHousehold = {
 describe('converting ssmodel’s one-time expenses', () => {
   test('each one-time line becomes a goal paid when it falls due', () => {
     const s = converted.scenarios[0]!
-    expect(convertible(original.scenarios[0]!)).toEqual(['Roof + kitchen'])
+    expect(convertToGoals(original.scenarios[0]!).converted).toEqual(['Roof + kitchen'])
     expect(s.expenses.items.some((e) => e.oneTime)).toBe(false)
     expect(s.goals).toHaveLength(1)
     expect(s.goals[0]).toMatchObject({
@@ -56,7 +56,7 @@ describe('converting ssmodel’s one-time expenses', () => {
       spending: 'need',
       funding: [],
     })
-    expect(convertible(s)).toEqual([])
+    expect(convertToGoals(s).converted).toEqual([])
   })
 
   test('golden: the deterministic path is unchanged', async () => {

@@ -11,16 +11,21 @@
 import { z } from 'zod'
 import {
   type AccountT,
-  CURRENT_SCHEMA_VERSION,
   EngineHousehold,
+  Household,
   PlanAccount,
-  PlanDocument,
+  PlanScenarioBase,
   type ScenarioT,
 } from '../../schema/model.ts'
 import { centsToDollars } from '../money/index.ts'
 import { assembleScenario, budgetPlanFor } from './assemble.ts'
 import { engineAccountFor, scenarioAccountsFromLedger } from './fromLedger.ts'
 import type { LedgerFacts } from './ledgerFacts.ts'
+
+/** A stored plan of an older version read as today's, with one-time expense items still allowed (before P15.8). */
+function legacyDocument(raw: unknown) {
+  return z.object({ household: Household, scenarios: z.array(PlanScenarioBase).min(1) }).parse(raw)
+}
 
 function v4Accounts(s: ScenarioT, facts: LedgerFacts): AccountT[] {
   const byId = new Map(facts.accounts.map((a) => [a.id as string, a]))
@@ -96,7 +101,7 @@ export function legacyAssembleV5(raw: unknown, facts: LedgerFacts, debtsFromLoan
 /** A stored plan at schema version 6, as the engine ran it then. */
 export function legacyAssembleV6(raw: unknown, facts: LedgerFacts): EngineHousehold {
   // A v6 home is a planned home today: no link, its own value, basis and costs.
-  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: CURRENT_SCHEMA_VERSION })
+  const doc = legacyDocument(raw)
   return {
     schemaVersion: 4,
     household: doc.household,
@@ -109,7 +114,7 @@ export function legacyAssembleV6(raw: unknown, facts: LedgerFacts): EngineHouseh
 /** A stored plan at schema version 7, as the engine ran it then: its income the plan's own, with no accounts. */
 export function legacyAssembleV7(raw: unknown, facts: LedgerFacts): EngineHousehold {
   // A v7 annuity or stream has all its facts, so it reads as a planned one today.
-  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: CURRENT_SCHEMA_VERSION })
+  const doc = legacyDocument(raw)
   return {
     schemaVersion: 4,
     household: doc.household,
@@ -120,10 +125,23 @@ export function legacyAssembleV7(raw: unknown, facts: LedgerFacts): EngineHouseh
 /** A stored plan at schema version 8, as the engine ran it then: pay and saving the plan's own, with no paychecks. */
 export function legacyAssembleV8(raw: unknown, facts: LedgerFacts): EngineHousehold {
   // A v8 salary and saving have all their facts, so they read as entered ones today.
-  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: CURRENT_SCHEMA_VERSION })
+  const doc = legacyDocument(raw)
   return {
     schemaVersion: 4,
     household: doc.household,
     scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { workFromLedger: false })),
+  }
+}
+
+/**
+ * A stored plan at schema version 9 (P15.7, before P15.8), as the engine ran it then: one-time costs were expense
+ * items, and no goal saved from the budget or owned an earmark, so it reads as today's plan with those items allowed.
+ */
+export function legacyAssembleV9(raw: unknown, facts: LedgerFacts): EngineHousehold {
+  const doc = legacyDocument(raw)
+  return {
+    schemaVersion: 4,
+    household: doc.household,
+    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts)),
   }
 }

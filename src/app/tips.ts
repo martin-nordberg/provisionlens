@@ -199,8 +199,6 @@ export const TIPS = {
   'expenseItems.end': 'Last month the expense is paid. Blank means it continues for life.',
   'expenseItems.indexing': indexing,
   'expenseItems.rate': 'Yearly growth rate, used when indexing is Fixed rate.',
-  'expenseItems.oneTime':
-    'Check for a single payment in the start month, such as a car or a new roof, instead of a yearly amount.',
   'expenseItems.perPerson':
     "Check if the cost falls to the survivor spending fraction after the first death, like food or travel. Leave unchecked for costs that don't drop.",
   'expenseItems.deductible':

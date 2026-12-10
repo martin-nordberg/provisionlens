@@ -1,11 +1,13 @@
 import { expect, type Page } from '@playwright/test'
 import { parse } from 'yaml'
+import { oneTimeToGoals } from '../../src/engine/goals/convert.ts'
+import type { ExpenseItemT, GoalT } from '../../src/schema/model.ts'
 import { setPickers } from './fsaMock.ts'
 
 // Shared steps for the .plens e2e tests.
 
 /** The stored plan's schema version (`CURRENT_SCHEMA_VERSION`), for fixtures written as plan documents. */
-export const PLAN_SCHEMA = 9
+export const PLAN_SCHEMA = 10
 
 export const category = {
   id: 'actge2ecategory0000000000001',
@@ -73,14 +75,15 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
  * plan written as YAML, then goes to the page at `at` (a route). Install the file-system mock first.
  */
 /**
- * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2, P15.3]: its accounts and debts are planned
- * entries with their facts (accounts lose the unused `balanceFrom`), and the home's mortgage is a planned debt of kind
- * `mortgage`. Plans written at the current version pass through.
+ * An engine fixture (schema version 4, no ledger) as a stored plan [P15.2, P15.3, P15.8]: its accounts and debts are
+ * planned entries with their facts (accounts lose the unused `balanceFrom`), the home's mortgage is a planned debt of
+ * kind `mortgage`, and one-time costs are goals, as migration makes them. Plans written at the current version pass
+ * through.
  */
 function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
-  if (doc.schemaVersion !== 4) return doc
+  if (doc.schemaVersion !== 4) return withGoalsForOneTimeCosts(doc)
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
-  return {
+  return withGoalsForOneTimeCosts({
     ...doc,
     schemaVersion: PLAN_SCHEMA,
     scenarios: scenarios.map((s) => {
@@ -94,6 +97,32 @@ function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
           ? [...debts, { id: 'mortgage', label: 'Mortgage', kind: 'mortgage', ...(mortgage as object) }]
           : debts,
         ...(home ? { home: rest } : {}),
+      }
+    }),
+  })
+}
+
+/** One-time expense items as goals, as migration step 9 makes them (P15.8): the stored plan refuses them. */
+function withGoalsForOneTimeCosts(doc: Record<string, unknown>): Record<string, unknown> {
+  const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
+  return {
+    ...doc,
+    scenarios: scenarios.map((s) => {
+      const expenses = (s.expenses as Record<string, unknown> | undefined) ?? {}
+      const goals = (s.goals as GoalT[] | undefined) ?? []
+      const one = oneTimeToGoals(
+        {
+          items: (expenses.items as ExpenseItemT[] | undefined) ?? [],
+          discretionary: (expenses.discretionary as ExpenseItemT[] | undefined) ?? [],
+        },
+        new Set(goals.map((g) => g.id)),
+        goals.length,
+      )
+      if (one.converted.length === 0) return s
+      return {
+        ...s,
+        goals: [...goals, ...one.goals],
+        expenses: { ...expenses, items: one.items, discretionary: one.discretionary },
       }
     }),
   }

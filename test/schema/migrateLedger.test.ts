@@ -8,10 +8,12 @@ import {
   legacyAssembleV6,
   legacyAssembleV7,
   legacyAssembleV8,
+  legacyAssembleV9,
 } from '@/engine/model/legacyAssemble.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
+import { genBdlnId } from '@/ledger/budget/BdlnId.ts'
 import { SAMPLES } from '@/samples/definitions.ts'
 import { buildSample } from '@/samples/generate.ts'
 import { MigrationNeedsLedger, migrate } from '@/schema/migrations.ts'
@@ -29,6 +31,8 @@ import { LedgerSession } from '@/store/ledger/session.ts'
 // - v8 (P15.6): annuities and streams link to income accounts by owner and label; an account the plan didn't have is
 //   left out.
 // - v9 (P15.7): pay and saving from pay link to the paycheck templates; a differing salary or share is an override.
+// - v10 (P15.8): one-time costs become goals; a goal's fixed saving equal to the budget's lines into its account
+//   saves from the budget.
 // The reference joins here leave the budget's loan interest out of spending as v6 does (`debtsFromLoans`), so the
 // tests isolate the migrations from that deliberate change (tested in toPlan.test.ts).
 
@@ -36,11 +40,11 @@ const TODAY = '2026-11-15'
 type Obj = Record<string, unknown>
 type Raw = Obj & { scenarios: (Obj & { accounts: Obj[]; debts: Obj[]; home?: Obj })[] }
 
-async function sample(id: string) {
+async function sample(id: string, more: (built: ReturnType<typeof buildSample>) => unknown[] = () => []) {
   const def = SAMPLES.find((s) => s.id === id)!
   const built = buildSample(def, TODAY)
   const f = await createLedgerFile(openBunDriver(), openBunDriver(), { password: undefined, deviceName: 'Samples' })
-  await new LedgerSession(f.store, f.origId, () => {}).commandBatch(built.commands as never)
+  await new LedgerSession(f.store, f.origId, () => {}).commandBatch([...built.commands, ...more(built)] as never)
   const facts = await loadLedgerFacts(f.store.svcs, built.plan.household.baseDate)
   return { built, facts }
 }
@@ -356,5 +360,115 @@ describe('v7 migration: the home from its account', () => {
     const { doc, notes } = upgrade(none, s3.facts)
     expect(doc.scenarios[0]!.home).toBeUndefined()
     expect(notes.join('\n')).toContain('has no home, though the ledger has "Home"')
+  }, 30_000)
+})
+
+/** Year rows without the per-goal entries, which new goals add (convert.test.ts does the same). */
+const noGoals = (x: unknown): unknown =>
+  Array.isArray(x)
+    ? x.map(noGoals)
+    : x && typeof x === 'object'
+      ? Object.fromEntries(
+          Object.entries(x)
+            .filter(([k]) => k !== 'goals')
+            .map(([k, v]) => [k, noGoals(v)]),
+        )
+      : x
+
+describe('v10 migration: goals and the budget', () => {
+  const roof = { label: 'New roof', annual: 15_000, start: '2029-05', oneTime: true, indexing: 'inflation' }
+  const trip = { label: 'Big trip', annual: 8_000, start: '2031-07', oneTime: true, indexing: 'inflation' }
+  const asV9 = (plan: PlanDocument, edit: (s: Raw['scenarios'][number]) => void): Raw => {
+    const raw = structuredClone(plan) as unknown as Raw
+    raw.schemaVersion = 9
+    for (const s of raw.scenarios) edit(s)
+    return raw
+  }
+
+  test('a one-time cost becomes a goal paid when it falls due; results unchanged', async () => {
+    const { built, facts } = await sample('S3')
+    const v9 = asV9(built.plan, (s) => {
+      delete s.expensesFrom
+      s.expenses = {
+        items: [{ label: 'Living', annual: 40_000, start: '2027-01' }, roof],
+        discretionary: [{ label: 'Fun', annual: 6_000, start: '2027-01' }, trip],
+      }
+    })
+    const { doc, notes } = upgrade(v9, facts)
+    const sc = doc.scenarios[0]!
+    expect(sc.expenses.items.map((e) => e.label)).toEqual(['Living'])
+    expect(sc.expenses.discretionary.map((e) => e.label)).toEqual(['Fun'])
+    const added = sc.goals.slice(built.plan.scenarios[0]!.goals.length)
+    expect(added.map((g) => [g.name, g.kind, g.importance, g.included])).toEqual([
+      ['New roof', 'home-project', 'must', true],
+      ['Big trip', 'major-purchase', 'nice', true],
+    ])
+    expect(
+      notes.some((n) => n.includes('one-time costs are goals now: New roof, Big trip. Results don’t change.')),
+    ).toBe(true)
+    expect(noGoals(yearTables(assemblePlan(doc, facts)))).toEqual(noGoals(yearTables(legacyAssembleV9(v9, facts))))
+  }, 30_000)
+
+  test('with spending from the budget, a one-time cost becomes a goal out of the plan, as it was', async () => {
+    const { built, facts } = await sample('S3')
+    const v9 = asV9(built.plan, (s) => {
+      s.expenses = { items: [roof], discretionary: [] }
+    })
+    const { doc, notes } = upgrade(v9, facts)
+    const added = doc.scenarios[0]!.goals.slice(built.plan.scenarios[0]!.goals.length)
+    expect(added.map((g) => [g.name, g.included])).toEqual([['New roof', false]])
+    expect(notes.some((n) => n.includes('They’re out of the plan'))).toBe(true)
+    expect(yearTables(assemblePlan(doc, facts))).toEqual(yearTables(legacyAssembleV9(v9, facts)))
+  }, 30_000)
+
+  test('a goal whose saving equals the budget’s line into its account saves from the budget; one that differs keeps its own', async () => {
+    // Year 1's budget saves $400 a month into Savings.
+    const { built, facts } = await sample('S3', (b) => {
+      const year = Number(b.plan.household.baseDate.slice(0, 4))
+      const bdgtId = (b.commands as unknown as { method: string; input: { id: string; year: number } }[]).find(
+        (c) => c.method === 'createBudget' && c.input.year === year,
+      )!.input.id
+      return [
+        {
+          entity: 'budgetLines',
+          method: 'createBudgetLine',
+          input: {
+            id: genBdlnId(),
+            bdgtId,
+            acctId: b.accounts.get('savings'),
+            description: 'To savings',
+            pattern: {
+              kind: 'recurring',
+              amount: 40_000,
+              frequency: { unit: 'month', every: 1, day: 5 },
+              anchor: `${year}-01-05`,
+            },
+          },
+        },
+      ]
+    })
+    const goal = (id: string, monthly: number) => ({
+      id,
+      kind: 'major-purchase',
+      name: id,
+      amount: 30_000,
+      date: '2031-06',
+      funding: ['savings'],
+      contribution: { plan: 'fixed', amount: monthly, period: 'month' },
+    })
+    const one = asV9(built.plan, (s) => {
+      s.goals = [goal('Car', 400)]
+    })
+    const a = upgrade(one, facts)
+    expect(a.doc.scenarios[0]!.goals[0]!.contribution).toEqual({ plan: 'budget', period: 'month' })
+    expect(yearTables(assemblePlan(a.doc, facts))).toEqual(yearTables(legacyAssembleV9(one, facts)))
+    const two = asV9(built.plan, (s) => {
+      s.goals = [goal('Car', 300)]
+    })
+    const b = upgrade(two, facts)
+    expect(b.doc.scenarios[0]!.goals[0]!.contribution).toMatchObject({ plan: 'fixed', amount: 300 })
+    expect(b.notes.some((n) => n.includes('goal "Car": the') && n.includes('$4,800 a year into its account'))).toBe(
+      true,
+    )
   }, 30_000)
 })

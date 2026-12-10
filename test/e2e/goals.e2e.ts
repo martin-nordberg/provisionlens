@@ -289,7 +289,10 @@ test('a child’s own account and a sabbatical trip', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Career break', exact: true })).toBeVisible()
 })
 
-test('ssmodel’s one-time expenses become goals in one step', async ({ page }) => {
+test('a one-time cost is a goal: Expenses has no one-time column, and the goal is on the timeline', async ({
+  page,
+}) => {
+  // P15.8 [U6]: migration step 9 turns every one-time expense item into a goal; the offer to convert went with it.
   test.setTimeout(120_000)
   const old = yaml.replace(
     '        - { label: Living, annual: 60000, start: 2027-01 }',
@@ -298,10 +301,7 @@ test('ssmodel’s one-time expenses become goals in one step', async ({ page }) 
   await installFsaMock(page)
   await openPlan(page, old, { params: 'poolSize=2', at: '/setup/family' })
   await openPage(page, 'Goals')
-  const offer = page.getByRole('region', { name: 'Convert to goals' })
-  await expect(offer).toContainText('Roof')
-  await offer.getByRole('button', { name: 'Convert to goals' }).click()
-  await expect(offer).toBeHidden()
+  await expect(page.getByRole('region', { name: 'Convert to goals' })).toHaveCount(0)
   await expect(
     page.getByRole('region', { name: 'Goal timeline' }).getByRole('link', { name: 'Roof', exact: true }),
   ).toBeVisible()

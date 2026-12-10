@@ -1548,3 +1548,36 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       warnings name the first year (an info item), which the done-when needed.
     - The Console's levers, Retirement date and the home checklist read pay from the assembled scenario (or the
       templates), since a stored salary is empty when it comes from the paychecks.
+  - **P15.8 done** (2026-12-09), paused for the owner's plan check. A goal can save **from the budget**: the year-1
+    budget's lines into its funding accounts, as a yearly amount (`src/engine/model/goalsFromLedger.ts`), shown on the
+    goal as a `LedgerValue` ("Per year", from the budget) that a scenario may override, and on the goal list. An
+    **earmark** can be linked to a goal: its balance at the base date is the goal's starting point (the engine's new
+    `setAside` caps the reserve taken from the funding account), and its line is the goal's saving, not spending or a
+    home cost. The goal page and list show this year's actual saving (the funding accounts' balance change since
+    January 1, and the earmark's set-aside) beside the plan's. Starting a year's budget offers each goal that spends
+    that year as a one-time line linked to it (`goalId` on budget lines, `src/engine/goals/budgetOffer.ts`); the plan
+    counts such a line as the goal's spending, and it doesn't roll forward. A goal with **Every** and no end repeats
+    for life (the engine already did; the tips say so). Schema 10: migration step 9 turns every one-time expense item
+    into a goal by convert.ts's rules, and a goal whose fixed saving equals the budget's lines into its account saves
+    from the budget (one that differs keeps its own, with a note); the Goals page's convert offer and the Expenses
+    grid's one-time column are gone, and the stored plan refuses one-time items. `legacyAssembleV9` is planCheck's
+    "before". Tests: `test/engine/model/goalsFromLedger.test.ts` (the same $4,800 in the budget and the plan, a split
+    between goals, the earmark's balance and line, a goal's line left out of spending, this year's saving),
+    `test/engine/goals/budgetOffer.test.ts`, v10 cases in the sample migration test (results unchanged), a
+    roll-forward case, and `test/e2e/goalsBudget.e2e.ts`. Where the build differs from the task:
+    - The migration converts one-time expense items only. convert.ts's rule for a planned home sale (a downsizing goal
+      that presents the sale plan) isn't applied: the sale plan stays on Home, which models it the same way, and a
+      downsizing goal can still use it.
+    - With spending from the budget, the entered items weren't in the plan, so the goals made from them are out of the
+      plan too (each can be turned on in Goals); otherwise results would move.
+    - A budget line now has an optional `goalId` (the ledger's own field and a store column; the materialized store is
+      rebuilt on open, so no ledger migration). The ledger's facts gained this year's flows and each earmark's balance
+      at the base date, from the base date's year's budget; an earmark on a vendor-only line isn't counted.
+    - A funding account can be any of the ledger's accounts, not only one the scenario stores; goals find it by its
+      ledger id, as saving from pay does (P15.7). Linking an earmark to a goal with no funding account picks the first
+      cash account, where the earmark's money sits.
+    - Several goals saving from the budget into one account split its lines evenly; a goal that saves its own amount
+      doesn't take a share. Budget lines to LIABILITY accounts aren't a goal's: debts and their payments already come
+      from the loan accounts (P15.3).
+    - "Saved this year" is the funding accounts' balance change, so an investment account's gains count; the page
+      says so.

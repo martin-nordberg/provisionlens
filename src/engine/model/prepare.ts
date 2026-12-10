@@ -708,6 +708,7 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
       accounts.map((acc, i) => ({
         id: scenario.accounts[i]?.id,
         label: scenario.accounts[i]?.label ?? acc.label,
+        ledgerAcctId: scenario.accounts[i]?.ledgerAcctId,
         balance: acc.balance,
         mean: acc.mean,
         fee: acc.fee,

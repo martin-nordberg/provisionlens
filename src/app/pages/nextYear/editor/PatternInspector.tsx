@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { Plus, X } from 'lucide-react'
 import {
   type BudgetRow,
@@ -13,6 +14,7 @@ import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/componen
 import { Button } from '@/components/ui/button'
 import { builtInProfiles } from '@/engine/budget/profiles.ts'
 import type { Frequency, Pattern, SeasonalProfile } from '@/ledger/budget/pattern.ts'
+import { useActiveScenario } from '@/state/scenario.ts'
 
 // The pattern inspector [FR-BUD-6 to FR-BUD-10, FR-BUD-13]: every detail of the selected line's pattern — frequency,
 // anchor, duration, steps and weekend shifting for recurring lines; monthly amounts or a profile for seasonal ones;
@@ -170,8 +172,30 @@ export function PatternInspector({ row, year, profiles, loan, readOnly, onChange
             />
           )}
         </FieldRow>
+        <GoalLink row={row} />
       </Panel>
     </div>
+  )
+}
+
+/** A line the plan counts as a goal's [P15.8]: a goal's spending, or an earmark a goal owns. */
+function GoalLink({ row }: { row: BudgetRow }) {
+  const s = useActiveScenario()
+  const acctId = row.target.startsWith('a:') ? row.target.slice(2) : undefined
+  const spends = row.goalId ? s?.goals.find((g) => g.id === row.goalId) : undefined
+  const saves = row.earmark && acctId ? s?.goals.find((g) => g.earmark === acctId) : undefined
+  const goal = spends ?? saves
+  if (!goal) return null
+  return (
+    <p className="text-xs" data-testid="line-goal">
+      {spends ? 'This line is the goal ' : 'This earmark saves for the goal '}
+      <Link to="/goals/$goalId" params={{ goalId: goal.id }} className="text-brand underline underline-offset-2">
+        {goal.name}
+      </Link>
+      {spends
+        ? ': the plan counts it as the goal’s spending, not the budget’s.'
+        : ': the plan counts its line as the goal’s saving, not spending.'}
+    </p>
   )
 }
 

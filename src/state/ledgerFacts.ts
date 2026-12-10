@@ -1,6 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
-import { balanceDate, type LedgerFacts, lastYearStart, ledgerFacts } from '@/engine/model/ledgerFacts.ts'
+import {
+  balanceDate,
+  type LedgerFacts,
+  lastYearStart,
+  ledgerFacts,
+  yearToDateStart,
+} from '@/engine/model/ledgerFacts.ts'
 import type { IsoDate } from '@/ledger/core/IsoDate.ts'
 import { useDocument } from './documentStore.ts'
 import { getStoreClient, useStoreQuery } from './storeClient.ts'
@@ -39,10 +45,18 @@ function useBuiltFacts(baseDate: string | null): LedgerFacts | null {
     lastYearStart(base) as IsoDate,
     asOf,
   ).data
+  const yearToDateRows = useStoreQuery(
+    client,
+    'transactions',
+    'findAccountBalancesForPeriod',
+    yearToDateStart(base) as IsoDate,
+    asOf,
+  ).data
   const budgets = useStoreQuery(client, 'budgets', 'findBudgetsAll').data
   const lines = useStoreQuery(client, 'budgetLines', 'findBudgetLinesAll').data
   return useMemo(() => {
-    if (!baseDate || !accounts || !categories || !balanceRows || !lastYearRows || !budgets || !lines) return null
-    return ledgerFacts({ baseDate, accounts, categories, balanceRows, lastYearRows, budgets, lines })
-  }, [baseDate, accounts, categories, balanceRows, lastYearRows, budgets, lines])
+    if (!baseDate || !accounts || !categories || !balanceRows || !lastYearRows || !yearToDateRows || !budgets || !lines)
+      return null
+    return ledgerFacts({ baseDate, accounts, categories, balanceRows, lastYearRows, yearToDateRows, budgets, lines })
+  }, [baseDate, accounts, categories, balanceRows, lastYearRows, yearToDateRows, budgets, lines])
 }

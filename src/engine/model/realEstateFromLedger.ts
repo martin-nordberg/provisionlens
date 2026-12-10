@@ -7,6 +7,7 @@ import type { PlanRealEstateT, PlanScenarioT, RealEstateOverrideT, RealEstateT }
 import { PlanRealEstate } from '../../schema/model.ts'
 import { propertyFlows } from '../budget/toPlan.ts'
 import { centsToDollars } from '../money/index.ts'
+import { goalLinks } from './goalsFromLedger.ts'
 import type { LedgerFacts } from './ledgerFacts.ts'
 
 type Facts = Pick<LedgerFacts, 'accounts' | 'balances' | 'asOf' | 'budget'>
@@ -53,15 +54,18 @@ export function propertyFacts(facts: Pick<LedgerFacts, 'accounts' | 'balances' |
 
 /** A property's year-1 costs and rent from the budget, for a scenario whose spending comes from it. */
 export function propertyBudget(
-  s: Pick<PlanScenarioT, 'expensesFrom'>,
+  s: Pick<PlanScenarioT, 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   budget: LedgerFacts['budget'],
   acctId: string,
 ): PropertyBudget | undefined {
   if (s.expensesFrom !== 'budget' || !budget) return undefined
+  const links = goalLinks({ goals: s.goals ?? [] })
   const ctx = {
     typeOf: (t: string) => budget.types.get(t),
     roleOf: (t: string) => budget.roles.get(t),
     propertyOf: (t: string) => budget.propertyOf?.get(t),
+    goalIds: links.goalIds,
+    goalEarmarks: links.earmarks,
   }
   return propertyFlows(budget.year1, ctx, acctId)
 }
@@ -110,7 +114,7 @@ function linkedRow(
 
 /** The scenario's real estate with its sources: linked entries, accounts it doesn't mention, then planned ones. */
 export function planRealEstateRows(
-  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts' | 'expensesFrom'>,
+  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts' | 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): PlanRealEstateRow[] {
   const ledger = new Map(propertyFacts(facts).map((p) => [p.acctId, p]))
@@ -149,7 +153,7 @@ export function planRealEstateRows(
 
 /** The scenario's real estate as the engine sees it. */
 export function assembleRealEstate(
-  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts' | 'expensesFrom'>,
+  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts' | 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): RealEstateT[] {
   return planRealEstateRows(s, facts)
@@ -159,7 +163,7 @@ export function assembleRealEstate(
 
 /** The other-real-estate accounts the scenario models, whose linked budget lines aren't spending. */
 export function modeledProperties(
-  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts' | 'expensesFrom'>,
+  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts' | 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): Set<string> {
   return new Set(assembleRealEstate(s, facts).flatMap((p) => (p.ledgerAcctId ? [p.ledgerAcctId] : [])))

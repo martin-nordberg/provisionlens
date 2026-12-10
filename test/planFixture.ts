@@ -1,9 +1,11 @@
+import { oneTimeToGoals } from '@/engine/goals/convert.ts'
 import { CURRENT_SCHEMA_VERSION, type EngineHousehold, PlanDocument } from '@/schema/model.ts'
 
 /**
  * An engine fixture (YAML, no ledger) as a stored plan [P15.2, P15.3, P15.6]: its accounts, debts, annuities and
  * streams become planned entries that keep their facts (an included one stores no flag, as migration writes it), the
- * home's mortgage a planned debt of kind `mortgage`, and no pay stores no salary (P15.7). For tests of the document store
+ * home's mortgage a planned debt of kind `mortgage`, no pay stores no salary (P15.7), and one-time costs are goals
+ * (P15.8). For tests of the document store
  * and the .plens file, which hold `PlanDocument`s.
  */
 export function asPlanDocument(engine: EngineHousehold): PlanDocument {
@@ -15,6 +17,13 @@ export function asPlanDocument(engine: EngineHousehold): PlanDocument {
       work: Record<string, { salary?: number }>
     }[]
   }
+  engine.scenarios.forEach((e, i) => {
+    const one = oneTimeToGoals(e.expenses, new Set(e.goals.map((g) => g.id)), e.goals.length)
+    Object.assign(raw.scenarios[i]!, {
+      goals: [...e.goals, ...one.goals],
+      expenses: { ...e.expenses, items: one.items, discretionary: one.discretionary },
+    })
+  })
   for (const s of raw.scenarios) {
     for (const e of [...s.income.annuities, ...s.income.streams]) if (e.included === true) delete e.included
     for (const w of Object.values(s.work)) if (w.salary === 0) delete w.salary

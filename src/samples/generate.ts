@@ -666,7 +666,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 9,
+    schemaVersion: 10,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,

@@ -75,15 +75,6 @@ const columns: GridColumn<ExpenseItemT>[] = [
     set: (r, v) => (typeof r.indexing === 'number' && typeof v === 'number' ? { ...r, indexing: v } : r),
   },
   {
-    id: 'oneTime',
-    header: 'One-time',
-    tip: TIPS['expenseItems.oneTime'],
-    type: 'boolean',
-    width: 70,
-    get: (r) => r.oneTime,
-    set: (r, v) => ({ ...r, oneTime: v as boolean }),
-  },
-  {
     id: 'perPerson',
     header: 'Per person',
     tip: TIPS['expenseItems.perPerson'],
@@ -126,7 +117,7 @@ export function ExpensesPanel() {
   return (
     <Panel
       title="Spending"
-      description="After-tax spending. Per-person items drop to the survivor fraction after the first death. The mortgage, property tax, homeowners insurance and maintenance belong on the Home screen, not here. Mark charitable gifts and medical costs (such as long-term care) as tax-deductible: they count if itemizing beats the standard deduction."
+      description="After-tax spending. Per-person items drop to the survivor fraction after the first death. The mortgage, property tax, homeowners insurance and maintenance belong on the Home screen, not here. A one-time cost, like a car or a new roof, is a goal (Goals). Mark charitable gifts and medical costs (such as long-term care) as tax-deductible: they count if itemizing beats the standard deduction."
     >
       <FieldRow>
         <Field

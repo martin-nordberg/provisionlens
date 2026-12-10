@@ -476,7 +476,8 @@ in the tree.
   instead of month by month. It can have an **earmark**, a running "set aside" amount that grows by the monthly
   share and is spent down by actuals. Earmarks are virtual, inside a cash account; real sinking-fund accounts work
   through goals *(D: OQ-BUD-9)*. Rollover of unspent amounts is a per-line option, off by default and on for earmarked
-  irregular lines *(D: OQ-BUD-10)*.
+  irregular lines *(D: OQ-BUD-10)*. An earmark can be linked to a goal (FR-GOAL-1): its balance is the goal's starting
+  point, and its line is the goal's saving in the plan, not spending or a home cost (U6).
 - **FR-BUD-21** Indicators appear in the app only. There are no push notifications, since there's no server
   *(D: OQ-BUD-15)*. Budget reports are listed in the report catalog (Section 15.2, RPT-BUD).
 
@@ -503,7 +504,10 @@ in the tree.
     year 1's loan payments agree with the budget's. Loan interest lines stay out of spending (a mortgage's only
     while the scenario has a home).
 - **FR-BUD-24** Budget lines to ASSET and LIABILITY accounts that are linked to a goal (FR-GOAL-1) become that goal's
-  year-1 contributions or payments. The same number is never entered twice *(D: OQ-BUD-17)*.
+  year-1 contributions or payments. The same number is never entered twice *(D: OQ-BUD-17)*. A goal saving "from the
+  budget" takes the year-1 lines into its funding accounts as a yearly amount (split evenly among goals sharing an
+  account); a scenario may set its own. When a year's budget is started, goals that spend that year are offered as
+  one-time lines linked to the goal, which the plan counts as the goal's spending and which don't roll forward (Q12).
 - **FR-BUD-25** Taxes in the budget come from the user, usually from pay stubs. Next to them, the tax engine shows
   the **estimated tax for the year** and the likely refund or amount owed *(D: OQ-BUD-12)*.
 
@@ -564,14 +568,19 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
   Projected wages also extend each adult's Social Security earnings record for the AIME/PIA calculation (FR-SS-2).
   Wages are deterministic within a scenario; a job loss is modeled as a dated change in a scenario *(D: OQ-BLD-19)*.
   Self-employment income is in Section 7.6.
-- **FR-GOAL-1** **Goals** are the core entity. Every goal has:
+- **FR-GOAL-1** **Goals** are the core entity: anything with a target date or amount, or worth saving ahead for,
+  including goals that repeat for life (a car every 8 years). Ongoing costs of living are spending, and a one-time
+  cost is always a goal (U6, Q13). Every goal has:
   - a kind, a name, a target amount (today's dollars or nominal) and a target date or age;
   - an **index** for growth: general inflation, college costs, home prices, or none;
   - a **priority** (FR-GOAL-8);
   - one or more **funding accounts** (ASSET accounts in the ledger, or planned accounts, FR-ROLE-11), whose current
-    balances are its starting point;
-  - a **contribution plan:** fixed per month or year, a percentage of pay, or "what it takes", meaning the app
-    computes the required amount.
+    balances are its starting point; optionally a linked **earmark** (FR-BUD-20), whose balance is its starting point
+    instead, held in the funding account;
+  - a **contribution plan:** from the budget (FR-BUD-24), fixed per month or year, a percentage of pay, or "what it
+    takes", meaning the app computes the required amount.
+  The Goals page shows each goal's actual saving this year (its accounts' balance change and its earmark's set-aside)
+  next to the plan's.
   - an **importance:** must-have or nice-to-have (FR-GOAL-10);
   - optionally, a **flexible date range** instead of a single target date (FR-GOAL-11).
   Kinds:
@@ -844,7 +853,8 @@ depends on wages.
     threshold. Reports then show how often each goal was skipped *(D: OQ-BLD-31)*.
 - **FR-GOAL-40** **ssmodel's one-time expenses:** ssmodel's one-time expense items, its home sale plan and its
   inheritance-funded items become goals where a goal kind fits *(D: OQ-BLD-32)*. FR-MIG-2 maps them when importing a
-  household YAML, and golden results stay unchanged (NFR-TEST-8).
+  household YAML, and golden results stay unchanged (NFR-TEST-8). Since P15.8 the plan's migration converts every
+  one-time expense item automatically; there are no one-time expense items afterwards.
 
 ### 7.6 Self-employment
 

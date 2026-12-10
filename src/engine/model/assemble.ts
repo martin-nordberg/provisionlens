@@ -10,6 +10,8 @@
 // - income: pension and annuity accounts with their payout facts, other-income accounts with a yearly amount, and the
 //   scenario's planned income (`assembleIncome`, P15.6);
 // - work: salary and saving from pay from the paycheck templates, unless the scenario sets them (`assembleWork`, P15.7);
+// - goals: saving from the budget as a fixed yearly amount, and an earmark's balance as a goal's starting point; a
+//   goal's budget lines are its own, not spending (`assembleGoals`, P15.8);
 // - other real estate: every `other-real-estate` account, value and basis from it, costs and rent from the budget
 //   (`assembleRealEstate`, P15.5);
 // - debts and the home's mortgage: every loan account, with the ledger's balance and its role's rate, payment and
@@ -21,6 +23,7 @@ import { ENGINE_SCHEMA_VERSION } from '../../schema/model.ts'
 import { type BudgetPlan, budgetPlanItems } from '../budget/toPlan.ts'
 import { assembleDebts } from './debtsFromLedger.ts'
 import { scenarioAccountsFromLedger } from './fromLedger.ts'
+import { assembleGoals, goalLinks } from './goalsFromLedger.ts'
 import { assembleHome } from './homeFromLedger.ts'
 import { assembleIncome } from './incomeFromLedger.ts'
 import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
@@ -29,7 +32,8 @@ import { assembleRealEstate } from './realEstateFromLedger.ts'
 
 /** The budget's expense items for a scenario, from years 1 and 2 [FR-BUD-23]; null without a budget. */
 export function budgetPlanFor(
-  s: Pick<PlanScenarioT, 'assumptions' | 'home'> & { modeledProperties?: ReadonlySet<string> },
+  s: Pick<PlanScenarioT, 'assumptions' | 'home'> &
+    Partial<Pick<PlanScenarioT, 'goals'>> & { modeledProperties?: ReadonlySet<string> },
   budget: BudgetFacts | null,
   /** False for the reference join of plans before schema 6, whose debts didn't come from the loan accounts. */
   debtsFromLoans = true,
@@ -37,6 +41,7 @@ export function budgetPlanFor(
   homeCostsFromBudget = true,
 ): BudgetPlan | null {
   if (!budget) return null
+  const links = goalLinks({ goals: s.goals ?? [] })
   const ctx = {
     typeOf: (t: string) => budget.types.get(t),
     roleOf: (t: string) => budget.roles.get(t),
@@ -45,6 +50,8 @@ export function budgetPlanFor(
     homeCostsFromBudget,
     propertyOf: (t: string) => budget.propertyOf?.get(t),
     realEstate: s.modeledProperties ?? new Set<string>(),
+    goalIds: links.goalIds,
+    goalEarmarks: links.earmarks,
   }
   return budgetPlanItems(budget.year1, budget.year2, ctx, s.home !== undefined)
 }
@@ -64,7 +71,7 @@ export function assembleScenario(
   const plan =
     s.expensesFrom === 'budget'
       ? budgetPlanFor(
-          { assumptions: s.assumptions, home: s.home, modeledProperties: modeled },
+          { assumptions: s.assumptions, home: s.home, goals: s.goals, modeledProperties: modeled },
           facts.budget,
           true,
           legacy?.homeCostsFromBudget ?? true,
@@ -82,7 +89,8 @@ export function assembleScenario(
     legacy?.workFromLedger === false
       ? assembleWork({ work: s.work, ledgerAccounts: 'linked' }, { accounts: [], budget: null })
       : assembleWork(s, facts)
-  return { ...rest, accounts, debts, realEstate, income, work, expenses, ...(home ? { home } : {}) }
+  const goals = assembleGoals(s, facts)
+  return { ...rest, accounts, debts, realEstate, income, work, expenses, goals, ...(home ? { home } : {}) }
 }
 
 /** The engine's input: the stored plan with the ledger's facts filled in. */

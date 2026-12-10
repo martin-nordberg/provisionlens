@@ -63,6 +63,8 @@ export interface EngineGoal {
   bunchYears: number
   /** A child's own account: its balance now (base-date dollars) and expected return; the needs are its deposits. */
   childPot: { balance: number; rate: number } | null
+  /** An earmark's balance: the most of its funding account's balance that starts as its reserve. */
+  setAside: number | null
 }
 
 export interface GoalPeople {
@@ -238,6 +240,8 @@ export function expectedFactor(g: GoalGrowth, yi: number, meanInflation: number,
 export interface GoalAccount {
   id?: string | undefined
   label?: string | undefined
+  /** A ledger account behind it: a goal may name it as its funding account (P15.8). */
+  ledgerAcctId?: string | undefined
   balance: number
   mean: number
   fee: number
@@ -252,7 +256,10 @@ export function prepareGoals(
   accounts: readonly (GoalAccount & { goalOnly?: boolean })[],
 ): EngineGoal[] {
   const homeRate = scenario.home?.appreciation.mean ?? 0.03
-  const find = (ref: string) => accounts.findIndex((a) => a.id === ref || a.label === ref)
+  const find = (ref: string) => {
+    const i = accounts.findIndex((a) => a.id === ref || a.label === ref)
+    return i >= 0 ? i : accounts.findIndex((a) => a.ledgerAcctId === ref)
+  }
   const goals = scenario.goals
     .filter((g) => g.included)
     .map((raw, index): EngineGoal => {
@@ -313,7 +320,8 @@ export function prepareGoals(
           g.repairs && fund >= 0 && c.plan === 'required'
             ? { plan: 'fixed', yearly: repairFunding(g), percent: 0 }
             : {
-                plan: fund < 0 ? 'none' : c.plan,
+                // 'budget' arrives as 'fixed' from `assemblePlan`; read alike if it doesn't.
+                plan: fund < 0 ? 'none' : c.plan === 'budget' ? 'fixed' : c.plan,
                 yearly: (c.amount ?? 0) * (c.period === 'month' ? 12 : 1),
                 percent: c.percent ?? 0,
               },
@@ -332,6 +340,7 @@ export function prepareGoals(
         windfallShare: g.windfall?.share ?? 0,
         bunchYears: g.bunching?.years ?? 1,
         childPot: g.childAccount ? { balance: g.childAccount.balance, rate: g.childAccount.return } : null,
+        setAside: g.setAside ?? null,
       }
     })
   // A funding account's balance is the starting point of the goals it funds, in funding order, each up to its total
@@ -341,7 +350,8 @@ export function prepareGoals(
     if (g.fund < 0) continue
     // A reserve to hold sets aside up to its amount; other goals up to their needs.
     const total = g.target ? g.target.amount : g.needs.reduce((s, x) => s + x, 0)
-    const take = Math.min(left[g.fund]!, total)
+    // An earmark's balance is what's set aside for it in the account; the rest of the account isn't the goal's.
+    const take = Math.min(left[g.fund]!, total, g.setAside ?? Number.POSITIVE_INFINITY)
     g.startReserve = take
     left[g.fund]! -= take
   }

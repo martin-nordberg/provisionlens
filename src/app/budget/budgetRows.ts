@@ -23,6 +23,8 @@ export interface BudgetRow {
   pattern: Pattern
   rollover?: boolean
   earmark?: boolean
+  /** The plan's goal the line pays for (P15.8). */
+  goalId?: string
 }
 
 export const targetOf = (l: Pick<BudgetLine, 'acctId' | 'acctCtgId'>): string =>
@@ -43,6 +45,7 @@ export const rowFromLine = (l: BudgetLine): BudgetRow => ({
   pattern: l.pattern,
   ...(l.rollover !== undefined ? { rollover: l.rollover } : {}),
   ...(l.earmark !== undefined ? { earmark: l.earmark } : {}),
+  ...(l.goalId !== undefined ? { goalId: l.goalId } : {}),
 })
 
 export interface TargetOption {

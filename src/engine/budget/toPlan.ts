@@ -19,7 +19,7 @@ import { recurringOccurrences } from './patterns.ts'
 
 export interface BudgetYear {
   year: number
-  lines: readonly (ExpandLine & { description?: string })[]
+  lines: readonly (ExpandLine & { description?: string; earmark?: boolean; goalId?: string })[]
   occurrences: readonly Occurrence[]
 }
 
@@ -45,6 +45,22 @@ export interface PlanLinkContext {
   propertyOf?: (target: string) => string | undefined
   /** The other real estate the scenario models: its ongoing linked lines are its costs, not spending (P15.5). */
   realEstate?: ReadonlySet<string>
+  /** The scenario's included goals: a line for one is that goal's spending (P15.8, Q12). */
+  goalIds?: ReadonlySet<string>
+  /** Expense accounts whose earmark a goal owns: the earmarked line is the goal's saving (P15.8). */
+  goalEarmarks?: ReadonlySet<string>
+}
+
+/** Why a line is a goal's rather than spending or a home cost, or null [P15.8]. */
+export function goalReason(
+  line: { goalId?: string; earmark?: boolean } | undefined,
+  acctId: string | undefined,
+  ctx: Pick<PlanLinkContext, 'goalIds' | 'goalEarmarks'>,
+): string | null {
+  if (line?.goalId && ctx.goalIds?.has(line.goalId)) return 'A goal’s spending: the goal pays it (Goals).'
+  if (line?.earmark && acctId && ctx.goalEarmarks?.has(acctId))
+    return 'Set aside for a goal: the earmark is the goal’s saving (Goals).'
+  return null
 }
 
 /** The other real estate a line's account is linked to, if any (not the home). */
@@ -107,13 +123,14 @@ function isHomeCost(line: ExpandLine | undefined, year: number): boolean {
  */
 export function homeCosts(
   b: BudgetYear,
-  ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf' | 'propertyOf'>,
+  ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf' | 'propertyOf' | 'goalIds' | 'goalEarmarks'>,
 ): Record<HomeCostKey, number> {
   const byLine = new Map(b.lines.map((l) => [l.id, l]))
   const cents: Record<HomeCostKey, number> = { propertyTax: 0, insurance: 0, maintenance: 0 }
   for (const o of b.occurrences) {
     const target = (o.acctId ?? o.acctCtgId) as string
     if (ctx.typeOf(target) !== 'EXPENSE' || otherProperty(ctx, target) !== undefined) continue
+    if (goalReason(byLine.get(o.lineId), o.acctId, ctx)) continue
     const key = homeCostOf[ctx.roleOf(target) ?? '']
     if (key && isHomeCost(byLine.get(o.lineId), b.year)) cents[key] += o.amount
   }
@@ -171,7 +188,8 @@ function itemsForYear(
     const line = byLine.get(o.lineId)
     const property = ctx.homeCostsFromBudget ? otherProperty(ctx, target) : undefined
     const reason =
-      ctx.homeCostsFromBudget && role && homeCostOf[role]
+      goalReason(line, o.acctId, ctx) ??
+      (ctx.homeCostsFromBudget && role && homeCostOf[role]
         ? property !== undefined
           ? ctx.realEstate?.has(property) && isHomeCost(line, b.year)
             ? 'Part of the property’s costs, which end with its sale (Setup › Home).'
@@ -179,7 +197,7 @@ function itemsForYear(
           : hasHome && isHomeCost(line, b.year)
             ? 'Part of the home’s costs, which end with a sale (Setup › Home).'
             : null
-        : excludedBecause(role, hasHome, ctx.debtsFromLoans)
+        : excludedBecause(role, hasHome, ctx.debtsFromLoans))
     if (reason) {
       if (!seen.has(o.lineId)) excluded.push({ lineId: o.lineId, reason })
       seen.add(o.lineId)
@@ -294,7 +312,7 @@ export function budgetPlanItems(
  */
 export function propertyFlows(
   b: BudgetYear,
-  ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf' | 'propertyOf'>,
+  ctx: Pick<PlanLinkContext, 'typeOf' | 'roleOf' | 'propertyOf' | 'goalIds' | 'goalEarmarks'>,
   property: string,
 ): { propertyTax: number; otherCosts: number; rent: number } {
   const byLine = new Map(b.lines.map((l) => [l.id, l]))
@@ -302,6 +320,7 @@ export function propertyFlows(
   for (const o of b.occurrences) {
     const target = (o.acctId ?? o.acctCtgId) as string
     if (ctx.propertyOf?.(target) !== property || !isHomeCost(byLine.get(o.lineId), b.year)) continue
+    if (goalReason(byLine.get(o.lineId), o.acctId, ctx)) continue
     const role = ctx.roleOf(target)
     const type = ctx.typeOf(target)
     if (type === 'INCOME' && role === 'rental-income') cents.rent += o.amount

@@ -8,12 +8,18 @@ import { useAccounts, useEditable } from '@/app/ledger/ledgerData.ts'
 import { Button } from '@/components/ui/button'
 import { yearEndForecast } from '@/engine/budget/forecast.ts'
 import { budgetTemplates } from '@/engine/budget/start.ts'
+import { GOAL_LINE_ROLE, type GoalSpending, goalSpendingIn } from '@/engine/goals/budgetOffer.ts'
+import { genBdlnId } from '@/ledger/budget/BdlnId.ts'
+import type { LedgerCommand } from '@/ledger/compensation.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
+import { formatCents } from '@/lib/format.ts'
 import { runLedgerBatch } from '@/state/ledgerUndo.ts'
+import { usePrepared } from '@/state/scenario.ts'
 
 // Starting a budget [FR-BUD-12, FR-BUD-1, D: OQ-BUD-13, D: OQ-BUD-14]: from the year before's budget rolled forward
 // (next year's from this year's, the year after's from next year's draft), from the last twelve months' actuals, from
-// a template for the household's life stage, or blank. A budget started mid-year still covers the whole year.
+// a template for the household's life stage, or blank. A budget started mid-year still covers the whole year. Goals
+// that spend in the year are offered as one-time lines linked to them [P15.8, Q12].
 
 type Choice = 'forecast' | 'roll' | 'average' | 'same-month' | 'template' | 'blank'
 
@@ -31,6 +37,7 @@ export function StartBudget({ year }: { year: number }) {
   const [inflation, setInflation] = useState(0.03)
   const [templateId, setTemplateId] = useState(budgetTemplates[0]!.id)
   const [busy, setBusy] = useState(false)
+  const goals = useGoalOffer(year)
 
   const options: { value: Choice; label: string; disabled?: boolean }[] = [
     ...(hasForecast
@@ -72,7 +79,8 @@ export function StartBudget({ year }: { year: number }) {
                 ? { kind: 'template', templateId }
                 : { kind: 'blank' }
       const { commands, missing } = await startCommands(year, from, accounts, todayIso())
-      if (await runLedgerBatch(commands, `Start the ${year} budget`)) {
+      const bdgtId = (commands[0]!.input as { id: string }).id
+      if (await runLedgerBatch([...commands, ...goals.commands(bdgtId)], `Start the ${year} budget`)) {
         if (missing.length > 0) {
           toast.info(
             `No account has these roles yet, so their lines were left out: ${missing.join(', ')}. Give an account the role in Setup › Role map to add them.`,
@@ -130,6 +138,7 @@ export function StartBudget({ year }: { year: number }) {
           onChange={setTemplateId}
         />
       )}
+      {goals.offer}
       <Button className="self-start" disabled={!editable || busy} onClick={() => void start()}>
         Start the {year} budget
       </Button>
@@ -149,4 +158,77 @@ function forecastMaps(t: BudgetTracking): { budgeted: Map<string, number>; forec
     budgeted: new Map([...rows].map(([k, r]) => [k, r.budget])),
     forecast: new Map([...rows].map(([k, r]) => [k, r.forecast])),
   }
+}
+
+/**
+ * Goals that spend in the year, offered as one-time lines linked to each goal [P15.8, Q12]: checked by default, on the
+ * expense account the goal's kind suggests. The plan counts them as the goals' spending, so nothing is counted twice.
+ */
+function useGoalOffer(year: number) {
+  const prep = usePrepared()
+  const accounts = useAccounts()
+  const expense = accounts.filter((a) => a.acctType === 'EXPENSE')
+  const spending: GoalSpending[] = prep ? goalSpendingIn(prep, year) : []
+  const [choice, setChoice] = useState<Record<string, { on: boolean; acctId?: string }>>({})
+  const defaultAcct = (kind: string) =>
+    (
+      expense.find((a) => a.role === (GOAL_LINE_ROLE[kind] ?? 'discretionary')) ??
+      expense.find((a) => a.role === 'discretionary') ??
+      expense[0]
+    )?.id as string | undefined
+  const pick = (g: GoalSpending) => ({ on: true, acctId: defaultAcct(g.kind), ...choice[g.goalId] })
+  const commands = (bdgtId: string): LedgerCommand[] =>
+    spending.flatMap((g) => {
+      const c = pick(g)
+      if (!c.on || !c.acctId) return []
+      return [
+        {
+          entity: 'budgetLines',
+          method: 'createBudgetLine',
+          input: {
+            id: genBdlnId(),
+            bdgtId,
+            acctId: c.acctId,
+            description: g.name,
+            pattern: { kind: 'one-time', date: `${year}-${String(g.month).padStart(2, '0')}-01`, amount: g.cents },
+            goalId: g.goalId,
+          },
+        } as LedgerCommand,
+      ]
+    })
+  const offer =
+    spending.length === 0 ? null : (
+      <fieldset className="grid gap-2 rounded-md border border-dashed p-3" aria-label={`Goals in ${year}`}>
+        <legend className="px-1 font-medium">Goals that spend in {year}</legend>
+        <p className="text-muted-foreground text-xs">
+          Each becomes a one-time line linked to its goal, at its expected cost. The plan counts the line as the goal’s
+          spending, not twice.
+        </p>
+        {spending.map((g) => {
+          const c = pick(g)
+          return (
+            <div key={g.goalId} className="flex flex-wrap items-center gap-2" data-testid="goal-offer">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={c.on}
+                  onChange={(e) => setChoice((m) => ({ ...m, [g.goalId]: { ...c, on: e.target.checked } }))}
+                />
+                {g.name}: {formatCents(g.cents)} in{' '}
+                {new Date(Date.UTC(year, g.month - 1, 1)).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })}
+              </label>
+              <SelectField
+                label={`Account for ${g.name}`}
+                tip="The expense account the goal's line goes on; its actuals are tracked against the line."
+                value={c.acctId ?? ''}
+                options={expense.map((a) => ({ value: a.id as string, label: a.name }))}
+                onChange={(v) => setChoice((m) => ({ ...m, [g.goalId]: { ...c, acctId: v } }))}
+                className="max-w-56"
+              />
+            </div>
+          )
+        })}
+      </fieldset>
+    )
+  return { offer, commands }
 }

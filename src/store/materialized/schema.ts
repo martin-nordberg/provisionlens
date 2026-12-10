@@ -116,6 +116,7 @@ export function createSchema(db: DbDriver): void {
             pattern      TEXT NOT NULL,
             rollover     INTEGER,
             earmark      INTEGER,
+            goal_id      TEXT,
             is_deleted   INTEGER NOT NULL DEFAULT 0
         )
     `)

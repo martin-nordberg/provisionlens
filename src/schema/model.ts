@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 9
+export const CURRENT_SCHEMA_VERSION = 10
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -654,9 +654,14 @@ export const Goal = z.object({
   importance: z.enum(['must', 'nice']).default('must'),
   /** Funding accounts, by id or label [FR-GOAL-1]. */
   funding: z.array(z.string()).default([]),
+  /**
+   * How it's saved for while working. 'budget' (the stored plan's, P15.8, FR-BUD-24): the year-1 budget's lines into
+   * its funding accounts, and its linked earmark's line, as a yearly amount; `assemblePlan` turns it into 'fixed', so
+   * the engine treats the two alike.
+   */
   contribution: z
     .object({
-      plan: z.enum(['none', 'fixed', 'percent', 'required']).default('required'),
+      plan: z.enum(['none', 'fixed', 'percent', 'required', 'budget']).default('required'),
       /** Fixed: the amount per period, in today's dollars. */
       amount: NonNegMoney.optional(),
       period: z.enum(['month', 'year']).default('month'),
@@ -665,6 +670,17 @@ export const Goal = z.object({
     })
     .prefault({}),
   flexible: z.object({ earliest: YearMonth, latest: YearMonth }).optional(),
+  /**
+   * The earmark (sinking fund) that saves for it [FR-BUD-20, P15.8]: the ledger expense account whose earmarked budget
+   * line sets money aside for it. The earmark's balance is its starting point, the line is its saving rather than
+   * spending, and its money sits in the goal's funding account.
+   */
+  earmark: z.string().optional(),
+  /**
+   * The engine's: money already set aside for it in its funding account, so its starting reserve is at most this
+   * (`assemblePlan` fills it from the earmark's balance).
+   */
+  setAside: NonNegMoney.optional(),
   /** The dependent it's for (by name): college, K–12 tuition, a child's own account. */
   child: z.string().optional(),
   /**
@@ -1334,8 +1350,11 @@ export const PlanWork = z
   })
   .prefault({})
 
-/** A scenario as the plan stores it [P15.2–P15.7]: accounts, debts, the home, real estate and income link to the ledger. */
-export const PlanScenario = Scenario.extend({
+/**
+ * A scenario as the plan stores it [P15.2–P15.8]: accounts, debts, the home, real estate and income link to the ledger.
+ * A one-time cost is a goal, not an expense item (P15.8, U6).
+ */
+export const PlanScenarioBase = Scenario.extend({
   accounts: z.array(PlanAccount).default([]),
   debts: z.array(PlanDebt).default([]),
   home: PlanHome.optional(),
@@ -1344,6 +1363,18 @@ export const PlanScenario = Scenario.extend({
     .object({ annuities: z.array(PlanAnnuity).default([]), streams: z.array(PlanStream).default([]) })
     .prefault({}),
   work: z.object({ person1: PlanWork, person2: PlanWork }).prefault({}),
+})
+
+export const PlanScenario = PlanScenarioBase.superRefine((s, ctx) => {
+  for (const list of ['items', 'discretionary'] as const)
+    s.expenses[list].forEach((e, i) => {
+      if (e.oneTime)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['expenses', list, i, 'oneTime'],
+          message: 'A one-time cost is a goal (Goals).',
+        })
+    })
 })
 
 /** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */

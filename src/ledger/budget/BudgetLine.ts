@@ -27,6 +27,11 @@ export const budgetLineBodySchema = z.strictObject({
   rollover: z.boolean().optional(),
   /** An irregular line's running "set aside" amount, virtual inside a cash account [D: OQ-BUD-9]. */
   earmark: z.boolean().optional(),
+  /**
+   * The plan's goal this line pays for (P15.8, Q12): a one-time line offered when the year's budget was started, for a
+   * goal that spends that year. The plan counts it as the goal's spending, not the budget's, and it doesn't roll forward.
+   */
+  goalId: z.string().min(1).max(100).optional(),
 })
 export type BudgetLineBody = z.infer<typeof budgetLineBodySchema>
 
@@ -60,6 +65,8 @@ export const budgetLinePatchEventSchema = z
     pattern: patternSchema.optional(),
     rollover: z.boolean().optional(),
     earmark: z.boolean().optional(),
+    /** null unlinks the line from its goal. */
+    goalId: z.string().min(1).max(100).nullable().optional(),
   })
   .readonly()
 export type BudgetLinePatchEvent = z.infer<typeof budgetLinePatchEventSchema>

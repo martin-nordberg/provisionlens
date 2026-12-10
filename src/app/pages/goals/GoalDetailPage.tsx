@@ -17,6 +17,7 @@ import { AXIS } from '@/app/components/charts/reportCharts.tsx'
 import { ExplainDialog, type ExplainState } from '@/app/components/ExplainDialog.tsx'
 import { Field, FieldRow, Panel, SelectField, SwitchField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
+import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { money } from '@/app/views/console/KpiTiles.tsx'
 import { Button } from '@/components/ui/button'
@@ -34,6 +35,7 @@ import { fraKey } from '@/engine/recommend/claims.ts'
 import { fanSummary } from '@/engine/recommend/fan.ts'
 import { percentiles } from '@/engine/recommend/metrics.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
+import { formatCents } from '@/lib/format.ts'
 import { cn } from '@/lib/utils'
 import type { GoalT, PlanScenarioT } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
@@ -44,6 +46,7 @@ import {
   useEffectiveFile,
   useEffectivePrepared,
   useFile,
+  useGoalLedgerViews,
   usePlanAccountRows,
   usePlanDebtRows,
 } from '@/state/scenario.ts'
@@ -298,12 +301,15 @@ function FundingChart({ prep, goalIndex, stats }: { prep: Prepared; goalIndex: n
   )
 }
 
-/** The accounts that fund the goal, linked to their registers [FR-UI-24]. */
+/** The accounts that fund the goal, linked to their registers [FR-UI-24], and this year's saving for it [P15.8]. */
 function Funding({ goal, scenario }: { goal: GoalT; scenario: PlanScenarioT }) {
   // Balances as the plan starts with them: the ledger's for a linked account, unless overridden [P15.2].
   const rows = usePlanAccountRows()
   const planned = rows?.map((r) => r.account) ?? scenario.accounts
-  const accounts = goal.funding.map((ref) => planned.find((a) => a.id === ref || a.label === ref))
+  const accounts = goal.funding.map((ref) =>
+    planned.find((a) => a.id === ref || a.label === ref || (!a.id && !a.label && a.ledgerAcctId === ref)),
+  )
+  const ledgerName = (id: string) => rows?.find((r) => r.ledger?.acctId === id)?.ledger?.name
   return (
     <Panel
       title="Funded from"
@@ -323,7 +329,7 @@ function Funding({ goal, scenario }: { goal: GoalT; scenario: PlanScenarioT }) {
                   params={{ acctId: a.ledgerAcctId }}
                   className="text-brand underline underline-offset-2"
                 >
-                  {a.label ?? goal.funding[i]}
+                  {a.label ?? ledgerName(a.ledgerAcctId) ?? goal.funding[i]}
                 </Link>
               ) : (
                 <span>{a?.label ?? goal.funding[i]}</span>
@@ -334,13 +340,71 @@ function Funding({ goal, scenario }: { goal: GoalT; scenario: PlanScenarioT }) {
           ))}
         </ul>
       )}
-      <p className="text-xs">
-        <Link to="/next-year" className="text-brand underline underline-offset-2">
-          Budget lines
-        </Link>{' '}
-        that pay into a funding account count toward the goal.
-      </p>
+      <GoalProgress goal={goal} />
     </Panel>
+  )
+}
+
+/**
+ * The goal in the ledger [P15.8, FR-BUD-24, FR-BUD-20]: the budget's lines that save for it, its earmark's balance,
+ * and this year's actual saving next to the plan's.
+ */
+function GoalProgress({ goal }: { goal: GoalT }) {
+  const g = useGoalLedgerViews()
+  const v = g?.views.get(goal.id)
+  if (!g || !v) return null
+  const names = new Map(g.facts.accounts.map((a) => [a.id as string, a.name ?? (a.id as string)]))
+  const c = goal.contribution
+  const plan =
+    c.plan === 'budget'
+      ? `${formatCents(v.budgetYearly ?? 0)} a year, from the budget`
+      : c.plan === 'fixed'
+        ? `${money((c.amount ?? 0) * (c.period === 'month' ? 12 : 1))} a year`
+        : c.plan === 'percent'
+          ? `${Math.round((c.percent ?? 0) * 1000) / 10}% of pay`
+          : c.plan === 'required'
+            ? 'what it takes'
+            : 'nothing'
+  return (
+    <div className="grid gap-1 text-xs" data-testid="goal-progress">
+      {v.lines.length > 0 ? (
+        <p>
+          The {v.budgetYear} budget saves for it:{' '}
+          {v.lines
+            .map(
+              (l) =>
+                `${l.description || names.get(l.acctId)} ${formatCents(l.cents)}${l.earmark ? ' (earmark)' : ''}${
+                  l.sharedBy > 1 ? `, shared by ${l.sharedBy} goals` : ''
+                }`,
+            )
+            .join('; ')}
+          .
+        </p>
+      ) : (
+        <p className="text-muted-foreground">
+          No line in the {v.budgetYear ?? 'next year’s'} budget pays into its accounts.{' '}
+          <Link to="/next-year" className="text-brand underline underline-offset-2">
+            Budget lines
+          </Link>{' '}
+          that pay into a funding account save for the goal.
+        </p>
+      )}
+      {v.earmark && (
+        <p>
+          Earmark on {names.get(v.earmark.acctId) ?? v.earmark.acctId}:{' '}
+          {v.earmark.balance === null ? 'its balance isn’t known yet' : `${formatCents(v.earmark.balance)} set aside`}
+          {g.facts.asOf ? `, as of ${g.facts.asOf}` : ''}.
+        </p>
+      )}
+      {v.savedThisYear !== null && v.thisYear && (
+        <p>
+          <span className="font-medium">This year:</span>{' '}
+          <span data-testid="saved-this-year">{formatCents(v.savedThisYear)}</span> saved from {v.thisYear.from} to{' '}
+          {v.thisYear.to} (its accounts’ balance change{v.earmark ? ' and the earmark’s set-aside' : ''}). The plan
+          saves {plan}.
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -353,8 +417,37 @@ function GoalEditor({
   accounts: PlanScenarioT['accounts']
   update: (recipe: (g: GoalT) => void, label?: string) => void
 }) {
-  const refs = accounts.map((a) => a.id ?? a.label ?? '').filter(Boolean)
   const c = goal.contribution
+  const rows = usePlanAccountRows()
+  const ledger = useGoalLedgerViews()
+  const view = ledger?.views.get(goal.id)
+  // Funding: the scenario's stored accounts by id or label, and the ledger's other accounts by their id (P15.8).
+  const fundingOptions = [
+    ...accounts.flatMap((a) => {
+      const ref = a.id ?? a.label
+      if (!ref) return []
+      const name =
+        a.label ?? (a.ledgerAcctId ? rows?.find((r) => r.ledger?.acctId === a.ledgerAcctId)?.ledger?.name : undefined)
+      return [{ value: ref, label: name && name !== ref ? name : ref }]
+    }),
+    ...(rows ?? []).flatMap((r) =>
+      r.storedIndex === null && r.ledger ? [{ value: r.ledger.acctId, label: r.ledger.name }] : [],
+    ),
+  ]
+  // Earmarks: expense accounts with an earmarked line in the year-1 budget or this year's.
+  const facts = ledger?.facts
+  const earmarkIds = new Set<string>([
+    ...(facts?.budget?.year1.lines ?? []).flatMap((l) => (l.earmark && l.acctId ? [l.acctId] : [])),
+    ...(facts?.earmarks?.keys() ?? []),
+    ...(goal.earmark ? [goal.earmark] : []),
+  ])
+  const nameOf = (id: string) => facts?.accounts.find((a) => a.id === id)?.name ?? id
+  const firstCash = () => {
+    const stored = accounts.find((a) => a.type === 'cash' && (a.id ?? a.label))
+    if (stored) return (stored.id ?? stored.label)!
+    return rows?.find((r) => r.account.type === 'cash' && r.ledger)?.ledger?.acctId
+  }
+  const fromBudget = c.plan === 'budget' || (c.plan === 'fixed' && (view?.lines.length ?? 0) > 0)
   return (
     <Panel title="Settings" description="Changes apply to this scenario right away.">
       <FieldRow>
@@ -421,7 +514,7 @@ function GoalEditor({
         />
         <Field
           label="Until"
-          tip="For a yearly goal, the last month; for a repeating one, the last month a repeat can fall in."
+          tip="For a yearly goal, the last month; for a repeating one, the last month a repeat can fall in. Empty: it repeats for life."
           type="yearMonth"
           value={goal.end}
           optional
@@ -460,7 +553,7 @@ function GoalEditor({
         />
         <Field
           label="Every (years)"
-          tip="Repeat every this many years, for example a car every 8 years. Leave empty for once or yearly."
+          tip="Repeat every this many years, for example a car every 8 years, for life unless it has an end. Leave empty for once or yearly."
           type="integer"
           value={goal.every}
           optional
@@ -515,11 +608,29 @@ function GoalEditor({
           label="Funded from"
           tip="The account that saves for the goal; its balance now is the starting point."
           value={goal.funding[0] ?? ''}
-          options={[{ value: '', label: 'None (pay when due)' }, ...refs.map((r) => ({ value: r, label: r }))]}
+          options={[{ value: '', label: 'None (pay when due)' }, ...fundingOptions]}
           onChange={(v) =>
             update((g) => {
               g.funding = v ? [v] : []
             })
+          }
+        />
+        <SelectField
+          label="Earmark"
+          tip="A budget line's earmark (sinking fund) that saves for this goal: its balance is the starting point and its line is the goal's saving, not spending."
+          value={goal.earmark ?? ''}
+          options={[{ value: '', label: 'None' }, ...[...earmarkIds].map((id) => ({ value: id, label: nameOf(id) }))]}
+          onChange={(v) =>
+            update((g) => {
+              if (!v) {
+                delete g.earmark
+                return
+              }
+              g.earmark = v
+              // The earmark's money sits in a cash account: the goal's funding account, if it has none.
+              const cash = g.funding.length === 0 ? firstCash() : undefined
+              if (cash) g.funding = [cash]
+            }, 'link the goal to an earmark')
           }
         />
         <SelectField
@@ -528,6 +639,7 @@ function GoalEditor({
           value={c.plan}
           options={[
             { value: 'required', label: 'What it takes' },
+            { value: 'budget', label: 'From the budget' },
             { value: 'fixed', label: 'Fixed amount' },
             { value: 'percent', label: 'Share of pay' },
             { value: 'none', label: 'None' },
@@ -538,7 +650,31 @@ function GoalEditor({
             })
           }
         />
-        {c.plan === 'fixed' && (
+        {fromBudget && (
+          <LedgerValue
+            label="Per year"
+            tip="What the year-1 budget's lines into the funding account (and its earmark) set aside each year, in today's dollars."
+            type="currency"
+            ledgerValue={view?.budgetYearly != null ? view.budgetYearly / 100 : undefined}
+            source={
+              <Link to="/next-year" className="text-brand underline underline-offset-2">
+                the {view?.budgetYear ?? 'next year’s'} budget
+              </Link>
+            }
+            override={c.plan === 'fixed' ? (c.amount ?? 0) * (c.period === 'month' ? 12 : 1) : undefined}
+            onOverride={(v) =>
+              update((g) => {
+                if (v === undefined) {
+                  g.contribution = { plan: 'budget', period: g.contribution.period }
+                } else {
+                  g.contribution = { plan: 'fixed', amount: v, period: 'year' }
+                }
+              })
+            }
+            min={0}
+          />
+        )}
+        {c.plan === 'fixed' && !fromBudget && (
           <Field
             label={c.period === 'month' ? 'Per month' : 'Per year'}
             tip="The amount set aside, in today’s dollars, while anyone works."

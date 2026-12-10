@@ -7,6 +7,7 @@
 import type { HomeOverrideT, PlanScenarioT, ScenarioT } from '../../schema/model.ts'
 import { type HomeCostKey, homeCosts } from '../budget/toPlan.ts'
 import { centsToDollars } from '../money/index.ts'
+import { goalLinks } from './goalsFromLedger.ts'
 import type { LedgerFacts } from './ledgerFacts.ts'
 
 type EngineHome = Omit<NonNullable<ScenarioT['home']>, 'mortgage'>
@@ -40,14 +41,18 @@ export function homeFacts(facts: Pick<LedgerFacts, 'accounts' | 'balances' | 'as
 
 /** The budget's home costs for a scenario whose spending comes from the budget; null otherwise. */
 export function budgetHomeCosts(
-  s: Pick<PlanScenarioT, 'expensesFrom'>,
+  s: Pick<PlanScenarioT, 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   budget: LedgerFacts['budget'],
 ): Record<HomeCostKey, number> | null {
   if (s.expensesFrom !== 'budget' || !budget) return null
+  // A goal's lines (its spending, or an earmark it owns) aren't the home's costs (P15.8).
+  const links = goalLinks({ goals: s.goals ?? [] })
   return homeCosts(budget.year1, {
     typeOf: (t) => budget.types.get(t),
     roleOf: (t) => budget.roles.get(t),
     propertyOf: (t) => budget.propertyOf?.get(t),
+    goalIds: links.goalIds,
+    goalEarmarks: links.earmarks,
   })
 }
 
@@ -75,7 +80,10 @@ function overriddenOf(o: HomeOverrideT | undefined): string[] {
 }
 
 /** The scenario's home with its sources; null when the scenario has no home. */
-export function planHomeView(s: Pick<PlanScenarioT, 'home' | 'expensesFrom'>, facts: Facts): PlanHomeView | null {
+export function planHomeView(
+  s: Pick<PlanScenarioT, 'home' | 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
+  facts: Facts,
+): PlanHomeView | null {
   const h = s.home
   if (!h) return null
   const { ledgerAcctId, override, value, basis, ...kept } = h
@@ -99,7 +107,7 @@ export function planHomeView(s: Pick<PlanScenarioT, 'home' | 'expensesFrom'>, fa
 
 /** The engine's home: the view's, with the mortgage from the debts. */
 export function assembleHome(
-  s: Pick<PlanScenarioT, 'home' | 'expensesFrom'>,
+  s: Pick<PlanScenarioT, 'home' | 'expensesFrom'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
   mortgage: NonNullable<ScenarioT['home']>['mortgage'],
 ): ScenarioT['home'] {

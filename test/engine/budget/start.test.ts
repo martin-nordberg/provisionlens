@@ -128,3 +128,24 @@ describe('starting a budget', () => {
     }
   })
 })
+
+describe('a goal’s line (P15.8, Q12)', () => {
+  test('doesn’t roll forward or carry into next year’s forecast, whatever its pattern', () => {
+    const goalLine = {
+      ...body('travel', {
+        kind: 'recurring',
+        amount: 50_000,
+        frequency: { unit: 'month', every: 1 },
+        anchor: '2026-01-01',
+      }),
+      goalId: 'trip',
+    }
+    const rent = lines2026[1]!
+    expect(rollForward([rent, goalLine], 2026, 2027).map((l) => String(l.acctId))).toEqual(['rent'])
+    const ids = [
+      { ...rent, id: 'a' },
+      { ...goalLine, id: 'b' },
+    ]
+    expect(fromForecast(ids, new Map(), new Map(), 2026).map((l) => String(l.acctId))).toEqual(['rent'])
+  })
+})
