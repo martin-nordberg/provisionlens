@@ -1581,3 +1581,23 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       from the loan accounts (P15.3).
     - "Saved this year" is the funding accounts' balance change, so an investment account's gains count; the page
       says so.
+  - **P15.9 done** (2026-12-10). The stored plan gains **spending changes** (`spendingChanges` on a scenario, schema
+    unchanged at 10 since the field is optional): each targets a planning group (needs, wants, housing, giving, other)
+    or one budget expense account, and is an amount a year in today's dollars, indexed (the target's indexing by
+    default), or a percent of the target's spending while it runs, with a start and an optional end.
+    `assemblePlan` applies them on top of the budget's groups for years 1 and 2 (`src/engine/budget/spending.ts`):
+    an amount is a new expense item; a percent splits the items it covers at its start and end and scales the middle;
+    an account a change targets gets items of its own instead of sharing the group's (`splitAccounts` in `toPlan.ts`).
+    Survivor scaling by group (Q19) and the needs and wants levers are as the budget's items already had them. A change
+    on what the plan models itself (a tax, healthcare, a home or property cost, a goal's earmark) is left out and
+    reported with why (`ignoredChanges`). Nothing migrates yet, and the changes only count in a scenario that takes its
+    spending from the budget; no UI yet (P15.10). Tests: `test/engine/budget/spending.test.ts` (a base plus six
+    changes gives the hand-written items, and the engine's years match a hand-written entered plan; changes left out;
+    the schema's rules). Samples unchanged (no sample has changes). Where the build differs from the task:
+    - An amount may be negative, so the engine can get a negative expense item; the engine's arithmetic is linear,
+      and P15.10's Spending page will warn when a cut is larger than its group.
+    - Changes apply in order of start: a percent scales the base and the changes that started before it, not later
+      ones.
+    - The needs lever scales every group but wants (housing, giving and other included), as it did for the budget's
+      items; changing that would move the Console's lever results.
+    - Q20's per-group override (for entered expenses) is left to P15.10's migration, which needs it.

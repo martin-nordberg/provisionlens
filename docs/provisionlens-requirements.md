@@ -340,7 +340,7 @@ in the tree.
 - **FR-LED-7** Each INCOME and EXPENSE role has a **planning group** (needs, wants, housing, healthcare,
   giving, taxes, debt interest, or other) and a default **indexing** (inflation, medical, none, or a rate). The
   indexing can be overridden per account. These tell the long-range engine how each line behaves after the budget
-  year (FR-BUD-23).
+  year (FR-BUD-23), and a scenario's spending changes target a group or one account (FR-BUD-23).
 - **FR-LED-8** A new file starts from a **default chart of accounts**: categories and accounts for a typical
   household, with roles already set (FR-ROLE-6). The user can rename, delete or add. The onboarding answers choose
   among a few variants (FR-HLP-3).
@@ -503,6 +503,12 @@ in the tree.
   - Loan payments aren't spending items: the plan's debts pay them from the same balance, rate and payment, so
     year 1's loan payments agree with the budget's. Loan interest lines stay out of spending (a mortgage's only
     while the scenario has a home).
+  - A scenario's **spending changes** are dated changes to a planning group or to one budget account: an amount a
+    year in today's dollars (indexed like an expense line; negative lowers spending) or a percent of what the target
+    spends while the change runs (−100% stops it), with a start and an optional end *(Q11)*. They apply in order of
+    start, on top of the budget's groups. Taxes, healthcare and debt interest take no changes, since the plan models
+    them. After the first death, needs and wants scale by the survivor fraction, and housing, giving and the rest
+    don't *(Q19)*. The needs lever scales every group but wants; the wants lever scales wants.
 - **FR-BUD-24** Budget lines to ASSET and LIABILITY accounts that are linked to a goal (FR-GOAL-1) become that goal's
   year-1 contributions or payments. The same number is never entered twice *(D: OQ-BUD-17)*. A goal saving "from the
   budget" takes the year-1 lines into its funding accounts as a yearly amount (split evenly among goals sharing an

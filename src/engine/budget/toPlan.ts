@@ -49,6 +49,8 @@ export interface PlanLinkContext {
   goalIds?: ReadonlySet<string>
   /** Expense accounts whose earmark a goal owns: the earmarked line is the goal's saving (P15.8). */
   goalEarmarks?: ReadonlySet<string>
+  /** Accounts a spending change targets: their ongoing lines get items of their own, not the group's (P15.9). */
+  splitAccounts?: ReadonlySet<string>
 }
 
 /** Why a line is a goal's rather than spending or a home cost, or null [P15.8]. */
@@ -78,7 +80,7 @@ const homeCostOf: Readonly<Record<string, HomeCostKey>> = {
   'hoa-dues': 'maintenance',
 }
 
-const groupLabel: Record<PlanningGroup, string> = {
+export const groupLabel: Record<PlanningGroup, string> = {
   essential: 'Needs',
   discretionary: 'Wants',
   housing: 'Housing',
@@ -108,6 +110,23 @@ export function excludedBecause(role: string | undefined, hasHome: boolean, debt
   if (def?.planningGroup === 'healthcare') return 'Healthcare comes from the plan’s healthcare settings.'
   if (hasHome && role && homeRoles.has(role)) return 'The plan’s home model carries this cost.'
   return null
+}
+
+/**
+ * Why the plan leaves an expense account's ongoing spending out, or null [P15.9]: what `itemsForYear` decides for an
+ * ongoing line on it, so a spending change on the account has nothing to change.
+ */
+export function accountExcludedBecause(acctId: string, ctx: PlanLinkContext, hasHome: boolean): string | null {
+  if (ctx.typeOf(acctId) !== 'EXPENSE') return 'Not an expense account.'
+  if (ctx.goalEarmarks?.has(acctId)) return 'A goal’s earmark: its budget line is the goal’s saving (Goals).'
+  const role = ctx.roleOf(acctId)
+  if (ctx.homeCostsFromBudget && role && homeCostOf[role]) {
+    const property = otherProperty(ctx, acctId)
+    if (property !== undefined)
+      return ctx.realEstate?.has(property) ? 'Part of the property’s costs (Setup › Home).' : null
+    return hasHome ? 'Part of the home’s costs (Setup › Home).' : null
+  }
+  return excludedBecause(role, hasHome, ctx.debtsFromLoans)
 }
 
 type Kind = { kind: 'continuing' } | { kind: 'ending' } | { kind: 'once' } | { kind: 'every'; years: number }
@@ -156,10 +175,12 @@ const ym = (year: number, month: number) => `${year}-${String(month).padStart(2,
 /** The last year every-N-years lines are repeated through (the engine stops at the household's horizon anyway). */
 const REPEAT_THROUGH = 2110
 
-type Tagged = { group: PlanningGroup; item: ExpenseItemT }
+/** A plan expense item with the planning group it came from. */
+export type Tagged = { group: PlanningGroup; item: ExpenseItemT }
 
 interface Bucket {
   group: PlanningGroup
+  acctId?: string
   indexing: Indexing
   deductible?: 'charity'
   annual: number
@@ -235,9 +256,11 @@ function itemsForYear(
       continue
     }
     const end = kind.kind === 'ending' || last ? ym(b.year, 12) : undefined
-    const key = `${group}|${indexingKey(indexing)}|${deductible ?? ''}|${end ?? ''}`
+    const acctId = o.acctId && ctx.splitAccounts?.has(o.acctId) ? (o.acctId as string) : undefined
+    const key = `${group}|${acctId ?? ''}|${indexingKey(indexing)}|${deductible ?? ''}|${end ?? ''}`
     const bucket = buckets.get(key) ?? {
       group,
+      ...(acctId ? { acctId } : {}),
       indexing,
       ...(deductible ? { deductible } : {}),
       annual: 0,
@@ -250,6 +273,7 @@ function itemsForYear(
     items.push({
       group: k.group,
       item: {
+        ...(k.acctId ? { ledgerAcctId: k.acctId } : {}),
         label: `${groupLabel[k.group]}${k.end && !last ? ' (ends this year)' : ''}`,
         annual: centsToDollars(k.annual),
         start: ym(b.year, 1),
@@ -287,6 +311,31 @@ export interface BudgetPlan {
   excluded: { lineId: string; reason: string }[]
 }
 
+/** The budget's spending for years 1 and 2 as plan items tagged with their planning groups [FR-BUD-23, P15.9]. */
+export function budgetPlanTagged(
+  year1: BudgetYear,
+  year2: BudgetYear | null,
+  ctx: PlanLinkContext,
+  hasHome: boolean,
+): { tagged: Tagged[]; excluded: { lineId: string; reason: string }[] } {
+  const one = itemsForYear(year1, ctx, hasHome, year2 !== null)
+  const two = year2 ? itemsForYear(year2, ctx, hasHome, false) : { items: [], excluded: [] }
+  // Year 2's amounts are its own year's dollars; the plan states amounts in base-date (year 1) dollars.
+  const out = year2 ? year2.year - year1.year : 0
+  return {
+    tagged: [...one.items, ...two.items.map((t) => ({ ...t, item: deflated(t.item, out, ctx.inflation) }))],
+    excluded: [...one.excluded, ...two.excluded],
+  }
+}
+
+/** Tagged items split into the scenario's two lists: the discretionary group (wants) and the rest (needs). */
+export function splitByLever(tagged: readonly Tagged[]): Pick<BudgetPlan, 'items' | 'discretionary'> {
+  return {
+    items: tagged.filter((t) => t.group !== 'discretionary').map((t) => t.item),
+    discretionary: tagged.filter((t) => t.group === 'discretionary').map((t) => t.item),
+  }
+}
+
 /** The plan's expense items from year 1's budget, and year 2's when it exists [FR-BUD-23]. */
 export function budgetPlanItems(
   year1: BudgetYear,
@@ -294,16 +343,8 @@ export function budgetPlanItems(
   ctx: PlanLinkContext,
   hasHome: boolean,
 ): BudgetPlan {
-  const one = itemsForYear(year1, ctx, hasHome, year2 !== null)
-  const two = year2 ? itemsForYear(year2, ctx, hasHome, false) : { items: [], excluded: [] }
-  // Year 2's amounts are its own year's dollars; the plan states amounts in base-date (year 1) dollars.
-  const out = year2 ? year2.year - year1.year : 0
-  const all = [...one.items, ...two.items.map((t) => ({ ...t, item: deflated(t.item, out, ctx.inflation) }))]
-  return {
-    items: all.filter((t) => t.group !== 'discretionary').map((t) => t.item),
-    discretionary: all.filter((t) => t.group === 'discretionary').map((t) => t.item),
-    excluded: [...one.excluded, ...two.excluded],
-  }
+  const { tagged, excluded } = budgetPlanTagged(year1, year2, ctx, hasHome)
+  return { ...splitByLever(tagged), excluded }
 }
 
 /**

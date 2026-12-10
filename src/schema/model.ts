@@ -1351,7 +1351,47 @@ export const PlanWork = z
   .prefault({})
 
 /**
- * A scenario as the plan stores it [P15.2–P15.8]: accounts, debts, the home, real estate and income link to the ledger.
+ * The planning groups spending changes can target [P15.9, U5]: the budget's groups the plan takes as spending. Taxes,
+ * healthcare and debt interest are the plan's own models, so they take no changes.
+ */
+export const SpendingGroup = z.enum(['essential', 'discretionary', 'housing', 'giving', 'other'])
+
+/**
+ * A dated change to spending [P15.9, U5, Q11, FR-BUD-23]: "childcare ends in 2031", "wants −20% at 75", "needs
+ * +$6,000 when we retire". It targets a planning group or one budget (expense) account, and is either an amount a year
+ * in base-date dollars (negative lowers spending), indexed like an expense line, or a percent of the target's spending
+ * while it runs (−100% stops it). The base is the budget's spending for years 1 and 2, carried forward.
+ */
+export const SpendingChange = z
+  .object({
+    label: z.string().max(200).default(''),
+    group: SpendingGroup.optional(),
+    /** A ledger expense account; its planning group comes from its role. */
+    ledgerAcctId: z.string().min(1).optional(),
+    /** A year, in base-date dollars (nominal when indexing is 'none'); negative lowers spending. */
+    annual: z.number().finite().optional(),
+    /** A share of the target's spending while the change runs: −0.2 is 20% less, −1 stops it. */
+    percent: z.number().finite().min(-1).max(10).optional(),
+    start: YearMonth,
+    end: YearMonth.optional(),
+    /** An amount's indexing; the target's own (its role's, else inflation) when not set. */
+    indexing: Indexing.optional(),
+    /** Off leaves the row in place but out of the model, as if it were not there. */
+    included: z.boolean().default(true),
+  })
+  .superRefine((c, ctx) => {
+    if ((c.group === undefined) === (c.ledgerAcctId === undefined))
+      ctx.addIssue({ code: 'custom', path: ['group'], message: 'A change targets a group or an account, not both.' })
+    if ((c.annual === undefined) === (c.percent === undefined))
+      ctx.addIssue({ code: 'custom', path: ['annual'], message: 'A change is an amount or a percent, not both.' })
+    if (c.percent !== undefined && c.indexing !== undefined)
+      ctx.addIssue({ code: 'custom', path: ['indexing'], message: 'A percent follows its target’s indexing.' })
+    if (c.end !== undefined && c.end < c.start)
+      ctx.addIssue({ code: 'custom', path: ['end'], message: 'A change ends after it starts.' })
+  })
+
+/**
+ * A scenario as the plan stores it [P15.2–P15.9]: accounts, debts, the home, real estate and income link to the ledger.
  * A one-time cost is a goal, not an expense item (P15.8, U6).
  */
 export const PlanScenarioBase = Scenario.extend({
@@ -1363,6 +1403,11 @@ export const PlanScenarioBase = Scenario.extend({
     .object({ annuities: z.array(PlanAnnuity).default([]), streams: z.array(PlanStream).default([]) })
     .prefault({}),
   work: z.object({ person1: PlanWork, person2: PlanWork }).prefault({}),
+  /**
+   * Dated changes to the budget's spending [P15.9, U5], for a scenario that takes its spending from the budget.
+   * Applied in order of start; a percent scales what its target spends at that point.
+   */
+  spendingChanges: z.array(SpendingChange).optional(),
 })
 
 export const PlanScenario = PlanScenarioBase.superRefine((s, ctx) => {
@@ -1391,6 +1436,8 @@ export type EngineHouseholdInput = z.input<typeof EngineHousehold>
 export type PlanDocument = z.output<typeof PlanDocument>
 export type PlanDocumentInput = z.input<typeof PlanDocument>
 export type PlanScenarioT = z.output<typeof PlanScenario>
+export type SpendingChangeT = z.output<typeof SpendingChange>
+export type SpendingGroupT = z.output<typeof SpendingGroup>
 export type PlanAccountT = z.output<typeof PlanAccount>
 export type PlanDebtT = z.output<typeof PlanDebt>
 export type PlanDebtKindT = z.output<typeof PlanDebtKind>
