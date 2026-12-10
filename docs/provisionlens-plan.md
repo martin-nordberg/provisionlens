@@ -1035,6 +1035,69 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 - Done when: `bun run check` passes; no reference to a removed field remains; opening the owner's file shows no
   migration notes.
 
+
+## P16 — One transaction date
+
+Goal: a transaction has one date, the one its statement shows (D: OQ-LED-10). The cleared date goes, and the
+register, balance assertions, reports and budget actuals all read the same date. The options and the reasons are in
+`docs/cleared-transactions.md` (option 1); the change-log migration's rule and code sketch are in its "Migration"
+section.
+
+- **The migration keeps the later date.** Each transaction's date becomes the later of its posted date and its cleared
+  date (when set). The register and balance assertions already used the cleared date when there was one (never earlier
+  than the posted date), so every register order, balance and assertion status is unchanged. Only reports and budget
+  actuals move, for transactions that cleared later than they were posted, and only when that crosses a month.
+- **The ledger's schema goes from 6 to 7.** An older app refuses a migrated file as "from a newer version", so P16.1
+  ships in a release before anyone opens the file with it on a second computer.
+- **Every task** updates its help pages, tooltips and requirements (the FRs it names), and the status section below.
+
+**P16.1 One date in the ledger, with its migration**
+- Covers: FR-LED-1, FR-STO-7, FR-BUD-16.
+- Steps:
+  - change-log payload migration `0007_one_date.ts`, frozen like 0004: in log (HLC) order it tracks each live
+    transaction's posted and cleared dates, and rewrites every `create-transaction` and `update-transaction` payload
+    to carry `date` (the later of the two) in place of `postDate` and `clearedDate`. An update writes `date` only when
+    the later date changes; a `null` cleared date returns to the posted date; a delete forgets the transaction and a
+    later create (undo) starts it again. All rows are re-encrypted and updated in one transaction, so a failure leaves
+    the log as it was. Registered as version 7 in `runMigrations.ts`;
+  - the domain: `Transaction` has `date` in place of `postDate` and `clearedDate`; the patch schema, the posted-before-
+    cleared rule, `transactionDate()` and compensation's clearable `clearedDate` go;
+  - the materialized store (rebuilt on open): `transactions.date` in place of `post_date` and `cleared_date`, an index
+    on it; the register, balance assertion and report queries read it; the `cleared` filter goes from
+    `filterTransactions` and `IReportQrySvc`;
+  - the sample generator, `scripts/samples/bigLedger.ts` and the test fixtures (`test/fixtures/reports/reportLedger.ts`)
+    write one date; the sample goldens stay the same, since the samples never set a cleared date later than the posted
+    date (check, and record any that move).
+- Done when: `bun run check` passes; migration unit tests cover a create with only a posted date, a create with a
+  later cleared date, a patch that sets a cleared date, a patch that sets it to `null`, a patch that moves the posted
+  date past the cleared date, an old action whose cleared date is earlier than its posted date (the store's clamp: the
+  posted date wins), a delete then a re-create, a patch that leaves the later date alone (its date fields dropped, no
+  `date`), and a migrated payload left alone on a second run; a whole-log test replays a ledger before and after the
+  migration and finds the same register order, balances and assertion statuses; the owner's file migrates (after the
+  usual backup and confirmation, FR-STO-7) with its balances and assertion statuses unchanged.
+
+**P16.2 Import with one date**
+- Covers: FR-IMP-2, FR-IMP-4.
+- Steps:
+  - OFX and CSV parsing give one date, the bank's (`DTPOSTED`, the CSV's date column). The CSV mapping's
+    "transaction date" column goes; a saved mapping that names one opens without it;
+  - duplicate detection on one date: the same amount within three days as now, and a check whose number matches an
+    entered transaction's code within 90 days;
+  - a confirmed duplicate whose date differs from the bank's is moved to the bank's date (one `update-transaction`
+    each, undoable with the import). The preview shows "Moves from Dec 28 to Jan 4" on the row, with **Keep my date**.
+- Done when: unit tests for parsing (with and without `DTUSER`), the check-number match and the move; an e2e test
+  imports a statement whose check was entered before it cleared, and the statement's balance assertion passes.
+
+**P16.3 One date in the app**
+- Covers: RPT-LED-11, RPT-LED-18, FR-LED-3.
+- Steps:
+  - the transaction editor loses its Cleared field; the date's tooltip says it's the date on the statement;
+  - transaction search loses the Cleared filter and its CSV column; a saved view or link with `cleared` opens without it;
+  - the review queue loses "Not cleared after N days" and its setting, and Home's review count drops them;
+  - help pages, tooltips and the glossary lose "cleared"; the requirements' remaining mentions are checked.
+- Done when: `bun run check` and `bun run e2e` pass; no `clearedDate`, `cleared_date` or "cleared" filter remains outside
+  the frozen migrations and history; the owner's review queue no longer lists old transactions as not cleared.
+
 ---
 
 ## After the first release

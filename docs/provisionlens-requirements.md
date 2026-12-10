@@ -197,8 +197,9 @@ Added:
   - accounts as leaves, each categorized at least one level below its root;
   - the singleton Net Worth EQUITY account;
   - vendors with an optional default account;
-  - transactions with split double-entry entries, a posted date, an optional cleared date, a code, a vendor or
-    description, and a needs-review flag;
+  - transactions with split double-entry entries, one date, a code, a vendor or description, and a needs-review
+    flag *(D: OQ-LED-10)*. Checquery's separate cleared date is gone: the date is the one a statement shows, and the
+    register, balance assertions, reports and budget actuals all use it;
   - balance assertions.
 - **FR-LED-2** Reported net worth is always assets minus liabilities as of a date, never the Net Worth account's
   balance (Checquery's domain notes).
@@ -366,14 +367,17 @@ in the tree.
   first, then **OFX/QFX** where available. QIF is added only if someone moving from Quicken asks *(D: OQ-IMP-1)*.
   Other apps' exports (YNAB, Monarch, spreadsheets) come in through CSV mapping *(D: OQ-IMP-4)*.
 - **FR-IMP-2** Duplicate detection: on OFX transaction IDs where present, otherwise on account, date, amount and
-  description. Possible duplicates are shown for the user to confirm, never dropped silently.
+  description. Possible duplicates are shown for the user to confirm, never dropped silently. A confirmed duplicate
+  whose date differs from the bank's date is moved to the bank's date (a check written before it cleared), and the
+  preview says so for each one; the user can keep the entered date instead *(D: OQ-LED-10)*.
 - **FR-IMP-3** Categorization, in this order:
   1. user rules (text in payee or description → vendor and account);
   2. the vendor's default account;
   3. the account most often used for that vendor before *(D: OQ-IMP-2)*.
   Uncategorized or guessed transactions get the needs-review flag.
-- **FR-IMP-4** The bank's date goes into the cleared date. The posted date takes it too unless the file gives a
-  separate transaction date.
+- **FR-IMP-4** A transaction's date is the bank's date (OFX `DTPOSTED`, the CSV's date column), so balance
+  assertions from statements pass. A separate transaction date in the file (OFX `DTUSER`, a CSV transaction-date
+  column) isn't used *(D: OQ-LED-10)*.
 - **FR-IMP-5** Import is all or nothing per file. Errors name the line, as Checquery's export-import task requires.
 
 ---
@@ -458,7 +462,7 @@ in the tree.
 
 ### 6.4 Tracking against actuals (this year)
 
-- **FR-BUD-16** **Actuals** for a line are the entries posted to its account, by posted date *(D: OQ-LED-7)*, within
+- **FR-BUD-16** **Actuals** for a line are the entries posted to its account, by transaction date *(D: OQ-LED-7)*, within
   the period.
   - Lines with a vendor count only that vendor's entries. The account's other entries go to an "other" line under
     that account.
@@ -1159,8 +1163,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   day, keeping 30 days of copies plus one per month *(D: OQ-STO-4)*.
 - **FR-STO-7** **Versions:**
   - The file records its schema version.
-  - Older versions migrate forward on open: Checquery's change-log migrations, plus the planning document's
-    `schemaVersion` migrations from ssmodel.
+  - Older versions migrate forward on open: the change log's migrations (Checquery's and ProvisionLens's own). The
+    planning document has none: only its current version is read (FR-STO-8).
   - Files from a newer version are refused with a clear message.
   - The original file is never modified by a migration until the user confirms.
 - **FR-STO-8** **Long-range plan storage:** the household's planning inputs (household, scenarios, assumptions,
@@ -1277,14 +1281,14 @@ Reports are listed in one catalog (15.2), and the functional sections point to i
 | RPT-LED-8 | **Year over year**: each category this year against the last N years, with the change | table | Base |
 | RPT-LED-9 | **Monthly averages**: average and median monthly amount per category over a chosen span. Also seeds the budget (FR-BUD-12) | table | Base |
 | RPT-LED-10 | **Vendor report**: top vendors, and one vendor's history | table, chart | Base |
-| RPT-LED-11 | **Transaction search**: date, account, vendor, amount range, text, needs-review and cleared filters; results as a register; savable | register | Base |
+| RPT-LED-11 | **Transaction search**: date, account, vendor, amount range, text and needs-review filters; results as a register; savable | register | Base |
 | RPT-LED-12 | **Giving statement**: giving by recipient and year, deductible or not (FR-BUD-22) | table | Base |
 | RPT-LED-13 | **Tax summary**: the year's totals by tax role (wages, interest, dividends, withholding, deductible giving, mortgage interest, property tax, medical, student loan interest, HSA contributions), not mapped to tax-form lines *(D: OQ-RPT-6)* | table | Base |
 | RPT-LED-14 | **Cash flow statement**: income, spending, saving, principal paid, and transfers between asset accounts | table | Base |
 | RPT-LED-15 | **Savings rate**: saving plus principal paid as a share of gross and of net income, by month and year | chart | Base |
 | RPT-LED-16 | **Debt summary**: balance, interest paid by year and payoff progress per liability | table, chart | Base |
 | RPT-LED-17 | **Investment change**: per account, contributions, withdrawals and market change by period, with a money-weighted return (XIRR) added later *(D: OQ-RPT-8)* | table | Base |
-| RPT-LED-18 | **Review queue**: needs-review transactions, uncleared items older than N days, failed or stale balance assertions | list | Base |
+| RPT-LED-18 | **Review queue**: needs-review transactions, failed or stale balance assertions | list | Base |
 | RPT-LED-19 | **Money flow**: income through to spending groups and saving, top levels only *(D: OQ-RPT-5)* | Sankey | Base |
 | RPT-LED-20 | **Recurring charges**: detected subscriptions and repeating payments, with changes in amount | table | Later |
 | RPT-LED-21 | **Large or unusual transactions** compared with the account's history | list | Later |
@@ -1485,9 +1489,10 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-LED-4 | Undo for ledger edits | Yes, within a session, as compensating actions | FR-LED-11 |
 | OQ-LED-5 | Investment holdings | Balances only; market changes as regular transactions to an investment-gains income account (revised 2026-12-04; revaluations only for homes, real estate and vehicles) | §1.4, FR-LED-9 |
 | OQ-LED-6 | Paychecks | **Gross with split deductions only** (lean was either gross or net) | FR-LED-10 |
-| OQ-LED-7 | Date for budget actuals | Posted date | FR-BUD-16 |
+| OQ-LED-7 | Date for budget actuals | Posted date; the transaction's one date since OQ-LED-10 | FR-BUD-16 |
 | OQ-LED-8 | Statement reconciliation screen | **Probably never**; balance assertions suffice | §1.4 |
 | OQ-LED-9 | Receipts and attachments | **Never** | §1.4 |
+| OQ-LED-10 | Posted and cleared dates (2026-12-10) | **One date**: the cleared date is removed and the posted date becomes the transaction's date. Existing transactions keep the later of the two. Import uses the bank's date and moves a matched transaction to it; no "not cleared" review list or filter. Details: `docs/cleared-transactions.md` (option 1) | FR-LED-1, FR-IMP-2, FR-IMP-4, FR-BUD-16, RPT-LED-11, RPT-LED-18 |
 
 **Accounts and roles**
 
