@@ -2,6 +2,19 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.10
+
+- **A plan saved by an earlier version can't be opened**: plans saved by 26.12.09.12.15 or earlier aren't upgraded any more; the app says so when it opens one.
+- **The home comes from its account**: its value is the home account's balance and its basis the account's cost basis, and its property tax, insurance, upkeep and HOA dues come from the budget. Home shows them as the ledger's, a scenario can override each, and **Save to the account** writes a new basis to the account. Without a home account, the home is planned with its own value and basis.
+- **Other real estate**: each other-real-estate account is a property in the plan, with its value, basis, costs and rent from the ledger and budget. A rental's rent is taxed less its costs, a sale's gain is figured from the basis, and its proceeds go to the account you choose. Results count it in "Home + real estate".
+- **Pensions, annuities and other income come from their accounts**: an account with its monthly payment and first payment is a pension or annuity in the plan, and an other-income account with its yearly amount is income taxed by its role. Other income shows them as the ledger's, a scenario can override or leave one out, and once payments start it compares what came in with what the plan expects.
+- **Pension decisions**: a pension can carry a choice still to make, among a lump sum, single life and joint and survivor options. The Console compares the options, recommends one with Explain (what each leaves, what the survivor keeps, when each annuity breaks even against the lump sum), and **Choose** writes it to the account. Other income edits the options.
+- **Pay and saving come from paycheck templates**: a paycheck has a frequency, an adult's pay is their paychecks' gross pay, and saving from pay is the template's lines to retirement and HSA accounts. **Work and pay** replaces Work and Projected earnings. A scenario can still set its own pay or override a share.
+- **Goals and the budget**: a goal can save from the budget, its yearly amount from the budget's lines into its funding accounts. An earmark can be linked to a goal, and the goal shows this year's actual saving beside the plan's. Starting a year's budget offers each goal that spends that year as a line. One-time expenses are goals now.
+- **Spending** (Setup) is the budget's planning groups, with each group's figure from Next Year's budget or the scenario's own, and dated spending changes on a timeline: an amount a year or a percent of a group or an account, from a start to an optional end. What's modeled elsewhere (taxes, health care, the home, goals) is listed beside them.
+- **Setup follows the order of work**: Household (family, accounts and categories, the Role map, vendors, paychecks), then Building Years, then Retiring Years. A red mark follows the fact: a problem with an account's role marks the Role map and the page that reads that account. Home's **Getting started** is in four steps (the ledger, the budget, goals, retirement), and onboarding ends with a Retirement step.
+- **Loan interest and home costs aren't counted twice**: the budget's lines for them are now the debts' and the home's, not spending as well.
+
 ## 26.12.09.12.15
 
 - **Debts come from your loans**: every loan in the ledger is a debt in the plan, the mortgage among them, with its balance from the ledger and its rate and payment from the account (Role map). **Debts** lists them; a scenario can override a balance, rate or payment, **Use the ledger's** goes back, and **Save to the account** writes a new rate or payment to the loan for every scenario. Debts that don't exist yet, such as a future car loan, are listed after them as planned debts.
