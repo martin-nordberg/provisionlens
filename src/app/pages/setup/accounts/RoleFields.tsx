@@ -203,6 +203,15 @@ function AttrField(props: {
           </Link>
         </p>
       )
+    case 'pension-choice':
+      return (
+        <p className="text-sm">
+          {spec.label}:{' '}
+          <Link to="/setup/income" className="underline">
+            {value ? 'entered' : 'none'}, on the Other income page
+          </Link>
+        </p>
+      )
     case 'boolean':
       return (
         <div className="flex items-center gap-2">

@@ -3,7 +3,10 @@ import { assemblePlan } from '@/engine/model/assemble.ts'
 import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
+import { candidateMetrics } from '@/engine/recommend/metrics.ts'
+import { explainOption, optionLabel, pendingChoices, recommendOption, withOption } from '@/engine/recommend/pension.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
+import { runShard } from '@/engine/sim/monteCarlo.ts'
 import { collectWarnings } from '@/engine/warnings/warnings.ts'
 import { validateRoles } from '@/ledger/roles/validate.ts'
 import { SAMPLES } from '@/samples/definitions.ts'
@@ -99,3 +102,35 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
     else expect(json).toBe(await file.text())
   }, 30_000)
 })
+
+// P15.12 [Q23]: S6's pension has a pending choice, and comparing its options at the recommended claiming date gives
+// a recommendation with its reasons.
+test('S6: Chris’s pending pension choice gets a recommendation', async () => {
+  const o = await open('S6')
+  const id = o.engineFile.scenarios[0]!.id
+  const [pending] = pendingChoices(o.engineFile, id)
+  expect(pending!.choice.options.map(optionLabel)).toEqual([
+    'Single life',
+    'Joint and 50% survivor',
+    'Joint and 100% survivor',
+    'Lump sum',
+  ])
+  const prep = prepare(o.engineFile)
+  const claim = fraKey(prep)
+  const metrics = pending!.choice.options.map((_, i) => {
+    const p = prepare(withOption(o.engineFile, id, pending!.index, i))
+    return candidateMetrics(runShard(p, { seed: 7, pathStart: 0, pathEnd: 150, candidates: [claim] })[0]!)
+  })
+  const s = prep.scenario
+  const rec = recommendOption(metrics, { ...s.objective, bequestTarget: s.expenses.bequestTarget })!
+  expect(rec.best).toBeGreaterThanOrEqual(0)
+  const lines = explainOption(rec, pending!.choice, {
+    name: optionLabel,
+    money: (x) => `$${Math.round(x)}`,
+    when: String,
+    until: claim + 600,
+    owner: 'Chris',
+  })
+  expect(lines[0]).toContain(optionLabel(pending!.choice.options[rec.best]!))
+  expect(lines.length).toBeGreaterThan(3)
+}, 60_000)

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { paycheckSchema } from '@/ledger/paychecks/paycheck.ts'
+import { pensionChoiceSchema } from '@/ledger/pensions/choice.ts'
 import { type AttrSpec, type RoleDef, type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 
 // Role attributes as stored on an account [FR-ROLE-5]: a flat object keyed by the role's attribute specs. Every
@@ -45,6 +46,8 @@ function attrSchema(spec: AttrSpec): z.ZodType {
       return z.string().min(1)
     case 'paycheck':
       return paycheckSchema
+    case 'pension-choice':
+      return pensionChoiceSchema
   }
 }
 

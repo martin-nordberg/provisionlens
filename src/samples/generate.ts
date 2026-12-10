@@ -180,6 +180,29 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
         startDate: `${startYear}-01-01`,
         cola: GROWTH,
       })
+    // A pension still to start, its choice still to make: payments start the month after retirement [P15.12].
+    if (a.pensionChoice) {
+      const retireMonth = (Y - a.age + (a.retireAge ?? 65)) * 12 + ((def.seed + i) % 12)
+      const start = `${Math.floor((retireMonth + 1) / 12)}-${pad(((retireMonth + 1) % 12) + 1)}-01`
+      const pc = a.pensionChoice
+      const annuity = (monthly: number, survivorPercent: number) => ({
+        kind: 'annuity',
+        monthly: monthly * 100,
+        startDate: start,
+        survivorPercent,
+      })
+      acct(`pension${p}`, `Pension (${a.name})`, 'INCOME', 'Retirement income', 'pension', {
+        owner: who,
+        choice: {
+          options: [
+            annuity(pc.singleLife, 0),
+            annuity(pc.joint50, 0.5),
+            annuity(pc.joint100, 1),
+            { kind: 'lump-sum', amount: pc.lumpSum * 100, date: start },
+          ],
+        },
+      })
+    }
     if (def.balances[`roth${p}`] !== undefined || (def.monthlySaving.roth && i === 0))
       acct(`roth${p}`, `Roth IRA (${a.name})`, 'ASSET', 'Retirement', 'roth-ira', { owner: who })
     if (def.balances[`ira${p}`] !== undefined)

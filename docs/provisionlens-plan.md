@@ -1649,3 +1649,25 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       questions come before the accounts, and a template needs the paycheck's deductions. Work and pay shows that pay
       as this scenario's, with a pointer to Paychecks.
     - A plan with a planned home (no account) keeps it, with its inputs; only a plan with neither gets the pointer.
+  - **P15.12 done** (2026-12-10). A pension account's `choice` attribute (`src/ledger/pensions/choice.ts`) holds two to
+    eight options, a lump sum (amount, date) or an annuity (monthly, first payment, survivor share), in cents, and
+    `chosen` once a lump sum is chosen. Assembly makes such a pension a `PensionChoice` in the engine's
+    `income.choices` (not an annuity), its first option picked; `prepare` turns the picked option into an annuity or
+    a rollover, and gives every choice that offers a lump sum its rollover IRA whichever option is picked, so the
+    account list and random draws are the same for each option. The path deposits a rollover if either spouse is
+    alive. `src/engine/recommend/pension.ts` builds each option's variant (`withOption`), picks one with the claiming
+    objective (`recommendOption`) and writes Explain (`explainOption`: the others' medians and success, what the
+    survivor keeps, the break-even month of each annuity against the lump sum). The Console runner runs each option at
+    the recommended claiming date with the full path count; the card's **Choose** writes the option to the account
+    (`attrsChoosing`: an annuity's payout replaces the choice; a lump sum is marked chosen). Setup › Other income edits
+    the options. S6's Chris has a pending choice (single life, joint and 50% and 100% survivor, lump sum); the S6
+    golden changed (one more account; the estate, with single life assumed). Tests:
+    `test/engine/recommend/pension.test.ts` (each option's cash flows, survivor effects, same accounts, the
+    recommendation, break-even, Explain), `test/engine/model/incomeFromLedger.test.ts` (assembly, write-back),
+    `test/samples/samples.test.ts` (S6's recommendation), `test/e2e/pension.e2e.ts`. Where the build differs from the
+    task:
+    - Options are compared at the recommended claiming date only, not crossed with every claiming date: the claiming
+      search runs once, with the first option assumed.
+    - Only the `pension` role carries a choice (not `annuity`), as Q23 says. The options share the account's COLA,
+      owner and pre-tax treatment; a scenario can override the owner and COLA, but not pick an option.
+    - A lump sum dated before the plan starts isn't deposited: by then it's in an account.

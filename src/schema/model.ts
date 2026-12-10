@@ -358,6 +358,27 @@ export const Annuity = z.object({
   included: z.boolean().default(true),
 })
 
+/** One option of a pension's pending choice [P15.12]: a lump sum rolled into a traditional IRA, or an annuity. */
+export const PensionOptionE = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('lump-sum'), amount: NonNegMoney, date: YearMonth }),
+  z.object({ kind: z.literal('annuity'), monthly: NonNegMoney, start: YearMonth, survivorPercent: Fraction }),
+])
+
+/**
+ * A pension with a choice still to make [P15.12, Q23]: the plan runs with option `picked` (the first until one is
+ * chosen); the Console runs each in turn to compare them. A chosen lump sum still to be paid is `decided`.
+ */
+export const PensionChoice = z.object({
+  label: z.string(),
+  owner: Person,
+  colaPercent: z.number().finite().min(0).max(0.2).default(0),
+  options: z.array(PensionOptionE).min(1).max(8),
+  picked: z.int().min(0).default(0),
+  decided: z.boolean().default(false),
+  /** The pension's income account, so a choice can be written back. */
+  ledgerAcctId: z.string().optional(),
+})
+
 export const IncomeStream = z.object({
   label: z.string(),
   owner: OwnerJ,
@@ -1109,7 +1130,12 @@ export const Scenario = z.object({
   realEstate: z.array(RealEstate).default([]),
   inheritances: z.array(Inheritance).default([]),
   income: z
-    .object({ annuities: z.array(Annuity).default([]), streams: z.array(IncomeStream).default([]) })
+    .object({
+      annuities: z.array(Annuity).default([]),
+      streams: z.array(IncomeStream).default([]),
+      /** Pensions with a choice still to make [P15.12]. */
+      choices: z.array(PensionChoice).default([]),
+    })
     .prefault({}),
   expenses: z
     .object({
@@ -1487,6 +1513,8 @@ export type GoalKindT = z.output<typeof GoalKind>
 export type PersonalPropertyTaxT = z.output<typeof PersonalPropertyTax>
 export type IncomeStreamT = z.output<typeof IncomeStream>
 export type AnnuityT = z.output<typeof Annuity>
+export type PensionChoiceT = z.output<typeof PensionChoice>
+export type PensionOptionT = z.output<typeof PensionOptionE>
 export type HomeT = z.output<typeof Home>
 export type ReturnSpecT = z.output<typeof ReturnSpec>
 export type IndexingT = z.output<typeof Indexing>

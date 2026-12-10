@@ -83,8 +83,9 @@ function asV7(plan: PlanDocument, facts: LedgerFacts, withAccountIncome: boolean
   const raw = asV8(plan, facts)
   raw.schemaVersion = 7
   raw.scenarios.forEach((s, i) => {
-    const income = assembleScenario(plan.scenarios[i]!, facts).income
-    s.income = withAccountIncome ? structuredClone(income) : { annuities: [], streams: [] }
+    // Pending pension choices (P15.12) came later: a v7 plan had none.
+    const { annuities, streams } = assembleScenario(plan.scenarios[i]!, facts).income
+    s.income = withAccountIncome ? structuredClone({ annuities, streams }) : { annuities: [], streams: [] }
   })
   return raw
 }
@@ -126,7 +127,7 @@ function expectedPlan(plan: PlanDocument, facts: LedgerFacts): PlanDocument {
     const home = assembleScenario(plan.scenarios[i]!, facts).home
     if (s.home && home) s.home.costs = home.costs
     s.realEstate = []
-    s.income.annuities.push(...leftOut(planAnnuityRows(plan.scenarios[i]!, facts), (r) => r.annuity))
+    s.income.annuities.push(...leftOut(planAnnuityRows(plan.scenarios[i]!, facts), (r) => r.annuity ?? r.choice))
     s.income.streams.push(...leftOut(planStreamRows(plan.scenarios[i]!, facts), (r) => r.stream))
   })
   return out
@@ -227,6 +228,9 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
     expected.scenarios.forEach((s, i) => {
       for (const r of planAnnuityRows(built.plan.scenarios[i]!, facts))
         if (r.storedIndex === null && r.annuity) s.income.annuities.push({ ledgerAcctId: r.ledger!.acctId })
+        // A pension with a pending choice (S6's) wasn't in a v7 plan: it's left out.
+        else if (r.storedIndex === null && r.choice)
+          s.income.annuities.push({ ledgerAcctId: r.ledger!.acctId, included: false })
       for (const r of planStreamRows(built.plan.scenarios[i]!, facts))
         if (r.storedIndex === null && r.stream) s.income.streams.push({ ledgerAcctId: r.ledger!.acctId })
     })

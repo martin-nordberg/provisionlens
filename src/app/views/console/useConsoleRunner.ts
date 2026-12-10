@@ -3,11 +3,13 @@
 // the date shown. Runs in flight are cancelled when inputs change again.
 import { useEffect } from 'react'
 import { fraKey } from '@/engine/recommend/claims.ts'
-import { shownClaim, useConsole } from '@/state/consoleStore.ts'
+import { type CandidateMetrics, candidateMetrics } from '@/engine/recommend/metrics.ts'
+import { pendingChoices, recommendOption, withOption } from '@/engine/recommend/pension.ts'
+import { type PensionComparison, shownClaim, useConsole } from '@/state/consoleStore.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { useEffectiveFile, useEffectivePrepared } from '@/state/scenario.ts'
 import { getPool } from '@/worker/browserPool.ts'
-import { runDetail, runRecommendation } from '@/worker/monteCarloClient.ts'
+import { runDetail, runMonteCarlo, runRecommendation } from '@/worker/monteCarloClient.ts'
 
 const PREVIEW_PATHS = 500
 const DETAIL_PATHS = 2000
@@ -82,6 +84,26 @@ export function useConsoleRunner() {
           })
           const cur = useConsole.getState().result
           if (cur) set({ result: { ...cur, withoutInheritance: wo.recommendation } })
+        }
+        // Pension choices [P15.12, Q23]: each option at the recommended claiming date, on the same paths and seed.
+        const best = useConsole.getState().result?.recommendation?.best.claim
+        const pending = pendingChoices(file, scenarioId)
+        if (best !== undefined && pending.length > 0) {
+          const pensions: PensionComparison[] = []
+          for (const p of pending) {
+            const metrics: CandidateMetrics[] = []
+            for (const i of p.choice.options.keys()) {
+              const samples = await runMonteCarlo(pool, withOption(file, scenarioId, p.index, i), scenarioId, {
+                ...base,
+                candidates: [best],
+                paths: s.simulation.paths,
+              })
+              metrics.push(candidateMetrics(samples[0]!))
+            }
+            pensions.push({ index: p.index, claim: best, rec: recommendOption(metrics, objective) })
+          }
+          const cur = useConsole.getState().result
+          if (cur) set({ result: { ...cur, pensions } })
         }
         set({ status: 'done', progress: 1, cancel: null })
       } catch (e) {

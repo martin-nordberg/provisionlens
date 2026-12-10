@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { YM } from '@/engine/core/dates.ts'
 import type { CandidateMetrics } from '@/engine/recommend/metrics.ts'
+import type { OptionRecommendation } from '@/engine/recommend/pension.ts'
 import type { Recommendation } from '@/engine/recommend/recommend.ts'
 import type { PathPercentile } from '@/engine/sim/monteCarlo.ts'
 import type { Detail } from '@/worker/monteCarloClient.ts'
@@ -13,6 +14,15 @@ export type RunResult = {
   preview: boolean
   /** Recommendation with inheritances removed, on the same paths [FR-INH-6]; absent when there are none. */
   withoutInheritance?: Recommendation | null
+  /** Each pending pension choice, its options run at the recommended claiming date on the same paths [P15.12]. */
+  pensions?: PensionComparison[]
+}
+
+export type PensionComparison = {
+  /** The choice's index in the scenario's `income.choices`. */
+  index: number
+  claim: YM
+  rec: OptionRecommendation | null
 }
 
 export type Phase = 'working' | 'retirement' | 'all'

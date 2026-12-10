@@ -241,3 +241,72 @@ describe('the v8 migration', () => {
     expect(assembleIncome(scenario(income), facts).annuities).toEqual([pension])
   })
 })
+
+describe('a pension with a pending choice [P15.12]', () => {
+  const choice = {
+    options: [
+      { kind: 'annuity', monthly: 300_000, startDate: '2028-07-01', survivorPercent: 0 },
+      { kind: 'annuity', monthly: 270_000, startDate: '2028-07-01', survivorPercent: 0.5 },
+      { kind: 'lump-sum', amount: 45_000_000, date: '2028-07-01' },
+    ],
+  }
+  const pension = (c: unknown) => acct('p', 'Pension (Chris)', 'pension', { owner: 'person1', cola: 0.02, choice: c })
+
+  test('is a choice in the plan, not an annuity, with the options in dollars and the first one picked', () => {
+    const facts = factsOf([pension(choice)])
+    const [row] = planAnnuityRows(scenario({}), facts)
+    expect(row!.annuity).toBeNull()
+    expect(row!.missing).toEqual([])
+    const income = assembleIncome(scenario({}), facts)
+    expect(income.annuities).toEqual([])
+    expect(income.choices).toEqual([
+      {
+        label: 'Pension (Chris)',
+        owner: 'person1',
+        colaPercent: 0.02,
+        options: [
+          { kind: 'annuity', monthly: 3_000, start: '2028-07', survivorPercent: 0 },
+          { kind: 'annuity', monthly: 2_700, start: '2028-07', survivorPercent: 0.5 },
+          { kind: 'lump-sum', amount: 450_000, date: '2028-07' },
+        ],
+        picked: 0,
+        decided: false,
+        ledgerAcctId: 'p',
+      },
+    ])
+  })
+
+  test('a chosen lump sum stays in the plan, decided; a scenario can leave the pension out', () => {
+    const facts = factsOf([pension({ ...choice, chosen: 2 })])
+    expect(assembleIncome(scenario({}), facts).choices[0]).toMatchObject({ picked: 2, decided: true })
+    const out = scenario({ annuities: [{ ledgerAcctId: 'p', included: false }] })
+    expect(assembleIncome(out, facts).choices).toEqual([])
+  })
+
+  test('choosing writes the option to the account: an annuity replaces the choice, a lump sum is marked chosen', async () => {
+    const { attrsChoosing } = await import('@/ledger/pensions/choice.ts')
+    const attrs = { owner: 'person1', cola: 0.02, choice }
+    expect(attrsChoosing(attrs, 1)).toEqual({
+      owner: 'person1',
+      cola: 0.02,
+      monthly: 270_000,
+      startDate: '2028-07-01',
+      survivorPercent: 0.5,
+    })
+    expect(roleAttrsSchema('pension').parse(attrsChoosing(attrs, 2))).toEqual({
+      owner: 'person1',
+      cola: 0.02,
+      choice: { ...choice, chosen: 2 },
+    })
+    const [row] = planAnnuityRows(
+      scenario({}),
+      factsOf([pension(undefined)].map((a) => ({ ...a, roleAttrs: attrsChoosing(attrs, 1) }))),
+    )
+    expect(row!.annuity).toMatchObject({ monthly: 2_700, start: '2028-07', survivorPercent: 0.5, colaPercent: 0.02 })
+  })
+
+  test('the role refuses a choice with one option or a chosen index out of range', () => {
+    expect(() => roleAttrsSchema('pension').parse({ choice: { options: [choice.options[0]] } })).toThrow()
+    expect(() => roleAttrsSchema('pension').parse({ choice: { ...choice, chosen: 3 } })).toThrow()
+  })
+})

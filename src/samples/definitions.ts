@@ -24,6 +24,11 @@ export interface SampleAdult {
   claiming?: { monthly: number; age: number }
   /** A pension, monthly. */
   pension?: number
+  /**
+   * A pension still to start, with a choice to make when the adult retires [P15.12]: single life, joint and survivor
+   * at 50% and 100% (monthly, in the year it starts), or a lump sum.
+   */
+  pensionChoice?: { singleLife: number; joint50: number; joint100: number; lumpSum: number }
 }
 
 export interface SampleLoan {
@@ -381,11 +386,20 @@ export const SAMPLES: readonly SampleDef[] = [
   {
     id: 'S6',
     title: 'Chris and Pat: near retirement',
-    story: 'Married, 62 and 60, near retirement: when each should claim Social Security, and an expected inheritance.',
+    story:
+      'Married, 62 and 60, near retirement: when each should claim Social Security, how Chris should take his pension, and an expected inheritance.',
     seed: 606,
     state: 'SC',
     adults: [
-      { name: 'Chris', age: 62, sex: 'male', salary: 98_000, contribution: 0.12, retireAge: 64 },
+      {
+        name: 'Chris',
+        age: 62,
+        sex: 'male',
+        salary: 98_000,
+        contribution: 0.12,
+        retireAge: 64,
+        pensionChoice: { singleLife: 2_400, joint50: 2_200, joint100: 2_020, lumpSum: 380_000 },
+      },
       { name: 'Pat', age: 60, sex: 'female', salary: 64_000, contribution: 0.1, retireAge: 63 },
     ],
     dependents: [],

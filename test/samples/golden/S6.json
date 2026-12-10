@@ -1,6 +1,6 @@
 {
  "id": "S6",
- "accounts": 28,
+ "accounts": 29,
  "transactions": 1164,
  "budgets": [
   2026,
@@ -20,5 +20,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 4737000
+ "estate": 5483000
 }

@@ -714,8 +714,9 @@ function incomeV8(s: Raw, facts: LedgerFacts, notes: string[]): Raw {
   const left: string[] = []
   if (s.ledgerAccounts !== 'linked') {
     const usedA = new Set([...annuityPairs.values()].map((a) => a.acctId))
+    // A pension with a pending choice (P15.12) joins too, as its first option.
     for (const a of pensions)
-      if (!usedA.has(a.acctId) && a.monthly !== undefined && a.start !== undefined) {
+      if (!usedA.has(a.acctId) && ((a.monthly !== undefined && a.start !== undefined) || a.choice !== undefined)) {
         nextAnnuities.push({ ledgerAcctId: a.acctId, included: false })
         left.push(a.name)
       }

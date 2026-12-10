@@ -31,6 +31,7 @@ import { ChartArea } from './ChartArea.tsx'
 import { DetailStrip, pathLabel } from './DetailStrip.tsx'
 import { KpiTiles, money } from './KpiTiles.tsx'
 import { LeverRail } from './LeverRail.tsx'
+import { PensionDecisions } from './PensionDecision.tsx'
 import { hasWorkingYears } from './phase.ts'
 import { useConsoleRunner } from './useConsoleRunner.ts'
 
@@ -176,6 +177,11 @@ function ConsoleBody() {
             </p>
           )}
         </section>
+        {showRetirement && c.result?.pensions && c.result.pensions.length > 0 && (
+          <div className={cn('grid gap-2 transition-opacity', dim && 'opacity-60')}>
+            <PensionDecisions prep={prep} pensions={c.result.pensions} />
+          </div>
+        )}
         <ChartArea prep={prep} claim={claim} dim={dim} />
         <DetailStrip
           rows={sel ? sel.rows : (preview?.result.rows ?? [])}

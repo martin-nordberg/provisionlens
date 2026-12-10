@@ -160,6 +160,8 @@ export type Prepared = {
   /** Home (first, if any) and inherited real estate [FR-ACC-7, FR-INH-7]. */
   properties: EngineProperty[]
   annuities: EngineAnnuity[]
+  /** Pension lump sums rolled into a traditional IRA [P15.12]: nominal dollars into `accountIndex` in `month`. */
+  rollovers: { label: string; month: YM; amount: number; accountIndex: number }[]
   /** Saving from pay, resolved to accounts [FR-BLD-2]. */
   contributions: EngineContribution[]
   /** Self-employed health insurance premiums per adult, base-date dollars [FR-BLD-11]. */
@@ -469,6 +471,55 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
     }
   })
 
+  // Pension choices [P15.12, Q23]: the option picked is an annuity or a lump sum rolled into a traditional IRA. A
+  // choice that offers a lump sum gets its IRA whichever option is picked, so the account list (and with it every
+  // random draw) is the same for each option and the Console's comparison is like for like [FR-MC-4].
+  const pensionAnnuities: EngineAnnuity[] = []
+  const rollovers: Prepared['rollovers'] = []
+  for (const c of scenario.income.choices) {
+    let ira = -1
+    if (c.options.some((o) => o.kind === 'lump-sum')) {
+      const ret = resolveReturn({ preset: 'moderate' })
+      accounts.push({
+        index: accounts.length,
+        label: `${c.label} (rollover IRA)`,
+        kind: 'traditional',
+        owner: personIndex(c.owner),
+        joint: false,
+        balance: 0,
+        basis: 0,
+        mean: ret.mean,
+        sd: ret.sd,
+        fee: 0,
+        dividendYield: 0,
+        cashRate: 0,
+        cashTargetMonths: 0,
+        currentEmployer: false,
+        inherited: null,
+        hsaContribution: 0,
+        hsaPayMedicalFirst: false,
+        proxyMix: null,
+      })
+      ira = accounts.length - 1
+    }
+    const o = c.options[Math.min(c.picked, c.options.length - 1)]!
+    if (o.kind === 'lump-sum')
+      rollovers.push({ label: c.label, month: parseYM(o.date), amount: o.amount, accountIndex: ira })
+    else
+      pensionAnnuities.push(
+        toEngineAnnuity({
+          label: c.label,
+          owner: c.owner,
+          monthly: o.monthly,
+          start: o.start,
+          colaPercent: c.colaPercent,
+          survivorPercent: o.survivorPercent,
+          qualified: true,
+          exclusionRatio: 0,
+        }),
+      )
+  }
+
   // Roth conversions need a Roth account for each spouse with traditional money; present whether or not
   // conversions are enabled so the random draws are the same either way [FR-WD-4, FR-MC-4].
   for (const owner of [0, 1] as const) {
@@ -677,7 +728,8 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
     taxableMaxByYear,
     inheritances,
     properties,
-    annuities: scenario.income.annuities.filter((a) => a.included).map(toEngineAnnuity),
+    annuities: [...scenario.income.annuities.filter((a) => a.included).map(toEngineAnnuity), ...pensionAnnuities],
+    rollovers,
     contributions: prepareContributions(scenario),
     seHealth: seHealthPremiums(scenario),
     // Vehicle goals' loans join the debts at each purchase [D: OQ-BLD-16].

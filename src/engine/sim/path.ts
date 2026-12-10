@@ -410,6 +410,15 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       }
     }
 
+    // ---- pension lump sums rolled into a traditional IRA [P15.12]: paid if either spouse is alive ----
+    for (const r of prep.rollovers)
+      if (
+        ymYear(r.month) === y &&
+        r.month >= prep.baseYM &&
+        (deathP >= r.month || (prep.people[1].present && deathS >= r.month))
+      )
+        accounts[r.accountIndex]!.balance += r.amount
+
     // ---- inheritances received this year (a mid-year inflow) [FR-INH-1..4] ----
     let inheritedThisYear = 0
     for (const h of prep.inheritances) {

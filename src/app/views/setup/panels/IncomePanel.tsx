@@ -31,6 +31,7 @@ import {
   usePlanIncomeRows,
 } from '@/state/scenario.ts'
 import { includedColumn, isExcluded } from './includedColumn.ts'
+import { PensionChoiceEditor } from './PensionChoiceEditor.tsx'
 
 // Setup › Other income [P15.6, U4, Q8, FR-RET-7, FR-ROLE-5, FR-ROLE-11]: each pension or annuity income account, with
 // its payout facts from the account's attributes, and each other-income account with a yearly amount; any fact
@@ -327,6 +328,8 @@ function LinkedAnnuity({
   // Once payments start, the ledger confirms or corrects the amount.
   const due = r.annuity ? annuityExpected(r.annuity, lastYear.from) : 0
   const expected = due > 0 || l.received > 0 ? due : null
+  // A pending choice [P15.12] replaces the payout facts: each option has its own.
+  const pending = r.choice !== undefined
   return (
     <section aria-label={name} className="grid gap-2 rounded-md border p-2" data-testid="linked-annuity">
       <SwitchField
@@ -344,6 +347,9 @@ function LinkedAnnuity({
       />
       {r.included && (
         <>
+          {l.role === 'pension' && (
+            <PensionChoiceEditor acctId={l.acctId} name={name} baseYear={Number(lastYear.to.slice(0, 4)) + 1} />
+          )}
           {r.missing.length > 0 && (
             <p className="text-warning text-xs">
               The plan leaves it out until its{' '}
@@ -352,36 +358,40 @@ function LinkedAnnuity({
             </p>
           )}
           <FieldRow>
-            <LedgerValue
-              label={`${name}: monthly payment`}
-              tip={TIPS['annuities.monthly']}
-              type="currency"
-              min={0}
-              ledgerValue={l.monthly}
-              source={src}
-              override={o.monthly}
-              onOverride={(v) => override('monthly', v)}
-              onSaveToAccount={(v) =>
-                save(l.acctId, { monthly: dollarsToCents(v) }, () => override('monthly', undefined))
-              }
-            />
-            <Fact
-              shown={l.start ?? ''}
-              ledger={l.start}
-              overridden={o.start !== undefined}
-              onReset={() => override('start', undefined)}
-            >
-              {(hint) => (
-                <Field
-                  label={`${name}: first payment`}
-                  tip={TIPS['annuities.start']}
-                  type="yearMonth"
-                  value={start}
-                  hint={hint}
-                  onCommit={(v) => override('start', v === l.start ? undefined : v)}
-                />
-              )}
-            </Fact>
+            {!pending && (
+              <LedgerValue
+                label={`${name}: monthly payment`}
+                tip={TIPS['annuities.monthly']}
+                type="currency"
+                min={0}
+                ledgerValue={l.monthly}
+                source={src}
+                override={o.monthly}
+                onOverride={(v) => override('monthly', v)}
+                onSaveToAccount={(v) =>
+                  save(l.acctId, { monthly: dollarsToCents(v) }, () => override('monthly', undefined))
+                }
+              />
+            )}
+            {!pending && (
+              <Fact
+                shown={l.start ?? ''}
+                ledger={l.start}
+                overridden={o.start !== undefined}
+                onReset={() => override('start', undefined)}
+              >
+                {(hint) => (
+                  <Field
+                    label={`${name}: first payment`}
+                    tip={TIPS['annuities.start']}
+                    type="yearMonth"
+                    value={start}
+                    hint={hint}
+                    onCommit={(v) => override('start', v === l.start ? undefined : v)}
+                  />
+                )}
+              </Fact>
+            )}
             <Fact
               shown={ownerLabel(l.owner) ?? ''}
               ledger={ownerLabel(l.owner)}
@@ -411,20 +421,22 @@ function LinkedAnnuity({
               onOverride={(v) => override('colaPercent', v)}
               onSaveToAccount={(v) => save(l.acctId, { cola: v }, () => override('colaPercent', undefined))}
             />
-            <LedgerValue
-              label={`${name}: survivor share`}
-              tip={TIPS['annuities.surv']}
-              type="percent"
-              min={0}
-              max={1}
-              ledgerValue={l.survivorPercent ?? 0}
-              source={src}
-              override={o.survivorPercent}
-              onOverride={(v) => override('survivorPercent', v)}
-              onSaveToAccount={(v) =>
-                save(l.acctId, { survivorPercent: v }, () => override('survivorPercent', undefined))
-              }
-            />
+            {!pending && (
+              <LedgerValue
+                label={`${name}: survivor share`}
+                tip={TIPS['annuities.surv']}
+                type="percent"
+                min={0}
+                max={1}
+                ledgerValue={l.survivorPercent ?? 0}
+                source={src}
+                override={o.survivorPercent}
+                onOverride={(v) => override('survivorPercent', v)}
+                onSaveToAccount={(v) =>
+                  save(l.acctId, { survivorPercent: v }, () => override('survivorPercent', undefined))
+                }
+              />
+            )}
             <Fact
               shown={l.qualified === false ? 'after-tax' : 'pre-tax'}
               ledger={l.qualified === undefined ? undefined : l.qualified ? 'pre-tax' : 'after-tax'}

@@ -105,6 +105,8 @@ export type AttrSpec = {
   | { kind: 'indexing' }
   /** A paycheck template (src/ledger/paychecks), edited on the Paychecks page. */
   | { kind: 'paycheck' }
+  /** A pension's pending choice (src/ledger/pensions), edited on Setup › Other income [P15.12]. */
+  | { kind: 'pension-choice' }
   /** The id of another account, whose role must be one of `roles`. */
   | { kind: 'link'; roles: readonly RoleId[] }
 )
@@ -903,7 +905,16 @@ const defs: RoleDef[] = [
     id: 'pension',
     label: 'Pension',
     cardinality: 'many',
-    attrs: [owner(false), ...payout],
+    attrs: [
+      owner(false),
+      ...payout,
+      {
+        key: 'choice',
+        label: 'Pending choice',
+        kind: 'pension-choice',
+        tip: 'Options still to choose among (a lump sum, single life, joint and survivor), compared on the Console.',
+      },
+    ],
     tax: 'pension',
     hints: ['pension'],
   }),

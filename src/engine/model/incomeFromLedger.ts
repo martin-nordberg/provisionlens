@@ -2,11 +2,15 @@
 // income account in the `pension` or `annuity` role whose attributes give a monthly payment and first payment date is
 // a plan annuity, and every `other-taxable-income` or `other-non-taxable-income` account with a yearly amount is an
 // income stream (the role gives its tax). A scenario overrides any fact, leaves an account out, or plans income that
-// has no account yet. Once payments start, the ledger's last twelve months show what was received.
+// has no account yet. Once payments start, the ledger's last twelve months show what was received. A pension with a
+// pending choice [P15.12, Q23] is a pension choice instead of an annuity: the plan runs its first option (or the
+// chosen lump sum) and the Console compares them all.
 import type {
   AnnuityOverrideT,
   AnnuityT,
   IncomeStreamT,
+  PensionChoiceT,
+  PensionOptionT,
   PlanAnnuityT,
   PlanScenarioT,
   PlanStreamT,
@@ -36,8 +40,31 @@ export type AnnuityFacts = {
   qualified?: boolean
   exclusionRatio?: number
   basis?: number
+  /** A pending choice among options [P15.12], in dollars. */
+  choice?: { options: PensionOptionT[]; chosen?: number }
   /** Received over the twelve months ending the day before the base date, in dollars. */
   received: number
+}
+
+function choiceFacts(v: unknown): AnnuityFacts['choice'] {
+  if (!v || typeof v !== 'object') return undefined
+  const c = v as { options?: unknown[]; chosen?: unknown }
+  if (!Array.isArray(c.options)) return undefined
+  const options: PensionOptionT[] = []
+  for (const o of c.options as Attrs[]) {
+    if (o.kind === 'lump-sum' && num(o.amount) !== undefined && ym(o.date))
+      options.push({ kind: 'lump-sum', amount: centsToDollars(num(o.amount)!), date: ym(o.date)! })
+    else if (o.kind === 'annuity' && num(o.monthly) !== undefined && ym(o.startDate))
+      options.push({
+        kind: 'annuity',
+        monthly: centsToDollars(num(o.monthly)!),
+        start: ym(o.startDate)!,
+        survivorPercent: num(o.survivorPercent) ?? 0,
+      })
+  }
+  if (options.length === 0) return undefined
+  const chosen = num(c.chosen)
+  return { options, ...(chosen !== undefined && chosen < options.length ? { chosen } : {}) }
 }
 
 export function annuityFacts(a: FactAccount, facts: Facts): AnnuityFacts | null {
@@ -56,6 +83,7 @@ export function annuityFacts(a: FactAccount, facts: Facts): AnnuityFacts | null 
     ...(typeof x.nonQualified === 'boolean' ? { qualified: !x.nonQualified } : {}),
     ...(num(x.exclusionRatio) !== undefined ? { exclusionRatio: num(x.exclusionRatio)! } : {}),
     ...(num(x.basis) !== undefined ? { basis: centsToDollars(num(x.basis)!) } : {}),
+    ...(a.role === 'pension' && choiceFacts(x.choice) ? { choice: choiceFacts(x.choice)! } : {}),
     received: centsToDollars(facts.lastYear.totals.get(a.id as string) ?? 0),
   }
 }
@@ -101,6 +129,8 @@ export type PlanAnnuityRow = {
   missing: ('monthly' | 'start')[]
   included: boolean
   entry?: PlanAnnuityT
+  /** A pension with a pending choice [P15.12]: in the plan as a choice, not an annuity; null when left out. */
+  choice?: PensionChoiceT | null
 }
 
 export type PlanStreamRow = {
@@ -118,6 +148,31 @@ const keysOf = <T extends object>(o: T | undefined) =>
 
 function annuityRow(entry: PlanAnnuityT | undefined, i: number | null, l: AnnuityFacts): PlanAnnuityRow {
   const o = entry?.override ?? {}
+  // A choice still to make, or a chosen lump sum still to be paid: the options, with the scenario's owner and COLA.
+  const c = l.choice
+  if (c && (c.chosen === undefined || c.options[c.chosen]!.kind === 'lump-sum')) {
+    const included = entry?.included !== false
+    return {
+      annuity: null,
+      choice: included
+        ? {
+            label: entry?.label ?? l.name,
+            owner: o.owner ?? l.owner ?? 'person1',
+            colaPercent: o.colaPercent ?? l.colaPercent ?? 0,
+            options: c.options,
+            picked: c.chosen ?? 0,
+            decided: c.chosen !== undefined,
+            ledgerAcctId: l.acctId,
+          }
+        : null,
+      storedIndex: i,
+      ledger: l,
+      overridden: keysOf(entry?.override),
+      missing: [],
+      included,
+      ...(entry ? { entry } : {}),
+    }
+  }
   const monthly = o.monthly ?? l.monthly
   const start = o.start ?? l.start
   const missing = [monthly === undefined ? 'monthly' : null, start === undefined ? 'start' : null].filter(
@@ -282,10 +337,12 @@ export function planStreamRows(s: Pick<PlanScenarioT, 'income' | 'ledgerAccounts
 export function assembleIncome(
   s: Pick<PlanScenarioT, 'income' | 'ledgerAccounts'>,
   facts: Facts,
-): { annuities: AnnuityT[]; streams: IncomeStreamT[] } {
+): { annuities: AnnuityT[]; streams: IncomeStreamT[]; choices: PensionChoiceT[] } {
+  const rows = planAnnuityRows(s, facts)
   return {
-    annuities: planAnnuityRows(s, facts).flatMap((r) => (r.annuity ? [r.annuity] : [])),
+    annuities: rows.flatMap((r) => (r.annuity ? [r.annuity] : [])),
     streams: planStreamRows(s, facts).flatMap((r) => (r.stream ? [r.stream] : [])),
+    choices: rows.flatMap((r) => (r.choice ? [r.choice] : [])),
   }
 }
 

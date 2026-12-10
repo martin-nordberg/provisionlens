@@ -933,6 +933,12 @@ ssmodel's requirements carry forward, with these changes:
   a monthly amount and first payment is a plan annuity, any fact overridable in a scenario (U4, Q8). Once payments
   start, Setup shows what the ledger received over the twelve months before the base date beside what the plan
   expects. An other-income account with a yearly amount is an income stream the same way, its tax from its role.
+  A pension can carry a **pending choice** among options *(Q9, Q23)*: a lump sum, rolled into a traditional IRA, or
+  an annuity, single life or joint and survivor at a percentage, each with its amounts and start. The plan assumes
+  the first option until one is chosen. The Retiring Years Console runs each option at the recommended claiming date
+  on the same paths, recommends one with the claiming search's objective, and Explain says why (how the others
+  compare, what the survivor keeps, when each annuity pays as much as the lump sum). Choosing an option writes it to
+  the account's attributes.
 - **FR-RET-8** **Retirement age search:** "the earliest retirement date for each adult with at least X% success" as
   an output, searched the same way as claiming dates *(D: OQ-BLD-20)*.
 - **FR-RET-9** **Goals in retirement:** goals dated in retirement are funded through the withdrawal strategy as in

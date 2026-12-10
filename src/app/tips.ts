@@ -129,6 +129,13 @@ export const TIPS = {
     'Check if bought with IRA or 401(k) money. Payments from a qualified annuity are fully taxable as ordinary income.',
   'annuities.excl':
     "For a non-qualified annuity, the tax-free share of each payment (the return of your investment), from the insurer's statement. Tax-free treatment stops once the investment is recovered.",
+  'pensionChoice.kind':
+    'A lump sum is paid once and rolled into a traditional IRA. An annuity pays monthly for life, single life or joint and survivor.',
+  'pensionChoice.amount': 'The lump sum the plan offers, paid on the date below and rolled into a traditional IRA.',
+  'pensionChoice.date': 'When the lump sum is paid, or the month of the first annuity payment.',
+  'pensionChoice.monthly': "The option's monthly payment when payments start, before withholding.",
+  'pensionChoice.survivor':
+    "The share of the payment the spouse keeps after the owner's death: 0 for single life, 50% or 100% for joint and survivor.",
   'annuities.basis':
     'What you paid for a non-qualified annuity. Payments are partly tax-free, by the exclusion ratio, until this amount has been recovered.',
   'streams.included':

@@ -54,6 +54,11 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'The kind of spending a role belongs to (needs, wants, housing, healthcare, giving, taxes, interest), which sets how it grows in the plan.',
   },
   {
+    term: 'Pension choice',
+    definition:
+      'A choice a pension offers before payments start: a lump sum (rolled into a traditional IRA), single life, or joint and survivor at a percentage. The Console compares the options and recommends one.',
+  },
+  {
     term: 'Spending change',
     definition:
       'A dated change to the budget’s spending in a scenario, for a planning group or one budget account: an amount a year, or a percent such as −100% when childcare ends.',
