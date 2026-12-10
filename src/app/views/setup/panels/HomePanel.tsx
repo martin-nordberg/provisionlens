@@ -273,19 +273,34 @@ export function HomePanel() {
       title="Home"
       description="Home equity is not counted as liquid savings. It counts toward terminal wealth net of selling costs and any mortgage balance, and can be sold on a planned date or as a backstop when savings run low. Its value and basis come from the home’s account, and with spending from the budget, its costs from the budget’s home lines; they end with a sale. The mortgage is its loan account, on Debts."
     >
-      <SwitchField
-        label="We own a home"
-        tip={TIPS['home.owned']}
-        checked={!!h}
-        onChange={(v) =>
-          updateScenario((d) => {
-            // The ledger's home when there is one [P15.4]; otherwise a planned home with its own value.
-            d.home = v
-              ? PlanHome.parse(ledgerHome ? { ledgerAcctId: ledgerHome.acctId } : { value: 400_000 })
-              : undefined
-          })
-        }
-      />
+      {!h && !ledgerHome ? (
+        // The home is a fact the ledger holds (Q1, P15.11): with none there, the page says where it's entered.
+        <p className="text-muted-foreground text-xs" data-testid="no-home">
+          The ledger has no home. To plan with one you own, add it as an account with the Primary home role in{' '}
+          <Link to="/setup/accounts" search={{ type: 'ASSET' }} className="text-brand underline underline-offset-2">
+            Accounts and categories
+          </Link>
+          , with its value as the balance. A home you plan to buy is a house goal (
+          <Link to="/goals" className="text-brand underline underline-offset-2">
+            Goals
+          </Link>
+          ).
+        </p>
+      ) : (
+        <SwitchField
+          label="We own a home"
+          tip={TIPS['home.owned']}
+          checked={!!h}
+          onChange={(v) =>
+            updateScenario((d) => {
+              // The ledger's home when there is one [P15.4]; otherwise a planned home with its own value.
+              d.home = v
+                ? PlanHome.parse(ledgerHome ? { ledgerAcctId: ledgerHome.acctId } : { value: 400_000 })
+                : undefined
+            })
+          }
+        />
+      )}
       {h && (
         <>
           <FieldRow>

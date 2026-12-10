@@ -26,7 +26,8 @@ export interface Answers {
   homeowner: boolean
 }
 
-export const STEPS = ['File', 'Household', 'Accounts', 'Balances', 'Budget', 'Goals'] as const
+/** The wizard's steps, in the order of work: the ledger, the budget, goals, then retirement (Q1, P15.11). */
+export const STEPS = ['File', 'Household', 'Accounts', 'Balances', 'Budget', 'Goals', 'Retirement'] as const
 export type Step = (typeof STEPS)[number]
 
 const thisYear = () => new Date().getFullYear()

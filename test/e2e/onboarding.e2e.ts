@@ -3,7 +3,7 @@ import { installFsaMock, setPickers } from './fsaMock.ts'
 import { openPage } from './nav.ts'
 
 // P10.3 [FR-HLP-3, FR-LED-8, FR-PRD-4]: the onboarding wizard for a single adult (every step) and a family (with
-// steps skipped and come back to).
+// steps skipped and come back to); P15.11: it ends with retirement, and Home's checklist follows the same order.
 
 async function start(page: Page) {
   await installFsaMock(page)
@@ -46,7 +46,22 @@ test('a single adult, every step', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Goals' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Suggested goals' })).toContainText('Emergency fund')
   await page.getByRole('button', { name: 'Add these goals' }).click()
+
+  // Retirement comes last (P15.11, Q1): where its facts go.
+  await expect(page.getByRole('heading', { name: 'Retirement' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'For retirement' })).toContainText('Earnings history')
+  await page.getByRole('button', { name: 'Finish' }).click()
   await expect(page).toHaveURL(/#\/$/)
+
+  // Home's checklist walks the order of work: the ledger still wants an import, so it's the current step; the budget
+  // and goals are done; retirement waits, its tasks not yet links.
+  const checklist = page.getByTestId('checklist')
+  await expect(checklist.getByTestId('step-1')).toHaveAttribute('data-current', 'true')
+  await expect(checklist.getByTestId('check-import').getByRole('link', { name: 'A first import' })).toBeVisible()
+  await expect(checklist.getByTestId('check-budget')).toHaveAttribute('data-done', 'true')
+  await expect(checklist.getByTestId('check-goals')).toHaveAttribute('data-done', 'true')
+  await expect(checklist.getByTestId('step-4')).toContainText('after the ledger')
+  await expect(checklist.getByTestId('check-earnings').getByRole('link')).toHaveCount(0)
 
   // It all landed in the file.
   await openPage(page, 'Past', 'Balance Sheet')

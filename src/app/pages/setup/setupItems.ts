@@ -1,8 +1,9 @@
-// The Setup tab's items [FR-UI-19]: one list, grouped, read by the Setup navigation, the Setup tab's menu and the
+// The Setup tab's items [FR-UI-19, P15.11, U9]: facts first, then assumptions. Household holds the household's facts
+// (the family and the ledger's fact pages, Q15); Building Years and Retiring Years hold each phase's plan. One list, grouped, read by the Setup navigation, the Setup tab's menu and the
 // command palette (through sections.ts), and the help coverage test. Components are mapped in SetupLayout.tsx, so
 // this module stays free of React.
 
-export type SetupGroup = 'Household' | 'Accounting' | 'Building Years' | 'Retiring Years' | 'File'
+export type SetupGroup = 'Household' | 'Building Years' | 'Retiring Years' | 'File'
 
 export interface SetupItem {
   id: string
@@ -18,7 +19,7 @@ export interface SetupItem {
   shared?: boolean
 }
 
-export const SETUP_GROUPS: SetupGroup[] = ['Household', 'Accounting', 'Building Years', 'Retiring Years', 'File']
+export const SETUP_GROUPS: SetupGroup[] = ['Household', 'Building Years', 'Retiring Years', 'File']
 
 export const SETUP_ITEMS: SetupItem[] = [
   {
@@ -30,27 +31,10 @@ export const SETUP_ITEMS: SetupItem[] = [
     needs: 'plan',
     shared: true,
   },
-  // Work and pay [P15.7, Q7]: Work and Projected earnings in one, the year table as its advanced view.
-  {
-    id: 'work',
-    label: 'Work and pay',
-    group: 'Household',
-    to: '/setup/work',
-    description: 'Each adult’s pay from their paychecks, raises, bonuses, retirement month and saving from pay.',
-    needs: 'plan',
-  },
-  {
-    id: 'home',
-    label: 'Home',
-    group: 'Household',
-    to: '/setup/home',
-    description: 'The home, its mortgage and costs, and a planned sale.',
-    needs: 'plan',
-  },
   {
     id: 'accounts',
     label: 'Accounts and categories',
-    group: 'Accounting',
+    group: 'Household',
     to: '/setup/accounts',
     description: 'Every account, filed in categories, by type.',
     needs: 'file',
@@ -58,7 +42,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'roles',
     label: 'Role map',
-    group: 'Accounting',
+    group: 'Household',
     to: '/setup/roles',
     description: 'What each account is, and what’s missing.',
     needs: 'file',
@@ -66,7 +50,7 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'vendors',
     label: 'Vendors',
-    group: 'Accounting',
+    group: 'Household',
     to: '/setup/vendors',
     description: 'Who you pay and who pays you, with default accounts.',
     needs: 'file',
@@ -74,10 +58,19 @@ export const SETUP_ITEMS: SetupItem[] = [
   {
     id: 'paychecks',
     label: 'Paychecks',
-    group: 'Building Years',
+    group: 'Household',
     to: '/setup/paychecks',
     description: 'Paycheck templates, and entering a paycheck in one click.',
     needs: 'file',
+  },
+  // Work and pay [P15.7, Q7]: Work and Projected earnings in one, the year table as its advanced view.
+  {
+    id: 'work',
+    label: 'Work and pay',
+    group: 'Building Years',
+    to: '/setup/work',
+    description: 'Each adult’s pay from their paychecks, raises, bonuses, retirement month and saving from pay.',
+    needs: 'plan',
   },
   {
     id: 'saving',
@@ -123,11 +116,12 @@ export const SETUP_ITEMS: SetupItem[] = [
     needs: 'plan',
   },
   {
-    id: 'inheritances',
-    label: 'Inheritances',
+    id: 'home',
+    label: 'Home',
     group: 'Retiring Years',
-    to: '/setup/inheritances',
-    description: 'Inheritances you expect: when, how much and from whom.',
+    to: '/setup/home',
+    description:
+      'How the home and other real estate grow, their costs and sale plans; their values are their accounts’.',
     needs: 'plan',
   },
   {
@@ -139,11 +133,19 @@ export const SETUP_ITEMS: SetupItem[] = [
     needs: 'plan',
   },
   {
+    id: 'inheritances',
+    label: 'Inheritances',
+    group: 'Retiring Years',
+    to: '/setup/inheritances',
+    description: 'Inheritances you expect: when, how much and from whom.',
+    needs: 'plan',
+  },
+  {
     id: 'expenses',
     label: 'Spending',
     group: 'Retiring Years',
     to: '/setup/expenses',
-    description: 'Spending in retirement, from the budget or entered here.',
+    description: 'The budget’s spending by group, carried forward, with dated changes.',
     needs: 'plan',
   },
   {

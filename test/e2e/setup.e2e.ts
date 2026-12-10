@@ -16,17 +16,33 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
   await openPlan(page, full)
   await openPage(page, 'Setup')
   const nav = page.getByRole('navigation', { name: 'Setup sections' })
-  for (const group of ['Household', 'Accounting', 'Building Years', 'Retiring Years', 'File'])
+  // Facts, then assumptions (P15.11, U9): the household's facts and the ledger's fact pages, then each phase.
+  for (const group of ['Household', 'Building Years', 'Retiring Years', 'File'])
     await expect(nav.getByRole('region', { name: group })).toBeVisible()
+  await expect(nav.getByRole('region', { name: 'Accounting' })).toHaveCount(0)
   await expect(nav.getByRole('region', { name: 'Household' }).getByRole('link')).toHaveText([
     'Family',
-    'Work and pay',
-    'Home',
+    'Accounts and categories',
+    /^Role map/,
+    'Vendors',
+    /^Paychecks/,
   ])
   await expect(nav.getByRole('region', { name: 'Building Years' }).getByRole('link')).toHaveText([
-    'Paychecks',
+    /^Work and pay/,
     'Saving',
     'Debts',
+  ])
+  await expect(nav.getByRole('region', { name: 'Retiring Years' }).getByRole('link')).toHaveText([
+    'Earnings history',
+    'Social Security',
+    'Accounts in the plan',
+    'Home',
+    'Other income',
+    'Inheritances',
+    'Spending',
+    'Health care',
+    'Assumptions',
+    'Strategy',
   ])
   // The plan's items edit the active scenario, so its tabs show across Setup; each plan item's title says whether it
   // is the same in every scenario. The file's own items say neither.
@@ -41,11 +57,6 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
   await expect(page.getByRole('heading', { name: 'Role map', exact: true, level: 2 })).toBeVisible()
   await nav.getByRole('link', { name: 'Family' }).click()
   await expect(page).toHaveURL(/#\/setup\/family$/)
-  await expect(nav.getByRole('region', { name: 'Accounting' }).getByRole('link')).toHaveText([
-    'Accounts and categories',
-    'Role map',
-    'Vendors',
-  ])
   await nav.getByRole('link', { name: 'Vendors' }).click()
   await expect(page).toHaveURL(/#\/setup\/vendors$/)
   await expect(page.getByRole('heading', { name: 'Vendors', level: 2 })).toBeVisible()
@@ -271,13 +282,13 @@ test('M3 panels: add an inheritance with real estate, an annuity, and a home sal
   await page.getByRole('button', { name: 'Add row' }).first().click()
   await expect(page.getByRole('grid', { name: 'Planned pensions and annuities' })).toContainText('Annuity')
 
+  // The ledger has no home, so Home says where it's entered instead of offering one (P15.11, Q1).
   await section(page, 'Home').click()
-  await page.getByLabel('We own a home').click()
-  await page.getByLabel('Value today').fill('450k')
-  await page.getByLabel('Value today').press('Enter')
+  await expect(page.getByTestId('no-home')).toContainText('The ledger has no home')
+  await expect(page.getByLabel('We own a home')).toHaveCount(0)
 
   // The plan is written back to the file shortly after each edit.
-  await expect.poll(async () => JSON.stringify(await storedPlan(page))).toContain('"value":450000')
+  await expect.poll(async () => JSON.stringify(await storedPlan(page))).toContain('"label":"Annuity"')
   const saved = JSON.stringify(await storedPlan(page))
   expect(saved).toContain('"label":"Mother\'s estate"')
   expect(saved).toContain('"label":"Property"')

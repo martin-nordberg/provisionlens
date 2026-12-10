@@ -6,7 +6,7 @@ Each adult's pay in today's dollars with its real growth, dated changes to pay, 
 
 When an adult's job has a paycheck template (on **Paychecks**), their **pay** is the template's gross pay times paychecks a year: weekly, every two weeks, twice a month or monthly, as the template says, or as the budget's line for the job shows if the template doesn't. The template is today's pay: after a raise, edit the template and the plan follows. Raises still to come are **changes to pay** here. A scenario can set its own pay instead (the template keeps its own), and **Use the ledger's** goes back.
 
-Without a paycheck template, pay is entered here.
+Without a paycheck template, the page points to **Paychecks**, where pay is entered. Pay a scenario already has (from the guided setup, or a plan from before templates) stays editable here until a template takes over.
 
 ## Saving from pay
 

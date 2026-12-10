@@ -1,7 +1,7 @@
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import type { AccountCategory } from '@/ledger/accountCategories/AccountCategory.ts'
 import type { Account } from '@/ledger/accounts/Account.ts'
-import { validateRoles } from '@/ledger/roles/validate.ts'
+import { type RoleIssue, validateRoles } from '@/ledger/roles/validate.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { runLedgerCommand } from '@/state/ledgerUndo.ts'
@@ -42,8 +42,8 @@ export function runCommand<E extends Exclude<Entity, 'origins' | 'reports'>, M e
   return runLedgerCommand(entity, method, input)
 }
 
-/** How many role-map problems the file's accounts have [FR-ROLE-10]: the Home checklist and Setup's Role map mark. */
-export function useRoleProblemCount(): number {
+/** The file's role-map problems [FR-ROLE-10]: Setup marks the role map and the plan pages that read the facts. */
+export function useRoleIssues(): RoleIssue[] {
   const accounts = useAccounts()
   const plan = useDocument((s) => s.file)
   return validateRoles(
@@ -55,5 +55,10 @@ export function useRoleProblemCount(): number {
       attrs: (a.roleAttrs ?? {}) as never,
     })),
     { adults: plan?.household.people.person2 ? 2 : 1, stateIncomeTax: (plan?.household.state ?? 'SC') === 'SC' },
-  ).length
+  )
+}
+
+/** How many role-map problems the file's accounts have [FR-ROLE-10]: the Home checklist and Setup's Role map mark. */
+export function useRoleProblemCount(): number {
+  return useRoleIssues().length
 }

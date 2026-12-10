@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { PageIconContext } from '@/app/components/fields.tsx'
 import { ExclamationIcon } from '@/app/components/pageIcons.tsx'
 import { loadBackupFolder, useBackupFolder, usePlensFile } from '@/app/files/plensFile.ts'
-import { useRoleProblemCount } from '@/app/ledger/ledgerData.ts'
+import { useRoleIssues } from '@/app/ledger/ledgerData.ts'
 import { pageIcon } from '@/app/sections.ts'
 import { ScenarioTabs } from '@/app/shell/ScenarioTabs.tsx'
 import { type CheckItem, completeness } from '@/app/views/setup/completeness.ts'
@@ -14,6 +14,7 @@ import { useActiveScenario, useFile, useHasBudget, usePlanAccountCount } from '@
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { useUi } from '@/state/uiStore.ts'
 import { NoFilePage } from '../home/NoPlensFile.tsx'
+import { marksFromRoles } from './factMarks.ts'
 import { DEFAULT_SETUP_ITEM, SETUP_GROUPS, SETUP_ITEMS, setupItemAt, setupItemTo } from './setupItems.ts'
 
 // Setup [FR-UI-19]: everything that describes the household and the file, in one tab. A grouped list of items on the
@@ -65,13 +66,13 @@ function useChecks(): CheckItem[] {
 
 /** Which items still need something, by id; an item missing from the map has no check of its own. */
 function useIncomplete(checks: CheckItem[]): Record<string, boolean> {
-  const roleProblems = useRoleProblemCount()
+  const fromRoles = marksFromRoles(useRoleIssues())
   const hasPlan = useDocument((s) => s.file !== null)
   const accounts = useStoreQuery(getStoreClient(), 'accounts', 'findAccountsAll').data
   const vendors = useStoreQuery(getStoreClient(), 'vendors', 'findVendorsAll').data
   const backups = useBackupFolder((s) => s.name)
   useEffect(loadBackupFolder, [])
-  const marks: Record<string, boolean> = { roles: roleProblems > 0 }
+  const marks: Record<string, boolean> = { roles: fromRoles.has('roles') }
   // File settings need a backup folder chosen [FR-STO-6].
   if (backups !== undefined) marks.file = backups === null
   // The ledger items need something to be in them; no mark until the ledger has loaded.
@@ -79,13 +80,18 @@ function useIncomplete(checks: CheckItem[]): Record<string, boolean> {
     marks.accounts = accounts.length === 0
     // Paychecks are set up when every wages account has a template with its gross pay.
     const wages = accounts.filter((a) => a.role === 'wages')
-    marks.paychecks =
-      wages.length === 0 || wages.some((a) => !((a.roleAttrs.paycheck as { gross?: number } | undefined)?.gross ?? 0))
+    const untemplated = wages.some((a) => !((a.roleAttrs.paycheck as { gross?: number } | undefined)?.gross ?? 0))
+    marks.paychecks = wages.length === 0 || untemplated
+    // Pay comes from the templates (P15.7): a job without one marks Work and pay too.
+    if (untemplated && hasPlan) marks.work = true
   }
   if (vendors) marks.vendors = vendors.length === 0
   if (hasPlan)
     for (const item of SETUP_ITEMS)
-      if (item.needs === 'plan') marks[item.id] = checks.some((c) => c.section === item.id && !c.done)
+      if (item.needs === 'plan')
+        marks[item.id] = marks[item.id] === true || checks.some((c) => c.section === item.id && !c.done)
+  // A fact the ledger lacks marks the plan pages that read it too [P15.11]: a loan without a rate marks Debts.
+  for (const id of fromRoles) if (id !== 'roles' && (hasPlan || id === 'paychecks')) marks[id] = true
   return marks
 }
 

@@ -12,7 +12,10 @@ test('a new file: the checklist, and empty states', async ({ page }) => {
   await createFile(page, undefined)
   await openPage(page, 'Home')
   const list = page.getByRole('region', { name: 'Getting started' })
-  await expect(list).toContainText('0 of 7 done')
+  // No wages account yet, so no paycheck templates are needed (P15.11).
+  await expect(list).toContainText('1 of 8 done')
+  await expect(list.getByTestId('step-1')).toHaveAttribute('data-current', 'true')
+  await expect(list.getByRole('link', { name: 'A budget' })).toHaveCount(0)
   await expect(list.getByRole('link', { name: 'Accounts with roles' })).toHaveAttribute('href', /#\/onboarding$/)
 
   await openPage(page, 'Past', 'Balance Sheet')
@@ -34,7 +37,7 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
   await openPage(page, 'Home')
   const list = page.getByRole('region', { name: 'Getting started' })
-  await expect(list).toContainText('6 of 7 done', { timeout: 30_000 })
+  await expect(list).toContainText('7 of 8 done', { timeout: 30_000 })
   await expect(page.getByTestId('check-import')).toHaveAttribute('data-done', 'false')
   await list.getByRole('button', { name: 'Dismiss' }).click()
   await expect(list).toBeHidden()

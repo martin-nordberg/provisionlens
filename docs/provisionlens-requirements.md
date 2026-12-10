@@ -1011,7 +1011,7 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   | Section | Pages |
   |---|---|
   | **Home** | dashboard (FR-UI-34), getting-started checklist (FR-HLP-4), review queue (RPT-LED-18) |
-  | **Setup** | one grouped list *(D: OQ-UI-15)*: **Household** (family, work, projected earnings, home); **Accounting** (accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors); **Building Years** (paycheck templates, saving, debts); **Retiring Years** (earnings history, Social Security, accounts in the plan, inheritances, other income, spending, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). Import column mappings are saved with Past › Import |
+  | **Setup** | one grouped list *(D: OQ-UI-15)*, facts first, then assumptions *(U9, Q15)*: **Household** (family, accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors, paycheck templates); **Building Years** (work and pay, saving, debts); **Retiring Years** (earnings history, Social Security, accounts in the plan, home and other real estate, other income, inheritances, spending, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). An item is marked while it needs something; a fact the ledger lacks marks the ledger page and the plan pages that read it. A plan page whose facts are missing says where they're entered, with a link, instead of offering inputs *(Q1)*. Import column mappings are saved with Past › Import |
   | **Past** | registers for primary accounts (Checquery's primary-account shortcuts), registers for other accounts by search or list, Income Log, Expense Log, Balance Sheet, Income Statement, the other ledger reports (RPT-LED), transaction search, import |
   | **This Year** | budget vs. actual, year-end forecast, cash flow, sinking funds |
   | **Next Year** | budget editor and budget summary, for next year and the year after (FR-BUD-1) |
@@ -1371,10 +1371,14 @@ place, and reference pages.
   4. Enter starting balances, or import statements.
   5. Get a budget suggestion.
   6. Pick suggested goals for the life stage.
-  Each step can be skipped and returned to.
+  7. Where retirement's facts are entered: earnings records, retirement dates, accounts in the plan.
+  Each step can be skipped and returned to. The steps follow the order of work: the ledger, the budget, goals, then
+  retirement *(Q1)*.
 - **FR-HLP-4** **Getting-started checklist** on Home, like ssmodel's completeness checklist. It tracks setup tasks:
-  accounts with roles and starting balances, a first import, a budget, goals, each adult's earnings record, and
-  retirement dates. Each item links to the page that completes it. The checklist hides when done or dismissed
+  accounts with roles and starting balances, a first import, paycheck templates, a budget, goals, each adult's
+  earnings record, and retirement dates. They're in four steps, in the order of work *(Q1)*: the ledger, the budget,
+  goals, retirement. The items of the first step with something left link to the pages that complete them; later
+  steps wait. The checklist hides when done or dismissed.
   There is no step-by-step tour overlay *(D: OQ-HLP-1)*.
 - **FR-HLP-5** **Empty states.** A page with no data explains what belongs there and why it matters, offers the
   action that fills it (import, add, start from a template), and links to its help page.

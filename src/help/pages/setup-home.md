@@ -9,7 +9,7 @@ When the ledger has an account in the **Primary home** role, the home is that ac
 - **Value today** is the account's balance the day before the plan starts. Record a new value on the account with **Revalue**.
 - **Cost basis** is the account's cost basis; **Save to the account** writes a new one there.
 
-A scenario can override either one, and **Use the ledger's** goes back. Without a home account, Home holds a planned home with its own value and basis.
+A scenario can override either one, and **Use the ledger's** goes back. Without a home account, Home says where to add one (**Accounts and categories**, in the Primary home role); a home you plan to buy is a house goal. A plan from before home accounts keeps its planned home, with its own value and basis.
 
 ## Costs
 

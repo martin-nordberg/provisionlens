@@ -45,11 +45,20 @@ function Pay({ view, w, set }: { view: PlanWorkView | null; w: PlanWorkT; set: (
       if (v === undefined) delete x.salary
       else x.salary = v
     }, label)
+  // No paycheck template: pay is a fact the ledger holds, so the page points there (Q1, P15.11). Pay this scenario
+  // already has (from onboarding, or a plan from before paycheck templates) stays editable, with the same pointer.
+  if (!pay && !(w.salary ?? 0))
+    return (
+      <p className="text-muted-foreground text-xs" data-testid="no-paycheck">
+        No pay: no paycheck template for this adult. Pay comes from the paychecks: set up a template for each job on{' '}
+        {paychecks}, and the plan takes pay and saving from it.
+      </p>
+    )
   if (!pay)
     return (
       <Field
         label="Pay (today’s $)"
-        tip="Yearly gross pay now, before taxes and saving. With a paycheck template for this adult’s job, it comes from the paycheck."
+        tip="Yearly gross pay now, before taxes and saving, set in this scenario. Pay comes from a paycheck template once this adult has one."
         type="currency"
         min={0}
         value={w.salary ?? 0}
@@ -58,6 +67,7 @@ function Pay({ view, w, set }: { view: PlanWorkView | null; w: PlanWorkT; set: (
             x.salary = v as number
           })
         }
+        hint={<>Set in this scenario. Set up a paycheck template on {paychecks} and pay comes from it.</>}
       />
     )
   const jobs = pay.jobs

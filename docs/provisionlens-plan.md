@@ -1629,3 +1629,23 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       isn't left out.
     - The group amount is a scenario override, shown with `LedgerValue`, so its reset button says "Use the ledger's",
       as everywhere else.
+  - **P15.11 done** (2026-12-10). Setup's list is facts, then assumptions (U9): **Household** (Family, Accounts and
+    categories, Role map, Vendors, Paychecks; the Accounting group is gone), **Building Years** (Work and pay, Saving,
+    Debts), **Retiring Years** (Earnings history, Social Security, Accounts in the plan, Home, Other income,
+    Inheritances, Spending, Health care, Assumptions, Strategy), File. Home's **Getting started** checklist is in four
+    steps, the order of work (Q1): the ledger (accounts with roles, balances, an import, and now paycheck templates),
+    the budget, goals, retirement; only the first step with something left links its tasks, and later ones say
+    they're after it. Onboarding ends with a **Retirement** step that lists retirement's facts and their pages. Setup's
+    red marks follow the facts (`src/app/pages/setup/factMarks.ts`): a role problem marks the Role map and the plan
+    page that reads the account (a loan Debts, a pension Other income, a home or rental Home, an investment account
+    Accounts in the plan, a job Paychecks and Work and pay), and a job without a template marks Work and pay. Work and
+    pay with no template and no pay, and Home with no home account and no home, say where the fact is entered, with a
+    link, instead of offering inputs. Tests: `test/app/checklist.test.ts` (the steps, in order), `test/app/factMarks.test.ts`,
+    and the Setup, Home and onboarding e2e tests. Where the build differs from the task:
+    - Home isn't folded into Accounts in the plan: it still has the appreciation, the sale plan (with downsizing),
+      other real estate and its cost overrides, so it stays its own item, in Retiring Years beside the accounts.
+    - Earnings history, which U9's list didn't name, stays in Retiring Years before Social Security.
+    - Onboarding still asks each adult's yearly pay and plans with it until a paycheck template exists: the household
+      questions come before the accounts, and a template needs the paycheck's deductions. Work and pay shows that pay
+      as this scenario's, with a pointer to Paychecks.
+    - A plan with a planned home (no account) keeps it, with its inputs; only a plan with neither gets the pointer.
