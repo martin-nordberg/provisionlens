@@ -839,7 +839,8 @@ shared design are in `docs/unification.md`; the tasks below cite its proposals a
 `EngineHousehold` split apart, with `assemblePlan(doc, facts)` between them; `LedgerFacts`; plan migrations that may
 read the ledger; and an override on every linked entry ("How it's built" in `docs/unification.md`).
 
-- **Migrating tasks** (marked **⏸ pause**) change the stored plan. Each one:
+- **Migrating tasks** (P15.2–P15.4, P15.6–P15.8 and P15.10) changed the stored plan. Their pauses are all cleared:
+  the owner's file reached schema 11 with no migration notes, and P15.13 removed the migrations. Each one:
   - migrates with results unchanged: the eight samples' deterministic results and Monte Carlo goldens are identical
     before and after (NFR-TEST-12), and anything the migration can't place stays a planned entry with a note;
   - ships in a release, and then **work on the next migrating task waits** until the owner has opened the real file,
@@ -861,7 +862,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 - Done when: unit tests for the component's states; an e2e test overrides a balance, resets it, and undoes both;
   the glossary has no entry for an old term without "now called…". No pause.
 
-**P15.2 Plan document, ledger facts and ledger-aware migrations** (foundation) ⏸ pause
+**P15.2 Plan document, ledger facts and ledger-aware migrations** (foundation)
 - Covers: FR-LED-5, FR-LED-6, FR-BUD-23, FR-STO-3.
 - Decisions: Q24 in `docs/unification.md`.
 - Steps:
@@ -883,7 +884,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 - Done when: the samples' results are identical through `assemblePlan`; a migration test with a ledger fixture; the
   owner's file passes `planCheck` with no differences.
 
-**P15.3 Debts and the mortgage from loan accounts** (U1) ⏸ pause
+**P15.3 Debts and the mortgage from loan accounts** (U1)
 - Covers: FR-GOAL-5, FR-GOAL-7, FR-ROLE-5, FR-ROLE-11, FR-BUD-23.
 - Steps:
   - every account in a loan role is a plan debt: balance from the ledger, rate, payment, term and kind from its role
@@ -901,7 +902,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 - Done when: samples identical (fixing a sample's generator where its ledger and plan disagreed, explained in the
   commit); the budget's year-1 loan payments and the plan's year-1 debt service agree for every sample.
 
-**P15.4 The home from its account** (U2) ⏸ pause
+**P15.4 The home from its account** (U2)
 - Covers: FR-ROLE-5, FR-LED-9, FR-BUD-23.
 - Steps:
   - the home's value is the `primary-home` account's balance and its basis the account's cost-basis attribute;
@@ -927,7 +928,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
   household with a cabin or rental shows it in Results. Depreciation and recapture are added to "After the first
   release". No pause: no existing plan data moves.
 
-**P15.6 Pensions, annuities and other income from income accounts** (U4) ⏸ pause
+**P15.6 Pensions, annuities and other income from income accounts** (U4)
 - Covers: FR-RET-7, FR-ROLE-4, FR-ROLE-5, FR-ROLE-11.
 - Steps:
   - the `pension` and `annuity` roles gain attributes: monthly amount, start date, COLA, survivor percentage, and
@@ -941,7 +942,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 - Done when: samples identical; after the owner saves the overrides to the accounts, the file has no override left
   on Other income.
 
-**P15.7 Pay and saving from paycheck templates; Work and pay** (U3) ⏸ pause
+**P15.7 Pay and saving from paycheck templates; Work and pay** (U3)
 - Covers: FR-BLD-1, FR-BLD-2, FR-LED-10, FR-SS-2.
 - Decisions: Q18, Q22 in `docs/unification.md`.
 - Steps:
@@ -960,7 +961,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
   paycheck template and sees the plan's salary follow; a unit test that a contribution share growing with pay stops
   at the year's IRS limit, with the warning.
 
-**P15.8 Goals and the budget** (U6) ⏸ pause
+**P15.8 Goals and the budget** (U6)
 - Covers: FR-GOAL-1, FR-GOAL-40, FR-BUD-20, FR-BUD-24.
 - Steps:
   - FR-BUD-24: a budget line to a goal's funding account is that goal's year-1 contribution, shown on the goal as
@@ -987,7 +988,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
 - Done when: unit tests that a base plus changes assembles to the same items a hand-written plan has; samples
   identical. No pause.
 
-**P15.10 One spending model: migration and the Spending page** (U5) ⏸ pause
+**P15.10 One spending model: migration and the Spending page** (U5)
 - Covers: FR-BUD-23, FR-UI-19.
 - Decisions: Q20 in `docs/unification.md`.
 - Steps:
@@ -1411,7 +1412,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       first use is P15.3's loan facts.
     - Ledger reports keep "Expenses" and "Income" for account types; only the plan's terms changed.
     - DataGrid: a read-only cell's muted text is dropped while the cell is selected, for contrast (axe).
-  - **P15.2 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The owner's file passed
+  - **P15.2 done** (2026-12-09). The owner's file passed
     `planCheck` with no differences (2026-12-09); the notes and overrides are still to be settled in the app. The stored plan is
     `PlanDocument` (schema 5) and the engine's input `EngineHousehold` (`src/schema/model.ts`), frozen at schema 4
     (`ENGINE_SCHEMA_VERSION`), which the YAML reader stops at, so engine fixtures and goldens are unchanged.
@@ -1435,7 +1436,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
     - The type split showed two places that read the stored plan where they needed the assembled one, now fixed. A
       goal's "Funded from" showed stored balances ($0 for a linked account), and the Console's "At least one account"
       check counted only the scenario's stored entries; both now use `planAccountRows`.
-  - **P15.3 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The owner's file passed
+  - **P15.3 done** (2026-12-09). The owner's file passed
     `planCheck` (2026-12-09); the notes and overrides are still to be settled in the app. The stored plan is schema 6. Every account in a loan role is a plan debt
     (`src/engine/model/debtsFromLedger.ts`): balance from the ledger the day before the base date, rate and payment
     from the role. A linked entry stores only `override` (balance with its month, rate, payment, kind), `included`,
@@ -1460,7 +1461,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       the plan ran one payment too many. They now come from the ledger: four samples' estates move by $2,000–4,000
       (goldens updated, with two more budget lines each).
     - The credit-card role got an optional `payment` (Q2); a card without both is paid in full and left out quietly.
-  - **P15.4 done** (2026-12-09), **⏸ paused** until the owner has checked the real file. The owner's file passed
+  - **P15.4 done** (2026-12-09). The owner's file passed
     `planCheck` (2026-12-09); the notes and overrides are still to be settled in the app. The stored plan is schema 7. A scenario's home links to the `primary-home` account
     (`src/engine/model/homeFromLedger.ts`): its value is the account's balance the day before the base date, its basis
     the account's `costBasis`, and with spending from the budget, its costs come from the budget's ongoing lines on
@@ -1503,7 +1504,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       housing-role line was dropped, a rental's too; the sample migration test skips the year-table check for S5.
     - Correction to P15.4: the home's costs grow with inflation (the engine's `price`), as they always have, not with
       the home's value; the help, UI text and requirements said otherwise and now don't.
-  - **P15.6 done** (2026-12-09), paused for the owner's plan check. The `pension` and `annuity` roles gained the
+  - **P15.6 done** (2026-12-09). The `pension` and `annuity` roles gained the
     payout facts (monthly payment, first payment, COLA, survivor share, after-tax purchase, exclusion ratio, basis)
     and the other-income roles a stream's (owner, yearly amount, start, end, indexing); all start empty, so the ledger
     needs no migration. Each account with a monthly payment and first payment is a plan annuity, and each other-income
@@ -1522,7 +1523,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       it's $1,820,000 again. No other sample changed.
     - "Received" covers the twelve months before the base date, so before the base date arrives it's a partial year;
       the page names the months.
-  - **P15.7 done** (2026-12-09), paused for the owner's plan check. Paycheck templates gained a frequency (weekly,
+  - **P15.7 done** (2026-12-09). Paycheck templates gained a frequency (weekly,
     every two weeks, twice a month, monthly; Paychecks has it). An adult's pay is their templates' gross pay times
     paychecks a year, and saving from pay is the templates' lines to retirement and HSA accounts as a share of gross
     (the account's contribution rate when it has one), its Roth share from the account's role
@@ -1548,7 +1549,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       warnings name the first year (an info item), which the done-when needed.
     - The Console's levers, Retirement date and the home checklist read pay from the assembled scenario (or the
       templates), since a stored salary is empty when it comes from the paychecks.
-  - **P15.8 done** (2026-12-09), paused for the owner's plan check. A goal can save **from the budget**: the year-1
+  - **P15.8 done** (2026-12-09). A goal can save **from the budget**: the year-1
     budget's lines into its funding accounts, as a yearly amount (`src/engine/model/goalsFromLedger.ts`), shown on the
     goal as a `LedgerValue` ("Per year", from the budget) that a scenario may override, and on the goal list. An
     **earmark** can be linked to a goal: its balance at the base date is the goal's starting point (the engine's new
@@ -1601,7 +1602,7 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
     - The needs lever scales every group but wants (housing, giving and other included), as it did for the budget's
       items; changing that would move the Console's lever results.
     - Q20's per-group override (for entered expenses) is left to P15.10's migration, which needs it.
-  - **P15.10 done** (2026-12-10), paused for the owner's plan check. Schema 11: `expensesFrom` and the entered lists
+  - **P15.10 done** (2026-12-10). Schema 11: `expensesFrom` and the entered lists
     are gone. A scenario's spending is the budget's planning groups for years 1 and 2, with `expenses.override` (a
     group's own yearly amount, today's dollars, indexed with inflation from January of the base year) and its spending
     changes; spending changes gained `perPerson` and `deductible`, so an entered line keeps its settings. Migration step
