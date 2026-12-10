@@ -101,7 +101,7 @@ export function legacyAssembleV6(raw: unknown, facts: LedgerFacts): EngineHouseh
     schemaVersion: 4,
     household: doc.household,
     scenarios: doc.scenarios.map((s) =>
-      assembleScenario(s, facts, { homeCostsFromBudget: false, incomeFromLedger: false }),
+      assembleScenario(s, facts, { homeCostsFromBudget: false, incomeFromLedger: false, workFromLedger: false }),
     ),
   }
 }
@@ -113,6 +113,17 @@ export function legacyAssembleV7(raw: unknown, facts: LedgerFacts): EngineHouseh
   return {
     schemaVersion: 4,
     household: doc.household,
-    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { incomeFromLedger: false })),
+    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { incomeFromLedger: false, workFromLedger: false })),
+  }
+}
+
+/** A stored plan at schema version 8, as the engine ran it then: pay and saving the plan's own, with no paychecks. */
+export function legacyAssembleV8(raw: unknown, facts: LedgerFacts): EngineHousehold {
+  // A v8 salary and saving have all their facts, so they read as entered ones today.
+  const doc = PlanDocument.parse({ ...(raw as object), schemaVersion: CURRENT_SCHEMA_VERSION })
+  return {
+    schemaVersion: 4,
+    household: doc.household,
+    scenarios: doc.scenarios.map((s) => assembleScenario(s, facts, { workFromLedger: false })),
   }
 }

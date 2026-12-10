@@ -13,9 +13,31 @@ import { type RoleId, roleCatalog } from '@/ledger/roles/catalog.ts'
 
 const acctRef = z.string().min(1)
 
+/**
+ * How often the paycheck comes [P15.7, Q18]: with gross pay, it makes the plan's salary. Templates saved before it
+ * existed have none; the plan then reads it from the budget's line for the wages account.
+ */
+export const PayFrequency = z.enum(['weekly', 'biweekly', 'semimonthly', 'monthly'])
+export type PayFrequency = z.infer<typeof PayFrequency>
+
+export const PAYCHECKS_PER_YEAR: Record<PayFrequency, number> = {
+  weekly: 52,
+  biweekly: 26,
+  semimonthly: 24,
+  monthly: 12,
+}
+
+export const PAY_FREQUENCY_LABELS: Record<PayFrequency, string> = {
+  weekly: 'Weekly',
+  biweekly: 'Every two weeks',
+  semimonthly: 'Twice a month',
+  monthly: 'Monthly',
+}
+
 export const paycheckSchema = z.strictObject({
   /** Gross pay per paycheck. */
   gross: z.int().min(1),
+  frequency: PayFrequency.optional(),
   /** Where net pay goes, usually checking. */
   deposit: acctRef,
   /** Withheld from pay: each amount goes to its account (a tax expense, a 401(k), an HSA, a premium). */

@@ -22,13 +22,16 @@ export function RetirementDatePage() {
   const scenarioId = useDocument((x) => x.activeScenarioId)
   const [results, setResults] = useState<RetirementSearch[] | null>(null)
   const [running, setRunning] = useState(false)
-  const workers = s
-    ? (['person1', 'person2'] as const).filter(
-        (k) =>
-          (s.work[k].salary > 0 || s.work[k].businesses.length > 0) &&
-          (k === 'person1' || file?.household.people.person2),
-      )
-    : []
+  // The assembled scenario's pay: the paychecks' when it comes from them (P15.7).
+  const work = file?.scenarios.find((x) => x.id === scenarioId)?.work
+  const workers =
+    s && work
+      ? (['person1', 'person2'] as const).filter(
+          (k) =>
+            (work[k].salary > 0 || work[k].businesses.length > 0) &&
+            (k === 'person1' || file?.household.people.person2),
+        )
+      : []
   const key = workers.join(',')
   useEffect(() => {
     if (!file || !scenarioId || key === '') return

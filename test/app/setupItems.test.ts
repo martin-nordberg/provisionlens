@@ -10,7 +10,7 @@ import { parseHouseholdYaml } from '@/schema/yamlio.ts'
 const MOVED: Record<string, string[]> = {
   household: ['family', 'earningsHistory'], // the IRMAA lookback moved to Earnings history
   work: ['work'],
-  earnings: ['earningsHistory', 'projectedEarnings'],
+  earnings: ['earningsHistory', 'work'], // projected earnings are Work and pay's year table (P15.7)
   socialSecurity: ['socialSecurity'],
   accounts: ['investmentAccounts'],
   saving: ['saving'],
@@ -41,7 +41,6 @@ describe('Setup items', () => {
   test('only plan-wide items say "(all scenarios)"', () => {
     expect(SETUP_ITEMS.filter((i) => i.shared).map((i) => i.id)).toEqual([
       'family',
-      'projectedEarnings',
       'earningsHistory',
       'socialSecurity',
     ])

@@ -30,7 +30,8 @@ const ownerOf = (a: Accounts[number]): 0 | 1 => (('owner' in a ? a.owner : a.ben
 /** Saving from pay for each adult, resolved to account indexes (the scenario's accounts keep their order). */
 export function prepareContributions(scenario: ScenarioT): EngineContribution[] {
   const accts = scenario.accounts
-  const find = (ref: string) => accts.findIndex((a) => a.id === ref || a.label === ref)
+  // By id or label, or for saving from a paycheck (P15.7), by the ledger account the plan account is linked to.
+  const find = (ref: string) => accts.findIndex((a) => a.id === ref || a.label === ref || a.ledgerAcctId === ref)
   const out: EngineContribution[] = []
   for (const [key, person] of [
     ['person1', 0],

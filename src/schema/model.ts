@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 8
+export const CURRENT_SCHEMA_VERSION = 9
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -1294,7 +1294,47 @@ export const PlanStream = z
       if (a[k] === undefined) ctx.addIssue({ code: 'custom', path: [k], message: `A planned stream needs its ${k}.` })
   })
 
-/** A scenario as the plan stores it [P15.2–P15.6]: accounts, debts, the home, real estate and income link to the ledger. */
+/**
+ * Saving from pay as the plan stores it [P15.7, U3, Q22]. Linked (`ledgerAcctId`): a paycheck template's line to that
+ * retirement or HSA account gives the share of pay and the account's role the Roth share; `percent`, `amount` and
+ * `rothShare` here override them. The match and employer contribution are always the scenario's (the stub doesn't
+ * show the formula). `included: false` leaves the line out. Planned (no `ledgerAcctId`): saving the paychecks don't
+ * show, such as an IRA, with its own facts, as before.
+ */
+export const PlanWorkContribution = z
+  .object({
+    ledgerAcctId: z.string().optional(),
+    included: z.boolean().optional(),
+    account: z.string().optional(),
+    percent: Fraction.optional(),
+    amount: NonNegMoney.optional(),
+    rothShare: Fraction.optional(),
+    match: z.array(MatchTier).max(2).default([]),
+    nonElective: Fraction.default(0),
+  })
+  .superRefine((c, ctx) => {
+    if (!c.ledgerAcctId && !c.account)
+      ctx.addIssue({ code: 'custom', path: ['account'], message: 'Planned saving needs its account.' })
+  })
+
+/**
+ * An adult's work as the plan stores it [P15.7, U3, Q6]: with paycheck templates, `salary` empty means the templates'
+ * gross a year and a value is this scenario's own; without templates it's entered, as before (empty is no pay).
+ * Growth, dated changes, bonuses and the retirement month are the future, as before.
+ */
+export const PlanWork = z
+  .object({
+    salary: NonNegMoney.optional(),
+    realGrowth: z.number().finite().min(-0.05).max(0.1).optional(),
+    changes: z.array(WageChange).default([]),
+    bonuses: z.array(Bonus).default([]),
+    retireAt: YearMonth.optional(),
+    contributions: z.array(PlanWorkContribution).default([]),
+    businesses: z.array(Business).default([]),
+  })
+  .prefault({})
+
+/** A scenario as the plan stores it [P15.2–P15.7]: accounts, debts, the home, real estate and income link to the ledger. */
 export const PlanScenario = Scenario.extend({
   accounts: z.array(PlanAccount).default([]),
   debts: z.array(PlanDebt).default([]),
@@ -1303,6 +1343,7 @@ export const PlanScenario = Scenario.extend({
   income: z
     .object({ annuities: z.array(PlanAnnuity).default([]), streams: z.array(PlanStream).default([]) })
     .prefault({}),
+  work: z.object({ person1: PlanWork, person2: PlanWork }).prefault({}),
 })
 
 /** What the .plens file stores [FR-STO-8, P15.2]: versioned, migrated on read (src/schema/migrations.ts). */
@@ -1344,6 +1385,8 @@ export type DebtT = z.output<typeof Debt>
 export type DebtStrategyT = z.output<typeof DebtStrategy>
 export type RefinanceT = z.output<typeof Refinance>
 export type PlanContributionT = z.output<typeof PlanContribution>
+export type PlanWorkT = z.output<typeof PlanWork>
+export type PlanWorkContributionT = z.output<typeof PlanWorkContribution>
 export type GoalT = z.output<typeof Goal>
 export type GoalKindT = z.output<typeof GoalKind>
 export type PersonalPropertyTaxT = z.output<typeof PersonalPropertyTax>

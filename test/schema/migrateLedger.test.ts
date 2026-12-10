@@ -7,6 +7,7 @@ import {
   legacyAssembleV5,
   legacyAssembleV6,
   legacyAssembleV7,
+  legacyAssembleV8,
 } from '@/engine/model/legacyAssemble.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { fraKey } from '@/engine/recommend/claims.ts'
@@ -27,6 +28,7 @@ import { LedgerSession } from '@/store/ledger/session.ts'
 // - v7 (P15.4): the home becomes its `primary-home` account; a differing value, basis or budget cost is an override.
 // - v8 (P15.6): annuities and streams link to income accounts by owner and label; an account the plan didn't have is
 //   left out.
+// - v9 (P15.7): pay and saving from pay link to the paycheck templates; a differing salary or share is an override.
 // The reference joins here leave the budget's loan interest out of spending as v6 does (`debtsFromLoans`), so the
 // tests isolate the migrations from that deliberate change (tested in toPlan.test.ts).
 
@@ -43,9 +45,33 @@ async function sample(id: string) {
   return { built, facts }
 }
 
+/**
+ * The plan as version 8 stored it: each adult's salary and saving with their own facts, as the engine reads them,
+ * saving naming the plan's account by its id.
+ */
+function asV8(plan: PlanDocument, facts: LedgerFacts): Raw {
+  const raw = structuredClone(plan) as unknown as Raw
+  raw.schemaVersion = 8
+  raw.scenarios.forEach((s, i) => {
+    const stored = plan.scenarios[i]!
+    const work = assembleScenario(stored, facts).work
+    const idOf = (ref: string) => stored.accounts.find((a) => a.ledgerAcctId === ref)?.id ?? ref
+    s.work = Object.fromEntries(
+      (['person1', 'person2'] as const).map((k) => [
+        k,
+        {
+          ...structuredClone(work[k]),
+          contributions: work[k].contributions.map((c) => ({ ...structuredClone(c), account: idOf(c.account) })),
+        },
+      ]),
+    )
+  })
+  return raw
+}
+
 /** The plan as version 7 stored it: income with its own facts, as the engine reads them (none for account income). */
 function asV7(plan: PlanDocument, facts: LedgerFacts, withAccountIncome: boolean): Raw {
-  const raw = structuredClone(plan) as unknown as Raw
+  const raw = asV8(plan, facts)
   raw.schemaVersion = 7
   raw.scenarios.forEach((s, i) => {
     const income = assembleScenario(plan.scenarios[i]!, facts).income
@@ -162,13 +188,25 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
     expect(agreed(from5.notes)).toBe(true)
     const sc = expected.scenarios[0]!
     const hasLeftOut = sc.income.annuities.length + sc.income.streams.length > 0
-    expect(from5.notes.length).toBe((sc.debts.length > 0 ? 1 : 0) + (sc.home ? 1 : 0) + (hasLeftOut ? 1 : 0))
+    // One for each adult paid through a paycheck template (P15.7).
+    const paid = SAMPLES.find((d) => d.id === id)!.adults.filter((a) => a.salary).length
+    expect(from5.notes.length).toBe((sc.debts.length > 0 ? 1 : 0) + (sc.home ? 1 : 0) + (hasLeftOut ? 1 : 0) + paid)
     same(legacyAssembleV5(v5, facts, true))
     const v4 = asV4(v5)
     const from4 = upgrade(v4, facts)
     expect(from4.doc).toEqual(expected)
     expect(from4.notes).toEqual(from5.notes)
     same(legacyAssembleV4(v4, facts, true))
+  }, 30_000)
+
+  test('migrates from v8, taking pay and saving from the paycheck templates, with the same year table', async () => {
+    const { built, facts } = await sample(id)
+    const v8 = asV8(built.plan, facts)
+    const from8 = upgrade(v8, facts)
+    // The plan's pay and 401(k) share were the templates': each adult's link, with nothing kept as an override.
+    expect(from8.doc).toEqual(built.plan)
+    expect(from8.notes.every((n) => n.endsWith('which agreed with the plan.'))).toBe(true)
+    expect(yearTables(assemblePlan(from8.doc, facts))).toEqual(yearTables(legacyAssembleV8(v8, facts)))
   }, 30_000)
 
   test('migrates from v7, linking income to its accounts by label, with the same year table', async () => {

@@ -4,6 +4,7 @@ import { type LoanFacts, loanFacts } from '../engine/model/debtsFromLedger.ts'
 import { budgetHomeCosts, homeFacts } from '../engine/model/homeFromLedger.ts'
 import { annuityFacts, streamFacts } from '../engine/model/incomeFromLedger.ts'
 import type { LedgerFacts } from '../engine/model/ledgerFacts.ts'
+import { payFacts } from '../engine/model/payFromLedger.ts'
 import { centsToDollars } from '../engine/money/index.ts'
 import { CURRENT_SCHEMA_VERSION } from './model.ts'
 
@@ -214,6 +215,90 @@ export const migrations: Record<number, (raw: Raw, notes: string[], facts?: Ledg
       scenarios: scenarios.map((s: unknown) => (isObj(s) ? incomeV8(s, facts, notes) : s)),
     }
   },
+  // v9 [P15.7, U3]: pay and saving come from paycheck templates. An adult's salary that equals their templates' gross
+  // a year is dropped (the plan reads it); one that differs stays as this scenario's. Saving into an account a template
+  // line goes to links to that line; a share, amount or Roth share that differs from the line's stays as an override.
+  // The match stays. A template line the plan didn't have is left out, so results don't move.
+  8: (raw, notes, facts) => {
+    if (!facts) throw new MigrationNeedsLedger('Upgrading this plan needs the ledger in its file.')
+    const scenarios = Array.isArray(raw.scenarios) ? raw.scenarios : []
+    const pays = payFacts(facts)
+    return {
+      ...raw,
+      scenarios: scenarios.map((s: unknown) => (isObj(s) ? workV9(s, pays, notes) : s)),
+    }
+  },
+}
+
+function workV9(s: Raw, pays: ReturnType<typeof payFacts>, notes: string[]): Raw {
+  const scenario = `Scenario "${String(s.name ?? s.id)}"`
+  const work = isObj(s.work) ? s.work : {}
+  const accounts = (Array.isArray(s.accounts) ? s.accounts : []).filter(isObj)
+  const next: Raw = { ...work }
+  for (const person of ['person1', 'person2'] as const) {
+    const pay = pays[person]
+    const w = isObj(work[person]) ? work[person] : undefined
+    if (!w) continue
+    // Without paychecks, pay stays entered; none is the same as nothing stored.
+    if (!pay) {
+      if (w.salary === 0) {
+        const { salary: _, ...rest } = w
+        next[person] = rest
+      }
+      continue
+    }
+    const kept: string[] = []
+    const out: Raw = { ...w }
+    const salary = typeof w.salary === 'number' ? w.salary : 0
+    if (pay.salary === undefined)
+      notes.push(
+        `${scenario}: ${person === 'person1' ? 'Person 1' : 'Person 2'}'s pay stays as entered until each paycheck ` +
+          'template has its frequency (Paychecks).',
+      )
+    else if (Math.abs(salary - pay.salary) < 0.005) delete out.salary
+    else kept.push(`pay ${usd(salary)} a year (the paychecks give ${usd(pay.salary)})`)
+    const lines = new Map(pay.contributions.map((c) => [c.acctId, c]))
+    const used = new Set<string>()
+    const contributions = (Array.isArray(w.contributions) ? w.contributions : []).filter(isObj).map((c) => {
+      const acct = accounts.find((a) => a.id === c.account || a.label === c.account)
+      const ledgerAcctId = typeof acct?.ledgerAcctId === 'string' ? acct.ledgerAcctId : undefined
+      const line = ledgerAcctId ? lines.get(ledgerAcctId) : undefined
+      if (!ledgerAcctId || !line || used.has(ledgerAcctId)) return c
+      used.add(ledgerAcctId)
+      const { account: _, percent, amount, rothShare, ...rest } = c
+      const override: Raw = {}
+      if (typeof percent === 'number') {
+        if (percent !== line.percent) override.percent = percent
+      } else if (typeof amount === 'number') override.amount = amount
+      // The engine treats a Roth 401(k) with no Roth share as all Roth.
+      const roth = typeof rothShare === 'number' ? rothShare : 0
+      const effective = acct?.type === 'roth_401k' && roth === 0 ? 1 : roth
+      if (effective !== line.rothShare) override.rothShare = effective
+      for (const [k, v] of Object.entries(override))
+        kept.push(
+          `${k === 'rothShare' ? 'Roth share' : k === 'percent' ? 'saving' : 'yearly saving'} into "${line.name}" ` +
+            `${k === 'amount' ? usd(v as number) : pct(v as number)}` +
+            (k === 'amount' ? '' : ` (the paycheck shows ${pct(k === 'percent' ? line.percent : line.rothShare)})`),
+        )
+      return { ledgerAcctId, ...override, ...rest }
+    })
+    if (s.ledgerAccounts !== 'linked')
+      for (const l of lines.values())
+        if (!used.has(l.acctId)) {
+          contributions.push({ ledgerAcctId: l.acctId, included: false })
+          kept.push(`saving into "${l.name}" left out, as the plan didn't have it`)
+        }
+    out.contributions = contributions
+    next[person] = out
+    notes.push(
+      `${scenario}: ${person === 'person1' ? 'Person 1' : 'Person 2'}'s pay and saving now come from the paychecks` +
+        (kept.length > 0
+          ? `, keeping in this scenario the ${kept.join(', ')}. On Work and pay, choose Use the ledger’s to clear ` +
+            'one, or keep it on purpose.'
+          : ', which agreed with the plan.'),
+    )
+  }
+  return { ...s, work: next }
 }
 
 const norm = (v: unknown) =>

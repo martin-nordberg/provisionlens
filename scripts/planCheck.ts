@@ -15,6 +15,7 @@ import {
   legacyAssembleV5,
   legacyAssembleV6,
   legacyAssembleV7,
+  legacyAssembleV8,
 } from '../src/engine/model/legacyAssemble.ts'
 import { prepare } from '../src/engine/model/prepare.ts'
 import { describeClaim, fraKey } from '../src/engine/recommend/claims.ts'
@@ -77,7 +78,8 @@ function before(): EngineHousehold {
   if (stored!.version === 5) return legacyAssembleV5(raw, facts)
   if (stored!.version === 6) return legacyAssembleV6(raw, facts)
   if (stored!.version === 7) return legacyAssembleV7(raw, facts)
-  if (stored!.version > 7) throw new Error(`no reference join for schema version ${stored!.version}`)
+  if (stored!.version === 8) return legacyAssembleV8(raw, facts)
+  if (stored!.version > 8) throw new Error(`no reference join for schema version ${stored!.version}`)
   return legacyAssembleV4(migrate(raw, stored!.version, [], undefined, 4), facts)
 }
 

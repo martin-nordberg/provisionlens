@@ -31,7 +31,7 @@ test('every setup input label and column heading has a tooltip', async ({ page }
   const nav = page.getByRole('navigation', { name: 'Setup sections' })
   await expect(nav).toBeVisible()
   const planItems = SETUP_ITEMS.filter((i) => i.needs === 'plan')
-  expect(planItems.length).toBe(15)
+  expect(planItems.length).toBe(14) // Work and pay took in Projected earnings (P15.7)
   const missing: string[] = []
   for (const item of planItems) {
     await nav.getByRole('link', { name: new RegExp(`^${item.label}( \\(incomplete\\))?$`) }).click()

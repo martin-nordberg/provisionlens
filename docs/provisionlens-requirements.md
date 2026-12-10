@@ -354,7 +354,9 @@ in the tree.
 - **FR-LED-10** A **paycheck** is entered as one split transaction: gross pay as income, with entries for taxes
   withheld, retirement contributions, HSA and insurance premiums, and net pay to checking. Net-only paychecks are not
   supported, since tax estimates, contributions and the savings rate need the gross *(D: OQ-LED-6)*. Paycheck templates
-  make this quick, and an imported deposit that matches a template's net pay is offered as that paycheck.
+  make this quick, and an imported deposit that matches a template's net pay is offered as that paycheck. A template
+  says how often it's paid (weekly, every two weeks, twice a month, monthly); without that, the budget's line for the
+  job says it (Q18). The plan's pay and saving from pay come from the templates (FR-BLD-1, FR-BLD-2).
 - **FR-LED-11** **Undo and redo** for ledger edits within a session, recorded as compensating actions in the change
   log, matching ssmodel's FR-UI-13 *(D: OQ-LED-4)*.
 
@@ -554,7 +556,9 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
 ### 7.1 Income and contributions
 
 - **FR-BLD-1** **Wages** for each adult:
-  - current annual gross pay, with real wage growth;
+  - current annual gross pay, with real wage growth: the paycheck templates' gross pay times paychecks a year when the
+    adult has templates (a raise that has happened is a template edit), else entered; a scenario may set its own (U3,
+    Q6);
   - optional dated changes (job change, raise, a gap such as parental leave or going part-time);
   - bonuses as dated or recurring amounts.
   Projected wages also extend each adult's Social Security earnings record for the AIME/PIA calculation (FR-SS-2).
@@ -583,12 +587,16 @@ the timeline, allocation, outputs and self-employment) keeps `FR-BLD` *(D: OQ-DE
 - **FR-BLD-2** **Pre-retirement savings** for each adult and each plan (401(k), 403(b), 457(b), traditional IRA,
   Roth IRA, HSA, taxable):
   - **Contributions** as a percentage of pay or a dollar amount, split between Roth and traditional where the plan
-    allows.
+    allows. A paycheck template's line to a retirement or HSA account gives that account's contribution as its share
+    of gross pay (the account's contribution rate, when it has one), so it grows with pay up to the year's limit, and
+    the account's role gives the Roth share; a scenario may override either (U3, Q22).
   - **Employer match** as up to two tiers, for example 100% of the first 3% plus 50% of the next 2% *(D: OQ-BLD-10)*,
-    with optional employer non-elective contributions.
+    with optional employer non-elective contributions. The match is entered (a stub doesn't show the formula) and
+    checked against the template's employer contribution into the account, with a note when they differ.
   - **Limits from rule data:** IRS elective deferral limits, age-50 catch-up and the age-60–63 higher catch-up, the
     rule that requires Roth catch-up contributions for higher earners, IRA limits, HSA self and family limits, and
-    the age-55 HSA catch-up. Contributions above a limit are capped, with a warning.
+    the age-55 HSA catch-up. Contributions above a limit are capped, with a warning; the plan's warnings name the
+    first year a limit stops saving from pay.
   - **Phase-outs:** IRA deductibility and Roth IRA eligibility phase-outs are applied. Backdoor and mega-backdoor
     Roth are out at first; Roth IRA contributions above eligibility are flagged *(D: OQ-BLD-12)*.
   - **Vesting** is ignored: employer contributions are assumed vested *(D: OQ-BLD-11)*.

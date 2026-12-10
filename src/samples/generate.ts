@@ -139,11 +139,18 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
   }
   if (def.adults.some((a) => a.claiming || a.pension) && !ids.has('federal'))
     acct('federal', 'Federal income tax', 'EXPENSE', 'Taxes', 'federal-income-tax')
+  // A wages account's attributes; its paycheck template is added below, once the accounts it pays into exist [P15.7].
+  const wageAttrs = new Map<number, Record<string, unknown>>()
+  const wagesAttrs = (i: number, who: string) => {
+    const attrs: Record<string, unknown> = { owner: who }
+    wageAttrs.set(i, attrs)
+    return attrs
+  }
   def.adults.forEach((a, i) => {
     const p = i + 1
     const who = owner(i)
     if (a.salary) {
-      acct(`wages${p}`, `Salary (${a.name})`, 'INCOME', 'Work', 'wages', { owner: who })
+      acct(`wages${p}`, `Salary (${a.name})`, 'INCOME', 'Work', 'wages', wagesAttrs(i, who))
       acct(`k401_${p}`, `401(k) (${a.name})`, 'ASSET', 'Retirement', 'traditional-employer-plan', {
         owner: who,
         job: ids.get(`wages${p}`),
@@ -234,6 +241,49 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
   const grow = (y: number) => (1 + GROWTH) ** (y - Y)
   const vary = (x: number, spread: number) => x * (1 + spread * (rnd() * 2 - 1))
 
+  // A paycheck in a year: gross to wages; withholding, payroll taxes, the 401(k) and premiums; net to checking.
+  const paycheck = (
+    a: SampleAdult,
+    i: number,
+    g: number,
+  ): { gross: number; lines: [string, number][]; net: number } => {
+    const p = i + 1
+    const gross = c((a.salary! * g) / 24)
+    const lines: [string, number][] = [
+      [`k401_${p}`, Math.round(gross * (a.contribution ?? 0))],
+      ['federal', Math.round(gross * FEDERAL)],
+      ...(stateTax ? ([['state', Math.round(gross * SC_STATE)]] as [string, number][]) : []),
+      [`ss${p}`, Math.round(gross * SS_RATE)],
+      [`medicare${p}`, Math.round(gross * MEDICARE_RATE)],
+      ['health', i === 0 ? c((def.healthPremium * g) / 2) : 0],
+    ]
+    return { gross, lines, net: gross - lines.reduce((t, [, x]) => t + x, 0) }
+  }
+  // Each job's template: this year's paycheck, twice a month (P15.7: the plan's salary and saving come from it).
+  def.adults.forEach((a, i) => {
+    const attrs = wageAttrs.get(i)
+    if (!a.salary || !attrs) return
+    const pc = paycheck(a, i, 1)
+    // A patch, since the template refers to the 401(k), which refers to this job.
+    commands.push({
+      entity: 'accounts',
+      method: 'patchAccount',
+      input: {
+        id: ids.get(`wages${i + 1}`)!,
+        roleAttrs: {
+          ...attrs,
+          paycheck: {
+            gross: pc.gross,
+            frequency: 'semimonthly',
+            deposit: ids.get('cash')!,
+            deductions: pc.lines.filter(([, x]) => x > 0).map(([k, amount]) => ({ acctId: ids.get(k)!, amount })),
+            employer: [],
+          },
+        },
+      },
+    })
+  })
+
   // Opening balances on the first day.
   const start = date(startYear, 1, 1)
   for (const [key, v] of Object.entries(def.balances)) {
@@ -263,29 +313,17 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
       const g = grow(y)
       def.adults.forEach((a, i) => {
         const p = i + 1
-        // Pay, twice a month: gross to wages; withholding, payroll taxes, 401(k) and premiums; net to checking.
+        // Pay, twice a month.
         if (a.salary) {
           for (const d of [15, 31]) {
-            const gross = c((a.salary * g) / 24)
-            const k401 = Math.round(gross * (a.contribution ?? 0))
-            const fed = Math.round(gross * FEDERAL)
-            const st = stateTax ? Math.round(gross * SC_STATE) : 0
-            const ss = Math.round(gross * SS_RATE)
-            const med = Math.round(gross * MEDICARE_RATE)
-            const prem = i === 0 ? c((def.healthPremium * g) / 2) : 0
-            const net = gross - k401 - fed - st - ss - med - prem
+            const pc = paycheck(a, i, g)
             txn(
               date(y, m, d),
               'Paycheck',
               [
-                ['cash', net, 0],
-                [`k401_${p}`, k401, 0],
-                ['federal', fed, 0],
-                ...(stateTax ? ([['state', st, 0]] as [string, number, number][]) : []),
-                [`ss${p}`, ss, 0],
-                [`medicare${p}`, med, 0],
-                ['health', prem, 0],
-                [`wages${p}`, 0, gross],
+                ['cash', pc.net, 0],
+                ...pc.lines.map(([k, x]) => [k, x, 0] as [string, number, number]),
+                [`wages${p}`, 0, pc.gross],
               ],
               employer(a),
             )
@@ -596,12 +634,10 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
   const work = (a: SampleAdult | undefined, i: number) => {
     if (!a || (!a.salary && !a.selfEmployed)) return {}
     const p = i + 1
+    // Pay and the 401(k) share come from the paycheck template (P15.7); the match is the plan's.
     return {
-      salary: a.salary ?? 0,
       retireAt: `${Y - a.age + (a.retireAge ?? 65)}-${month(i)}`,
-      contributions: a.salary
-        ? [{ account: `k401_${p}`, percent: a.contribution ?? 0, match: [{ rate: 1, upTo: 0.04 }] }]
-        : [],
+      contributions: a.salary ? [{ ledgerAcctId: ids.get(`k401_${p}`)!, match: [{ rate: 1, upTo: 0.04 }] }] : [],
       businesses: a.selfEmployed
         ? [
             {
@@ -630,7 +666,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 8,
+    schemaVersion: 9,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,

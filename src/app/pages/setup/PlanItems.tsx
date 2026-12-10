@@ -13,7 +13,6 @@ import { HomePanel } from '@/app/views/setup/panels/HomePanel.tsx'
 import { IncomePanel } from '@/app/views/setup/panels/IncomePanel.tsx'
 import { InheritancesPanel } from '@/app/views/setup/panels/InheritancesPanel.tsx'
 import { InvestmentAccountsPanel } from '@/app/views/setup/panels/InvestmentAccountsPanel.tsx'
-import { ProjectedEarningsPanel } from '@/app/views/setup/panels/ProjectedEarningsPanel.tsx'
 import { RealEstatePanel } from '@/app/views/setup/panels/RealEstatePanel.tsx'
 import { SavingPanel } from '@/app/views/setup/panels/SavingPanel.tsx'
 import { SocialSecurityPanel } from '@/app/views/setup/panels/SocialSecurityPanel.tsx'
@@ -40,7 +39,6 @@ function HomeAndRealEstate() {
 const PANELS: Record<SectionId, () => React.ReactNode> = {
   family: FamilyPanel,
   work: WorkPanel,
-  projectedEarnings: ProjectedEarningsPanel,
   home: HomeAndRealEstate,
   saving: SavingPanel,
   debts: DebtsPanel,

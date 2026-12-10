@@ -10,6 +10,7 @@ import {
   planStreamRows,
 } from '@/engine/model/incomeFromLedger.ts'
 import type { LedgerFacts } from '@/engine/model/ledgerFacts.ts'
+import { type PlanContributionRow, type PlanWorkView, payFacts, planWorkView } from '@/engine/model/payFromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { modeledProperties, type PlanRealEstateRow, planRealEstateRows } from '@/engine/model/realEstateFromLedger.ts'
 import {
@@ -21,6 +22,7 @@ import {
   type PlanRealEstateT,
   type PlanScenarioT,
   type PlanStreamT,
+  type PlanWorkContributionT,
 } from '@/schema/model.ts'
 import { activeScenario, useDocument, withOverrides } from './documentStore.ts'
 import { useLedgerFacts } from './ledgerFacts.ts'
@@ -146,6 +148,32 @@ export function updatePlanStream(row: PlanStreamRow, recipe: (e: PlanStreamT) =>
       d.income.streams.push({ ledgerAcctId: row.ledger.acctId })
       recipe(d.income.streams[d.income.streams.length - 1]!)
     } else recipe(d.income.streams[row.storedIndex]!)
+  }, label)
+}
+
+/** An adult's work with its sources: pay and saving from the paychecks [P15.7]; null until the ledger arrives. */
+export function usePlanWorkView(person: 'person1' | 'person2'): PlanWorkView | null {
+  const file = useFile()
+  const s = useActiveScenario()
+  const facts = useLedgerFacts(file?.household.baseDate ?? null)
+  const pays = useMemo(() => (facts ? payFacts(facts) : null), [facts])
+  return useMemo(() => (s && pays ? planWorkView(s, pays, person) : null), [s, pays, person])
+}
+
+/** Edits a linked contribution's entry in the active scenario, first storing one for a template line it lacks. */
+export function updatePlanContribution(
+  person: 'person1' | 'person2',
+  row: PlanContributionRow,
+  recipe: (e: PlanWorkContributionT) => void,
+  label?: string,
+) {
+  updateScenario((d) => {
+    const list = d.work[person].contributions
+    if (row.storedIndex === null) {
+      if (!row.ledgerAcctId) return
+      list.push({ ledgerAcctId: row.ledgerAcctId, match: [], nonElective: 0 })
+      recipe(list[list.length - 1]!)
+    } else recipe(list[row.storedIndex]!)
   }, label)
 }
 

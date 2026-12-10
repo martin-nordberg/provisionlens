@@ -109,7 +109,11 @@ export function Checklist() {
     workingWithoutRetirement: (['person1', 'person2'] as const)
       .filter((k) => {
         const w = scenario?.work[k]
-        return w && (w.salary > 0 || w.businesses.length > 0) && !w.retireAt
+        // Pay from a paycheck template (P15.7) counts, as does pay entered in Work and pay.
+        const paycheck = real.some(
+          (a) => a.role === 'wages' && a.roleAttrs.paycheck && (a.roleAttrs.owner ?? 'person1') === k,
+        )
+        return w && ((w.salary ?? 0) > 0 || paycheck || w.businesses.length > 0) && !w.retireAt
       })
       .map((k) =>
         k === 'person1' ? plan!.household.people.person1.name : (plan!.household.people.person2?.name ?? k),

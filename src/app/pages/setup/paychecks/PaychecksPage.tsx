@@ -9,7 +9,9 @@ import type { Account } from '@/ledger/accounts/Account.ts'
 import type { Cents } from '@/ledger/core/money.ts'
 import {
   netPay,
+  PAY_FREQUENCY_LABELS,
   type Paycheck,
+  PayFrequency,
   paycheckEntries,
   paycheckProblems,
   paycheckSummary,
@@ -128,6 +130,30 @@ function PaycheckCard({ wages, accounts }: { wages: Account; accounts: Account[]
             onChange={(c) => setDraft((d) => ({ ...d, gross: c ?? 0 }))}
             className="w-36"
           />
+          <div className="grid gap-1">
+            <TipLabel
+              htmlFor={`freq-${key}`}
+              tip="How often you're paid. With gross pay, it gives the plan's yearly salary (Work and pay). Not set, the plan reads it from the budget's line for this job."
+            >
+              Paid
+            </TipLabel>
+            <select
+              id={`freq-${key}`}
+              className={selectClass}
+              value={draft.frequency ?? ''}
+              onChange={(e) => {
+                const v = PayFrequency.safeParse(e.target.value)
+                setDraft(({ frequency: _, ...d }) => (v.success ? { ...d, frequency: v.data } : d))
+              }}
+            >
+              <option value="">From the budget</option>
+              {PayFrequency.options.map((f) => (
+                <option key={f} value={f}>
+                  {PAY_FREQUENCY_LABELS[f]}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="grid gap-1">
             <TipLabel htmlFor={`deposit-${key}`} tip="The account net pay is deposited to, usually checking.">
               Net pay to

@@ -5,7 +5,7 @@ import { setPickers } from './fsaMock.ts'
 // Shared steps for the .plens e2e tests.
 
 /** The stored plan's schema version (`CURRENT_SCHEMA_VERSION`), for fixtures written as plan documents. */
-export const PLAN_SCHEMA = 8
+export const PLAN_SCHEMA = 9
 
 export const category = {
   id: 'actge2ecategory0000000000001',

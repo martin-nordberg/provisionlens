@@ -183,14 +183,15 @@ export class LedgerSession {
 
   /**
    * Runs several creates as a unit (an import, FR-IMP-5, FR-MIG-3): each is validated against the state the earlier
-   * ones leave, so a batch can create categories, then accounts in them, then vendors. If any is refused, nothing
+   * ones leave, so a batch can create categories, then accounts in them, then vendors. Patches may follow, for
+   * attributes that refer to accounts created after (a sample's paycheck template, P15.7). If any is refused, nothing
    * is written (the log and the materialized store roll back together) and the refusal names it by position
    * (`Item 3: …`). Change notifications go out only once the whole batch is in.
    */
   commandBatch(commands: readonly { entity: string; method: string; input: unknown }[]): Promise<unknown[]> {
     const run = async () => {
-      if (commands.some((c) => !c.method.startsWith('create'))) {
-        throw new InvalidRequestError('Only creates can be batched.')
+      if (commands.some((c) => !c.method.startsWith('create') && !c.method.startsWith('patch'))) {
+        throw new InvalidRequestError('Only creates and patches can be batched.')
       }
       const changes: Change[] = []
       const results = await this.store.atomically(async () => {
@@ -204,7 +205,11 @@ export class LedgerSession {
             throw err
           }
           out.push(await this.method(entity, method)(event))
-          changes.push({ entity: entity as Entity, op: 'create', id: event.id as string })
+          changes.push({
+            entity: entity as Entity,
+            op: method.startsWith('create') ? 'create' : 'patch',
+            id: event.id as string,
+          })
         }
         return out
       })

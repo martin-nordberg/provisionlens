@@ -20,8 +20,7 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
     await expect(nav.getByRole('region', { name: group })).toBeVisible()
   await expect(nav.getByRole('region', { name: 'Household' }).getByRole('link')).toHaveText([
     'Family',
-    'Work',
-    'Projected earnings',
+    'Work and pay',
     'Home',
   ])
   await expect(nav.getByRole('region', { name: 'Building Years' }).getByRole('link')).toHaveText([
@@ -33,8 +32,8 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
   // is the same in every scenario. The file's own items say neither.
   await expect(page.getByRole('tablist', { name: 'Scenarios' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Family (all scenarios)', level: 2 })).toBeVisible()
-  await nav.getByRole('link', { name: 'Work' }).click()
-  await expect(page.getByRole('heading', { name: 'Work (this scenario)', level: 2 })).toBeVisible()
+  await nav.getByRole('link', { name: 'Work and pay' }).click()
+  await expect(page.getByRole('heading', { name: 'Work and pay (this scenario)', level: 2 })).toBeVisible()
   await nav.getByRole('link', { name: /^Social Security/ }).click()
   await expect(page.getByRole('heading', { name: 'Social Security (all scenarios)', level: 2 })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Trust fund (this scenario)', level: 3 })).toBeVisible()
@@ -62,8 +61,8 @@ test('the Setup tab: grouped items, and it reopens the last one', async ({ page 
 // P12.6: every row of the inventory in docs/setup-consolidation.md is reachable from the Setup tab.
 const INVENTORY: [item: string, shows: (string | RegExp)[]][] = [
   ['Family', ['Base date (month)', 'State of residence', 'Dependents', 'Moves']],
-  ['Work', ['Changes to pay', 'Bonuses', 'Saving from pay', 'Business']],
-  ['Projected earnings', ['Projected earnings — Pat']],
+  // Projected earnings is Work and pay's advanced view (P15.7, Q7).
+  ['Work and pay', ['Changes to pay', 'Bonuses', 'Saving from pay', 'Business', 'Year-by-year earnings (advanced)']],
   ['Home', ['We own a home', 'Mortgage', 'Sale']],
   ['Accounts and categories', ['New category']],
   ['Role map', ['Roles']],

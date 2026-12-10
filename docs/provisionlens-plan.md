@@ -1522,3 +1522,29 @@ read the ledger; and an override on every linked entry ("How it's built" in `doc
       it's $1,820,000 again. No other sample changed.
     - "Received" covers the twelve months before the base date, so before the base date arrives it's a partial year;
       the page names the months.
+  - **P15.7 done** (2026-12-09), paused for the owner's plan check. Paycheck templates gained a frequency (weekly,
+    every two weeks, twice a month, monthly; Paychecks has it). An adult's pay is their templates' gross pay times
+    paychecks a year, and saving from pay is the templates' lines to retirement and HSA accounts as a share of gross
+    (the account's contribution rate when it has one), its Roth share from the account's role
+    (`src/engine/model/payFromLedger.ts`). A scenario sets its own pay or overrides a share, Roth share or amount; the
+    match stays entered, checked against the template's employer lines. Planned saving (an IRA) keeps its own facts.
+    **Work and pay** replaces Work and Projected earnings, whose year table is its advanced view; the old route
+    redirects. Schema 9: migration step 8 drops a salary equal to the templates' (keeping one that differs), links
+    saving into an account a template line goes to (a differing share, amount or Roth share stays as an override),
+    and leaves out a template line the plan didn't have; `legacyAssembleV8` is planCheck's "before". The engine's
+    input didn't change: contributions find their account by the linked ledger id too. Tests:
+    `test/engine/model/payFromLedger.test.ts` (salary and shares, frequency from the budget, overrides, every
+    sample's PIA unchanged year by year, and a share that outgrows the 402(g) limit stopping there with the warning),
+    a v8 case in the sample migration test, and `test/e2e/workAndPay.e2e.ts` (a template edit moves the plan's
+    salary). Where the build differs from the task:
+    - No ledger migration fills the frequency: the ledger's migrations are schema steps, and writing attributes on
+      open would add change-log entries the owner didn't make. A template without one takes the budget's line for the
+      job when the plan reads it, the same default, and Paychecks saves it when the template is next saved.
+    - The samples' jobs gained templates (twice a month), so their salaries now come from gross per paycheck in cents
+      times 24: up to a few cents off the definition's (52,000.08 for 52,000). Goldens and Social Security records
+      are unchanged. A batch of ledger commands may now include patches after creates, since a template refers to the
+      401(k), which refers to its job.
+    - The engine computed the "above this year's limit" warning but dropped it. Year rows now carry it and the plan's
+      warnings name the first year (an info item), which the done-when needed.
+    - The Console's levers, Retirement date and the home checklist read pay from the assembled scenario (or the
+      templates), since a stored salary is empty when it comes from the paychecks.

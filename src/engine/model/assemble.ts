@@ -9,6 +9,7 @@
 // - the home: the `primary-home` account's value and basis, and its costs from the budget (`assembleHome`, P15.4);
 // - income: pension and annuity accounts with their payout facts, other-income accounts with a yearly amount, and the
 //   scenario's planned income (`assembleIncome`, P15.6);
+// - work: salary and saving from pay from the paycheck templates, unless the scenario sets them (`assembleWork`, P15.7);
 // - other real estate: every `other-real-estate` account, value and basis from it, costs and rent from the budget
 //   (`assembleRealEstate`, P15.5);
 // - debts and the home's mortgage: every loan account, with the ledger's balance and its role's rate, payment and
@@ -23,6 +24,7 @@ import { scenarioAccountsFromLedger } from './fromLedger.ts'
 import { assembleHome } from './homeFromLedger.ts'
 import { assembleIncome } from './incomeFromLedger.ts'
 import type { BudgetFacts, LedgerFacts } from './ledgerFacts.ts'
+import { assembleWork } from './payFromLedger.ts'
 import { assembleRealEstate } from './realEstateFromLedger.ts'
 
 /** The budget's expense items for a scenario, from years 1 and 2 [FR-BUD-23]; null without a budget. */
@@ -52,7 +54,7 @@ export function assembleScenario(
   s: PlanScenarioT,
   facts: LedgerFacts,
   /** For the reference join of schema 6 (`legacyAssembleV6`): the budget's home lines as before P15.4. */
-  legacy?: { homeCostsFromBudget?: false; incomeFromLedger?: false },
+  legacy?: { homeCostsFromBudget?: false; incomeFromLedger?: false; workFromLedger?: false },
 ): ScenarioT {
   const accounts = scenarioAccountsFromLedger(s, facts)
   const { debts, mortgage } = assembleDebts(s, facts)
@@ -75,7 +77,12 @@ export function assembleScenario(
     legacy?.incomeFromLedger === false
       ? assembleIncome({ income: s.income, ledgerAccounts: 'linked' }, facts)
       : assembleIncome(s, facts)
-  return { ...rest, accounts, debts, realEstate, income, expenses, ...(home ? { home } : {}) }
+  // Before schema 9 (the reference join), pay was the plan's own, with no paycheck templates behind it.
+  const work =
+    legacy?.workFromLedger === false
+      ? assembleWork({ work: s.work, ledgerAccounts: 'linked' }, { accounts: [], budget: null })
+      : assembleWork(s, facts)
+  return { ...rest, accounts, debts, realEstate, income, work, expenses, ...(home ? { home } : {}) }
 }
 
 /** The engine's input: the stored plan with the ledger's facts filled in. */

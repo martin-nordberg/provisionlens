@@ -1,19 +1,216 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Field, FieldRow, Panel } from '@/app/components/fields.tsx'
+import { Field, FieldRow, Panel, SwitchField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
+import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { ACTIVE_TOGGLE, TOGGLE_GROUP } from '@/app/components/toggleStyle.ts'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { matchYearly, type PlanContributionRow, type PlanWorkView } from '@/engine/model/payFromLedger.ts'
+import { PAY_FREQUENCY_LABELS } from '@/ledger/paychecks/paycheck.ts'
 import { cn } from '@/lib/utils'
-import type { BusinessT, PlanContributionT, PlanScenarioT, WorkT } from '@/schema/model.ts'
-import { updateScenario, useActiveScenario, useFile } from '@/state/scenario.ts'
+import type { BusinessT, PlanContributionT, PlanScenarioT, PlanWorkContributionT, PlanWorkT } from '@/schema/model.ts'
+import {
+  updatePlanContribution,
+  updateScenario,
+  useActiveScenario,
+  useFile,
+  usePlanWorkView,
+} from '@/state/scenario.ts'
+import { ProjectedEarningsTable } from './ProjectedEarningsTable.tsx'
 
-// Setup › Work [FR-BLD-1, FR-BLD-2, FR-BLD-8, FR-BLD-10]: each adult's pay with growth, dated changes and bonuses, the
-// planned retirement month, saving from pay (with the employer's match), and any business. Pay replaces the projected
-// earnings rows and extends the Social Security record.
+// Setup › Work and pay [P15.7, U3, Q6, Q7, FR-BLD-1, FR-BLD-2, FR-BLD-8, FR-BLD-10]: each adult's pay, from their
+// paycheck templates (gross times paychecks a year) unless the scenario sets it, with growth, dated changes and
+// bonuses (the future), the planned retirement month, saving from pay (the templates' lines to retirement and HSA
+// accounts as a share of pay, with the match entered and checked against the paycheck's employer lines), planned
+// saving, and any business. Pay replaces the projected earnings rows and extends the Social Security record; the
+// year-by-year table is the advanced view.
 
 type Key = 'person1' | 'person2'
-type Change = WorkT['changes'][number]
-type BonusT = WorkT['bonuses'][number]
+type Change = PlanWorkT['changes'][number]
+type BonusT = PlanWorkT['bonuses'][number]
+const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
+const pct = (n: number) => `${Number((n * 100).toFixed(2))}%`
+const paychecks = (
+  <Link to="/setup/paychecks" className="text-brand underline underline-offset-2">
+    Paychecks
+  </Link>
+)
+
+/** Pay: from the paycheck templates when the adult has them, else entered. */
+function Pay({ view, w, set }: { view: PlanWorkView | null; w: PlanWorkT; set: (r: (w: PlanWorkT) => void) => void }) {
+  const pay = view?.pay
+  const setSalary = (v: number | undefined, label: string) =>
+    updateScenario((d) => {
+      const x = d.work[view!.person]
+      if (v === undefined) delete x.salary
+      else x.salary = v
+    }, label)
+  if (!pay)
+    return (
+      <Field
+        label="Pay (today’s $)"
+        tip="Yearly gross pay now, before taxes and saving. With a paycheck template for this adult’s job, it comes from the paycheck."
+        type="currency"
+        min={0}
+        value={w.salary ?? 0}
+        onCommit={(v) =>
+          set((x) => {
+            x.salary = v as number
+          })
+        }
+      />
+    )
+  const jobs = pay.jobs
+    .map((j) =>
+      j.frequency
+        ? `${j.name}: ${usd(j.gross)} ${PAY_FREQUENCY_LABELS[j.frequency].toLowerCase()}${j.frequencyFromBudget ? ' (how often, from the budget)' : ''}`
+        : `${j.name}: ${usd(j.gross)}, how often unknown`,
+    )
+    .join('; ')
+  return (
+    <div className="grid gap-1">
+      <LedgerValue
+        label="Pay (today’s $)"
+        tip="Yearly gross pay now: each paycheck template’s gross pay times paychecks a year. A raise that has happened is a template edit; future ones are changes below."
+        type="currency"
+        min={0}
+        ledgerValue={pay.salary}
+        source={paychecks}
+        override={view.salaryOverridden ? w.salary : undefined}
+        onOverride={(v) => setSalary(v, v === undefined ? 'use the paychecks’ pay' : 'override pay')}
+      />
+      <span className="text-muted-foreground text-xs" data-testid="pay-source">
+        {jobs}.{pay.salary === undefined && <> Set how often each job pays on {paychecks}.</>}
+      </span>
+    </div>
+  )
+}
+
+/** A template line's saving: its share of pay and Roth share, the scenario's match, and the paycheck's check. */
+function LinkedSaving({ r, view }: { r: PlanContributionRow; view: PlanWorkView }) {
+  const name = r.ledger?.name ?? 'An account'
+  const e = r.entry
+  const edit = (recipe: (e: PlanWorkContributionT) => void, label: string) =>
+    updatePlanContribution(view.person, r, recipe, label)
+  const override = (key: 'percent' | 'rothShare', v: number | undefined) =>
+    edit(
+      (x) => {
+        if (v === undefined) delete x[key]
+        else x[key] = v
+      },
+      v === undefined ? 'use the paycheck’s value' : 'override saving from pay',
+    )
+  const match = e?.match ?? []
+  const percent = e?.percent ?? r.ledger?.percent
+  const expected = percent !== undefined ? matchYearly(view.salary, percent, match, e?.nonElective ?? 0) : null
+  const shown = r.ledger?.employerYearly ?? 0
+  const differs = expected !== null && shown > 0 && Math.abs(expected - shown) > Math.max(50, shown * 0.05)
+  return (
+    <section
+      aria-label={`Saving into ${name}`}
+      className="grid gap-2 rounded-md border p-2"
+      data-testid="linked-saving"
+    >
+      <SwitchField
+        label={`${name}: in this scenario`}
+        tip="Whether this scenario saves into this account from pay. Left out, the paycheck’s line isn’t counted."
+        checked={r.included}
+        onChange={(v) =>
+          edit(
+            (x) => {
+              x.included = v ? undefined : false
+            },
+            v ? 'include saving from pay' : 'leave saving from pay out',
+          )
+        }
+      />
+      {r.included && (
+        <>
+          {!r.ledger && (
+            <p className="text-warning text-xs">
+              The paychecks no longer save into {name}. Enter a share here, or leave it out.
+            </p>
+          )}
+          <FieldRow>
+            <LedgerValue
+              label={`${name}: share of pay`}
+              tip="The paycheck’s line as a share of gross pay (the account’s contribution rate, when it has one). It grows with pay, up to the year’s IRS limit."
+              type="percent"
+              min={0}
+              max={1}
+              ledgerValue={r.ledger?.percent}
+              source={paychecks}
+              override={e?.percent}
+              onOverride={(v) => override('percent', v)}
+            />
+            <LedgerValue
+              label={`${name}: Roth share`}
+              tip="The share saved as Roth (after tax), from the account’s role: a Roth plan is all Roth."
+              type="percent"
+              min={0}
+              max={1}
+              ledgerValue={r.ledger?.rothShare}
+              source={paychecks}
+              override={e?.rothShare}
+              onOverride={(v) => override('rothShare', v)}
+            />
+            {([0, 1] as const).flatMap((t) => [
+              <Field
+                key={`rate${t}`}
+                label={`${name}: match ${t + 1}`}
+                tip={`The employer's match rate for tier ${t + 1}, such as 100% or 50%. The paycheck doesn't show the formula, so it's entered here.`}
+                type="percent"
+                optional
+                min={0}
+                max={2}
+                value={match[t]?.rate}
+                onCommit={(v) =>
+                  edit((x) => {
+                    x.match = setTier({ match: x.match } as PlanContributionT, t, 'rate', v as number | undefined).match
+                  }, 'employer match')
+                }
+              />,
+              <Field
+                key={`upTo${t}`}
+                label={`${name}: on up to`}
+                tip={`Tier ${t + 1} matches deferrals up to this share of pay, such as the first 3%.`}
+                type="percent"
+                optional
+                min={0}
+                max={1}
+                value={match[t]?.upTo}
+                onCommit={(v) =>
+                  edit((x) => {
+                    x.match = setTier({ match: x.match } as PlanContributionT, t, 'upTo', v as number | undefined).match
+                  }, 'employer match')
+                }
+              />,
+            ])}
+            <Field
+              label={`${name}: employer extra`}
+              tip="An employer contribution as a share of pay that doesn’t depend on yours (non-elective)."
+              type="percent"
+              min={0}
+              max={1}
+              value={e?.nonElective ?? 0}
+              onCommit={(v) =>
+                edit((x) => {
+                  x.nonElective = v as number
+                }, 'employer contribution')
+              }
+            />
+          </FieldRow>
+          {differs && (
+            <p className="text-warning text-xs" data-testid="match-check">
+              The paycheck shows {usd(shown)} a year from the employer into {name}; this match gives {usd(expected!)} on{' '}
+              {usd(view.salary)} saving {pct(percent!)}.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
 
 const typeLabels: Record<string, string> = {
   traditional_401k: 'Traditional 401(k)',
@@ -46,11 +243,12 @@ export function WorkPanel() {
   const s = useActiveScenario()
   const file = useFile()
   const [who, setWho] = useState<Key>('person1')
-  if (!s || !file) return null
-  const two = file.household.people.person2 !== undefined
+  const two = file?.household.people.person2 !== undefined
   const key: Key = two ? who : 'person1'
+  const view = usePlanWorkView(key)
+  if (!s || !file) return null
   const w = s.work[key]
-  const set = (recipe: (w: WorkT, d: PlanScenarioT) => void) =>
+  const set = (recipe: (w: PlanWorkT, d: PlanScenarioT) => void) =>
     updateScenario((d) => {
       recipe(d.work[key], d)
     })
@@ -317,8 +515,8 @@ export function WorkPanel() {
   ]
   return (
     <Panel
-      title="Work"
-      description="Pay and saving from it through each adult’s retirement month. Pay entered here replaces the projected earnings rows and extends the Social Security record; it also turns on the working years in the Console."
+      title="Work and pay"
+      description="Pay and saving from it through each adult’s retirement month, from their paychecks when they have paycheck templates. Pay replaces the projected earnings rows and extends the Social Security record; it also turns on the working years in the Console."
     >
       {two && (
         <ToggleGroup
@@ -338,18 +536,7 @@ export function WorkPanel() {
         </ToggleGroup>
       )}
       <FieldRow>
-        <Field
-          label="Pay (today’s $)"
-          tip="Yearly gross pay now, before taxes and saving."
-          type="currency"
-          min={0}
-          value={w.salary}
-          onCommit={(v) =>
-            set((x) => {
-              x.salary = v as number
-            })
-          }
-        />
+        <Pay view={view} w={w} set={set} />
         <Field
           label="Real growth"
           tip="How fast this adult's pay grows above inflation; blank uses the wage growth assumption."
@@ -400,9 +587,16 @@ export function WorkPanel() {
         }
       />
       <h3 className="font-medium text-xs">Saving from pay</h3>
+      {view?.contributions
+        .filter((r) => r.ledgerAcctId)
+        .map((r) => (
+          <LinkedSaving key={r.ledgerAcctId} r={r} view={view} />
+        ))}
       <DataGrid
-        label="Saving from pay"
-        rows={w.contributions}
+        label="Planned saving from pay"
+        rows={w.contributions
+          .filter((c) => !c.ledgerAcctId)
+          .map((c) => ({ ...c, account: c.account ?? '', rothShare: c.rothShare ?? 0 }))}
         columns={savingColumns}
         newRow={() => ({
           account: accountOptions(s)[0]?.value ?? '',
@@ -413,7 +607,10 @@ export function WorkPanel() {
         })}
         onChange={(rows) =>
           set((x, d) => {
-            x.contributions = rows.map((r) => ({ ...r, account: idFor(d, r.account) }))
+            x.contributions = [
+              ...x.contributions.filter((c) => c.ledgerAcctId),
+              ...rows.map((r) => ({ ...r, account: idFor(d, r.account) })),
+            ]
           })
         }
       />
@@ -431,6 +628,14 @@ export function WorkPanel() {
           })
         }
       />
+      <details className="text-xs">
+        <summary className="cursor-pointer font-medium">Year-by-year earnings (advanced)</summary>
+        <p className="my-1 text-muted-foreground">
+          Each adult’s expected wages and net self-employment income by year, shared by every scenario. Pay above
+          replaces these rows from the base date on.
+        </p>
+        <ProjectedEarningsTable />
+      </details>
     </Panel>
   )
 }

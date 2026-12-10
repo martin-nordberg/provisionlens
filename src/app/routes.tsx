@@ -507,6 +507,14 @@ const setupPage = <P extends string>(path: P, component: () => React.ReactNode) 
   createRoute({ getParentRoute: () => setupRoute, path, component })
 const planRoute = <P extends string>(path: P, id: SectionId) =>
   createRoute({ getParentRoute: () => setupRoute, path, component: () => <PlanItemPage id={id} /> })
+// Projected earnings is part of Work and pay now (P15.7, Q7); old links land there.
+const projectedEarningsRoute = createRoute({
+  getParentRoute: () => setupRoute,
+  path: 'projected-earnings',
+  beforeLoad: () => {
+    throw redirect({ to: '/setup/work' })
+  },
+})
 const accountsRoute = createRoute({
   getParentRoute: () => setupRoute,
   path: 'accounts',
@@ -590,7 +598,7 @@ const routeTree = rootRoute.addChildren([
     accountsRoute,
     planRoute('family', 'family'),
     planRoute('work', 'work'),
-    planRoute('projected-earnings', 'projectedEarnings'),
+    projectedEarningsRoute,
     planRoute('home', 'home'),
     setupPage('roles', RoleMapPage),
     setupPage('vendors', VendorsPage),

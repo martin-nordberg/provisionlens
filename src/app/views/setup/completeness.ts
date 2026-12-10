@@ -4,7 +4,6 @@ import type { HouseholdT, PlanScenarioT } from '@/schema/model.ts'
 export type SectionId =
   | 'family'
   | 'work'
-  | 'projectedEarnings'
   | 'home'
   | 'saving'
   | 'debts'

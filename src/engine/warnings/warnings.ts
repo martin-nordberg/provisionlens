@@ -70,6 +70,13 @@ export function collectWarnings(
       }
     }
   }
+  // Saving from pay held at the IRS limits [P15.7, Q22]: a share of pay grows with pay until a limit stops it.
+  const limited = rows.find((r) => r.savingWarnings?.length)
+  if (limited)
+    w.push({
+      level: 'info',
+      text: `Saving from pay reaches the IRS limits in ${limited.year}: ${limited.savingWarnings![0]}`,
+    })
   const depleted = rows.find((r) => r.shortfall > 1)
   if (depleted) w.push({ level: 'warn', text: `Savings run out in ${depleted.year} on the deterministic path.` })
   if (rec && !rec.floorsMet) w.push({ level: 'warn', text: 'No claiming date meets the success floor.' })

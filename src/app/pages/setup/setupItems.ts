@@ -30,22 +30,14 @@ export const SETUP_ITEMS: SetupItem[] = [
     needs: 'plan',
     shared: true,
   },
+  // Work and pay [P15.7, Q7]: Work and Projected earnings in one, the year table as its advanced view.
   {
     id: 'work',
-    label: 'Work',
+    label: 'Work and pay',
     group: 'Household',
     to: '/setup/work',
-    description: 'Each adult’s pay, raises, bonuses, retirement month and saving from pay.',
+    description: 'Each adult’s pay from their paychecks, raises, bonuses, retirement month and saving from pay.',
     needs: 'plan',
-  },
-  {
-    id: 'projectedEarnings',
-    label: 'Projected earnings',
-    group: 'Household',
-    to: '/setup/projected-earnings',
-    description: 'Each adult’s expected wages and self-employment income by year.',
-    needs: 'plan',
-    shared: true,
   },
   {
     id: 'home',

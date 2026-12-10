@@ -102,6 +102,8 @@ export type YearRow = {
   /** Saving from pay: the household's own contributions and the employer's [FR-BLD-2]. */
   contributions?: number
   employerContributions?: number
+  /** What the year's IRS limits did to saving from pay, such as a share of pay that outgrew the 402(g) limit (P15.7). */
+  savingWarnings?: string[]
   /** In a year with wages, what was drawn from savings to cover a shortfall (flagged when above zero) [FR-BLD-4]. */
   savingsDrawn?: number
   /** In a year with wages, everything saved: contributions, the employer's and the waterfall's (FR-BLD-5). */
@@ -1472,6 +1474,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
               employerContributions: (saving?.employer ?? 0) + waterfallEmployer,
             }
           : {}),
+        ...(saving && saving.warnings.length > 0 ? { savingWarnings: [...new Set(saving.warnings)] } : {}),
         ...(working ? { savingsDrawn: withdrawalsRow.reduce((t, w) => t + w, 0), saved } : {}),
         // Reported for plans with working years (the debt-free date, FR-BLD-5); ssmodel's rows stay as they were.
         ...((hasWork(P.work) || hasWork(S.work)) && props.some((_, k) => pathMortgage[k] && !loanClosed[k])

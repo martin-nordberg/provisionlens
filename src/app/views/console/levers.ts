@@ -1,7 +1,16 @@
 // Default Console levers [FR-UI-7]. Each maps a scenario value to a lever and back to what-if override entries.
 import { parseCurrency, parseNumber, parsePercent } from '@/app/components/grid/parse.ts'
 import { TIPS } from '@/app/tips.ts'
-import type { PlanScenarioT } from '@/schema/model.ts'
+import type { ScenarioT, WorkT } from '@/schema/model.ts'
+
+/**
+ * What levers read: the fields the stored and the assembled scenario share. Pay is optional, since a stored adult's
+ * salary may come from paycheck templates (P15.7); `show` gets the assembled scenario, which has it.
+ */
+export type LeverScenario = Pick<
+  ScenarioT,
+  'assumptions' | 'expenses' | 'goals' | 'inheritances' | 'objective' | 'saving' | 'strategy' | 'trustFund'
+> & { work: Record<'person1' | 'person2', Omit<WorkT, 'salary' | 'contributions'> & { salary?: number }> }
 
 export type SliderLever = {
   kind: 'slider'
@@ -12,12 +21,12 @@ export type SliderLever = {
   min: number
   max: number
   step: number
-  get: (s: PlanScenarioT) => number
+  get: (s: LeverScenario) => number
   /** Override entries (scenario-relative dotted path -> value) for a new lever value. */
-  set: (v: number, s: PlanScenarioT) => [string, unknown][]
+  set: (v: number, s: LeverScenario) => [string, unknown][]
   format: (v: number) => string
   parse: (t: string) => number | null
-  show?: (s: PlanScenarioT) => boolean
+  show?: (s: LeverScenario) => boolean
 }
 
 export type SegmentLever = {
@@ -27,9 +36,9 @@ export type SegmentLever = {
   /** Tooltip on the label (5–40 words). */
   tip: string
   options: { value: string; label: string }[]
-  get: (s: PlanScenarioT) => string
-  set: (v: string, s: PlanScenarioT) => [string, unknown][]
-  show?: (s: PlanScenarioT) => boolean
+  get: (s: LeverScenario) => string
+  set: (v: string, s: LeverScenario) => [string, unknown][]
+  show?: (s: LeverScenario) => boolean
 }
 
 export type LeverDef = SliderLever | SegmentLever
@@ -53,7 +62,7 @@ const parseNum = (t: string) => ok(parseNumber(t))
 const parseMoney = (t: string) => ok(parseCurrency(t))
 
 /** Current trust-fund cut as (payable %, start year). */
-function trustFund(s: PlanScenarioT): { pct: number; year: number } {
+function trustFund(s: LeverScenario): { pct: number; year: number } {
   const steps = s.trustFund.preset === 'custom' ? s.trustFund.steps : s.trustFund.preset === 'none' ? [] : null
   if (steps === null)
     return s.trustFund.preset === 'trustees_2026_oasdi' ? { pct: 83, year: 2034 } : { pct: 78, year: 2033 }
@@ -64,9 +73,12 @@ const customTrust = (p: number, y: number): [string, unknown][] => [
   ['trustFund', { preset: 'custom', steps: p >= 100 ? [] : [{ effective: `${y}-01`, payablePercent: p }] }],
 ]
 
-/** A scenario with working years: an adult with pay or a business in the work model [FR-BLD-6]. */
-const working = (s: PlanScenarioT) =>
-  [s.work.person1, s.work.person2].some((w) => w.salary > 0 || w.businesses.some((b) => b.netProfit > 0))
+/**
+ * A scenario with working years: an adult with pay or a business in the work model [FR-BLD-6]. Levers read the
+ * assembled scenario, whose pay is the paychecks' when it comes from them (P15.7).
+ */
+const working = (s: LeverScenario) =>
+  [s.work.person1, s.work.person2].some((w) => (w.salary ?? 0) > 0 || w.businesses.some((b) => b.netProfit > 0))
 
 /** A retirement-date lever for one adult (the year; the month stays) [FR-BLD-6, D: OQ-BLD-20]. */
 const retireLever = (key: 'person1' | 'person2', label: string): SliderLever => ({
@@ -85,7 +97,7 @@ const retireLever = (key: 'person1' | 'person2', label: string): SliderLever => 
     return Number.isInteger(n) ? n : null
   },
   show: (s) =>
-    working(s) && s.work[key].retireAt !== undefined && s.work[key].salary + s.work[key].businesses.length > 0,
+    working(s) && s.work[key].retireAt !== undefined && (s.work[key].salary ?? 0) + s.work[key].businesses.length > 0,
 })
 
 /** Building Years levers [FR-BLD-6]: the savings rate, retirement dates and wage growth. */
@@ -126,7 +138,7 @@ export const BUILDING_LEVERS: LeverDef[] = [
  * Each goal's levers [FR-BLD-6]: its amount, its year (the month stays), and a fixed contribution's amount. Built for
  * the scenario's goals in order (what-ifs address a goal by its place in the list), the first eight goals only.
  */
-export function goalLevers(s: PlanScenarioT): LeverDef[] {
+export function goalLevers(s: Pick<ScenarioT, 'goals'>): LeverDef[] {
   const out: LeverDef[] = []
   for (const [i, g] of s.goals.entries()) {
     if (i >= 8 || !g.included) continue

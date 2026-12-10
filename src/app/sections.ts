@@ -7,7 +7,6 @@ import {
   Briefcase,
   CalendarClock,
   CalendarRange,
-  ChartBarIncreasing,
   ChartCandlestick,
   ChartColumn,
   ChartLine,
@@ -102,7 +101,6 @@ export interface SectionDef {
 const setupIcons: Record<string, LucideIcon> = {
   family: Users,
   work: Briefcase,
-  projectedEarnings: ChartBarIncreasing,
   home: House,
   accounts: FolderTree,
   roles: Tags,
