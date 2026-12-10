@@ -121,3 +121,59 @@ test('import an OFX file; importing it again finds every transaction as a duplic
   await expect(page.getByTestId('import-summary')).toHaveText('4 in the file, 4 possible duplicates')
   await expect(page.getByRole('button', { name: 'Import 0 transactions' })).toBeDisabled()
 })
+
+test('a check entered before it cleared moves to the bank’s date, and the statement’s balance check agrees', async ({
+  page,
+}) => {
+  // FR-IMP-2, FR-IMP-4, D: OQ-LED-10.
+  await installFsaMock(page)
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await seed(page)
+  await seedTransactions(page) // Checking: $3,000.00 on Jan 1, less $50.00 on Jan 5
+  await store(page, 'command', 'transactions', 'createTransaction', {
+    id: 'trxnrentcheck000000000000000',
+    date: '2026-01-28',
+    code: '1043',
+    description: 'Rent check',
+    entries: [
+      { acctId: ids.groceries, debit: 80000 },
+      { acctId: ids.checking, credit: 80000 },
+    ],
+  })
+  // January's statement: the check hadn't cleared, so the bank shows $2,950.00 on Jan 31.
+  await store(page, 'command', 'balanceAssertions', 'createBalanceAssertion', {
+    id: 'asrtjanuary00000000000000000',
+    acctId: ids.checking,
+    assertionDate: '2026-01-31',
+    balance: 295000,
+  })
+  type Status = { date: string; stated: number; balance: number }
+  const disagreement = async () =>
+    (await store<Status[]>(page, 'query', 'reports', 'assertionStatuses')).map((s) => s.stated - s.balance)
+  expect(await disagreement()).toEqual([80000])
+
+  // February's file: the check cleared on Feb 3.
+  await openPage(page, 'Past', 'Import')
+  await page.getByLabel('Account').selectOption({ label: 'Checking' })
+  await chooseFile(
+    page,
+    'february.csv',
+    Buffer.from('Date,Description,Amount,Check\r\n02/03/2026,CHECK 1043,-800.00,1043'),
+  )
+  await page.getByLabel('Check number').selectOption({ index: 4 })
+  await expect(page.getByTestId('import-summary')).toHaveText('1 in the file, 1 possible duplicate')
+  const table = page.getByRole('table', { name: 'Transactions to import' })
+  await expect(table.getByTestId('date-move')).toContainText('Moves from Jan 28, 2026 to Feb 3, 2026.')
+  await page.getByRole('button', { name: 'Import 0 transactions, move 1 date' }).click()
+  await expect(page.getByText('Imported 0 transactions into Checking and moved 1 to the bank’s date')).toBeVisible()
+  expect(await disagreement()).toEqual([0])
+
+  // In the register the check is on Feb 3; Undo puts it back on the date it was written.
+  await page.evaluate((acct) => {
+    location.hash = `#/past/register/${acct}`
+  }, ids.checking)
+  await expect(page.getByRole('row').filter({ hasText: 'Rent check' })).toContainText('Feb 3, 2026')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(disagreement).toEqual([80000])
+})

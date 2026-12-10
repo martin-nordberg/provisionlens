@@ -16,10 +16,8 @@ export const csvMappingSchema = z.strictObject({
   delimiter: z.enum([',', ';', '\t']),
   /** Rows before the data (a header row, or more). */
   headerRows: z.int().min(0).max(20),
-  /** The bank's date (it clears on this date) [FR-IMP-4]. */
+  /** The bank's date, the transaction's date [FR-IMP-4]. A separate purchase-date column isn't used (D: OQ-LED-10). */
   date: z.int().min(0),
-  /** A separate transaction date, if the file has one: it becomes the posted date [FR-IMP-4]. */
-  transactionDate: z.int().min(0).optional(),
   description: z.int().min(0),
   /** Extra text appended to the description. */
   memo: z.int().min(0).optional(),
@@ -105,13 +103,8 @@ export function applyMapping(
   for (const row of csv.slice(mapping.headerRows)) {
     const cell = (i: number | undefined) => (i === undefined ? '' : (row.fields[i] ?? '').trim())
     const problems: string[] = []
-    const cleared = parseBankDate(cell(mapping.date), mapping.dateFormat)
-    if (!cleared) problems.push(`“${cell(mapping.date)}” isn’t a date in the chosen format`)
-    let posted = cleared
-    if (mapping.transactionDate !== undefined && cell(mapping.transactionDate) !== '') {
-      posted = parseBankDate(cell(mapping.transactionDate), mapping.dateFormat)
-      if (!posted) problems.push(`“${cell(mapping.transactionDate)}” isn’t a date in the chosen format`)
-    }
+    const date = parseBankDate(cell(mapping.date), mapping.dateFormat)
+    if (!date) problems.push(`“${cell(mapping.date)}” isn’t a date in the chosen format`)
     let amount: number | null = null
     if (mapping.amount.kind === 'single') {
       const a = parseBankAmount(cell(mapping.amount.column))
@@ -132,9 +125,7 @@ export function applyMapping(
     }
     rows.push({
       line: row.line,
-      clearedDate: cleared!,
-      // A transaction is posted on or before it clears (ISO dates sort as text).
-      postDate: [posted!, cleared!].sort()[0]!,
+      date: date!,
       description: description.slice(0, 200),
       code: cell(mapping.checkNumber).slice(0, 20),
       amount: amount!,

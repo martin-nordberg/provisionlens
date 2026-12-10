@@ -366,8 +366,9 @@ in the tree.
 - **FR-IMP-1** Import bank and card exports into an account: **CSV** with a saved column mapping per institution
   first, then **OFX/QFX** where available. QIF is added only if someone moving from Quicken asks *(D: OQ-IMP-1)*.
   Other apps' exports (YNAB, Monarch, spreadsheets) come in through CSV mapping *(D: OQ-IMP-4)*.
-- **FR-IMP-2** Duplicate detection: on OFX transaction IDs where present, otherwise on account, date, amount and
-  description. Possible duplicates are shown for the user to confirm, never dropped silently. A confirmed duplicate
+- **FR-IMP-2** Duplicate detection: on OFX transaction IDs where present; then a check whose number and amount match
+  an entered transaction's within 90 days; otherwise on account, date (within three days), amount and description.
+  Possible duplicates are shown for the user to confirm, never dropped silently. A confirmed duplicate
   whose date differs from the bank's date is moved to the bank's date (a check written before it cleared), and the
   preview says so for each one; the user can keep the entered date instead *(D: OQ-LED-10)*.
 - **FR-IMP-3** Categorization, in this order:

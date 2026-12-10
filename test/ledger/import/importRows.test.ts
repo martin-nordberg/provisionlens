@@ -1,20 +1,41 @@
 import { describe, expect, test } from 'bun:test'
-import { type ExistingLine, findDuplicates, type ImportRow, importTransaction } from '@/ledger/import/importRows.ts'
+import {
+  dateMove,
+  type ExistingLine,
+  findDuplicates,
+  type ImportRow,
+  importTransaction,
+} from '@/ledger/import/importRows.ts'
 
-// FR-IMP-2: duplicates by bank id, or by amount, date and description; never dropped silently (the page shows them).
+// FR-IMP-2: duplicates by bank id, a check's number, or by amount, date and description; never dropped silently (the
+// page shows them). A matched transaction on another date moves to the bank's date (D: OQ-LED-10).
 
-const row = (line: number, postDate: string, amount: number, description: string, fitId?: string): ImportRow => ({
+const row = (
+  line: number,
+  date: string,
+  amount: number,
+  description: string,
+  fitId?: string,
+  code = '',
+): ImportRow => ({
   line,
-  postDate,
-  clearedDate: postDate,
+  date,
   description,
-  code: '',
+  code,
   amount,
   ...(fitId ? { fitId } : {}),
 })
-const existing = (txnId: string, date: string, amount: number, description: string, fitId?: string): ExistingLine => ({
+const existing = (
+  txnId: string,
+  date: string,
+  amount: number,
+  description: string,
+  fitId?: string,
+  code = '',
+): ExistingLine => ({
   txnId,
   date,
+  code,
   amount,
   description,
   ...(fitId ? { fitId } : {}),
@@ -48,6 +69,36 @@ describe('duplicate detection', () => {
       [existing('t', '2024-12-01', -999, 'B', 'FIT1')],
     )
     expect(dups.get(2)?.txnId).toBe('t')
+  })
+
+  test('a check matches its number and amount for up to 90 days, ahead of a same-amount match nearer the date', () => {
+    const dups = findDuplicates(
+      [
+        row(2, '2025-02-03', -80_000, 'CHECK 1043', undefined, '1043'),
+        row(3, '2025-05-01', -90_000, 'CHECK 1044', undefined, '1044'),
+        row(4, '2025-02-03', -70_000, 'CHECK 1045', undefined, '1045'),
+      ],
+      [
+        existing('rent', '2025-01-02', -80_000, 'Rent', undefined, '1043'),
+        existing('same', '2025-02-02', -80_000, 'Something else'),
+        existing('late', '2025-01-15', -90_000, 'Roof', undefined, '1044'), // 106 days: too long
+        existing('other', '2025-01-20', -71_000, 'Wrong amount', undefined, '1045'),
+      ],
+    )
+    expect(dups.get(2)?.txnId).toBe('rent')
+    expect(dups.has(3)).toBe(false)
+    expect(dups.has(4)).toBe(false)
+  })
+})
+
+describe('moving a matched transaction to the bank’s date', () => {
+  test('a different date moves; the same date doesn’t', () => {
+    const check = row(2, '2025-02-03', -80_000, 'CHECK 1043', undefined, '1043')
+    expect(dateMove(check, existing('rent', '2025-01-02', -80_000, 'Rent', undefined, '1043'))).toEqual({
+      id: 'rent',
+      date: '2025-02-03',
+    })
+    expect(dateMove(check, existing('rent', '2025-02-03', -80_000, 'Rent', undefined, '1043'))).toBeNull()
   })
 })
 

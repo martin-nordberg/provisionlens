@@ -72,15 +72,28 @@ export async function runLedgerCommand<E extends LedgerEntity, M extends Command
 }
 
 /**
- * Sends several creates as one unit (all or nothing: an import, FR-IMP-5, FR-MIG-3) and records them as one undo
- * step. A refusal is shown and resolves false; nothing was written.
+ * Sends several commands as one unit (all or nothing: an import, FR-IMP-5, FR-MIG-3) and records them as one undo
+ * step. A patch or delete reads its item first, so the step can put it back; each item appears at most once. A
+ * refusal is shown and resolves false; nothing was written.
  */
 export async function runLedgerBatch(commands: LedgerCommand[], label: string): Promise<boolean> {
   ensureSubscribed()
   if (commands.length === 0) return true
+  const client = getStoreClient()
   try {
-    await getStoreClient().request('commandBatch', { commands })
-    const backward = commands.flatMap((cmd) => inverse(cmd, null)).reverse()
+    const priors = await Promise.all(
+      commands.map((cmd) =>
+        commandKind(cmd) === 'create'
+          ? null
+          : (client.request('query', {
+              entity: cmd.entity,
+              method: findById[cmd.entity],
+              args: [cmd.input.id],
+            }) as Promise<Record<string, unknown> | null>),
+      ),
+    )
+    await client.request('commandBatch', { commands })
+    const backward = commands.flatMap((cmd, i) => inverse(cmd, priors[i] ?? null)).reverse()
     useLedgerUndo.setState((s) => ({ undo: [...s.undo, { label, forward: commands, backward }].slice(-100), redo: [] }))
     return true
   } catch (err) {

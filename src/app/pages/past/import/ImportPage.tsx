@@ -11,7 +11,9 @@ import type { Account } from '@/ledger/accounts/Account.ts'
 import { type Categorized, categorize, vendorHistory } from '@/ledger/import/categorize.ts'
 import { applyMapping, type CsvMapping, csvMappingSchema, previewCsv } from '@/ledger/import/csv/mapping.ts'
 import {
+  dateMove,
   type ExistingLine,
+  existingLine,
   findDuplicates,
   type ImportRow,
   importTransaction,
@@ -33,7 +35,8 @@ import { PageHeader } from '../../PageHeader.tsx'
 // Past › Import [FR-IMP-1, FR-IMP-2, FR-IMP-4, FR-IMP-5, D: OQ-IMP-1, D: OQ-IMP-4]: a bank or card CSV into one
 // account, through a saved column mapping per institution, or an OFX or QFX file, whose bank ids catch re-imports. Every line is checked first; one bad line fails the
 // file, naming each bad line. Possible duplicates of transactions already in the account are shown and skipped
-// unless the user says otherwise. A deposit matching a paycheck template's net pay is offered as that paycheck.
+// unless the user says otherwise; a skipped one entered on another date moves to the bank's date (a check written
+// before it cleared) unless the user keeps theirs, in the same undo step as the import. A deposit matching a paycheck template's net pay is offered as that paycheck.
 // The rest are categorized by the vendors' import rules, their default accounts and past use [FR-IMP-3]; what's
 // guessed or unknown is flagged for review, and unknown ones go to the chosen fallback accounts.
 
@@ -79,7 +82,7 @@ function Importer() {
   const [mappingName, setMappingName] = useState('')
   const [draft, setDraft] = useState<CsvMapping>(newMapping())
   const [overrides, setOverrides] = useState<
-    Record<number, Partial<{ counter: string; include: boolean; paycheck: boolean }>>
+    Record<number, Partial<{ counter: string; include: boolean; paycheck: boolean; keepDate: boolean }>>
   >({})
   const [moneyOut, setMoneyOut] = useState(accounts.find((a) => a.role === 'other-expense')?.id ?? '')
   const [moneyIn, setMoneyIn] = useState(accounts.find((a) => a.role === 'other-income')?.id ?? '')
@@ -95,20 +98,7 @@ function Importer() {
 
   const txns = useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsByAccount', (acctId || 'none') as never)
     .data as Transaction[] | undefined
-  const existing: ExistingLine[] = useMemo(
-    () =>
-      (txns ?? []).map((t) => {
-        const mine = t.entries.filter((e) => e.acctId === acctId)
-        return {
-          txnId: t.id,
-          date: t.date,
-          amount: mine.reduce((s, e) => s + e.debit - e.credit, 0),
-          description: t.description,
-          ...(t.importId ? { fitId: t.importId } : {}),
-        }
-      }),
-    [txns, acctId],
-  )
+  const existing = useMemo(() => (txns ?? []).map((t) => existingLine(t, acctId)), [txns, acctId])
   const vendors = useVendors()
   const allTxns = useStoreQuery(
     getStoreClient(),
@@ -158,8 +148,15 @@ function Importer() {
   const plans = rows.map((r) => ({ row: r, plan: planFor(r) }))
   const toImport = plans.filter((p) => p.plan.kind !== 'skip')
   const missingCounter = toImport.some((p) => p.plan.kind === 'transfer' && !p.plan.counterAcctId)
-  const setOverride = (line: number, patch: Partial<{ counter: string; include: boolean; paycheck: boolean }>) =>
-    setOverrides((o) => ({ ...o, [line]: { ...o[line], ...patch } }))
+  // A skipped duplicate whose date differs moves to the bank's date, unless the user keeps theirs [FR-IMP-2].
+  const moves = plans.flatMap(({ row, plan }) => {
+    const move = plan.kind === 'skip' && plan.duplicate ? dateMove(row, plan.duplicate) : null
+    return move && !overrides[row.line]?.keepDate ? [move] : []
+  })
+  const setOverride = (
+    line: number,
+    patch: Partial<{ counter: string; include: boolean; paycheck: boolean; keepDate: boolean }>,
+  ) => setOverrides((o) => ({ ...o, [line]: { ...o[line], ...patch } }))
 
   const chooseAccount = (id: string) => {
     setAcctId(id)
@@ -181,13 +178,17 @@ function Importer() {
       .filter((x): x is Record<string, unknown> => x !== null)
     const target = accounts.find((a) => a.id === acctId)
     const ok = await runLedgerBatch(
-      inputs.map((input) => ({ entity: 'transactions', method: 'createTransaction', input })),
+      [
+        ...inputs.map((input) => ({ entity: 'transactions' as const, method: 'createTransaction', input })),
+        ...moves.map((input) => ({ entity: 'transactions' as const, method: 'patchTransaction', input })),
+      ],
       'import',
     )
     if (!ok) return
     if (mappingName) settings.set({ csvMappingByAccount: { ...settings.csvMappingByAccount, [acctId]: mappingName } })
     toast.success(
-      `Imported ${inputs.length} transaction${inputs.length === 1 ? '' : 's'} into ${target?.name ?? 'the account'}`,
+      `Imported ${inputs.length} transaction${inputs.length === 1 ? '' : 's'} into ${target?.name ?? 'the account'}` +
+        (moves.length > 0 ? ` and moved ${moves.length} to the bank’s date` : ''),
     )
     setText('')
     setFileName('')
@@ -353,18 +354,6 @@ function Importer() {
               'The date the bank posted the transaction. It becomes the transaction’s date.',
               draft.date,
               (v) => set({ date: v ?? 0 }),
-            )}
-            {columnSelect(
-              'map-txn-date',
-              'Transaction date',
-              'A separate date of the purchase itself, if the file has one. It becomes the posted date.',
-              draft.transactionDate,
-              (v) =>
-                setDraft(({ transactionDate: _t, ...d }) => ({
-                  ...d,
-                  ...(v !== undefined ? { transactionDate: v } : {}),
-                })),
-              true,
             )}
             {columnSelect(
               'map-description',
@@ -556,8 +545,12 @@ function Importer() {
                 {accounts.filter((a) => a.acctType === 'INCOME').map(accountOption)}
               </select>
             </div>
-            <Button disabled={!editable || toImport.length === 0 || missingCounter} onClick={() => void doImport()}>
+            <Button
+              disabled={!editable || (toImport.length === 0 && moves.length === 0) || missingCounter}
+              onClick={() => void doImport()}
+            >
               Import {toImport.length} transaction{toImport.length === 1 ? '' : 's'}
+              {moves.length > 0 ? `, move ${moves.length} date${moves.length === 1 ? '' : 's'}` : ''}
             </Button>
             <span className="text-muted-foreground text-xs" data-testid="import-summary">
               {rows.length} in the file
@@ -579,7 +572,7 @@ function Importer() {
               {plans.map(({ row, plan }) => (
                 <tr key={row.line} className={cn(ROW.report, 'align-top')} data-line={row.line} data-plan={plan.kind}>
                   <td className={cn(tdClass('report'), 'text-muted-foreground')}>{row.line}</td>
-                  <td className={cn(tdClass('report'), 'whitespace-nowrap')}>{formatDate(row.clearedDate)}</td>
+                  <td className={cn(tdClass('report'), 'whitespace-nowrap')}>{formatDate(row.date)}</td>
                   <td className={tdClass('report')}>{row.description}</td>
                   <td className={tdClass('report', true)}>{formatCents(row.amount)}</td>
                   <td className={tdClass('report')}>
@@ -607,6 +600,19 @@ function Importer() {
                         />
                         Possible duplicate of {formatDate(plan.duplicate.date)} “{plan.duplicate.description}”. Import
                         anyway
+                      </div>
+                    )}
+                    {plan.kind === 'skip' && plan.duplicate && plan.duplicate.date !== row.date && (
+                      <div className="flex items-center gap-1" data-testid="date-move">
+                        <Checkbox
+                          checked={overrides[row.line]?.keepDate === true}
+                          onCheckedChange={(v) => setOverride(row.line, { keepDate: v === true })}
+                          aria-label={`Keep my date for line ${row.line}`}
+                        />
+                        {overrides[row.line]?.keepDate
+                          ? `Keeps ${formatDate(plan.duplicate.date)}.`
+                          : `Moves from ${formatDate(plan.duplicate.date)} to ${formatDate(row.date)}.`}{' '}
+                        Keep my date
                       </div>
                     )}
                     {plan.offer && plan.kind !== 'skip' && (

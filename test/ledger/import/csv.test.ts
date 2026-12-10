@@ -60,23 +60,21 @@ const bank: CsvMapping = {
 }
 
 describe('applying a mapping', () => {
-  test('rows become import rows; the bank date is both posted and cleared date', () => {
+  test('rows become import rows, dated by the bank’s date', () => {
     const r = applyMapping('Date,Desc,Amt\n01/05/2025,Corner Grocer,-50.00\n01/15/2025,ACME PAYROLL,2587.50\n', bank)
     expect(r).toEqual({
       ok: true,
       rows: [
         {
           line: 2,
-          clearedDate: '2025-01-05',
-          postDate: '2025-01-05',
+          date: '2025-01-05',
           description: 'Corner Grocer',
           code: '',
           amount: -5_000,
         },
         {
           line: 3,
-          clearedDate: '2025-01-15',
-          postDate: '2025-01-15',
+          date: '2025-01-15',
           description: 'ACME PAYROLL',
           code: '',
           amount: 258_750,
@@ -85,13 +83,10 @@ describe('applying a mapping', () => {
     })
   })
 
-  test('a transaction date column becomes the posted date [FR-IMP-4]; memo and check number come along', () => {
-    const mapping: CsvMapping = { ...bank, transactionDate: 3, memo: 4, checkNumber: 5 }
+  test('memo and check number come along; a purchase-date column is ignored [FR-IMP-4]', () => {
+    const mapping: CsvMapping = { ...bank, memo: 4, checkNumber: 5 }
     const r = applyMapping('h\n01/05/2025,Check,-80,01/02/2025,rent,1043\n', mapping)
-    expect(r).toMatchObject({
-      ok: true,
-      rows: [{ postDate: '2025-01-02', clearedDate: '2025-01-05', description: 'Check rent', code: '1043' }],
-    })
+    expect(r).toMatchObject({ ok: true, rows: [{ date: '2025-01-05', description: 'Check rent', code: '1043' }] })
   })
 
   test('money in and money out columns, and card files that show charges as positive', () => {

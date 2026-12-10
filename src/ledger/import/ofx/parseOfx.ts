@@ -4,9 +4,9 @@ import type { ImportRow } from '@/ledger/import/importRows.ts'
 // OFX and QFX bank and card statements [FR-IMP-1, FR-IMP-2]: both OFX 1.x (SGML, where leaf elements have no
 // closing tag) and OFX 2.x (XML). Each <STMTTRN> becomes an import row, keyed by its FITID so a re-import finds
 // every transaction as a duplicate. OFX amounts are from the account holder's side (a deposit or card payment is
-// positive), the same convention as ImportRow. DTPOSTED is the bank's date (the cleared date) and DTUSER, when
-// present, the transaction date [FR-IMP-4]. All or nothing: any bad transaction fails the file, naming its line
-// [FR-IMP-5].
+// positive), the same convention as ImportRow. DTPOSTED, the bank's date, is the transaction's date; DTUSER, a
+// purchase date some banks add, isn't used [FR-IMP-4, D: OQ-LED-10]. All or nothing: any bad transaction fails the
+// file, naming its line [FR-IMP-5].
 
 /** True when the text looks like an OFX or QFX file. */
 export function isOfx(text: string): boolean {
@@ -60,11 +60,8 @@ export function parseOfx(text: string): { ok: true; rows: ImportRow[] } | { ok: 
     const block = m[1]!
     const line = text.slice(0, m.index).split(/\r\n|\r|\n/).length
     const problems: string[] = []
-    const cleared = parseOfxDate(leaf(block, 'DTPOSTED'))
-    if (!cleared) problems.push(`DTPOSTED “${leaf(block, 'DTPOSTED') ?? ''}” isn’t a date`)
-    const user = leaf(block, 'DTUSER')
-    const posted = user ? parseOfxDate(user) : cleared
-    if (user && !posted) problems.push(`DTUSER “${user}” isn’t a date`)
+    const date = parseOfxDate(leaf(block, 'DTPOSTED'))
+    if (!date) problems.push(`DTPOSTED “${leaf(block, 'DTPOSTED') ?? ''}” isn’t a date`)
     const amount = parseOfxAmount(leaf(block, 'TRNAMT'))
     if (amount === null) problems.push(`TRNAMT “${leaf(block, 'TRNAMT') ?? ''}” isn’t an amount`)
     const name = leaf(block, 'NAME') ?? leaf(block, 'PAYEE') ?? ''
@@ -80,8 +77,7 @@ export function parseOfx(text: string): { ok: true; rows: ImportRow[] } | { ok: 
     }
     rows.push({
       line,
-      clearedDate: cleared!,
-      postDate: [posted!, cleared!].sort()[0]!,
+      date: date!,
       description: description.slice(0, 200),
       code: (leaf(block, 'CHECKNUM') ?? '').slice(0, 20),
       amount: amount!,

@@ -7,10 +7,8 @@ import { type Paycheck, paycheckEntries } from '@/ledger/paychecks/paycheck.ts'
 export interface ImportRow {
   /** Where it is in the file, for messages. */
   line: number
-  /** The bank's date [FR-IMP-4]. */
-  clearedDate: string
-  /** The transaction date when the file gives one, otherwise the bank's date [FR-IMP-4]. */
-  postDate: string
+  /** The bank's date, the transaction's date when it's entered [FR-IMP-4, D: OQ-LED-10]. */
+  date: string
   description: string
   /** Check number. */
   code: string
@@ -24,10 +22,34 @@ export interface ImportRow {
 export interface ExistingLine {
   txnId: string
   date: string
+  /** The check number or reference code. */
+  code: string
   /** Signed cents, same sign convention as ImportRow. */
   amount: number
   description: string
   fitId?: string
+}
+
+/** A transaction in the account as duplicate detection sees it, its amount signed from the account's side. */
+export function existingLine(
+  txn: {
+    id: string
+    date: string
+    code: string
+    description: string
+    importId?: string | undefined
+    entries: readonly { acctId: string; debit: number; credit: number }[]
+  },
+  acctId: string,
+): ExistingLine {
+  return {
+    txnId: txn.id,
+    date: txn.date,
+    code: txn.code,
+    amount: txn.entries.filter((e) => e.acctId === acctId).reduce((s, e) => s + e.debit - e.credit, 0),
+    description: txn.description,
+    ...(txn.importId ? { fitId: txn.importId } : {}),
+  }
 }
 
 const DAY = 86_400_000
@@ -40,10 +62,14 @@ const words = (s: string) =>
       .filter((w) => w.length > 2),
   )
 
+/** How long a check may take to clear and still match the one entered by its number [FR-IMP-2]. */
+export const CHECK_MATCH_DAYS = 90
+
 /**
- * Possible duplicates [FR-IMP-2]: by the bank's id where both have one; otherwise the same amount within three days,
- * preferring a description in common. Each existing transaction matches at most one row. Possible duplicates are
- * shown for the user to confirm, never dropped silently.
+ * Possible duplicates [FR-IMP-2]: by the bank's id where both have one; then a check whose number and amount match an
+ * entered transaction's within 90 days (a check can take weeks to clear); otherwise the same amount within three
+ * days, preferring a description in common. Each existing transaction matches at most one row. Possible duplicates
+ * are shown for the user to confirm, never dropped silently.
  */
 export function findDuplicates(
   rows: readonly ImportRow[],
@@ -60,13 +86,25 @@ export function findDuplicates(
     }
   }
   for (const row of rows) {
+    if (out.has(row.line) || !row.code) continue
+    const match = existing
+      .filter((e) => !used.has(e.txnId) && e.code === row.code && e.amount === row.amount && !(row.fitId && e.fitId))
+      .map((e) => ({ e, gap: days(e.date, row.date) }))
+      .filter((c) => c.gap <= CHECK_MATCH_DAYS)
+      .sort((a, b) => a.gap - b.gap)[0]
+    if (match) {
+      out.set(row.line, match.e)
+      used.add(match.e.txnId)
+    }
+  }
+  for (const row of rows) {
     if (out.has(row.line)) continue
     const rowWords = words(row.description)
     const candidates = existing
       .filter((e) => !used.has(e.txnId) && e.amount === row.amount && !(row.fitId && e.fitId))
       .map((e) => ({
         e,
-        gap: Math.min(days(e.date, row.postDate), days(e.date, row.clearedDate)),
+        gap: days(e.date, row.date),
         shared: [...words(e.description)].filter((w) => rowWords.has(w)).length,
       }))
       .filter((c) => c.gap <= 3)
@@ -78,6 +116,14 @@ export function findDuplicates(
     }
   }
   return out
+}
+
+/**
+ * The patch that moves a matched transaction to the bank's date (a check written before it cleared), or null when
+ * the dates agree [FR-IMP-2, D: OQ-LED-10]. The balance on the statement's date then agrees with the statement.
+ */
+export function dateMove(row: ImportRow, duplicate: ExistingLine): { id: string; date: string } | null {
+  return row.date === duplicate.date ? null : { id: duplicate.txnId, date: row.date }
 }
 
 /** How one row is to be entered. */
@@ -97,7 +143,7 @@ export function importTransaction(
   const base = {
     id,
     // The bank's date, so a statement's balance assertion passes [FR-IMP-4, D: OQ-LED-10].
-    date: row.clearedDate,
+    date: row.date,
     description: row.description,
     code: row.code,
     ...(row.fitId ? { importId: row.fitId } : {}),

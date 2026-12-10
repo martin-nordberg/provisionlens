@@ -1772,3 +1772,19 @@ section.
       transaction's date with both of the row's.
     - `scripts/samples/bigLedger.ts` no longer leaves half the last month's card purchases uncleared, so its
       generated ledger differs slightly (one random draw fewer per recent purchase).
+  - **P16.2 done** (2026-12-10). An import row has one date, the bank's (`ImportRow.date`): OFX's `DTPOSTED` (`DTUSER`
+    is ignored) and the CSV mapping's date column; the mapping's "transaction date" column is gone, and a saved
+    mapping that has one loads without it (`settingsStore`'s `load`). Duplicate detection
+    (`src/ledger/import/importRows.ts`) matches by bank id, then a check by its number and amount within 90 days
+    (`CHECK_MATCH_DAYS`), then the same amount within three days. A skipped duplicate on another date moves to the
+    bank's date (`dateMove`, one `patchTransaction` each, in the import's undo step); the preview row says "Moves from
+    Jan 28, 2026 to Feb 3, 2026." with **Keep my date**, and the button and message count the moves. `runLedgerBatch`
+    now reads each patched or deleted item first, so a batch with patches undoes exactly. `existingLine` builds
+    duplicate detection's view of a transaction (the page and the OFX test shared that code). Tests:
+    `test/ledger/import/` (one date from OFX with and without `DTUSER`, the CSV purchase-date column ignored, the
+    check-number match and its 90-day limit, `dateMove`), and `test/e2e/import.e2e.ts` (a check entered on Jan 28
+    and imported as cleared on Feb 3: January's balance check goes from $800.00 off to agreeing, the register shows
+    Feb 3, and Undo puts it back). FR-IMP-2 names the check-number match. Where the build differs from the task:
+    - A duplicate the user imports anyway isn't moved: only a skipped one, which is the entered transaction standing
+      for the bank's row.
+    - The button reads "Import 0 transactions, move 1 date" when there's nothing new, rather than a separate button.

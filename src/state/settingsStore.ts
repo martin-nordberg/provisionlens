@@ -63,7 +63,12 @@ const defaults: Settings = {
 
 function load(): Settings {
   try {
-    return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY) ?? '{}') }
+    const stored = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY) ?? '{}') }
+    // A CSV mapping's purchase-date column is no longer used (D: OQ-LED-10): an old mapping opens without it.
+    const csvMappings = (stored.csvMappings as (CsvMapping & { transactionDate?: number })[]).map(
+      ({ transactionDate: _t, ...m }) => m,
+    )
+    return { ...stored, csvMappings }
   } catch {
     return defaults
   }
