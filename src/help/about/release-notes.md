@@ -2,6 +2,13 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.10.18.19
+
+- **One date per transaction**: a transaction has a single date, the one on the bank or card statement. The register, balance checks, reports and budget actuals all use it. The Cleared field, the Cleared filter in transaction search, and the review queue's "Not cleared" list are gone.
+- **Your ledger is upgraded when you open the file**: each transaction keeps the later of its two dates. Registers, balances and balance checks don't change; a report or budget month can, for a transaction that cleared in a later month than it was entered. After the upgrade, earlier versions of the app can't open the file.
+- **Import uses the bank's date**: a separate purchase date in an OFX or CSV file isn't used, and a CSV mapping no longer has a "Transaction date" column.
+- **A check entered before it cleared moves to the bank's date** when you import the statement, so your balance checks agree with it. The preview says "Moves from … to …"; tick **Keep my date** to leave it. A check is matched by its number for up to 90 days. Undo takes back the move with the import.
+
 ## 26.12.10
 
 - **A plan saved by an earlier version can't be opened**: plans saved by 26.12.09.12.15 or earlier aren't upgraded any more; the app says so when it opens one.
