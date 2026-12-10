@@ -81,7 +81,7 @@ test('import a bank CSV: errors by line, duplicates skipped, a paycheck recogniz
   await page.getByRole('button', { name: 'Import 3 transactions' }).click()
   await expect(page.getByText('Imported 3 transactions into Checking')).toBeVisible()
 
-  // In the register: the paycheck as a split, the rest flagged for review, cleared on the bank's date.
+  // In the register: the paycheck as a split, the rest flagged for review, on the bank's date.
   await page.evaluate((acct) => {
     location.hash = `#/past/register/${acct}`
   }, ids.checking)

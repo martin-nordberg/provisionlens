@@ -49,7 +49,7 @@ describe('investment change', () => {
     const txn = (id: string, other: string, cents: number) =>
       ({
         id,
-        postDate: '2026-06-30',
+        date: '2026-06-30',
         entries: [
           { acctId: 'k401', debit: cents, credit: 0 },
           { acctId: other, debit: 0, credit: cents },

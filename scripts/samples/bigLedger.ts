@@ -399,7 +399,7 @@ export function bigLedgerCommands({
   const cents = (dollars: number, spread: number) =>
     Math.max(100, Math.round(dollars * (1 + spread * (rnd() * 2 - 1)) * 100))
   const txn = (
-    postDate: string,
+    date: string,
     description: string,
     entries: [string, number, number][],
     extra: Record<string, unknown> = {},
@@ -409,7 +409,7 @@ export function bigLedgerCommands({
       method: 'createTransaction',
       input: {
         id: id('trxn', ++n),
-        postDate,
+        date,
         description,
         entries: entries.map(([acctId, debit, credit]) => ({ acctId, debit, credit })),
         ...extra,
@@ -471,7 +471,7 @@ export function bigLedgerCommands({
             [plan, m, 0],
             [match, 0, m],
           ],
-          { vndrId: employer, clearedDate: date },
+          { vndrId: employer },
         )
       }
     }
@@ -490,27 +490,16 @@ export function bigLedgerCommands({
         ],
         {
           vndrId: bank,
-          clearedDate: date,
         },
       )
-      txn(
-        date,
-        'To savings',
-        [
-          [savings, 50000, 0],
-          [checking, 0, 50000],
-        ],
-        { clearedDate: date },
-      )
-      txn(
-        date,
-        'To brokerage',
-        [
-          [brokerage, 100000, 0],
-          [checking, 0, 100000],
-        ],
-        { clearedDate: date },
-      )
+      txn(date, 'To savings', [
+        [savings, 50000, 0],
+        [checking, 0, 50000],
+      ])
+      txn(date, 'To brokerage', [
+        [brokerage, 100000, 0],
+        [checking, 0, 100000],
+      ])
     }
     for (const b of billAccts) {
       if (dom !== b.dayOfMonth) continue
@@ -524,7 +513,7 @@ export function bigLedgerCommands({
           [b.acctId, amount, 0],
           [from, 0, amount],
         ],
-        { vndrId: b.vndrId, clearedDate: date },
+        { vndrId: b.vndrId },
       )
     }
     if (dom === 25) {
@@ -532,40 +521,25 @@ export function bigLedgerCommands({
         const owed = cardDebt.get(card)!
         if (owed <= 0) continue
         cardDebt.set(card, 0)
-        txn(
-          date,
-          'Card payment',
-          [
-            [card, owed, 0],
-            [checking, 0, owed],
-          ],
-          { clearedDate: date },
-        )
+        txn(date, 'Card payment', [
+          [card, owed, 0],
+          [checking, 0, owed],
+        ])
       }
     }
     if (iso(d + 1).slice(8, 10) === '01') {
       // The month's last day: interest, dividends, the brokerage's market value, and a savings balance check.
       const earned = Math.round(savingsBalance * 0.003)
       savingsBalance += earned
-      txn(
-        date,
-        'Interest',
-        [
-          [savings, earned, 0],
-          [interest, 0, earned],
-        ],
-        { clearedDate: date },
-      )
+      txn(date, 'Interest', [
+        [savings, earned, 0],
+        [interest, 0, earned],
+      ])
       const div = Math.round(300000 * raise)
-      txn(
-        date,
-        'Dividends',
-        [
-          [brokerage, div, 0],
-          [dividends, 0, div],
-        ],
-        { clearedDate: date },
-      )
+      txn(date, 'Dividends', [
+        [brokerage, div, 0],
+        [dividends, 0, div],
+      ])
       const change = Math.round((rnd() - 0.4) * 800000)
       txn(
         date,
@@ -585,15 +559,10 @@ export function bigLedgerCommands({
           [house, 1000000, 0],
           [netWorth, 0, 1000000],
         ])
-        txn(
-          date,
-          'Property tax',
-          [
-            [propTax, 420000, 0],
-            [checking, 0, 420000],
-          ],
-          { clearedDate: date },
-        )
+        txn(date, 'Property tax', [
+          [propTax, 420000, 0],
+          [checking, 0, 420000],
+        ])
       }
       commands.push({
         entity: 'balanceAssertions',
@@ -620,8 +589,7 @@ export function bigLedgerCommands({
           ],
           {
             vndrId: s.vendors[Math.floor(rnd() * s.vendors.length)],
-            // The last month's purchases haven't all cleared, and a few imported ones need review.
-            ...(recent && rnd() < 0.5 ? {} : { clearedDate: date }),
+            // A few of the last month's imported purchases need review.
             ...(recent && rnd() < 0.1 ? { needsReview: true } : {}),
           },
         )

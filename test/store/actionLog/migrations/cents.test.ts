@@ -90,7 +90,7 @@ describe('migrating a Checquery-written log', () => {
   test('every amount equals the original to the cent, and nothing else changes', async () => {
     const { db, codec, nodeId } = await openFixture()
     const log = await ActionLog.open(db, codec, nodeId)
-    expect(readSchemaVersion(db)).toBe(6)
+    expect(readSchemaVersion(db)).toBe(7)
 
     const actions = await collect(log.readActions())
     let checked = 0
@@ -118,6 +118,10 @@ describe('migrating a Checquery-written log', () => {
           // Added by 0005 (roles.test.ts).
           role: undefined,
           roleAttrs: undefined,
+          // One date by 0007 (oneDate.test.ts).
+          postDate: undefined,
+          clearedDate: undefined,
+          date: undefined,
         })
       expect(strip(migrated)).toBe(strip(original))
     }
@@ -131,8 +135,8 @@ describe('migrating a Checquery-written log', () => {
     const rows = db.all<{ id: string; iv: string; action_type: string }>('SELECT id, iv, action_type FROM actions')
     for (const row of rows) {
       const original = JSON.parse(reference.plaintexts[row.id] ?? 'null') as Record<string, unknown>
-      // Amounts change in 0004, accounts gain a role in 0005.
-      if (amounts(original).length > 0 || row.action_type === 'create-account') {
+      // Amounts change in 0004, accounts gain a role in 0005, transaction dates become one in 0007.
+      if (amounts(original).length > 0 || row.action_type === 'create-account' || 'postDate' in original) {
         expect(row.iv).not.toBe(before.get(row.id))
       } else expect(row.iv).toBe(before.get(row.id) ?? '')
     }

@@ -3,8 +3,6 @@ import { genAcctId } from '@/ledger/accounts/AcctId.ts'
 import { isoDateSchema } from '@/ledger/core/IsoDate.ts'
 import { genOrigId } from '@/ledger/origins/OrigId.ts'
 import {
-  type TransactionCreationEvent,
-  type TransactionPatchEvent,
   transactionCreationEventSchema,
   transactionDeletionEventSchema,
   transactionPatchEventSchema,
@@ -32,7 +30,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const event = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId,
         description: 'Groceries',
         entries: [
@@ -45,7 +43,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const found = await svc.findTransactionById(event.id)
 
       expect(found).not.toBeNull()
-      expect(found!.postDate as string).toBe('2026-01-15')
+      expect(found!.date as string).toBe('2026-01-15')
       expect(found!.vndrId).toBe(vndrId)
       expect(found!.entries).toHaveLength(2)
       expect(found!.entries[0]!.acctId).toBe(acctA)
@@ -61,7 +59,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const event = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'Split purchase',
         entries: [
           { acctId: acctA, debit: 5000, credit: 0 },
@@ -79,31 +77,6 @@ describe('TransactionMaterializedStoreSvc', () => {
       const { svc } = makeSvc()
       expect(await svc.findTransactionById(genTxnId())).toBeNull()
     })
-
-    it('clamps clearedDate up to postDate when a raw (unvalidated) payload has clearedDate < postDate -- the replay case, since ActionLog.replayDispatch casts straight to TransactionCreationEvent with no schema.parse() in between', async () => {
-      const { svc } = makeSvc()
-      // Built as a plain object, not via transactionCreationEventSchema.parse(), which now rejects this
-      // combination -- this simulates what replay actually hands the materialized store for a historical
-      // action recorded before that constraint existed.
-      const event = {
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: isoDateSchema.parse('2026-01-20'),
-        clearedDate: isoDateSchema.parse('2026-01-15'),
-        code: '',
-        description: 'Historical',
-        needsReview: false,
-        entries: [
-          { acctId: acctA, debit: 1000, credit: 0 },
-          { acctId: acctB, debit: 0, credit: 1000 },
-        ],
-      } as TransactionCreationEvent
-
-      await svc.createTransaction(event)
-      const found = await svc.findTransactionById(event.id)
-      expect(found!.postDate as string).toBe('2026-01-20')
-      expect(found!.clearedDate as string).toBe('2026-01-20')
-    })
   })
 
   describe('patchTransaction', () => {
@@ -112,7 +85,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const created = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'Original',
         entries: [
           { acctId: acctA, debit: 10000, credit: 0 },
@@ -130,7 +103,7 @@ describe('TransactionMaterializedStoreSvc', () => {
 
       const found = await svc.findTransactionById(created.id)
       expect(found!.description as string).toBe('Renamed')
-      expect(found!.postDate as string).toBe('2026-01-15')
+      expect(found!.date as string).toBe('2026-01-15')
       expect(found!.entries).toHaveLength(2)
       expect(found!.entries[0]!.acctId).toBe(acctA)
     })
@@ -140,7 +113,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const created = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'Original',
         entries: [
           { acctId: acctA, debit: 10000, credit: 0 },
@@ -172,12 +145,12 @@ describe('TransactionMaterializedStoreSvc', () => {
       await expect(svc.patchTransaction(patch)).rejects.toThrow()
     })
 
-    it('clamps clearedDate up to postDate when a raw (unvalidated) patch sets both at once', async () => {
+    it('moves the transaction to a patch’s date, leaving the other fields alone', async () => {
       const { svc } = makeSvc()
       const created = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-10',
+        date: '2026-01-10',
         description: 'Original',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -185,71 +158,12 @@ describe('TransactionMaterializedStoreSvc', () => {
         ],
       })
       await svc.createTransaction(created)
-
-      const patch = {
-        id: created.id,
-        origId: genOrigId(),
-        postDate: isoDateSchema.parse('2026-01-20'),
-        clearedDate: isoDateSchema.parse('2026-01-15'),
-      } as TransactionPatchEvent
-      await svc.patchTransaction(patch)
-
+      await svc.patchTransaction(
+        transactionPatchEventSchema.parse({ id: created.id, origId: genOrigId(), date: '2026-01-20' }),
+      )
       const found = await svc.findTransactionById(created.id)
-      expect(found!.postDate as string).toBe('2026-01-20')
-      expect(found!.clearedDate as string).toBe('2026-01-20')
-    })
-
-    it('clamps against the already-stored postDate when the patch only changes clearedDate', async () => {
-      const { svc } = makeSvc()
-      const created = transactionCreationEventSchema.parse({
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: '2026-01-20',
-        description: 'Original',
-        entries: [
-          { acctId: acctA, debit: 1000, credit: 0 },
-          { acctId: acctB, debit: 0, credit: 1000 },
-        ],
-      })
-      await svc.createTransaction(created)
-
-      const patch = {
-        id: created.id,
-        origId: genOrigId(),
-        clearedDate: isoDateSchema.parse('2026-01-15'),
-      } as TransactionPatchEvent
-      await svc.patchTransaction(patch)
-
-      const found = await svc.findTransactionById(created.id)
-      expect(found!.postDate as string).toBe('2026-01-20')
-      expect(found!.clearedDate as string).toBe('2026-01-20')
-    })
-
-    it('clamps against the incoming postDate when the patch only changes postDate past the stored clearedDate', async () => {
-      const { svc } = makeSvc()
-      const created = transactionCreationEventSchema.parse({
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: '2026-01-10',
-        clearedDate: '2026-01-12',
-        description: 'Original',
-        entries: [
-          { acctId: acctA, debit: 1000, credit: 0 },
-          { acctId: acctB, debit: 0, credit: 1000 },
-        ],
-      })
-      await svc.createTransaction(created)
-
-      const patch = transactionPatchEventSchema.parse({
-        id: created.id,
-        origId: genOrigId(),
-        postDate: '2026-01-20',
-      })
-      await svc.patchTransaction(patch)
-
-      const found = await svc.findTransactionById(created.id)
-      expect(found!.postDate as string).toBe('2026-01-20')
-      expect(found!.clearedDate as string).toBe('2026-01-20')
+      expect(found!.date as string).toBe('2026-01-20')
+      expect(found!.description as string).toBe('Original')
     })
   })
 
@@ -259,7 +173,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const created = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'To delete',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -289,7 +203,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const a = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'A',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -299,7 +213,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const b = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-16',
+        date: '2026-01-16',
         description: 'B',
         entries: [
           { acctId: acctA, debit: 500, credit: 0 },
@@ -323,7 +237,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const early = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-10',
+        date: '2026-01-10',
         description: 'Early',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -333,7 +247,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const sameDayFirst = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'Same day, first',
         entries: [
           { acctId: acctA, debit: 2000, credit: 0 },
@@ -343,7 +257,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const sameDaySecond = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'Same day, second',
         entries: [
           { acctId: acctA, debit: 3000, credit: 0 },
@@ -353,7 +267,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const otherAccount = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-12',
+        date: '2026-01-12',
         description: 'Not acctA',
         entries: [
           { acctId: acctB, debit: 4000, credit: 0 },
@@ -369,7 +283,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const deleted = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-20',
+        date: '2026-01-20',
         description: 'Deleted',
         entries: [
           { acctId: acctA, debit: 100, credit: 0 },
@@ -387,41 +301,6 @@ describe('TransactionMaterializedStoreSvc', () => {
       const { svc } = makeSvc()
       expect(await svc.findTransactionsByAccount(genAcctId())).toEqual([])
     })
-
-    it('orders by transaction date (clearedDate when present, else postDate), not raw postDate, breaking ties by insertion order', async () => {
-      const { svc } = makeSvc()
-
-      // Cleared on 2026-01-15 despite an earlier postDate -- its transaction date ties with sameDay's.
-      const clearedIntoTie = transactionCreationEventSchema.parse({
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: '2026-01-05',
-        clearedDate: '2026-01-15',
-        description: 'Cleared into the tie',
-        entries: [
-          { acctId: acctA, debit: 500, credit: 0 },
-          { acctId: acctB, debit: 0, credit: 500 },
-        ],
-      })
-      const sameDay = transactionCreationEventSchema.parse({
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: '2026-01-15',
-        description: 'Same transaction date',
-        entries: [
-          { acctId: acctA, debit: 1000, credit: 0 },
-          { acctId: acctB, debit: 0, credit: 1000 },
-        ],
-      })
-
-      await svc.createTransaction(sameDay)
-      await svc.createTransaction(clearedIntoTie)
-
-      const found = await svc.findTransactionsByAccount(acctA)
-      // Both share transaction date 2026-01-15; entered order (sameDay, then clearedIntoTie) wins the tie
-      // even though clearedIntoTie's raw postDate (01-05) sorts earlier than sameDay's (01-15).
-      expect(found.map((t) => t.description as string)).toEqual(['Same transaction date', 'Cleared into the tie'])
-    })
   })
 
   describe('findLatestTransactionForVendorAndAccount', () => {
@@ -434,7 +313,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const older = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-05',
+        date: '2026-01-05',
         vndrId: vndrX,
         description: 'Older',
         entries: [
@@ -445,7 +324,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const newer = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-20',
+        date: '2026-01-20',
         vndrId: vndrX,
         description: 'Newer',
         entries: [
@@ -456,7 +335,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const wrongVendor = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-25',
+        date: '2026-01-25',
         vndrId: vndrY,
         description: 'Wrong vendor',
         entries: [
@@ -467,7 +346,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const wrongAccount = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-26',
+        date: '2026-01-26',
         vndrId: vndrX,
         description: 'Wrong account',
         entries: [
@@ -497,7 +376,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const first = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-10',
+        date: '2026-01-10',
         description: 'First',
         entries: [
           { acctId: acctA, debit: 10000, credit: 0 },
@@ -507,7 +386,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const second = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-11',
+        date: '2026-01-11',
         description: 'Second',
         entries: [
           { acctId: acctA, debit: 5000, credit: 0 },
@@ -531,7 +410,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const kept = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-10',
+        date: '2026-01-10',
         description: 'Kept',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -541,7 +420,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const deleted = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-11',
+        date: '2026-01-11',
         description: 'Deleted',
         entries: [
           { acctId: acctA, debit: 99900, credit: 0 },
@@ -557,12 +436,12 @@ describe('TransactionMaterializedStoreSvc', () => {
       expect(acctABalance!.debit).toBe(1000)
     })
 
-    it('excludes entries whose transaction postDate is after asOfDate, includes postDate equal to asOfDate', async () => {
+    it('excludes entries whose transaction date is after asOfDate, includes a date equal to asOfDate', async () => {
       const { svc } = makeSvc()
       const onDate = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         description: 'On date',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -572,7 +451,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const afterDate = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-16',
+        date: '2026-01-16',
         description: 'After date',
         entries: [
           { acctId: acctA, debit: 99900, credit: 0 },
@@ -601,7 +480,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const before = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-31',
+        date: '2026-01-31',
         description: 'Before',
         entries: [
           { acctId: acctA, debit: 99900, credit: 0 },
@@ -611,7 +490,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const within = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-15',
+        date: '2026-02-15',
         description: 'Within',
         entries: [
           { acctId: acctA, debit: 5000, credit: 0 },
@@ -621,7 +500,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const after = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-03-01',
+        date: '2026-03-01',
         description: 'After',
         entries: [
           { acctId: acctA, debit: 99900, credit: 0 },
@@ -645,7 +524,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const onStart = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-01',
+        date: '2026-02-01',
         description: 'On start',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -655,7 +534,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const onEnd = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-28',
+        date: '2026-02-28',
         description: 'On end',
         entries: [
           { acctId: acctA, debit: 2000, credit: 0 },
@@ -678,7 +557,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const kept = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-10',
+        date: '2026-02-10',
         description: 'Kept',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -688,7 +567,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const deleted = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-11',
+        date: '2026-02-11',
         description: 'Deleted',
         entries: [
           { acctId: acctA, debit: 99900, credit: 0 },
@@ -723,7 +602,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const before = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-31',
+        date: '2026-01-31',
         description: 'Before',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -733,7 +612,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const withinFirst = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-05',
+        date: '2026-02-05',
         description: 'Within, first',
         entries: [
           { acctId: acctA, debit: 2000, credit: 0 },
@@ -743,7 +622,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const withinSecond = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-20',
+        date: '2026-02-20',
         description: 'Within, second',
         entries: [
           { acctId: acctA, debit: 3000, credit: 0 },
@@ -753,7 +632,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const after = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-03-01',
+        date: '2026-03-01',
         description: 'After',
         entries: [
           { acctId: acctA, debit: 4000, credit: 0 },
@@ -763,7 +642,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const deleted = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-10',
+        date: '2026-02-10',
         description: 'Deleted',
         entries: [
           { acctId: acctA, debit: 9900, credit: 0 },
@@ -789,7 +668,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const onStart = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-01',
+        date: '2026-02-01',
         description: 'On start',
         entries: [
           { acctId: acctA, debit: 1000, credit: 0 },
@@ -799,7 +678,7 @@ describe('TransactionMaterializedStoreSvc', () => {
       const onEnd = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-02-28',
+        date: '2026-02-28',
         description: 'On end',
         entries: [
           { acctId: acctA, debit: 2000, credit: 0 },

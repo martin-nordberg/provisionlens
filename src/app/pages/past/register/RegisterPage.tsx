@@ -647,7 +647,7 @@ function CloseCell({ onClose }: { onClose: () => void }) {
 
 /** The register's column headings' tooltips (the amount columns' are by account type, below). */
 const COLUMN_TIPS: Record<string, string> = {
-  date: 'The day the transaction happened (or cleared, if it has no other date).',
+  date: 'The transaction’s date, as on the bank or card statement.',
   code: 'A check number or reference, if there is one.',
   account: 'The other account: where the money came from or went. A split shows “-- Split --”.',
   payee: 'Who you paid or who paid you, and a note about the transaction.',

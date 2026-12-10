@@ -24,18 +24,18 @@ export interface ITransactionQrySvc {
   findLatestTransactionForVendorAndAccount(vndrId: VndrId, accountId: AcctId): Promise<Transaction | null>
 
   /** Net debit/credit totals (not sign-flipped for account normal balance -- see buildBalanceSheet.ts) for
-   *  every account with at least one live entry whose transaction's postDate is on or before asOfDate.
+   *  every account with at least one live entry whose transaction's date is on or before asOfDate.
    *  Accounts with no qualifying entries are simply absent from the result, not zero-rows -- the caller
    *  defaults them to $0.00. Spans every account type, not just ASSET/LIABILITY; the balance sheet filters
    *  client-side using the same accounts list it already fetches for the category tree. */
   findAccountBalancesAsOf(asOfDate: IsoDate): Promise<AccountBalance[]>
 
-  /** Net debit/credit totals per account, for every live entry whose transaction's postDate falls within
+  /** Net debit/credit totals per account, for every live entry whose transaction's date falls within
    *  [startDate, endDate] inclusive -- the Income Statement Summary's raw per-account data. Same unscoped-
    *  by-account-type shape as findAccountBalancesAsOf; the caller decides which account types matter. */
   findAccountBalancesForPeriod(startDate: IsoDate, endDate: IsoDate): Promise<AccountBalance[]>
 
-  /** Every non-deleted transaction whose postDate falls within [startDate, endDate] inclusive, oldest
+  /** Every non-deleted transaction whose date falls within [startDate, endDate] inclusive, oldest
    *  first -- the Income Statement Details view's raw data; the client groups entries by account and
    *  resolves vendor labels. Unscoped by which accounts a transaction touches (same reasoning as
    *  findTransactionsByAccount). */

@@ -14,7 +14,6 @@ export const REPORT_TIPS = {
   span: 'How far back the chart and table go, ending with this month.',
   account: 'The account whose balance is shown. Liabilities, such as cards and loans, show what you owe.',
   givingYears: 'How many years to show, ending with the chosen year. Each year is its own column.',
-  reviewDays: 'Transactions posted more than this many days ago that still haven’t cleared the bank are listed.',
   'view.name': 'A name for these filters, such as "Groceries this year". Saved views open the report as it is now.',
   'view.pinHome': 'Lists the view on Home, so it is one click away.',
   'view.pinMenu': 'Lists the view in its section’s menu at the top of the page.',
@@ -26,5 +25,4 @@ export const REPORT_TIPS = {
   'search.min': 'Only transactions with an entry of at least this amount.',
   'search.max': 'Only transactions with an entry of at most this amount.',
   'search.review': 'Only transactions marked as needing review, such as imported ones whose category was guessed.',
-  'search.cleared': 'Only transactions that have cleared the bank, or only those that haven’t yet.',
 } as const

@@ -174,7 +174,8 @@ Balance checks use the transaction date.
 
 ## Migration
 
-Change-log payload migration `src/store/actionLog/migrations/0007_one_date.ts` (P16.1), frozen like `0004_cents.ts`:
+Change-log payload migration `src/store/actionLog/migrations/0007_one_date.ts` (P16.1, done; the file is the reference,
+the sketch below is the design), frozen like `0004_cents.ts`:
 it doesn't import the live domain schemas. Rule: each transaction's date is the **later of its posted date and its
 cleared date** (when set). The register and balance assertions already ordered and summed by the cleared date when
 there was one, and the store clamped a cleared date up to the posted date, so the later date is exactly what they used.

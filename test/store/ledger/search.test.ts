@@ -40,7 +40,7 @@ describe('searchTransactions', () => {
     const txn = (name: string, extra: object, cents: number) =>
       s.command('transactions', 'createTransaction', {
         id: id('trxn', name),
-        postDate: '2026-01-05',
+        date: '2026-01-05',
         ...extra,
         entries: [
           { acctId: id('acct', 'gro'), debit: cents },

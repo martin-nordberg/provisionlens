@@ -79,7 +79,7 @@ export function investmentChange(
       const row = rows.get(e.acctId)
       if (!row) continue
       const amount = e.debit - e.credit
-      if (adjustment && t.postDate === firstDates.get(e.acctId)) row.opened += amount
+      if (adjustment && t.date === firstDates.get(e.acctId)) row.opened += amount
       else if (adjustment || investmentReturn) row.marketChange += amount
       else if (amount > 0) row.contributions += amount
       else row.withdrawals -= amount

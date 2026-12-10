@@ -75,7 +75,7 @@ export class TransactionTeeSvc implements ITransactionSvc {
     return this.qrySvc.findAccountBalancesForPeriod(startDate, endDate)
   }
 
-  /** Every non-deleted transaction whose postDate falls within a date range. */
+  /** Every non-deleted transaction whose date falls within a date range. */
   async findTransactionsForPeriod(startDate: IsoDate, endDate: IsoDate): Promise<Transaction[]> {
     return this.qrySvc.findTransactionsForPeriod(startDate, endDate)
   }

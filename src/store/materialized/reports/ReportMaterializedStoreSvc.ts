@@ -70,14 +70,14 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
       ? `LEFT JOIN (SELECT DISTINCT transaction_id FROM entries WHERE acct_id = '${acctIdNetWorth}') adj
            ON adj.transaction_id = t.id`
       : ''
-    // CROSS JOIN keeps the ranges as the outer loop, so each range reads only its dates through the post_date index.
+    // CROSS JOIN keeps the ranges as the outer loop, so each range reads only its dates through the date index.
     const rows = this.db.all(
       `WITH r(col, s, e) AS (VALUES ${values})
        SELECT r.col AS col, en.acct_id AS acct_id, ${vendor} AS vndr_id, ${adjustment} AS adjustment,
               SUM(en.debit_cents) AS debit_cents, SUM(en.credit_cents) AS credit_cents
        FROM r
-       CROSS JOIN transactions t INDEXED BY transactions_post_date_idx
-         ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
+       CROSS JOIN transactions t INDEXED BY transactions_date_idx
+         ON t.date >= r.s AND t.date <= r.e AND t.is_deleted = 0
        JOIN entries en ON en.transaction_id = t.id
        ${adjustments}
        GROUP BY 1, 2, 3, 4
@@ -105,11 +105,11 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
     const where = ['t.is_deleted = 0']
     const params: SqlValue[] = []
     if (filter.start) {
-      where.push('t.post_date >= ?')
+      where.push('t.date >= ?')
       params.push(filter.start)
     }
     if (filter.end) {
-      where.push('t.post_date <= ?')
+      where.push('t.date <= ?')
       params.push(filter.end)
     }
     if (filter.acctIds) {
@@ -146,11 +146,9 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
       params.push(pattern, pattern, pattern)
     }
     if (filter.needsReview !== undefined) where.push(filter.needsReview ? 't.needs_review = 1' : 't.needs_review = 0')
-    if (filter.cleared === 'cleared') where.push('t.cleared_date IS NOT NULL')
-    else if (filter.cleared === 'uncleared') where.push('t.cleared_date IS NULL')
 
     const matched = `SELECT t.* FROM transactions t WHERE ${where.join(' AND ')}
-                     ORDER BY t.post_date, t.rowid LIMIT ${Math.max(1, Math.floor(filter.limit ?? DEFAULT_LIMIT))}`
+                     ORDER BY t.date, t.rowid LIMIT ${Math.max(1, Math.floor(filter.limit ?? DEFAULT_LIMIT))}`
     const rows = this.db.all(matched, params) as TransactionRow[]
     if (rows.length === 0) return []
     // All the matched transactions' entries in one pass, rather than a query per transaction.
@@ -178,8 +176,8 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
       `WITH r(col, s, e) AS (VALUES ${values})
        SELECT r.col AS col, SUM(en.debit_cents) AS cents
        FROM r
-       CROSS JOIN transactions t INDEXED BY transactions_post_date_idx
-         ON t.post_date >= r.s AND t.post_date <= r.e AND t.is_deleted = 0
+       CROSS JOIN transactions t INDEXED BY transactions_date_idx
+         ON t.date >= r.s AND t.date <= r.e AND t.is_deleted = 0
        JOIN entries en ON en.transaction_id = t.id
        WHERE NOT EXISTS (SELECT 1 FROM entries x JOIN accounts a ON a.id = x.acct_id
                          WHERE x.transaction_id = t.id AND a.acct_type <> 'ASSET')
@@ -193,7 +191,7 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
 
   async accountFirstDates(): Promise<{ acctId: string; date: string }[]> {
     const rows = this.db.all(
-      `SELECT e.acct_id AS acct_id, MIN(t.post_date) AS d FROM entries e
+      `SELECT e.acct_id AS acct_id, MIN(t.date) AS d FROM entries e
        JOIN transactions t ON t.id = e.transaction_id WHERE t.is_deleted = 0
        GROUP BY e.acct_id`,
     ) as { acct_id: string; d: string }[]
@@ -202,8 +200,8 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
 
   async vendorActivity(range: DateRange): Promise<VendorActivity[]> {
     const rows = this.db.all(
-      `SELECT vndr_id, COUNT(*) AS n, MAX(post_date) AS last_date FROM transactions
-       WHERE is_deleted = 0 AND vndr_id IS NOT NULL AND post_date >= ? AND post_date <= ?
+      `SELECT vndr_id, COUNT(*) AS n, MAX(date) AS last_date FROM transactions
+       WHERE is_deleted = 0 AND vndr_id IS NOT NULL AND date >= ? AND date <= ?
        GROUP BY vndr_id`,
       [range.start || '0000-01-01', range.end],
     ) as { vndr_id: string; n: number; last_date: string }[]
@@ -211,14 +209,13 @@ export class ReportMaterializedStoreSvc implements IReportQrySvc {
   }
 
   async assertionStatuses(): Promise<AssertionStatus[]> {
-    // The register orders by transaction date: the cleared date when there is one, otherwise the posted date.
     const rows = this.db.all(
       `SELECT b.id AS id, b.acct_id AS acct_id, b.assertion_date AS d, b.balance_cents AS stated,
               a.acct_type AS acct_type,
               COALESCE((SELECT SUM(e.debit_cents - e.credit_cents) FROM entries e
                         JOIN transactions t ON t.id = e.transaction_id
                         WHERE e.acct_id = b.acct_id AND t.is_deleted = 0
-                          AND COALESCE(t.cleared_date, t.post_date) <= b.assertion_date), 0) AS net
+                          AND t.date <= b.assertion_date), 0) AS net
        FROM balance_assertions b JOIN accounts a ON a.id = b.acct_id
        WHERE b.is_deleted = 0
        ORDER BY b.acct_id, b.assertion_date`,

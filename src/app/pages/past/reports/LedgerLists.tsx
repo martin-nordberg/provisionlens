@@ -21,7 +21,7 @@ import { csvCents, reportCsvRows } from '@/ledger/reports/csv.ts'
 import { givingSections } from '@/ledger/reports/giving.ts'
 import { columnAmounts } from '@/ledger/reports/grouping.ts'
 import { recentMonths, yearRanges } from '@/ledger/reports/multiPeriod.ts'
-import { addDays, resolvePeriod } from '@/ledger/reports/periods.ts'
+import { resolvePeriod } from '@/ledger/reports/periods.ts'
 import { assertionProblems } from '@/ledger/reports/review.ts'
 import { vendorTotals } from '@/ledger/reports/vendors.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
@@ -37,10 +37,8 @@ const NONE: never[] = []
 
 export type VendorReportSearch = { period: string; vendor?: string }
 export type GivingSearch = { period: string; years?: number; hideZero?: boolean }
-export type ReviewSearch = { days?: number }
 
 export const givingYears = [1, 2, 3, 5, 10] as const
-export const reviewDays = [7, 14, 30, 60, 90] as const
 
 // ---- Vendors ----
 
@@ -335,7 +333,7 @@ export function ReviewQueuePage() {
     <div className="p-4">
       <PageHeader
         title="Review queue"
-        description="Transactions marked for review, transactions that haven’t cleared in a while, and balance checks that need attention."
+        description="Transactions marked for review and balance checks that need attention."
       />
       {file ? <ReviewQueue /> : <NoPlensFile />}
     </div>
@@ -343,30 +341,19 @@ export function ReviewQueuePage() {
 }
 
 /** How many items the review queue lists, for Home [FR-UI-34]. */
-export function useReviewCount(days = 30): number {
+export function useReviewCount(): number {
   const client = getStoreClient()
   const today = todayIso()
   const review = useStoreQuery(client, 'reports', 'filterTransactions', { needsReview: true, limit: 1000 }).data
-  const uncleared = useStoreQuery(client, 'reports', 'filterTransactions', {
-    cleared: 'uncleared',
-    end: addDays(today, -days),
-    limit: 1000,
-  }).data
   const statuses = useStoreQuery(client, 'reports', 'assertionStatuses').data
-  return (review?.length ?? 0) + (uncleared?.length ?? 0) + assertionProblems(statuses ?? NONE, today, 45).length
+  return (review?.length ?? 0) + assertionProblems(statuses ?? NONE, today, 45).length
 }
 
 function ReviewQueue() {
-  const search = useSearch({ from: '/past/review' })
-  const days = search.days ?? 30
-  const set = useSetSearch<ReviewSearch>()
   const ledger = useLedger()
   const client = getStoreClient()
   const today = todayIso()
-  const before = addDays(today, -days)
   const review = useStoreQuery(client, 'reports', 'filterTransactions', { needsReview: true }).data ?? NONE
-  const uncleared =
-    useStoreQuery(client, 'reports', 'filterTransactions', { cleared: 'uncleared', end: before }).data ?? NONE
   const statuses = useStoreQuery(client, 'reports', 'assertionStatuses').data ?? NONE
   const problems = assertionProblems(statuses, today, 45)
   const pathOf = new Map(ledger.accounts.map((a) => [a.id as string, accountCategoryPath(a, ledger.categories)]))
@@ -391,10 +378,10 @@ function ReviewQueue() {
               search={{ trail, select: t.id }}
               className="hover:underline"
             >
-              {formatDate(t.postDate)}
+              {formatDate(t.date)}
             </Link>
           ) : (
-            formatDate(t.postDate)
+            formatDate(t.date)
           ),
           [t.vndrId ? vendorName.get(t.vndrId) : '', t.description].filter(Boolean).join(' — '),
           acctId ? (pathOf.get(acctId) ?? '') : '',
@@ -405,17 +392,6 @@ function ReviewQueue() {
   const none = (text: string) => <p className="text-muted-foreground text-sm">{text}</p>
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <div role="toolbar" aria-label="Report filters" className="flex items-center gap-2">
-        <SpanSelect
-          id="review-days"
-          label="Not cleared after"
-          tip={REPORT_TIPS.reviewDays}
-          value={days}
-          choices={reviewDays}
-          format={(n) => `${n} days`}
-          onChange={(n) => set({ days: n === 30 ? undefined : n })}
-        />
-      </div>
       <section aria-label="Needs review">
         <h3 className="mb-1 font-medium">Needs review ({review.length})</h3>
         {review.length === 0 ? (
@@ -426,21 +402,6 @@ function ReviewQueue() {
             columns={['Date', 'Transaction', 'Account', 'Amount']}
             textColumns={3}
             rows={txnRows(review, 'flagged')}
-          />
-        )}
-      </section>
-      <section aria-label="Not cleared">
-        <h3 className="mb-1 font-medium">
-          Not cleared after {days} days ({uncleared.length})
-        </h3>
-        {uncleared.length === 0 ? (
-          none(`Everything posted before ${formatDate(before)} has cleared.`)
-        ) : (
-          <DataTable
-            caption="Not cleared"
-            columns={['Date', 'Transaction', 'Account', 'Amount']}
-            textColumns={3}
-            rows={txnRows(uncleared, 'uncleared')}
           />
         )}
       </section>

@@ -34,7 +34,7 @@ export function RevaluationEditor({
     if (!entries) return onDone()
     const ok = await runCommand('transactions', 'createTransaction', {
       id: genTxnId(),
-      postDate: when,
+      date: when,
       description: 'Revaluation',
       entries,
     })

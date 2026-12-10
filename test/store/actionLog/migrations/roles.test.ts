@@ -32,7 +32,7 @@ describe('migration 0005 (roles)', () => {
     const key = await unlockWithPassword(db, password)
     const codec = new AesGcmCodec(key!)
     await runAllMigrations(db, codec)
-    expect(readSchemaVersion(db)).toBe(6)
+    expect(readSchemaVersion(db)).toBe(7)
     const log = new ActionLog(db, codec, getMetaValue(db, 'node_id') ?? 'X')
     const actions = (await collect(log.readActions())) as { actionType: string; payload: Record<string, unknown> }[]
     const created = actions.filter((a) => a.actionType === 'create-account')

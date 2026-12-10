@@ -53,8 +53,7 @@ export function createSchema(db: DbDriver): void {
         CREATE TABLE transactions (
             id           TEXT PRIMARY KEY,
             orig_id      TEXT NOT NULL,
-            post_date    TEXT NOT NULL,
-            cleared_date TEXT,
+            date         TEXT NOT NULL,
             code         TEXT NOT NULL,
             vndr_id      TEXT REFERENCES vendors (id),
             description  TEXT NOT NULL,
@@ -63,7 +62,7 @@ export function createSchema(db: DbDriver): void {
             is_deleted   INTEGER NOT NULL DEFAULT 0
         )
     `)
-  db.exec(`CREATE INDEX transactions_post_date_idx ON transactions (post_date)`)
+  db.exec(`CREATE INDEX transactions_date_idx ON transactions (date)`)
   db.exec(`CREATE INDEX transactions_vndr_id_idx ON transactions (vndr_id)`)
 
   db.exec(`

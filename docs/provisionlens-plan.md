@@ -1752,3 +1752,23 @@ section.
     - `oneTimeToGoals` stays: engine-shaped fixtures and ssmodel's continuity tests still convert one-time lines.
     - The ledger's own change-log migrations (`src/store/actionLog/migrations`) are a separate mechanism and stay.
     - Earlier status entries and `docs/unification.md` still name the removed files: they record what was done.
+  - **P16.1 done** (2026-12-10). A transaction has one `date` (`src/ledger/transactions/Transaction.ts`): the posted and
+    cleared dates, the posted-before-cleared rule, `transactionDate()` and the store's clamp are gone. Change-log
+    payload migration 0007 (`src/store/actionLog/migrations/0007_one_date.ts`) rewrites every transaction create and
+    update to carry `date`, the later of the two, tracking each transaction's dates in HLC order; the ledger's schema
+    is 7, so an older build refuses a migrated file. The materialized store has `transactions.date` (indexed); the
+    register, balance assertions, reports, budget actuals and balances as of a date all read it. Tests:
+    `test/store/actionLog/migrations/oneDate.test.ts` (each case in the done-when, the Checquery fixture keeping its
+    posted dates, and a whole log with old payloads migrated and replayed: the same register order and dates, and
+    both statements' balance checks still agree), plus the version bumps in the other migration tests. Sample
+    goldens are unchanged (no sample set a cleared date). Where the build differs from the task:
+    - The app's uses of the cleared date had to go with the field, so P16.3's code changes are done here: the
+      transaction editor's Cleared field, transaction search's Cleared filter and CSV column, and the review queue's
+      "Not cleared after N days" list and its setting (Home's count drops them). A link or saved view with `cleared`
+      or `days` opens without it. The register's date tooltip and help say to use the statement's date. P16.3 keeps
+      the check for any remaining mention.
+    - Import keeps its two dates per row until P16.2; a new transaction takes the bank's date (the later of the two,
+      since the parsers set the posted date to the earlier), and duplicate detection compares an entered
+      transaction's date with both of the row's.
+    - `scripts/samples/bigLedger.ts` no longer leaves half the last month's card purchases uncleared, so its
+      generated ledger differs slightly (one random draw fewer per recent purchase).

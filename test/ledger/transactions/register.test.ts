@@ -26,11 +26,10 @@ const accounts = [
 ]
 
 let n = 0
-function txn(postDate: string, entries: [string, number, number][], clearedDate?: string): Transaction {
+function txn(date: string, entries: [string, number, number][]): Transaction {
   return {
     id: `txn${n++}`,
-    postDate,
-    clearedDate,
+    date,
     description: 'x',
     code: '',
     needsReview: false,
@@ -49,17 +48,13 @@ describe('buildRegisterLines', () => {
       ['salary', 0, 400000],
       ['taxes', 100000, 0],
     ]),
-    txn(
-      '2026-01-02',
-      [
-        ['visa', 20000, 0],
-        ['checking', 0, 20000],
-      ],
-      '2026-01-10',
-    ),
+    txn('2026-01-10', [
+      ['visa', 20000, 0],
+      ['checking', 0, 20000],
+    ]),
   ]
 
-  test('newest first by transaction date, with a running balance and offset labels', () => {
+  test('newest first by date, with a running balance and offset labels', () => {
     const lines = buildRegisterLines(txns, accounts, [], 'checking', 'ASSET')
     expect(lines.map((l) => [l.date, l.amount, l.balance, l.offsetLabel])).toEqual([
       ['2026-01-10', -20000, 275000, 'Visa'],

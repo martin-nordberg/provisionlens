@@ -25,7 +25,7 @@ import { formatCents } from '@/lib/format.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { AmountField, amountLabelsFor, DateField, fieldPlaceholders, ListField, TextField } from './registerFields.tsx'
 
-// The register's row editor [FR-LED-3, FR-UI-31], as Checquery's: keyboard-first, in tab order (date, cleared,
+// The register's row editor [FR-LED-3, FR-UI-31], as Checquery's: keyboard-first, in tab order (date,
 // number, vendor, description, then the lines). The register's own account comes first, read-only, with the total
 // that balances the other lines; each other line has an account and a debit or a credit (the other column is
 // disabled once one has a value). "Add line" makes a split at any time. Enter saves; Escape cancels. A vendor fills in
@@ -105,8 +105,7 @@ export function TransactionEditor(props: EditorProps) {
     [vendors, txn],
   )
 
-  const [postDate, setPostDate] = useState<string>(txn?.postDate ?? defaultDate)
-  const [clearedDate, setClearedDate] = useState<string>(txn?.clearedDate ?? '')
+  const [date, setDate] = useState<string>(txn?.date ?? defaultDate)
   const [code, setCode] = useState<string>(txn?.code ?? '')
   const [vendor, setVendor] = useState<string>(vendors.find((v) => v.id === txn?.vndrId)?.name ?? '')
   const [description, setDescription] = useState<string>(txn?.description ?? '')
@@ -167,15 +166,13 @@ export function TransactionEditor(props: EditorProps) {
     }))
     const issue = linesProblem(entryLines, acctId)
     if (issue) return setProblem(issue)
-    if (clearedDate && clearedDate < postDate) return setProblem('The cleared date can’t be before the date.')
     setProblem(null)
     setSaving(true)
     const entries = entriesFor(acctId, entryLines)
     const ok = txn
       ? await runCommand('transactions', 'patchTransaction', {
           id: txn.id,
-          postDate,
-          clearedDate: clearedDate || null,
+          date,
           code,
           vndrId: v?.id ?? null,
           description,
@@ -184,8 +181,7 @@ export function TransactionEditor(props: EditorProps) {
         })
       : await runCommand('transactions', 'createTransaction', {
           id: genTxnId(),
-          postDate,
-          ...(clearedDate ? { clearedDate } : {}),
+          date,
           code,
           ...(v ? { vndrId: v.id } : {}),
           description,
@@ -193,7 +189,7 @@ export function TransactionEditor(props: EditorProps) {
           entries,
         })
     setSaving(false)
-    if (ok) onSaved(postDate)
+    if (ok) onSaved(date)
   }
 
   const saveRef = useRef(save)
@@ -222,16 +218,8 @@ export function TransactionEditor(props: EditorProps) {
       className="grid gap-2 p-2"
       onKeyDown={onKeyDown}
     >
-      <div className="grid grid-cols-[8rem_8rem_5rem_1fr_1fr] gap-2">
-        <DateField label="Date" tip={LEDGER_TIPS['txn.postDate']} value={postDate} onChange={setPostDate} autoFocus />
-        <DateField
-          label="Cleared"
-          tip={LEDGER_TIPS['txn.clearedDate']}
-          value={clearedDate}
-          onChange={setClearedDate}
-          optional
-          placeholder="Not yet"
-        />
+      <div className="grid grid-cols-[8rem_5rem_1fr_1fr] gap-2">
+        <DateField label="Date" tip={LEDGER_TIPS['txn.date']} value={date} onChange={setDate} autoFocus />
         <TextField
           label="Number"
           tip={LEDGER_TIPS['txn.code']}

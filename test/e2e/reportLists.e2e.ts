@@ -34,13 +34,10 @@ test('a transaction search saved as a view reopens with its filters', async ({ p
   await expect(page.getByLabel('At least')).toHaveValue('100.00')
   await expect(page.getByTestId('transaction-row')).toHaveCount(1)
 
-  // Needs review and not cleared narrow further.
+  // Needs review narrows further.
   await go(page, '#/past/transactions')
   await page.getByLabel('Needs review').check()
   await expect(page.getByTestId('transaction-row')).toHaveCount(1)
-  await page.getByLabel('Needs review').uncheck()
-  await page.getByLabel('Cleared', { exact: true }).selectOption('uncleared')
-  await expect(page.getByTestId('transaction-row')).toHaveCount(2)
 })
 
 test('the giving statement splits deductible and non-deductible giving', async ({ page }) => {
@@ -58,11 +55,10 @@ test('the review queue, and its count on Home', async ({ page }) => {
   await openReportLedger(page)
   await go(page, '#/past/review')
   await expect(page.getByTestId('review-flagged')).toHaveCount(1)
-  await expect(page.getByTestId('review-uncleared')).toHaveCount(2) // Apr 2 groceries and Apr 10 property tax
   await expect(page.getByTestId('review-failed')).toContainText('The statement says $50.00; the register says $45.00.')
   await expect(page.getByTestId('review-stale')).toHaveCount(2)
   await go(page, '#/')
-  await expect(page.getByTestId('review-count')).toHaveText('6')
+  await expect(page.getByTestId('review-count')).toHaveText('4')
 })
 
 test('the vendor report and one vendor’s history', async ({ page }) => {

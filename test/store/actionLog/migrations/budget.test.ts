@@ -20,7 +20,7 @@ describe('migration 0006 (budgets)', () => {
     const codec = new AesGcmCodec((await unlockWithPassword(db, password))!)
     const before = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM actions')!.n
     await runAllMigrations(db, codec)
-    expect(readSchemaVersion(db)).toBe(6)
+    expect(readSchemaVersion(db)).toBe(7)
     expect(db.get<{ n: number }>('SELECT COUNT(*) AS n FROM actions')!.n).toBe(before)
 
     const log = new ActionLog(db, codec, getMetaValue(db, 'node_id') ?? 'X')

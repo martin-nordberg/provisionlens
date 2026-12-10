@@ -12,15 +12,9 @@ const row = (line: number, postDate: string, amount: number, description: string
   amount,
   ...(fitId ? { fitId } : {}),
 })
-const existing = (
-  txnId: string,
-  postDate: string,
-  amount: number,
-  description: string,
-  fitId?: string,
-): ExistingLine => ({
+const existing = (txnId: string, date: string, amount: number, description: string, fitId?: string): ExistingLine => ({
   txnId,
-  postDate,
+  date,
   amount,
   description,
   ...(fitId ? { fitId } : {}),
@@ -68,8 +62,7 @@ describe('the transaction for a row', () => {
       ),
     ).toEqual({
       id: 'txn1',
-      postDate: '2025-01-05',
-      clearedDate: '2025-01-05',
+      date: '2025-01-05',
       description: 'Grocer',
       code: '',
       needsReview: true,

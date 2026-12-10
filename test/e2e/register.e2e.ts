@@ -28,7 +28,7 @@ test('enter, split, edit and delete transactions by keyboard only', async ({ pag
   await expect(editor.getByLabel('Date', { exact: true })).toBeFocused()
   await key(page, 'Control+a')
   await page.keyboard.type('1/5/2026')
-  await key(page, 'Tab', 'Tab', 'Tab') // Cleared, Number, Vendor
+  await key(page, 'Tab', 'Tab') // Number, Vendor
   await page.keyboard.type('Corner Grocer')
   await key(page, 'Tab') // Description
   await expect(editor.getByLabel('Line 1 account')).toHaveValue('Expenses : Food : Groceries')
@@ -46,7 +46,7 @@ test('enter, split, edit and delete transactions by keyboard only', async ({ pag
   await expect(next.getByLabel('Date', { exact: true })).toBeFocused()
   await key(page, 'Control+a')
   await page.keyboard.type('1/1/2026')
-  await key(page, 'Tab', 'Tab', 'Tab', 'Tab') // Cleared, Number, Vendor, Description
+  await key(page, 'Tab', 'Tab', 'Tab') // Number, Vendor, Description
   await page.keyboard.type('Paycheck')
   await key(page, 'Tab') // Line 1 account
   await page.keyboard.type('Income : Work : Salary')
@@ -73,7 +73,7 @@ test('enter, split, edit and delete transactions by keyboard only', async ({ pag
   await key(page, 'Home', 'Enter')
   const edit = page.getByRole('group', { name: 'Edit transaction' })
   await expect(edit.getByLabel('Date', { exact: true })).toBeFocused()
-  await key(page, 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab') // … Line 1 account, Line 1 Payment
+  await key(page, 'Tab', 'Tab', 'Tab', 'Tab', 'Tab') // Number, Vendor, Description, Line 1 account, Line 1 Payment
   await expect(edit.getByLabel('Line 1 Payment')).toBeFocused()
   await key(page, 'Control+a')
   await page.keyboard.type('60')

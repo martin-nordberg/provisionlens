@@ -1,7 +1,7 @@
 import type { Account } from '@/ledger/accounts/Account.ts'
 import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 import type { BalanceAssertion } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
-import { type Transaction, transactionDate } from '@/ledger/transactions/Transaction.ts'
+import type { Transaction } from '@/ledger/transactions/Transaction.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
 
 // One account's register: a line per transaction, newest first, with a running balance, merged with the account's
@@ -14,7 +14,7 @@ export function isDebitNormal(acctType: AcctTypeStr): boolean {
 
 export interface RegisterLine {
   txn: Transaction
-  /** The cleared date when there is one, otherwise the posted date: the date the register orders by. */
+  /** The transaction's date, which the register orders by. */
   date: string
   vendorName: string | undefined
   /** The other account's name, "Split" for several, or "" for none. */
@@ -40,7 +40,7 @@ export type RegisterRow =
 export const splitLabel = '-- Split --'
 
 /**
- * The register's lines, newest first. Ordered (and the balance accumulated) by transaction date, keeping the
+ * The register's lines, newest first. Ordered (and the balance accumulated) by date, keeping the
  * input order for ties (the store returns same-date transactions in the order they were entered).
  */
 export function buildRegisterLines(
@@ -55,7 +55,7 @@ export function buildRegisterLines(
   const sign = isDebitNormal(acctType) ? 1 : -1
   const ascending = transactions
     .filter((txn) => txn.entries.some((e) => e.acctId === acctId))
-    .map((txn, i) => ({ txn, i, date: transactionDate(txn) as string }))
+    .map((txn, i) => ({ txn, i, date: txn.date as string }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.i - b.i)
   let balance = 0
   const lines = ascending.map(({ txn, date }): RegisterLine => {

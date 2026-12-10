@@ -43,15 +43,15 @@ describe('inverse (pure)', () => {
         {
           entity: 'transactions',
           method: 'patchTransaction',
-          input: { id: 't1', description: 'New', clearedDate: '2026-01-02' },
+          input: { id: 't1', description: 'New', vndrId: 'v2' },
         },
-        { id: 't1', description: 'Old', clearedDate: undefined, code: '7' },
+        { id: 't1', description: 'Old', vndrId: undefined, code: '7' },
       ),
     ).toEqual([
       {
         entity: 'transactions',
         method: 'patchTransaction',
-        input: { id: 't1', description: 'Old', clearedDate: null },
+        input: { id: 't1', description: 'Old', vndrId: null },
       },
     ])
     expect(() => inverse({ entity: 'vendors', method: 'deleteVendor', input: { id: 'v1' } }, null)).toThrow()
@@ -124,8 +124,7 @@ describe('compensating actions against the store', () => {
     })
     const txn = {
       id: id('trxn', 'one'),
-      postDate: '2026-01-05',
-      clearedDate: '2026-01-07',
+      date: '2026-01-07',
       description: 'Groceries',
       entries: [
         { acctId: id('acct', 'gro'), debit: 5000, credit: 0 },
@@ -138,21 +137,19 @@ describe('compensating actions against the store', () => {
     const live = () => s.query('transactions', 'findTransactionsByAccount', [id('acct', 'chk')]) as Promise<unknown[]>
     expect(await live()).toHaveLength(0)
     await apply(undoDelete) // undo
-    expect(await live()).toEqual([
-      expect.objectContaining({ id: txn.id, clearedDate: '2026-01-07', entries: txn.entries }),
-    ])
+    expect(await live()).toEqual([expect.objectContaining({ id: txn.id, date: '2026-01-07', entries: txn.entries })])
     await apply([del]) // redo
     expect(await live()).toHaveLength(0)
     await apply(undoDelete) // undo again
     expect(await live()).toHaveLength(1)
 
-    // A split edit is undone exactly, including clearing a field the edit set.
+    // A split edit that also moves the date is undone exactly.
     const undoSplit = await run({
       entity: 'transactions',
       method: 'patchTransaction',
       input: {
         id: txn.id,
-        clearedDate: null,
+        date: '2026-01-09',
         entries: [
           { acctId: id('acct', 'gro'), debit: 3000, credit: 0 },
           { acctId: id('acct', 'chk'), debit: 0, credit: 3000 },
@@ -160,6 +157,6 @@ describe('compensating actions against the store', () => {
       },
     })
     await apply(undoSplit)
-    expect(await live()).toEqual([expect.objectContaining({ clearedDate: '2026-01-07', entries: txn.entries })])
+    expect(await live()).toEqual([expect.objectContaining({ date: '2026-01-07', entries: txn.entries })])
   })
 })

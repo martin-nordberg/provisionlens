@@ -24,7 +24,7 @@ import { PageHeader } from '../../PageHeader.tsx'
 import { AmountField } from '../register/registerFields.tsx'
 
 // Past › Transaction search: a filtered register [RPT-LED-11, FR-RPT-3]. Filters by dates, account, vendor, amount,
-// text, needs-review and cleared; the results are a register, exported as CSV or saved as a view [FR-RPT-7]. Report
+// text and needs-review; the results are a register, exported as CSV or saved as a view [FR-RPT-7]. Report
 // amounts drill down to it, and its total is the amount drilled into: each transaction's amount is its entries in
 // the filtered accounts [NFR-TEST-16].
 
@@ -44,7 +44,6 @@ export function filterOf(search: TransactionsSearch): TransactionFilter {
     ...(search.min !== undefined ? { minCents: search.min } : {}),
     ...(search.max !== undefined ? { maxCents: search.max } : {}),
     ...(search.review ? { needsReview: true } : {}),
-    ...(search.cleared ? { cleared: search.cleared } : {}),
     limit: LIMIT,
   }
 }
@@ -103,10 +102,9 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
           <ReportActions
             title={title}
             csvRows={() => [
-              ['Date', 'Cleared', 'Vendor', 'Description', 'Accounts', 'Amount'],
+              ['Date', 'Vendor', 'Description', 'Accounts', 'Amount'],
               ...rows.map(({ t, amount, inFilter }) => [
-                t.postDate,
-                t.clearedDate ?? '',
+                t.date,
                 t.vndrId ? (vendorName.get(t.vndrId) ?? '') : '',
                 t.description,
                 names(inFilter),
@@ -140,10 +138,10 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
                       search={{ trail, select: t.id }}
                       className="hover:underline"
                     >
-                      {formatDate(t.postDate)}
+                      {formatDate(t.date)}
                     </Link>
                   ) : (
-                    formatDate(t.postDate)
+                    formatDate(t.date)
                   )}
                 </td>
                 <td className="px-2 py-0.5">{t.vndrId ? vendorName.get(t.vndrId) : ''}</td>
@@ -285,21 +283,6 @@ function SearchFilters({ search, pathOf }: { search: TransactionsSearch; pathOf:
         onChange={(max) => change({ max: max ?? undefined })}
         className="w-28"
       />
-      <div className="grid gap-1">
-        <TipLabel htmlFor="search-cleared" tip={REPORT_TIPS['search.cleared']}>
-          Cleared
-        </TipLabel>
-        <select
-          id="search-cleared"
-          className={select}
-          value={search.cleared ?? ''}
-          onChange={(e) => change({ cleared: (e.target.value || undefined) as TransactionsSearch['cleared'] })}
-        >
-          <option value="">Cleared or not</option>
-          <option value="cleared">Cleared</option>
-          <option value="uncleared">Not cleared yet</option>
-        </select>
-      </div>
       <div className="flex h-8 items-center gap-1.5">
         <Checkbox
           id="search-review"

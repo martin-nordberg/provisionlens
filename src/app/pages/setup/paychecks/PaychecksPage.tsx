@@ -85,7 +85,7 @@ function PaycheckCard({ wages, accounts }: { wages: Account; accounts: Account[]
     if (!saved) return
     const ok = await runCommand('transactions', 'createTransaction', {
       id: genTxnId(),
-      postDate: date,
+      date,
       description: `Paycheck from ${title}`,
       entries: paycheckEntries(wages.id, saved),
     })

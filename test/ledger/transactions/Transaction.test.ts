@@ -5,7 +5,6 @@ import { genOrigId } from '@/ledger/origins/OrigId.ts'
 import {
   transactionBeforeEntriesSchema,
   transactionCreationEventSchema,
-  transactionDate,
   transactionDeletionEventSchema,
   transactionPatchEventSchema,
   transactionReadSchema,
@@ -27,7 +26,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id,
         origId,
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         vndrId,
         description: '',
@@ -37,7 +36,7 @@ describe('transactionReadSchema', () => {
 
       expect(txn.id).toBe(id)
       expect(txn.origId).toBe(origId)
-      expect(txn.postDate as string).toBe('2026-01-15')
+      expect(txn.date as string).toBe('2026-01-15')
       expect(txn.vndrId).toBe(vndrId)
       expect(txn.entries).toHaveLength(2)
     })
@@ -46,7 +45,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'Monthly payment',
         needsReview: false,
@@ -63,8 +62,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id,
         origId: genOrigId(),
-        postDate: '2026-01-15',
-        clearedDate: '2026-01-20',
+        date: '2026-01-15',
         code: '1234',
         vndrId,
         description: 'Monthly payment',
@@ -73,7 +71,6 @@ describe('transactionReadSchema', () => {
       })
 
       expect(txn.id).toBe(id)
-      expect(txn.clearedDate as string).toBe('2026-01-20')
       expect(txn.code).toBe('1234')
       expect(txn.vndrId).toBe(vndrId)
       expect(txn.description as string).toBe('Monthly payment')
@@ -83,7 +80,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'Split purchase',
         needsReview: false,
@@ -103,7 +100,7 @@ describe('transactionReadSchema', () => {
       expect(() =>
         transactionReadSchema.parse({
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -117,7 +114,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: 'invalid-id',
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -131,7 +128,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genAcctId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -146,7 +143,7 @@ describe('transactionReadSchema', () => {
       expect(() =>
         transactionReadSchema.parse({
           id: genTxnId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -160,7 +157,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: 'not-an-orig-id',
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -174,7 +171,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genTxnId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -184,8 +181,8 @@ describe('transactionReadSchema', () => {
     })
   })
 
-  describe('invalid postDate', () => {
-    it('rejects missing postDate', () => {
+  describe('invalid date', () => {
+    it('rejects missing date', () => {
       expect(() =>
         transactionReadSchema.parse({
           id: genTxnId(),
@@ -203,7 +200,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026/01/15',
+          date: '2026/01/15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -217,7 +214,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '15-01-2026',
+          date: '15-01-2026',
           code: '',
           description: 'x',
           needsReview: false,
@@ -231,7 +228,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-13-15',
+          date: '2026-13-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -245,24 +242,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-32',
-          code: '',
-          description: 'x',
-          needsReview: false,
-          entries: validEntries,
-        }),
-      ).toThrow()
-    })
-  })
-
-  describe('invalid clearedDate', () => {
-    it('rejects an invalid clearedDate format', () => {
-      expect(() =>
-        transactionReadSchema.parse({
-          id: genTxnId(),
-          origId: genOrigId(),
-          postDate: '2026-01-15',
-          clearedDate: '2026/01/20',
+          date: '2026-01-32',
           code: '',
           description: 'x',
           needsReview: false,
@@ -278,7 +258,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           vndrId: 'not-a-vndr-id',
           description: 'x',
@@ -293,7 +273,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           vndrId: genAcctId(),
           description: 'x',
@@ -310,7 +290,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           vndrId: genVndrId(),
           needsReview: false,
@@ -324,7 +304,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x'.repeat(201),
           needsReview: false,
@@ -338,7 +318,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'Line one\nLine two',
           needsReview: false,
@@ -354,7 +334,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -367,7 +347,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -381,7 +361,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -398,7 +378,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: false,
@@ -414,7 +394,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           vndrId: genVndrId(),
           description: 'x',
@@ -432,7 +412,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           entries: validEntries,
@@ -445,7 +425,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: 'x',
           needsReview: 'yes',
@@ -458,7 +438,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'x',
         needsReview: true,
@@ -474,7 +454,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         vndrId,
         description: '',
@@ -488,7 +468,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'Monthly payment',
         needsReview: false,
@@ -502,7 +482,7 @@ describe('transactionReadSchema', () => {
       const txn = transactionReadSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         vndrId,
         description: 'Monthly payment',
@@ -518,7 +498,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: '',
           needsReview: false,
@@ -532,7 +512,7 @@ describe('transactionReadSchema', () => {
         transactionReadSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           code: '',
           description: '   ',
           needsReview: false,
@@ -549,21 +529,21 @@ describe('transactionBeforeEntriesSchema', () => {
     const txn = transactionBeforeEntriesSchema.parse({
       id,
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       code: '',
       description: 'Monthly payment',
       needsReview: false,
     })
 
     expect(txn.id).toBe(id)
-    expect(txn.postDate as string).toBe('2026-01-15')
+    expect(txn.date as string).toBe('2026-01-15')
   })
 
   it('rejects a missing origId', () => {
     expect(() =>
       transactionBeforeEntriesSchema.parse({
         id: genTxnId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'Monthly payment',
         needsReview: false,
@@ -576,7 +556,7 @@ describe('transactionBeforeEntriesSchema', () => {
       transactionBeforeEntriesSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'Monthly payment',
         needsReview: false,
@@ -590,7 +570,7 @@ describe('transactionBeforeEntriesSchema', () => {
       transactionBeforeEntriesSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         code: '',
         description: 'Monthly payment',
       }),
@@ -601,7 +581,7 @@ describe('transactionBeforeEntriesSchema', () => {
     const txn = transactionBeforeEntriesSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       code: '',
       description: '',
       needsReview: false,
@@ -616,12 +596,12 @@ describe('transactionCreationEventSchema', () => {
     const txn = transactionCreationEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       vndrId: genVndrId(),
       entries: validEntries,
     })
 
-    expect(txn.postDate as string).toBe('2026-01-15')
+    expect(txn.date as string).toBe('2026-01-15')
   })
 
   it('requires all mandatory fields', () => {
@@ -638,7 +618,7 @@ describe('transactionCreationEventSchema', () => {
     expect(() =>
       transactionCreationEventSchema.parse({
         id: genTxnId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId: genVndrId(),
         entries: validEntries,
       }),
@@ -650,7 +630,7 @@ describe('transactionCreationEventSchema', () => {
       transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         entries: validEntries,
       }),
     ).toThrow('A transaction must have a vendor or a description (or both).')
@@ -660,7 +640,7 @@ describe('transactionCreationEventSchema', () => {
     const txn = transactionCreationEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       vndrId: genVndrId(),
       entries: validEntries,
     })
@@ -672,7 +652,7 @@ describe('transactionCreationEventSchema', () => {
     const txn = transactionCreationEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       vndrId: genVndrId(),
       entries: validEntries,
     })
@@ -684,7 +664,7 @@ describe('transactionCreationEventSchema', () => {
     const txn = transactionCreationEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       vndrId: genVndrId(),
       entries: validEntries,
     })
@@ -696,7 +676,7 @@ describe('transactionCreationEventSchema', () => {
     const txn = transactionCreationEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       vndrId: genVndrId(),
       needsReview: true,
       entries: validEntries,
@@ -710,7 +690,7 @@ describe('transactionCreationEventSchema', () => {
       transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId: genVndrId(),
         needsReview: 'true',
         entries: validEntries,
@@ -723,7 +703,7 @@ describe('transactionCreationEventSchema', () => {
       transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId: genVndrId(),
         entries: [
           { acctId: genAcctId(), debit: 10000, credit: 0 },
@@ -738,59 +718,11 @@ describe('transactionCreationEventSchema', () => {
       transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId: genVndrId(),
         entries: [validEntries[0]],
       }),
     ).toThrow()
-  })
-
-  it('rejects postDate after clearedDate', () => {
-    expect(() =>
-      transactionCreationEventSchema.parse({
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: '2026-01-20',
-        clearedDate: '2026-01-15',
-        vndrId: genVndrId(),
-        entries: validEntries,
-      }),
-    ).toThrow('Posted date must be on or before cleared date.')
-  })
-
-  it('accepts equal postDate and clearedDate', () => {
-    const txn = transactionCreationEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      postDate: '2026-01-15',
-      clearedDate: '2026-01-15',
-      vndrId: genVndrId(),
-      entries: validEntries,
-    })
-    expect(txn.clearedDate as string).toBe('2026-01-15')
-  })
-
-  it('accepts postDate before clearedDate', () => {
-    const txn = transactionCreationEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      postDate: '2026-01-15',
-      clearedDate: '2026-01-20',
-      vndrId: genVndrId(),
-      entries: validEntries,
-    })
-    expect(txn.clearedDate as string).toBe('2026-01-20')
-  })
-
-  it('accepts a missing clearedDate regardless of postDate', () => {
-    const txn = transactionCreationEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      postDate: '2026-01-15',
-      vndrId: genVndrId(),
-      entries: validEntries,
-    })
-    expect(txn.clearedDate).toBeUndefined()
   })
 })
 
@@ -846,28 +778,28 @@ describe('transactionPatchEventSchema', () => {
     const txn = transactionPatchEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-02-15',
+      date: '2026-02-15',
       entries: validEntries,
     })
 
-    expect(txn.postDate as string).toBe('2026-02-15')
+    expect(txn.date as string).toBe('2026-02-15')
   })
 
-  it('allows an update without postDate (postDate is optional in updates)', () => {
+  it('allows an update without date (date is optional in updates)', () => {
     const txn = transactionPatchEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
       entries: validEntries,
     })
 
-    expect(txn.postDate).toBeUndefined()
+    expect(txn.date).toBeUndefined()
   })
 
   it('requires the id field', () => {
     expect(() =>
       transactionPatchEventSchema.parse({
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         entries: validEntries,
       }),
     ).toThrow()
@@ -877,7 +809,7 @@ describe('transactionPatchEventSchema', () => {
     expect(() =>
       transactionPatchEventSchema.parse({
         id: genTxnId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
       }),
     ).toThrow()
   })
@@ -894,7 +826,7 @@ describe('transactionPatchEventSchema', () => {
     const txn = transactionPatchEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
     })
     expect(txn.vndrId).toBeUndefined()
     expect(txn.description).toBeUndefined()
@@ -949,37 +881,6 @@ describe('transactionPatchEventSchema', () => {
       }),
     ).toThrow()
   })
-
-  it('rejects postDate after clearedDate when both are in the same patch', () => {
-    expect(() =>
-      transactionPatchEventSchema.parse({
-        id: genTxnId(),
-        origId: genOrigId(),
-        postDate: '2026-01-20',
-        clearedDate: '2026-01-15',
-      }),
-    ).toThrow('Posted date must be on or before cleared date.')
-  })
-
-  it('accepts equal postDate and clearedDate', () => {
-    const txn = transactionPatchEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      postDate: '2026-01-15',
-      clearedDate: '2026-01-15',
-    })
-    expect(txn.clearedDate as string).toBe('2026-01-15')
-  })
-
-  it('does not check the constraint when only one of the two dates is in the patch', () => {
-    const txn = transactionPatchEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      clearedDate: '2026-01-15',
-    })
-    expect(txn.clearedDate as string).toBe('2026-01-15')
-    expect(txn.postDate).toBeUndefined()
-  })
 })
 
 describe('hlc field in transaction event schemas', () => {
@@ -989,7 +890,7 @@ describe('hlc field in transaction event schemas', () => {
       const txn = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId: genVndrId(),
         entries: validEntries,
         hlc,
@@ -1001,7 +902,7 @@ describe('hlc field in transaction event schemas', () => {
       const txn = transactionCreationEventSchema.parse({
         id: genTxnId(),
         origId: genOrigId(),
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId: genVndrId(),
         entries: validEntries,
       })
@@ -1013,7 +914,7 @@ describe('hlc field in transaction event schemas', () => {
         transactionCreationEventSchema.parse({
           id: genTxnId(),
           origId: genOrigId(),
-          postDate: '2026-01-15',
+          date: '2026-01-15',
           vndrId: genVndrId(),
           entries: validEntries,
           hlc: 'not-valid',
@@ -1053,27 +954,20 @@ describe('hlc field in transaction event schemas', () => {
   })
 })
 
-describe('transactionDate', () => {
-  it('returns clearedDate when present', () => {
-    const txn = transactionCreationEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      postDate: '2026-01-15',
-      clearedDate: '2026-01-20',
-      vndrId: genVndrId(),
-      entries: validEntries,
-    })
-    expect(transactionDate(txn) as string).toBe('2026-01-20')
-  })
-
-  it('falls back to postDate when clearedDate is absent', () => {
-    const txn = transactionCreationEventSchema.parse({
-      id: genTxnId(),
-      origId: genOrigId(),
-      postDate: '2026-01-15',
-      vndrId: genVndrId(),
-      entries: validEntries,
-    })
-    expect(transactionDate(txn) as string).toBe('2026-01-15')
+describe('one date [FR-LED-1, D: OQ-LED-10]', () => {
+  it("rejects Checquery's posted and cleared dates: a transaction has only its date", () => {
+    for (const old of [{ postDate: '2026-01-15' }, { clearedDate: '2026-01-20' }]) {
+      expect(() =>
+        transactionCreationEventSchema.parse({
+          id: genTxnId(),
+          origId: genOrigId(),
+          date: '2026-01-15',
+          ...old,
+          vndrId: genVndrId(),
+          entries: validEntries,
+        }),
+      ).toThrow()
+      expect(() => transactionPatchEventSchema.parse({ id: genTxnId(), origId: genOrigId(), ...old })).toThrow()
+    }
   })
 })

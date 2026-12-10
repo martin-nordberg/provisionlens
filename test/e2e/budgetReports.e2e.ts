@@ -25,7 +25,7 @@ test('the budget reports: spending pace, giving, upcoming, summary, draft vs. la
   await c('accounts', 'patchAccount', { id: ids.salary, role: 'wages' })
   await c('transactions', 'createTransaction', {
     id: id('trxn', 'paycheck'),
-    postDate: `${year}-01-01`,
+    date: `${year}-01-01`,
     description: 'Paycheck',
     entries: [
       { acctId: ids.checking, debit: 300000 },
@@ -35,7 +35,7 @@ test('the budget reports: spending pace, giving, upcoming, summary, draft vs. la
   })
   await c('transactions', 'createTransaction', {
     id: id('trxn', 'groceries'),
-    postDate: `${year}-01-05`,
+    date: `${year}-01-05`,
     description: 'Groceries',
     entries: [
       { acctId: ids.groceries, debit: 5000 },
@@ -44,7 +44,7 @@ test('the budget reports: spending pace, giving, upcoming, summary, draft vs. la
   })
   await c('transactions', 'createTransaction', {
     id: id('trxn', 'offering'),
-    postDate: `${year}-01-07`,
+    date: `${year}-01-07`,
     description: 'Offering',
     entries: [
       { acctId: church, debit: 30000 },

@@ -155,7 +155,7 @@ describe('VendorMaterializedStoreSvc', () => {
 
       const txnId = genTxnId()
       db.run(
-        `INSERT INTO transactions (id, orig_id, post_date, code, vndr_id, description, needs_review) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO transactions (id, orig_id, date, code, vndr_id, description, needs_review) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [txnId, genOrigId(), '2026-01-01', '', created.id, '', 0],
       )
 

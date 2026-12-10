@@ -124,7 +124,7 @@ describe('accounts and categories', () => {
     expect(await refused(s.command('accountCategories', 'deleteAccountCategory', { id: bank }))).toContain('still has')
     await s.command('transactions', 'createTransaction', {
       id: genTxnId(),
-      postDate: '2026-01-05',
+      date: '2026-01-05',
       description: 'Groceries',
       entries: [
         { acctId: groceries, debit: 1000 },
@@ -159,7 +159,7 @@ describe('vendors and references', () => {
     )
     await s.command('transactions', 'createTransaction', {
       id: genTxnId(),
-      postDate: '2026-01-05',
+      date: '2026-01-05',
       vndrId: grocer,
       entries: [
         { acctId: groceries, debit: 1000 },
@@ -179,7 +179,7 @@ describe('vendors and references', () => {
       await refused(
         s.command('transactions', 'createTransaction', {
           id: genTxnId(),
-          postDate: '2026-01-05',
+          date: '2026-01-05',
           description: 'x',
           entries,
         }),

@@ -101,8 +101,7 @@ function Importer() {
         const mine = t.entries.filter((e) => e.acctId === acctId)
         return {
           txnId: t.id,
-          postDate: t.postDate,
-          ...(t.clearedDate ? { clearedDate: t.clearedDate } : {}),
+          date: t.date,
           amount: mine.reduce((s, e) => s + e.debit - e.credit, 0),
           description: t.description,
           ...(t.importId ? { fitId: t.importId } : {}),
@@ -351,7 +350,7 @@ function Importer() {
             {columnSelect(
               'map-date',
               'Date',
-              'The date the bank posted the transaction. It becomes the cleared date.',
+              'The date the bank posted the transaction. It becomes the transaction’s date.',
               draft.date,
               (v) => set({ date: v ?? 0 }),
             )}
@@ -580,7 +579,7 @@ function Importer() {
               {plans.map(({ row, plan }) => (
                 <tr key={row.line} className={cn(ROW.report, 'align-top')} data-line={row.line} data-plan={plan.kind}>
                   <td className={cn(tdClass('report'), 'text-muted-foreground')}>{row.line}</td>
-                  <td className={cn(tdClass('report'), 'whitespace-nowrap')}>{formatDate(row.postDate)}</td>
+                  <td className={cn(tdClass('report'), 'whitespace-nowrap')}>{formatDate(row.clearedDate)}</td>
                   <td className={tdClass('report')}>{row.description}</td>
                   <td className={tdClass('report', true)}>{formatCents(row.amount)}</td>
                   <td className={tdClass('report')}>
@@ -606,8 +605,8 @@ function Importer() {
                           onCheckedChange={(v) => setOverride(row.line, { include: v === true })}
                           aria-label={`Import line ${row.line} anyway`}
                         />
-                        Possible duplicate of {formatDate(plan.duplicate.postDate)} “{plan.duplicate.description}”.
-                        Import anyway
+                        Possible duplicate of {formatDate(plan.duplicate.date)} “{plan.duplicate.description}”. Import
+                        anyway
                       </div>
                     )}
                     {plan.offer && plan.kind !== 'skip' && (

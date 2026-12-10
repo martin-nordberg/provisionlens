@@ -249,7 +249,7 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
       method: 'createTransaction',
       input: {
         id: id('trxn'),
-        postDate: when,
+        date: when,
         description,
         ...(vndr ? { vndrId: vndr } : {}),
         entries: lines.map(([k, debit, credit]) => ({

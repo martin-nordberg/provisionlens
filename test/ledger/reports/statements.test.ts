@@ -39,10 +39,10 @@ async function fixture() {
   await acct('dining', 'food', 'EXPENSE')
   await acct('federal', 'taxes', 'EXPENSE')
   let n = 0
-  const txn = (postDate: string, description: string, entries: [string, number, number][]) =>
+  const txn = (date: string, description: string, entries: [string, number, number][]) =>
     c('transactions', 'createTransaction', {
       id: id('trxn', `t${n++}`),
-      postDate,
+      date,
       description,
       entries: entries.map(([a, debit, credit]) => ({
         acctId: a === 'networth' ? acctIdNetWorth : id('acct', a),

@@ -55,8 +55,6 @@ import {
   type GivingSearch,
   givingYears,
   ReviewQueuePage,
-  type ReviewSearch,
-  reviewDays,
   VendorReportPage,
   type VendorReportSearch,
 } from './pages/past/reports/LedgerLists.tsx'
@@ -265,10 +263,6 @@ const reviewRoute = createRoute({
   getParentRoute: () => pastRoute,
   path: 'review',
   component: ReviewQueuePage,
-  validateSearch: (search: Record<string, unknown>): ReviewSearch => {
-    const days = choice(search.days, reviewDays, 30)
-    return days ? { days } : {}
-  },
 })
 const year = (search: Record<string, unknown>) => periodParam(search.period, thisYear()).slice(0, 4)
 const taxSummaryRoute = createRoute({
@@ -341,7 +335,6 @@ const transactionsRoute = createRoute({
     if (min !== undefined) out.min = min
     if (max !== undefined) out.max = max
     if (search.review === true) out.review = true
-    if (search.cleared === 'cleared' || search.cleared === 'uncleared') out.cleared = search.cleared
     return out
   },
 })

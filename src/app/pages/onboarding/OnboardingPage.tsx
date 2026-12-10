@@ -413,7 +413,7 @@ function BalancesStep({ onDone }: { onDone: () => void }) {
           method: 'createTransaction',
           input: {
             id: `trxn${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`,
-            postDate: today,
+            date: today,
             description: 'Opening balance',
             entries: liability
               ? [

@@ -29,7 +29,7 @@ async function ledger() {
     method: 'createTransaction',
     input: {
       id: id('trxn', key),
-      postDate: '2026-06-01',
+      date: '2026-06-01',
       description: 'Opening',
       entries: [
         { acctId: id('acct', key), debit: cents, credit: 0 },

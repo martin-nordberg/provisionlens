@@ -136,7 +136,7 @@ export function incomeStatementEntries(
       const t = type.get(e.acctId)
       if (t !== 'INCOME' && t !== 'EXPENSE') continue
       const amount = t === 'EXPENSE' ? e.debit - e.credit : e.credit - e.debit
-      out.set(e.acctId, [...(out.get(e.acctId) ?? []), { txnId: txn.id, date: txn.postDate, label, amount }])
+      out.set(e.acctId, [...(out.get(e.acctId) ?? []), { txnId: txn.id, date: txn.date, label, amount }])
     }
   }
   for (const list of out.values()) list.sort((a, b) => a.date.localeCompare(b.date))

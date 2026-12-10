@@ -89,8 +89,7 @@ describe('createSchema', () => {
     expect(columnNames(db, 'transactions')).toEqual([
       'id',
       'orig_id',
-      'post_date',
-      'cleared_date',
+      'date',
       'code',
       'vndr_id',
       'description',
@@ -139,7 +138,7 @@ describe('createSchema', () => {
       [
         'account_categories_parent_ctg_id_idx',
         'accounts_parent_ctg_id_idx',
-        'transactions_post_date_idx',
+        'transactions_date_idx',
         'transactions_vndr_id_idx',
         'entries_transaction_id_idx',
         'entries_acct_id_idx',

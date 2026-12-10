@@ -90,19 +90,17 @@ vendor('bank', 'Bank of Home')
 let n = 0
 /** Entries as [account key, debit, credit]; "networth" is Net Worth. */
 const txn = (
-  postDate: string,
+  date: string,
   description: string,
   entries: [string, number, number][],
-  extra: { vendor?: string; cleared?: string | false; review?: boolean } = {},
+  extra: { vendor?: string; review?: boolean } = {},
 ) =>
   commands.push({
     entity: 'transactions',
     method: 'createTransaction',
     input: {
       id: rid('trxn', `t${String(n++).padStart(2, '0')}`),
-      postDate,
-      // Cleared the same day unless said otherwise.
-      ...(extra.cleared === false ? {} : { clearedDate: extra.cleared ?? postDate }),
+      date,
       description,
       ...(extra.vendor ? { vndrId: rid('vndr', extra.vendor) } : {}),
       ...(extra.review ? { needsReview: true } : {}),
@@ -225,19 +223,13 @@ txn(
   ],
   {
     vendor: 'grocer',
-    cleared: false,
     review: true,
   },
 )
-txn(
-  '2026-04-10',
-  'Property tax',
-  [
-    ['proptax', 120000, 0],
-    ['checking', 0, 120000],
-  ],
-  { cleared: false },
-)
+txn('2026-04-10', 'Property tax', [
+  ['proptax', 120000, 0],
+  ['checking', 0, 120000],
+])
 txn('2026-04-12', 'HSA contribution', [
   ['hsa', 20000, 0],
   ['checking', 0, 20000],

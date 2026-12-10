@@ -125,8 +125,7 @@ describe('importing OFX', () => {
     expect(stored.map((t) => t.importId).sort()).toEqual(first.rows.map((r) => r.fitId).sort())
     const existing: ExistingLine[] = stored.map((t) => ({
       txnId: t.id,
-      postDate: t.postDate,
-      ...(t.clearedDate ? { clearedDate: t.clearedDate } : {}),
+      date: t.date,
       amount: t.entries.filter((e) => e.acctId === checking).reduce((s, e) => s + e.debit - e.credit, 0),
       description: t.description,
       ...(t.importId ? { fitId: t.importId } : {}),

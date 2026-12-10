@@ -23,8 +23,7 @@ export interface ImportRow {
 /** A transaction already in the account, as duplicate detection sees it. */
 export interface ExistingLine {
   txnId: string
-  postDate: string
-  clearedDate?: string
+  date: string
   /** Signed cents, same sign convention as ImportRow. */
   amount: number
   description: string
@@ -67,7 +66,7 @@ export function findDuplicates(
       .filter((e) => !used.has(e.txnId) && e.amount === row.amount && !(row.fitId && e.fitId))
       .map((e) => ({
         e,
-        gap: Math.min(days(e.postDate, row.postDate), days(e.clearedDate ?? e.postDate, row.clearedDate)),
+        gap: Math.min(days(e.date, row.postDate), days(e.date, row.clearedDate)),
         shared: [...words(e.description)].filter((w) => rowWords.has(w)).length,
       }))
       .filter((c) => c.gap <= 3)
@@ -97,8 +96,8 @@ export function importTransaction(
   if (plan.kind === 'skip') return null
   const base = {
     id,
-    postDate: row.postDate,
-    clearedDate: row.clearedDate,
+    // The bank's date, so a statement's balance assertion passes [FR-IMP-4, D: OQ-LED-10].
+    date: row.clearedDate,
     description: row.description,
     code: row.code,
     ...(row.fitId ? { importId: row.fitId } : {}),

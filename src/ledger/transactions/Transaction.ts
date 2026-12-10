@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { type DescriptionStr, descriptionSchema } from '@/ledger/core/Description.ts'
 import { hlcSchema } from '@/ledger/core/HybridLogicalClock.ts'
-import { type IsoDate, isoDateSchema } from '@/ledger/core/IsoDate.ts'
+import { isoDateSchema } from '@/ledger/core/IsoDate.ts'
 import { origIdSchema } from '@/ledger/origins/OrigId.ts'
 import { entriesReadSchema, entriesWriteSchema } from '@/ledger/transactions/Entries.ts'
 import { txnIdSchema } from '@/ledger/transactions/TxnId.ts'
@@ -16,19 +16,11 @@ const transactionAttributesSchema = z.strictObject({
   origId: origIdSchema,
 
   /**
-   * The date money changed hands (e.g. at the store), used for reporting purposes. Has no default of
-   * its own, but if left unset while clearedDate is provided when a transaction is saved, it takes
-   * clearedDate's value.
+   * The transaction's one date, as its statement shows it [FR-LED-1, D: OQ-LED-10]. The register orders by it,
+   * balance assertions sum entries up to it, and reports and budget actuals count it in its month. (Checquery's
+   * separate posted and cleared dates became this one in change-log migration 0007.)
    */
-  postDate: isoDateSchema,
-
-  /**
-   * The date the transaction reached the bank, entered by hand or (in the future) imported from a
-   * bank CSV. Unrelated to any BalanceAssertion's date -- an assertion instead sums every entry whose
-   * transaction has cleared by the assertion's own date. Never defaulted from postDate; if the user
-   * doesn't enter it, it simply stays unset.
-   */
-  clearedDate: isoDateSchema.optional(),
+  date: isoDateSchema,
 
   /* The check number or similar code. */
   code: z.string(),
@@ -55,28 +47,6 @@ function hasVendorOrDescription(txn: { vndrId?: VndrId | undefined; description?
 }
 
 const hasVendorOrDescriptionMessage = 'A transaction must have a vendor or a description (or both).'
-
-/** Validates that, whenever both dates are present in the same payload, postDate is on or before clearedDate.
- * Only ever sees what's actually in this payload -- a patch that touches just one of the two dates can't be
- * fully checked here (the other value lives in whatever's already stored), but the client always submits
- * both together on save (see useTransactionRowForm.ts), so this covers the real save path. Historical actions
- * from before this constraint existed are fixed up at materialization time instead, not rejected here -- see
- * TransactionMaterializedStoreSvc's createTransaction/patchTransaction. */
-function postDateOnOrBeforeClearedDate(txn: { postDate?: IsoDate; clearedDate?: IsoDate | null }) {
-  if (txn.postDate === undefined || txn.clearedDate === undefined || txn.clearedDate === null) {
-    return true
-  }
-  return txn.postDate <= txn.clearedDate // ISO "YYYY-MM-DD" strings compare lexically
-}
-
-const postDateOnOrBeforeClearedDateMessage = 'Posted date must be on or before cleared date.'
-
-/** The date used for register/log display, sorting, and balance-assertion cutoffs: clearedDate when present,
- * otherwise postDate. Deliberately a plain function, not a schema field -- it's fully derived from the other
- * two fields and has no storage of its own (see tasks/done/balance-assertions-implementation-plan.md §1a). */
-export function transactionDate(txn: { postDate: IsoDate; clearedDate?: IsoDate }): IsoDate {
-  return txn.clearedDate ?? txn.postDate
-}
 
 /** Sub-schema for transaction before it has entries added. */
 export const transactionBeforeEntriesSchema = transactionAttributesSchema.readonly()
@@ -106,7 +76,6 @@ export const transactionCreationEventSchema = transactionAttributesSchema
     entries: entriesWriteSchema,
   })
   .refine(hasVendorOrDescription, { error: hasVendorOrDescriptionMessage })
-  .refine(postDateOnOrBeforeClearedDate, { error: postDateOnOrBeforeClearedDateMessage })
   .readonly()
 
 export type TransactionCreationEvent = z.infer<typeof transactionCreationEventSchema>
@@ -130,21 +99,17 @@ export const transactionPatchEventSchema = transactionAttributesSchema
     hlc: hlcSchema.optional(),
     /** The two or more entries in the transaction. */
     entries: entriesWriteSchema,
-    /** A new cleared date, or null to clear it (ProvisionLens; Checquery patches never clear it). */
-    clearedDate: isoDateSchema.nullable(),
     /** A new vendor, or null for none (ProvisionLens). */
     vndrId: vndrIdSchema.nullable(),
   })
   .partial({
     code: true,
-    postDate: true,
-    clearedDate: true,
+    date: true,
     description: true,
     entries: true,
     vndrId: true,
     needsReview: true,
   })
-  .refine(postDateOnOrBeforeClearedDate, { error: postDateOnOrBeforeClearedDateMessage })
   .readonly()
 
 export type TransactionPatchEvent = z.infer<typeof transactionPatchEventSchema>

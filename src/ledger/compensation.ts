@@ -43,7 +43,7 @@ export function commandKind(cmd: Pick<LedgerCommand, 'method'>): 'create' | 'pat
 }
 
 /** Fields a patch can set to null to clear them (others can't be cleared by a patch). */
-const clearable = new Set(['clearedDate', 'vndrId', 'defaultRole', 'acctId', 'acctCtgId'])
+const clearable = new Set(['vndrId', 'defaultRole', 'acctId', 'acctCtgId'])
 
 /** A read item as a creation input: everything but the origin (the store stamps the session's own). */
 function asCreation(item: Record<string, unknown>): Record<string, unknown> {

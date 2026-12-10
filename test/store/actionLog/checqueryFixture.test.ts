@@ -40,9 +40,9 @@ describe('a Checquery-written file', () => {
   test("is at Checquery's last schema version, with only ProvisionLens's payload migrations pending", () => {
     const db = openFixture()
     expect(readSchemaVersion(db)).toBe(3)
-    runMigrations(db) // schema migrations only: nothing to do, and 0004 and 0005 need the key
+    runMigrations(db) // schema migrations only: nothing to do, and 0004, 0005 and 0007 need the key
     expect(readSchemaVersion(db)).toBe(3)
-    expect(latestKnownVersion).toBe(6)
+    expect(latestKnownVersion).toBe(7)
   })
 
   test('accepts its password and rejects a wrong one', async () => {

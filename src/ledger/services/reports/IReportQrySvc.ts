@@ -43,7 +43,6 @@ export interface TransactionFilter {
   /** In the description, the check number or the vendor's name, ignoring case. */
   text?: string
   needsReview?: boolean
-  cleared?: 'cleared' | 'uncleared'
   /** At most this many, oldest first (default 10,000). */
   limit?: number
 }

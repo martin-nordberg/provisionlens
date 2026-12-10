@@ -28,10 +28,8 @@ export const LEDGER_TIPS = {
   'vendor.matchPatterns':
     'Import rules: text in a bank file’s description that means this vendor, separated by commas. Imports then use its default account.',
   'vendor.active': 'Inactive vendors are hidden from suggestions when you enter transactions, but their history stays.',
-  'txn.postDate':
-    'The date the transaction happened, as on the receipt or statement. Shortcuts: t today, + and − a day, PageUp and PageDown a month.',
-  'txn.clearedDate':
-    'The date it cleared the bank, if different. The register orders and balances by this date when it is set.',
+  'txn.date':
+    'The date on the bank or card statement. The register, balance checks and reports all use it. Shortcuts: t today, + and − a day, PageUp and PageDown a month.',
   'txn.code': 'An optional check number or reference code.',
   'txn.vendor': 'Who you paid or who paid you. Picking a vendor fills in its default account.',
   'txn.description': 'A note about the transaction. Needed when there is no vendor.',

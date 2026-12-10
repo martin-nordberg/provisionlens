@@ -21,7 +21,7 @@ describe('TransactionActionLogCmdSvc', () => {
     const event = transactionCreationEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-01-15',
+      date: '2026-01-15',
       vndrId: genVndrId(),
       entries: balancedEntries,
     })
@@ -31,7 +31,7 @@ describe('TransactionActionLogCmdSvc', () => {
 
     const [action] = await collect(log.readActions())
     expect(action!.actionType).toBe('create-transaction')
-    expect((action!.payload as { postDate: string }).postDate as string).toBe('2026-01-15')
+    expect((action!.payload as { date: string }).date as string).toBe('2026-01-15')
     expect((action!.payload as { entries: unknown[] }).entries).toHaveLength(2)
   })
 
@@ -40,14 +40,14 @@ describe('TransactionActionLogCmdSvc', () => {
     const patch = transactionPatchEventSchema.parse({
       id: genTxnId(),
       origId: genOrigId(),
-      postDate: '2026-02-01',
+      date: '2026-02-01',
     })
 
     await log.cmdSvcs.transactions.patchTransaction(patch)
 
     const [action] = await collect(log.readActions())
     expect(action!.actionType).toBe('update-transaction')
-    expect((action!.payload as { postDate: string }).postDate as string).toBe('2026-02-01')
+    expect((action!.payload as { date: string }).date as string).toBe('2026-02-01')
   })
 
   it('deleteTransaction appends a delete-transaction row', async () => {

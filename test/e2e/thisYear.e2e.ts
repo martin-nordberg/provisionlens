@@ -17,7 +17,7 @@ test('budget vs. actual, unbudgeted accounts and the forecast for this year', as
   const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)
   await c('transactions', 'createTransaction', {
     id: id('trxn', 'paycheck'),
-    postDate: `${year}-01-01`,
+    date: `${year}-01-01`,
     description: 'Paycheck',
     entries: [
       { acctId: ids.checking, debit: 300000 },
@@ -27,7 +27,7 @@ test('budget vs. actual, unbudgeted accounts and the forecast for this year', as
   })
   await c('transactions', 'createTransaction', {
     id: id('trxn', 'groceries'),
-    postDate: `${year}-01-05`,
+    date: `${year}-01-05`,
     vndrId: ids.grocer,
     entries: [
       { acctId: ids.groceries, debit: 5000 },
@@ -85,7 +85,7 @@ test('cash flow flags a month below the floor; sinking funds track an earmark', 
   await c('accounts', 'patchAccount', { id: ids.checking, role: 'checking' })
   await c('transactions', 'createTransaction', {
     id: id('trxn', 'paycheck'),
-    postDate: `${year}-01-01`,
+    date: `${year}-01-01`,
     description: 'Paycheck',
     entries: [
       { acctId: ids.checking, debit: 300000 },

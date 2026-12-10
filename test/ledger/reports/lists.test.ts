@@ -83,10 +83,8 @@ describe('review queue', () => {
     ])
   })
 
-  test('needs review and not cleared', async () => {
+  test('needs review', async () => {
     const flagged = await f.svcs.reports.filterTransactions({ needsReview: true })
     expect(flagged.map((t) => t.description as string)).toEqual(['Groceries'])
-    const uncleared = await f.svcs.reports.filterTransactions({ cleared: 'uncleared', end: '2026-04-05' })
-    expect(uncleared.map((t) => t.postDate as string)).toEqual(['2026-04-02'])
   })
 })

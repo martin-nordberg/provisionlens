@@ -18,7 +18,6 @@ export interface TransactionsSearch {
   min?: number
   max?: number
   review?: boolean
-  cleared?: 'cleared' | 'uncleared'
   /** What was drilled into, for the page's title ("Groceries, 2026"). */
   label?: string
   trail?: Crumb[]

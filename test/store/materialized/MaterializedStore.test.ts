@@ -96,7 +96,7 @@ describe('replaying an ActionLog into a MaterializedStore', () => {
       transactionCreationEventSchema.parse({
         id: txnId,
         origId,
-        postDate: '2026-01-15',
+        date: '2026-01-15',
         vndrId,
         entries: [
           { acctId, debit: 5000, credit: 0 },

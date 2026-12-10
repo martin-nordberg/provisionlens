@@ -18,8 +18,7 @@ import type { DbDriver, SqlValue } from '@/store/driver/DbDriver.ts'
 export type TransactionRow = {
   id: string
   orig_id: string
-  post_date: string
-  cleared_date: string | null
+  date: string
   code: string
   vndr_id: string | null
   description: string
@@ -41,23 +40,11 @@ function rowToEntry(row: EntryRow): Entry {
   } as Entry
 }
 
-/** Clamps clearedDate up to postDate when it would otherwise be earlier -- covers both a defensive fresh
- * write (the schema-level refine in Transaction.ts already rejects this on a normal single-payload save, but
- * doesn't run during replay) and a historical replayed action from before the postDate<=clearedDate
- * constraint existed, since replay dispatches straight into createTransaction/patchTransaction below with no
- * schema re-validation in between (see ActionLog.ts's replayDispatch). Returns the (possibly adjusted)
- * clearedDate, still possibly undefined. */
-function normalizeClearedDate(postDate: IsoDate, clearedDate: IsoDate | undefined): IsoDate | undefined {
-  if (clearedDate !== undefined && clearedDate < postDate) return postDate
-  return clearedDate
-}
-
 export function rowToTransaction(row: TransactionRow, entryRows: EntryRow[]): Transaction {
   return {
     id: row.id as TxnId,
     origId: row.orig_id as OrigId,
-    postDate: row.post_date as IsoDate,
-    clearedDate: row.cleared_date !== null ? (row.cleared_date as IsoDate) : undefined,
+    date: row.date as IsoDate,
     code: row.code,
     vndrId: row.vndr_id !== null ? (row.vndr_id as VndrId) : undefined,
     description: row.description as DescriptionStr,
@@ -88,17 +75,15 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
   }
 
   async createTransaction(transactionCreation: TransactionCreationEvent): Promise<TransactionCreationEvent | null> {
-    const clearedDate = normalizeClearedDate(transactionCreation.postDate, transactionCreation.clearedDate)
     // Creating a deleted id restores it (the undo of a delete); creating a live id is an error.
     const { changes } = this.db.run(
-      `INSERT INTO transactions (id, orig_id, post_date, cleared_date, code, vndr_id, description, needs_review, import_id)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, post_date = excluded.post_date, cleared_date = excluded.cleared_date, code = excluded.code, vndr_id = excluded.vndr_id, description = excluded.description, needs_review = excluded.needs_review, import_id = excluded.import_id, is_deleted = 0 WHERE transactions.is_deleted = 1`,
+      `INSERT INTO transactions (id, orig_id, date, code, vndr_id, description, needs_review, import_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (id) DO UPDATE SET orig_id = excluded.orig_id, date = excluded.date, code = excluded.code, vndr_id = excluded.vndr_id, description = excluded.description, needs_review = excluded.needs_review, import_id = excluded.import_id, is_deleted = 0 WHERE transactions.is_deleted = 1`,
       [
         transactionCreation.id,
         transactionCreation.origId,
-        transactionCreation.postDate,
-        clearedDate ?? null,
+        transactionCreation.date,
         transactionCreation.code,
         transactionCreation.vndrId ?? null,
         transactionCreation.description,
@@ -117,28 +102,9 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     const sets: string[] = ['orig_id = ?']
     const params: SqlValue[] = [transactionPatch.origId]
 
-    if (transactionPatch.postDate !== undefined || transactionPatch.clearedDate !== undefined) {
-      // Either date is changing -- resolve both final values (falling back to what's already stored for
-      // whichever one isn't part of this patch) so the postDate<=clearedDate clamp can be applied
-      // correctly even when the patch only touches one of the two fields.
-      const current = this.db.get(`SELECT post_date, cleared_date FROM transactions WHERE id = ?`, [
-        transactionPatch.id,
-      ]) as { post_date: string; cleared_date: string | null } | null
-      if (!current) {
-        throw new Error(`patchTransaction: no transaction with id ${transactionPatch.id}`)
-      }
-      const postDate = transactionPatch.postDate ?? (current.post_date as IsoDate)
-      // null clears the cleared date; undefined keeps the stored one.
-      const rawClearedDate =
-        transactionPatch.clearedDate === null
-          ? undefined
-          : transactionPatch.clearedDate !== undefined
-            ? transactionPatch.clearedDate
-            : ((current.cleared_date ?? undefined) as IsoDate | undefined)
-      const clearedDate = normalizeClearedDate(postDate, rawClearedDate)
-
-      sets.push('post_date = ?', 'cleared_date = ?')
-      params.push(postDate, clearedDate ?? null)
+    if (transactionPatch.date !== undefined) {
+      sets.push('date = ?')
+      params.push(transactionPatch.date)
     }
     if (transactionPatch.code !== undefined) {
       sets.push('code = ?')
@@ -227,20 +193,16 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     return row.n
   }
 
-  /** Every non-deleted transaction with an entry against this account, ordered oldest-first by transaction
-   *  date (clearedDate when present, otherwise postDate -- see Transaction.ts's transactionDate()), then
+  /** Every non-deleted transaction with an entry against this account, ordered oldest-first by date, then
    *  rowid as an insertion-order tie-break (the transactions table has no explicit insert-order column, but
-   *  as an ordinary SQLite table it has an implicit rowid that increases with insertion). Ordering by
-   *  transaction date rather than post_date matters for the tie-break: two transactions can share a
-   *  transaction date via different post_date/cleared_date combinations, and the register's "last entered"
-   *  tie-break (buildRegisterLineItems.ts) only comes out right if same-transaction-date rows already
-   *  arrive in entry order. */
+   *  as an ordinary SQLite table it has an implicit rowid that increases with insertion). The register's "last
+   *  entered" tie-break (buildRegisterLineItems.ts) only comes out right if same-date rows arrive in entry order. */
   async findTransactionsByAccount(accountId: AcctId): Promise<Transaction[]> {
     const rows = this.db.all(
       `SELECT * FROM transactions t
              WHERE t.is_deleted = 0
                AND EXISTS (SELECT 1 FROM entries e WHERE e.transaction_id = t.id AND e.acct_id = ?)
-             ORDER BY COALESCE(t.cleared_date, t.post_date), t.rowid`,
+             ORDER BY t.date, t.rowid`,
       [accountId],
     ) as TransactionRow[]
     return this.hydrateAll(rows)
@@ -253,14 +215,14 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
              WHERE t.is_deleted = 0
                AND t.vndr_id = ?
                AND EXISTS (SELECT 1 FROM entries e WHERE e.transaction_id = t.id AND e.acct_id = ?)
-             ORDER BY t.post_date DESC, t.rowid DESC
+             ORDER BY t.date DESC, t.rowid DESC
              LIMIT 1`,
       [vndrId, accountId],
     ) as TransactionRow | null
     return row ? this.hydrate(row) : null
   }
 
-  /** Net debit/credit totals per account, summed over every live entry whose transaction's post_date is on
+  /** Net debit/credit totals per account, summed over every live entry whose transaction's date is on
    *  or before asOfDate. Grouped by account only -- no join out to accounts for acct_type/name, so this
    *  stays a reusable low-level primitive; see materialized-store.md §9 and buildBalanceSheet.ts for how
    *  callers turn this into a report. */
@@ -271,7 +233,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
                     COALESCE(SUM(e.credit_cents), 0) AS credit_cents
              FROM entries e
              JOIN transactions t ON t.id = e.transaction_id
-             WHERE t.is_deleted = 0 AND t.post_date <= ?
+             WHERE t.is_deleted = 0 AND t.date <= ?
              GROUP BY e.acct_id`,
       [asOfDate],
     ) as { acct_id: string; debit_cents: number; credit_cents: number }[]
@@ -282,7 +244,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     }))
   }
 
-  /** Net debit/credit totals per account, summed over every live entry whose transaction's post_date falls
+  /** Net debit/credit totals per account, summed over every live entry whose transaction's date falls
    *  within [startDate, endDate] inclusive -- same shape as findAccountBalancesAsOf, just bounded on both
    *  ends instead of one. Backs the Income Statement Summary. */
   async findAccountBalancesForPeriod(startDate: IsoDate, endDate: IsoDate): Promise<AccountBalance[]> {
@@ -292,7 +254,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
                     COALESCE(SUM(e.credit_cents), 0) AS credit_cents
              FROM entries e
              JOIN transactions t ON t.id = e.transaction_id
-             WHERE t.is_deleted = 0 AND t.post_date >= ? AND t.post_date <= ?
+             WHERE t.is_deleted = 0 AND t.date >= ? AND t.date <= ?
              GROUP BY e.acct_id`,
       [startDate, endDate],
     ) as { acct_id: string; debit_cents: number; credit_cents: number }[]
@@ -303,14 +265,14 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
     }))
   }
 
-  /** Every non-deleted transaction whose post_date falls within [startDate, endDate] inclusive, oldest
-   *  first (post_date, then rowid tie-break, same convention as findTransactionsByAccount). Backs the
+  /** Every non-deleted transaction whose date falls within [startDate, endDate] inclusive, oldest
+   *  first (date, then rowid tie-break, same convention as findTransactionsByAccount). Backs the
    *  Income Statement Details view -- unscoped by which accounts a transaction touches. */
   async findTransactionsForPeriod(startDate: IsoDate, endDate: IsoDate): Promise<Transaction[]> {
     const rows = this.db.all(
       `SELECT * FROM transactions t
-             WHERE t.is_deleted = 0 AND t.post_date >= ? AND t.post_date <= ?
-             ORDER BY t.post_date, t.rowid`,
+             WHERE t.is_deleted = 0 AND t.date >= ? AND t.date <= ?
+             ORDER BY t.date, t.rowid`,
       [startDate, endDate],
     ) as TransactionRow[]
     return this.hydrateAll(rows)
@@ -328,7 +290,7 @@ export class TransactionMaterializedStoreSvc implements ITransactionSvc {
          OR (? IS NOT NULL AND EXISTS (SELECT 1 FROM entries e WHERE e.transaction_id = t.id
                                        AND (e.debit_cents = ? OR e.credit_cents = ?)))
        )
-       ORDER BY t.post_date DESC, t.rowid DESC
+       ORDER BY t.date DESC, t.rowid DESC
        LIMIT ?`,
       [hasText ? 1 : 0, pattern, pattern, pattern, cents, cents, cents, limit],
     ) as TransactionRow[]

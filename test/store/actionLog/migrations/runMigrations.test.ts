@@ -7,7 +7,7 @@ import { readSchemaVersion, runMigrations } from '@/store/actionLog/migrations/r
 // runMigrations runs the schema migrations (1–3); the payload migration 0004 needs the key (see cents.test.ts) unless
 // the log is empty, as in a new file, which goes straight to the latest version.
 const lastSchemaVersion = 3
-const freshVersion = 6
+const freshVersion = 7
 
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import type { DbDriver } from '@/store/driver/DbDriver.ts'

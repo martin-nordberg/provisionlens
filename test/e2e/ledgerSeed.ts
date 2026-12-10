@@ -77,7 +77,7 @@ export async function seedTransactions(page: Page) {
   const c = (input: object) => store(page, 'command', 'transactions', 'createTransaction', input)
   await c({
     id: id('trxn', 'paycheck'),
-    postDate: '2026-01-01',
+    date: '2026-01-01',
     description: 'Paycheck',
     entries: [
       { acctId: ids.checking, debit: 300000 },
@@ -87,7 +87,7 @@ export async function seedTransactions(page: Page) {
   })
   await c({
     id: id('trxn', 'groceries'),
-    postDate: '2026-01-05',
+    date: '2026-01-05',
     vndrId: ids.grocer,
     entries: [
       { acctId: ids.groceries, debit: 5000 },

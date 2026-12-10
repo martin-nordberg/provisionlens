@@ -111,7 +111,7 @@ export function PaletteSearch({ query, onDone }: { query: string; onDone: () => 
             const entry =
               t.entries.find((e) => ['ASSET', 'LIABILITY'].includes(typeOf.get(e.acctId) ?? '')) ?? t.entries[0]!
             const amount = entry.debit || entry.credit
-            const label = `${formatDate(t.postDate)} · ${(t.vndrId && vendorName.get(t.vndrId)) || t.description} · ${formatCents(amount)}`
+            const label = `${formatDate(t.date)} · ${(t.vndrId && vendorName.get(t.vndrId)) || t.description} · ${formatCents(amount)}`
             return (
               <CommandItem
                 key={t.id}

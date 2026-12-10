@@ -143,7 +143,6 @@ describe('transaction filters', () => {
   test('each filter narrows', async () => {
     expect(await count({})).toBe(20)
     expect(await count({ needsReview: true })).toBe(1)
-    expect(await count({ cleared: 'uncleared' })).toBe(2)
     expect(await count({ text: 'church' })).toBe(2) // the vendor's name
     expect(await count({ text: 'GROCER' })).toBe(3)
     expect(await count({ vndrId: vndr('church'), start: '2026-01-01' })).toBe(1)
@@ -157,7 +156,7 @@ describe('transaction filters', () => {
 
   test('results are oldest first, with their entries', async () => {
     const txns = await f.svcs.reports.filterTransactions({ acctIds: [acct('visa')] })
-    expect(txns.map((t) => t.postDate as string)).toEqual(['2026-01-20', '2026-02-03', '2026-02-10'])
+    expect(txns.map((t) => t.date as string)).toEqual(['2026-01-20', '2026-02-03', '2026-02-10'])
     expect(txns[0]!.entries).toHaveLength(2)
   })
 })
