@@ -24,8 +24,14 @@ async function addAccount(page: Page, name: string, under: string) {
   await expect(item(page, name)).toBeVisible()
 }
 
+/** Opens an item's side panel: an account's properties button (unless it's open already), or a category's name. */
 async function select(page: Page, name: string) {
-  await item(page, name).getByRole('button', { name, exact: true }).click()
+  const row = item(page, name)
+  const target = row
+    .getByRole('button', { name: `${name} properties`, exact: true })
+    .or(row.getByRole('button', { name, exact: true }))
+    .first()
+  if ((await target.getAttribute('aria-pressed')) !== 'true') await target.click()
 }
 
 test('create, rename, move and delete categories and accounts', async ({ page }) => {
@@ -60,6 +66,13 @@ test('create, rename, move and delete categories and accounts', async ({ page })
   // Mark primary.
   await page.getByLabel('Primary account').check()
   await expect(item(page, 'Everyday checking').getByLabel('Primary')).toBeVisible()
+
+  // The properties button is a toggle: a second click closes the side panel.
+  const properties = item(page, 'Everyday checking').getByRole('button', { name: 'Everyday checking properties' })
+  await expect(properties).toHaveAttribute('aria-pressed', 'true')
+  await properties.click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
+  await expect(properties).toHaveAttribute('aria-pressed', 'false')
 
   // Move an account to another category.
   await select(page, 'Savings')
@@ -98,6 +111,14 @@ test('create, rename, move and delete categories and accounts', async ({ page })
   await expect(item(page, 'Bank')).toHaveCount(0)
   await addCategory(page, 'Household')
   await addAccount(page, 'Groceries', 'Household')
+
+  // An account's name opens its register.
+  await item(page, 'Groceries').getByRole('link', { name: 'Groceries', exact: true }).click()
+  await expect(page).toHaveURL(/#\/past\/register\/acct/)
+  await expect(page.getByRole('grid', { name: 'Register' })).toBeVisible()
+  await page.goBack()
+  await expect(item(page, 'Groceries')).toBeVisible()
+
   await page.reload()
   await expect(page).toHaveURL(/type=EXPENSE/)
 })

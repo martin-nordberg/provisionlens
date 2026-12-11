@@ -118,7 +118,7 @@ function SaveViewDialog({ suggested, onClose }: { suggested: string; onClose: ()
           <div className="flex items-center gap-2">
             <Checkbox id="view-pin-home" checked={pinHome} onCheckedChange={(v) => setPinHome(v === true)} />
             <TipLabel htmlFor="view-pin-home" tip={REPORT_TIPS['view.pinHome']}>
-              Show on Home
+              Show on the Dashboard
             </TipLabel>
           </div>
           <DialogFooter>

@@ -31,7 +31,7 @@ import { crop, inRange, phaseRange } from './phase.ts'
 /** Main chart area with tabs [FR-OUT-2, FR-OUT-3, FR-UI-17]. */
 export function ChartArea({ prep, claim, dim }: { prep: Prepared; claim: YM | null; dim: boolean }) {
   const charts = useLayout((s) => s.charts).filter((c) => c.visible)
-  const [tab, setTab] = useState<ChartId>('claimCurve')
+  const [tab, setTab] = useState<ChartId>('fan')
   const current = charts.find((c) => c.id === tab)?.id ?? charts[0]?.id ?? null
   const result = useConsole((s) => s.result)
   const detail = useConsole((s) => s.detail)

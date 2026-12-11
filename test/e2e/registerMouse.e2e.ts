@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { installFsaMock } from './fsaMock.ts'
-import { ids, seed } from './ledgerSeed.ts'
-import { createFile } from './plensHelpers.ts'
+import { id, ids, seed } from './ledgerSeed.ts'
+import { createFile, store } from './plensHelpers.ts'
 
 // FR-LED-1, FR-LED-3, FR-UI-31: the register by mouse, as in Checquery: placeholders by account type, a pencil to
 // edit a transaction or a balance check, and a checkbox that confirms a date's balance.
@@ -106,4 +106,77 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await expect(expense.getByLabel('Line 1 account')).toHaveAttribute('placeholder', 'Paid from, e.g. Credit card')
   await expect(expense.getByLabel('Line 1 Spent')).toHaveAttribute('placeholder', 'Expense')
   await expect(expense.getByLabel('Line 1 Refund')).toHaveAttribute('placeholder', 'Refund')
+})
+
+test('a row opened near the bottom scrolls its whole editor into view', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  await seed(page)
+  // More rows than fit on the screen.
+  for (let i = 1; i <= 40; i++)
+    await store(page, 'command', 'transactions', 'createTransaction', {
+      id: id('trxn', `bottom${String(i).padStart(2, '0')}x`),
+      date: `2026-02-${String(Math.ceil(i / 2)).padStart(2, '0')}`,
+      description: `Purchase ${i}`,
+      entries: [
+        { acctId: ids.groceries, debit: 100 * i },
+        { acctId: ids.checking, credit: 100 * i },
+      ],
+    })
+  await open(page, ids.checking)
+  await expect(rows(page)).toHaveCount(40)
+
+  // The oldest row is the last; bring it just into view at the bottom, then open it.
+  const last = rows(page).last()
+  await last.scrollIntoViewIfNeeded()
+  await expect(last).toBeInViewport()
+  await last.getByRole('button', { name: /^Edit the transaction/ }).click()
+
+  const editor = page.getByRole('group', { name: 'Edit transaction' })
+  await expect(editor.getByLabel('Date', { exact: true })).toHaveValue('2026-02-01')
+  // All of it, down to its buttons, not just the Date field that has the focus.
+  await expect(editor).toBeInViewport({ ratio: 1 })
+  await expect(editor.getByRole('button', { name: 'Cancel' })).toBeInViewport()
+})
+
+test('a date can be picked from the calendar, or typed', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  await seed(page)
+  await open(page, ids.checking)
+  await page.getByRole('button', { name: 'New transaction' }).click()
+  const editor = page.getByRole('group', { name: 'New transaction' })
+  const date = editor.getByLabel('Date', { exact: true })
+
+  // Typing still works, with the field's shortcuts.
+  await date.fill('2026-03-10')
+  await date.blur()
+  await expect(date).toHaveValue('2026-03-10')
+
+  // The calendar opens on the field's month and fills the field with the day picked.
+  await editor.getByRole('button', { name: 'Open the calendar' }).click()
+  const calendar = page.getByRole('dialog')
+  await expect(calendar.getByRole('grid')).toBeVisible()
+  await calendar.getByRole('button', { name: /March 21(st)?, 2026/ }).click()
+  await expect(calendar).toHaveCount(0)
+  await expect(date).toHaveValue('2026-03-21')
+  await expect(date).toBeFocused()
+
+  // From the keyboard: Alt+↓ opens it on the field's day, arrows move, Enter picks, and focus returns to the field.
+  await date.press('Alt+ArrowDown')
+  await expect(calendar.getByRole('grid')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(calendar).toHaveCount(0)
+  await expect(date).toHaveValue('2026-03-22')
+  await expect(date).toBeFocused()
+
+  // It saves like a typed date.
+  await editor.getByLabel('Vendor').fill('Corner Grocer')
+  await editor.getByLabel('Line 1 Payment').fill('12')
+  await editor.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).first()).toContainText('Mar 22, 2026')
 })

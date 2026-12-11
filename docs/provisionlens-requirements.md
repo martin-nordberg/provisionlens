@@ -1017,11 +1017,11 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
 
 ### 11.1 Information architecture
 
-- **FR-UI-19** **Top-level navigation** follows the timeline *(D: OQ-UI-1)*, after Home and Setup:
+- **FR-UI-19** **Top-level navigation** follows the timeline *(D: OQ-UI-1)*, after Dashboard and Setup (the first tab is called Dashboard, not Home, so it isn't confused with the house):
 
   | Section | Pages |
   |---|---|
-  | **Home** | dashboard (FR-UI-34), getting-started checklist (FR-HLP-4), review queue (RPT-LED-18) |
+  | **Dashboard** | dashboard (FR-UI-34), getting-started checklist (FR-HLP-4), review queue (RPT-LED-18) |
   | **Setup** | one grouped list *(D: OQ-UI-15)*, facts first, then assumptions *(U9, Q15)*: **Household** (family, accounts and categories *(D: OQ-UI-12)*, role map (FR-ROLE-10), vendors, paycheck templates); **Building Years** (work and pay, saving, debts); **Retiring Years** (earnings history, Social Security, accounts in the plan, home and other real estate, other income, inheritances, spending, health care, assumptions, strategy); **File** (password, recovery key, backups, file info). An item is marked while it needs something; a fact the ledger lacks marks the ledger page and the plan pages that read it. A plan page whose facts are missing says where they're entered, with a link, instead of offering inputs *(Q1)*. Import column mappings are saved with Past › Import |
   | **Past** | registers for primary accounts (Checquery's primary-account shortcuts), registers for other accounts by search or list, Income Log, Expense Log, Balance Sheet, Income Statement, the other ledger reports (RPT-LED), transaction search, import |
   | **This Year** | budget vs. actual, year-end forecast, cash flow, sinking funds |

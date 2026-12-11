@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { useDocument } from '@/state/documentStore.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 
-// The getting-started checklist on Home [FR-HLP-4, D: OQ-HLP-1, Q1, P15.11]: the setup tasks in the order of work, in
+// The getting-started checklist on the Dashboard [FR-HLP-4, D: OQ-HLP-1, Q1, P15.11]: the setup tasks in the order of work, in
 // four steps: the ledger, the budget, goals, then retirement. Each task links to the page that completes it, but only
 // from the first step that isn't done: a later step waits for the ones before it, so a household doesn't skip ahead.
 // It hides when everything is done or it's dismissed (per file, in this browser). No tour overlay.

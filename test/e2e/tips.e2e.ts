@@ -64,7 +64,9 @@ test('every Console lever has a tooltip', async ({ page }) => {
     )
   expect(bare).toEqual([])
   // Hold still on a settled page: the tip appears after 5 seconds.
-  await expect(page.getByText('Median path')).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText('Median path', {
+    timeout: 60_000,
+  })
   await rail.getByText('Volatility multiplier', { exact: true }).hover()
   await expect(page.getByRole('tooltip')).toContainText('1.5 makes market swings 50% larger', { timeout: 10_000 })
 })

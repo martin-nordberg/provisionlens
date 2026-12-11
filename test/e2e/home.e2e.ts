@@ -3,14 +3,14 @@ import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
 import { createFile } from './plensHelpers.ts'
 
-// P10.4 [FR-UI-34, FR-HLP-4, FR-HLP-5]: the Home checklist tracks the setup tasks and hides when dismissed; tiles
+// P10.4 [FR-UI-34, FR-HLP-4, FR-HLP-5]: the Dashboard checklist tracks the setup tasks and hides when dismissed; tiles
 // can be hidden; pages with no data show an empty state.
 
 test('a new file: the checklist, and empty states', async ({ page }) => {
   await installFsaMock(page)
   await page.goto('/?e2e&autosaveMs=300')
   await createFile(page, undefined)
-  await openPage(page, 'Home')
+  await openPage(page, 'Dashboard')
   const list = page.getByRole('region', { name: 'Getting started' })
   // No wages account yet, so no paycheck templates are needed (P15.11).
   await expect(list).toContainText('1 of 8 done')
@@ -35,7 +35,7 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   await page.goto('/?e2e')
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
-  await openPage(page, 'Home')
+  await openPage(page, 'Dashboard')
   const list = page.getByRole('region', { name: 'Getting started' })
   await expect(list).toContainText('7 of 8 done', { timeout: 30_000 })
   await expect(page.getByTestId('check-import')).toHaveAttribute('data-done', 'false')
@@ -53,7 +53,7 @@ test('a sample: most tasks done; dismissing hides the checklist; tiles can be hi
   await page.reload()
   await page.getByRole('region', { name: 'Try a sample' }).getByRole('button', { name: 'Try this sample' }).click()
   await expect(page.getByTestId('sample-banner')).toBeVisible({ timeout: 30_000 })
-  await openPage(page, 'Home')
+  await openPage(page, 'Dashboard')
   const again = page.getByRole('region', { name: 'Dashboard' })
   await expect(again.getByRole('heading', { name: 'Goals' })).toBeVisible()
   await expect(again.getByRole('heading', { name: 'Net worth', exact: true })).toHaveCount(0)

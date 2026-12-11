@@ -1,5 +1,5 @@
 import { Link, useSearch } from '@tanstack/react-router'
-import { ChevronDown, ChevronRight, Folder, FolderPlus, Plus, Star } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, FolderPlus, Plus, SlidersHorizontal, Star } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { PanelHeader } from '@/app/components/fields.tsx'
@@ -35,6 +35,7 @@ import { AttrFields, impactNeedsConfirm, RoleImpactNotice, RolePicker } from './
 // Setup › Accounts and categories [FR-LED-1, FR-LED-3, D: OQ-UI-12]: a tree per account type, with inline add, and
 // a side panel to rename, describe, move, mark primary or delete the selected item (List or tree template). The
 // panel also sets an account's role and role attributes, and a category's default role [FR-ROLE-5, FR-ROLE-6].
+// An account's name opens its register; its properties button opens the panel, and closes it on a second click.
 
 /** An account as role validation and impact see it. */
 export function roleAccount(a: Account): RoleAccount {
@@ -197,13 +198,14 @@ function TreeRow(props: {
         <div className={cn('flex items-center gap-1 rounded py-0.5 pr-1', selected && 'bg-accent')} style={pad}>
           <span className="w-4 shrink-0" />
           <span className="flex min-w-0 flex-1 items-center gap-1">
-            <button
-              type="button"
+            <Link
+              to="/past/register/$acctId"
+              params={{ acctId: a.id }}
+              title={`Open the ${a.name} register`}
               className="truncate text-left hover:underline"
-              onClick={() => onSelect({ kind: 'account', id: a.id })}
             >
               {a.name}
-            </button>
+            </Link>
             {a.isPrimary && <Star className="size-3.5 shrink-0 fill-current text-warning" aria-label="Primary" />}
           </span>
           {roleCatalog[a.role].generic ? (
@@ -218,14 +220,18 @@ function TreeRow(props: {
             </span>
           )}
           <span className={ACTIONS_COL}>
-            <Link
-              to="/past/register/$acctId"
-              params={{ acctId: a.id }}
-              aria-label={`${a.name} register`}
-              className="text-muted-foreground text-xs hover:text-foreground hover:underline"
+            {/* Opens the account's side panel; a second click closes it. */}
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-6"
+              aria-label={`${a.name} properties`}
+              aria-pressed={selected}
+              title={selected ? 'Close the properties' : 'Properties'}
+              onClick={() => onSelect(selected ? null : { kind: 'account', id: a.id })}
             >
-              Register
-            </Link>
+              <SlidersHorizontal className="size-3.5" />
+            </Button>
           </span>
         </div>
       </li>

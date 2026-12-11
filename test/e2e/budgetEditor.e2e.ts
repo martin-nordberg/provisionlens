@@ -100,3 +100,35 @@ test('start next year from a template, then the year after from next year’s dr
   await page.getByRole('button', { name: /^Start the \d{4} budget$/ }).click()
   await expect(grid.getByRole('row', { name: /Groceries/ })).toContainText('$7,920')
 })
+
+test('a long budget scrolls inside its grid, with both scroll bars on screen', async ({ page }) => {
+  await installFsaMock(page, {})
+  await page.goto('/?e2e')
+  await createFile(page, undefined)
+  await seed(page)
+  await openPage(page, 'Next Year')
+  await page.getByRole('radio', { name: 'Blank' }).check()
+  await page.getByRole('button', { name: /^Start the \d{4} budget$/ }).click()
+  const grid = page.getByRole('grid')
+  await page.getByRole('button', { name: 'Add row' }).click()
+  const lines = Array.from({ length: 40 }, (_, i) => `Expenses : Food : Groceries\t\tLine ${i + 1}\tMonthly\t${i + 1}0`)
+  await paste(page, `${lines.join('\n')}\n`)
+  await expect(grid.getByRole('row')).toHaveCount(41)
+
+  // The grid's frame is the scroller: taller and wider than it shows, and its bottom edge (where the horizontal
+  // scroll bar is) inside the window, so neither bar needs the page scrolled to reach it.
+  const frame = grid.locator('..')
+  const box = await frame.evaluate((el) => ({
+    bottom: el.getBoundingClientRect().bottom,
+    right: el.getBoundingClientRect().right,
+    tall: el.scrollHeight > el.clientHeight,
+    wide: el.scrollWidth > el.clientWidth,
+  }))
+  const viewport = page.viewportSize()!
+  expect(box.tall).toBe(true)
+  expect(box.wide).toBe(true)
+  expect(box.bottom).toBeLessThanOrEqual(viewport.height)
+  expect(box.right).toBeLessThanOrEqual(viewport.width)
+  // The Add row button below the grid is on screen too.
+  await expect(page.getByRole('button', { name: 'Add row' })).toBeInViewport()
+})

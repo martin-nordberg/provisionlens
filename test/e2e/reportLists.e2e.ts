@@ -51,7 +51,7 @@ test('the giving statement splits deductible and non-deductible giving', async (
   await expect(page.getByRole('row', { name: /^Total giving \$/ })).toContainText('$350.00')
 })
 
-test('the review queue, and its count on Home', async ({ page }) => {
+test('the review queue, and its count on the Dashboard', async ({ page }) => {
   await openReportLedger(page)
   await go(page, '#/past/review')
   await expect(page.getByTestId('review-flagged')).toHaveCount(1)

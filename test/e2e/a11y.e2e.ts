@@ -89,6 +89,8 @@ test('every control on every page can take keyboard focus', async ({ page }) => 
           if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true') return false
           // Radio groups and toolbars use a roving tab stop: one member is in the tab order and arrows move between.
           if (el.closest('[role="radiogroup"], [role="toolbar"], [role="tablist"], [role="menu"]')) return false
+          // A mouse shortcut kept out of the tab order names the keys that do the same (a date field's calendar).
+          if (el.hasAttribute('aria-keyshortcuts')) return false
           return el.tabIndex < 0
         })
         .map(

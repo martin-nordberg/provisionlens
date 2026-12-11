@@ -12,12 +12,13 @@ export const TILE_LABELS: Record<TileId, string> = {
   tax: 'Lifetime tax + IRMAA',
   depleted: 'Lowest balance (median)',
 }
+/** The charts in their default order; the first is the one the Console opens on. */
 export const CHART_LABELS: Record<ChartId, string> = {
-  claimCurve: 'Claim-age curve',
   fan: 'Balance fan',
   netWorth: 'Net worth',
   income: 'Income stack',
   taxes: 'Taxes',
+  claimCurve: 'Claim-age curve',
 }
 
 type Layout = { tiles: { id: TileId; visible: boolean }[]; charts: { id: ChartId; visible: boolean }[] }

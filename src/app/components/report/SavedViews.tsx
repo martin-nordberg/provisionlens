@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 import { usePlensFile } from '@/app/files/plensFile.ts'
 import { type SavedView, useSettings } from '@/state/settingsStore.ts'
 
-// Saved report views [FR-RPT-7]: listed on the Past page (with a way to delete them), on Home when pinned there, and
+// Saved report views [FR-RPT-7]: listed on the Past page (with a way to delete them), on the Dashboard when pinned there, and
 // in their section's menu when pinned there.
 
 /** The open file's saved views. */

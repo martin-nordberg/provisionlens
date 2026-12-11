@@ -64,7 +64,7 @@ test('offers to sign in again when the host sign-in has expired', async ({ page 
 
 test('no sign-in notice when the host answers normally', async ({ page }) => {
   await page.goto('/?signin')
-  await expect(page.getByRole('heading', { name: 'Home', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 2 })).toBeVisible()
   // "?signin" is dropped once the app has loaded.
   await expect.poll(() => page.evaluate(() => window.location.search)).toBe('')
   await page.waitForTimeout(1000)
@@ -101,7 +101,7 @@ test('runs offline once loaded', async ({ page, context }) => {
 
   await context.setOffline(true)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Home', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 2 })).toBeVisible()
   // Creating a file, opening its plan and running the Monte Carlo need the worker chunks, which must come from the
   // cache.
   await openPlan(page, full, { params: 'poolSize=2' })

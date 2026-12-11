@@ -123,7 +123,7 @@ const setupIcons: Record<string, LucideIcon> = {
 export const sections: SectionDef[] = [
   {
     id: 'home',
-    label: 'Home',
+    label: 'Dashboard',
     to: '/',
     pages: [{ label: 'Dashboard', to: '/', description: 'Where things stand, and what needs attention.' }],
   },

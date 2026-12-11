@@ -115,8 +115,10 @@ export function BudgetEditor({ budget }: { budget: Budget }) {
       <EditorTemplate
         label={`${budget.year} budget lines`}
         editor={
-          <div className="grid gap-3">
+          // The grid fills the height and scrolls inside, so its scroll bars stay on screen.
+          <div className="flex h-full min-h-0 flex-col gap-3">
             <DataGrid
+              fill
               label={`${budget.year} budget`}
               rows={rows}
               columns={columns}
@@ -139,7 +141,9 @@ export function BudgetEditor({ budget }: { budget: Budget }) {
               highlightRow={row ? rows.indexOf(row) : undefined}
               onRowHover={onRow}
             />
-            <CategorySummary view={view} lines={lines} />
+            <div className="shrink-0">
+              <CategorySummary view={view} lines={lines} />
+            </div>
           </div>
         }
         inspector={

@@ -38,7 +38,7 @@ export interface SavedView {
   /** The report's route, e.g. "/past/income-statement". */
   path: string
   search: Record<string, unknown>
-  /** Listed on Home. */
+  /** Listed on the Dashboard. */
   pinHome: boolean
   /** Listed in its section's menu. */
   pinMenu: boolean

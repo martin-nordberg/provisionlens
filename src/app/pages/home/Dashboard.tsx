@@ -20,7 +20,7 @@ import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
 import { useGoalResults } from '../goals/useGoalRunner.ts'
 import { useReviewCount } from '../past/reports/LedgerLists.tsx'
 
-// The Home dashboard [FR-UI-34, D: OQ-UI-2]: a fixed set of tiles, each shown or hidden (kept in this browser): net
+// The Dashboard [FR-UI-34, D: OQ-UI-2]: a fixed set of tiles, each shown or hidden (kept in this browser): net
 // worth and its trend, this year's budget to date, each goal's status, retirement readiness, and what needs
 // attention (review items, role-map gaps, rule tables to update). Each tile opens its page.
 

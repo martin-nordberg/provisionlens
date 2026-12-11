@@ -1,7 +1,7 @@
 import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table'
 import { Check, Flag, Pencil, X } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { RegisterIcon } from '@/app/components/pageIcons.tsx'
 import { TIP_TRIGGER, Tip } from '@/app/components/Tip.tsx'
 import { HEAD } from '@/app/components/table/tableStyles.ts'
@@ -410,7 +410,7 @@ function RegisterGrid({
             </thead>
             <tbody>
               {editing?.kind === 'check' && !editing.assertion && (
-                <tr className={EDITOR_ROW}>
+                <EditorRow>
                   <CloseCell onClose={closeEditor} />
                   <td colSpan={columns.length - 1}>
                     <BalanceCheckEditor
@@ -423,10 +423,10 @@ function RegisterGrid({
                       }}
                     />
                   </td>
-                </tr>
+                </EditorRow>
               )}
               {editing?.kind === 'revalue' && (
-                <tr className={EDITOR_ROW}>
+                <EditorRow>
                   <CloseCell onClose={closeEditor} />
                   <td colSpan={columns.length - 1}>
                     <RevaluationEditor
@@ -439,28 +439,28 @@ function RegisterGrid({
                       }}
                     />
                   </td>
-                </tr>
+                </EditorRow>
               )}
               {editing?.kind === 'new' && (
-                <tr className={EDITOR_ROW} key={`new-${editing.n}`}>
+                <EditorRow key={`new-${editing.n}`}>
                   <CloseCell onClose={closeEditor} />
                   <td colSpan={columns.length - 1}>{editor(null)}</td>
-                </tr>
+                </EditorRow>
               )}
               {table.getRowModel().rows.map((row, i) => {
                 const r = row.original
                 if (editing?.kind === 'edit' && r.kind === 'transaction' && r.line.txn.id === editing.txn.id) {
                   return (
-                    <tr className={EDITOR_ROW} key={row.id}>
+                    <EditorRow key={row.id}>
                       <CloseCell onClose={closeEditor} />
                       <td colSpan={columns.length - 1}>{editor(editing.txn)}</td>
-                    </tr>
+                    </EditorRow>
                   )
                 }
                 const selected = i === active
                 if (r.kind === 'assertion' && editing?.kind === 'check' && editing.assertion?.id === r.assertion.id) {
                   return (
-                    <tr className={EDITOR_ROW} key={row.id}>
+                    <EditorRow key={row.id}>
                       <CloseCell onClose={closeEditor} />
                       <td colSpan={columns.length - 1}>
                         <BalanceCheckEditor
@@ -474,7 +474,7 @@ function RegisterGrid({
                           }}
                         />
                       </td>
-                    </tr>
+                    </EditorRow>
                   )
                 }
                 if (r.kind === 'assertion') {
@@ -619,8 +619,21 @@ function RegisterGrid({
   )
 }
 
-/** An open editor's row: one frame and tint across the X and the editor, so their borders line up. */
-const EDITOR_ROW = 'border-ring border-y-2 bg-accent/40'
+/**
+ * An open editor's row: one frame and tint across the X and the editor, so their borders line up. It scrolls the list
+ * when it opens so the whole editor shows, not just its first field (a row near the bottom would open below the fold).
+ */
+function EditorRow({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLTableRowElement>(null)
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
+  return (
+    <tr ref={ref} className="border-ring border-y-2 bg-accent/40">
+      {children}
+    </tr>
+  )
+}
 
 /**
  * The X where an open row's pencil was, as in Checquery: open a row, look, and close it with two clicks in one place.

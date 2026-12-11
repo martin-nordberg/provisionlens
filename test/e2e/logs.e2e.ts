@@ -74,6 +74,14 @@ test('a balance check that passes and one that fails, by keyboard', async ({ pag
   const table = page.getByRole('table')
   await expect(table.getByRole('row', { name: /Jan 5, 2026/ })).toContainText('Confirmed')
   await expect(table.getByRole('row', { name: /Jan 1, 2026/ })).toContainText('Out by $100.00')
+  // Status is right-aligned like the amounts before it, with space between them.
+  await expect(table.getByRole('columnheader', { name: 'Status' })).toHaveCSS('text-align', 'right')
+  const cells = table.getByRole('row', { name: /Jan 5, 2026/ }).getByRole('cell')
+  await expect(cells.nth(4)).toHaveCSS('text-align', 'right')
+  const register = (await cells.nth(3).boundingBox())!
+  const status = (await cells.nth(4).boundingBox())!
+  expect(status.x).toBeGreaterThanOrEqual(register.x + register.width)
+  await expect(cells.nth(4)).not.toHaveCSS('padding-left', '0px')
 
   // Fix the statement balance: Enter on the check edits it.
   await page.goBack()

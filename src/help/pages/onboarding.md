@@ -8,4 +8,4 @@ Seven steps in the order of work (the ledger, the budget, goals, then retirement
 4. **Balances**: what each account holds today. **Save balances**, or import statements instead.
 5. **Budget**: a first budget from a template that fits your household. **Start the budget**.
 6. **Goals**: goals that usually fit your stage of life. **Add these goals**.
-7. **Retirement**: what the retirement plan still needs (each adult's earnings record, retirement dates, how accounts grow) and the Setup page for each. **Finish** goes to Home, whose checklist keeps track.
+7. **Retirement**: what the retirement plan still needs (each adult's earnings record, retirement dates, how accounts grow) and the Setup page for each. **Finish** goes to the Dashboard, whose checklist keeps track.

@@ -73,10 +73,10 @@ test('a saved view reopens the report as it was filtered', async ({ page }) => {
   await page.getByRole('button', { name: 'Save view…' }).click()
   const dialog = page.getByRole('dialog', { name: 'Save view' })
   await dialog.getByLabel('Name').fill('Q1 by role')
-  await dialog.getByLabel('Show on Home').check()
+  await dialog.getByLabel('Show on the Dashboard').check()
   await dialog.getByRole('button', { name: 'Save' }).click()
 
-  // Pinned to Home and to the Past menu.
+  // Pinned to the Dashboard and to the Past menu.
   await go(page, '#/')
   await page.getByRole('region', { name: 'Saved views' }).getByRole('link', { name: 'Q1 by role' }).click()
   await expect(page).toHaveURL(/period=2026-Q1/)

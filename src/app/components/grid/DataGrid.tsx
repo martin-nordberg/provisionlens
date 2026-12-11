@@ -66,6 +66,11 @@ export type DataGridProps<R> = {
   validateRow?: (row: R) => Record<string, string>
   readOnly?: boolean
   maxHeight?: number
+  /**
+   * Fill the height the parent (a flex column) gives it and scroll inside, so both scroll bars stay on screen however
+   * many rows there are; it shrinks to its rows when they fit.
+   */
+  fill?: boolean
   /** Rows to show dimmed, e.g. ones excluded from the model. */
   dimRow?: (row: R) => boolean
   /** Row index to highlight (linked highlighting) [FR-UI-11]. */
@@ -171,6 +176,7 @@ export function DataGrid<R>({
   validateRow,
   readOnly,
   maxHeight,
+  fill,
   dimRow,
   highlightRow,
   onRowHover,
@@ -427,10 +433,14 @@ export function DataGrid<R>({
   const table = useReactTable({ data: rows, columns: columnDefs, getCoreRowModel: getCoreRowModel() })
 
   return (
-    <div className="grid gap-1">
+    <div className={fill ? 'flex min-h-0 flex-col gap-1' : 'grid gap-1'}>
       <div
         // The entry style's frame [FR-UI-28, D: OQ-UI-17]; dense (12 px), the one sans font with tabular figures.
-        className={cn(ENTRY_FRAME, 'group text-xs tabular-nums focus-within:ring-2 focus-within:ring-ring/50')}
+        className={cn(
+          ENTRY_FRAME,
+          'group text-xs tabular-nums focus-within:ring-2 focus-within:ring-ring/50',
+          fill && 'min-h-24',
+        )}
         style={{ maxHeight }}
       >
         <table
@@ -559,7 +569,7 @@ export function DataGrid<R>({
           </tbody>
         </table>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {canEditRows && (
           <Button variant="outline" size="xs" onClick={rowOps.add}>
             <Plus /> Add row

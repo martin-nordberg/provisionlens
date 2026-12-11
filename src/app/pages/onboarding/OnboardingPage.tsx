@@ -32,7 +32,7 @@ import {
 // Onboarding [FR-HLP-3, FR-LED-8, FR-PRD-4]: create the file; answer a few life-stage questions; take the chart of
 // accounts they suggest; enter starting balances (or import statements); start a budget from a suggested template;
 // pick goals for the stage; then where retirement's facts go, last, as the order of work has it (Q1, P15.11). Every
-// step can be skipped and come back to from the step list (and the Home checklist).
+// step can be skipped and come back to from the step list (and the Dashboard checklist).
 
 const NET_WORTH = 'acctnetworth0000000000000000'
 
@@ -47,7 +47,7 @@ export function OnboardingPage() {
     if (step >= STEPS.length - 1) {
       set({ done: d })
       void navigate({ to: '/' })
-      toast.success('You’re set up. The Home checklist shows anything left to do.')
+      toast.success('You’re set up. The Dashboard checklist shows anything left to do.')
       return
     }
     set({ step: step + 1, done: d })
@@ -579,7 +579,7 @@ function RetirementStep() {
       <h2 className="font-semibold">Retirement</h2>
       <p className="text-muted-foreground text-sm">
         With the ledger, a budget and goals in place, the retirement plan needs three more things. Each has its page in
-        Setup, and the Home checklist keeps track of them.
+        Setup, and the Dashboard checklist keeps track of them.
       </p>
       <ul className="grid list-disc gap-1 pl-5 text-sm" aria-label="For retirement">
         <li>

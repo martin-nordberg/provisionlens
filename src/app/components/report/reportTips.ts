@@ -15,7 +15,7 @@ export const REPORT_TIPS = {
   account: 'The account whose balance is shown. Liabilities, such as cards and loans, show what you owe.',
   givingYears: 'How many years to show, ending with the chosen year. Each year is its own column.',
   'view.name': 'A name for these filters, such as "Groceries this year". Saved views open the report as it is now.',
-  'view.pinHome': 'Lists the view on Home, so it is one click away.',
+  'view.pinHome': 'Lists the view on the Dashboard, so it is one click away.',
   'view.pinMenu': 'Lists the view in its section’s menu at the top of the page.',
   'search.from': 'Only transactions posted on or after this date. Leave it blank to search from the beginning.',
   'search.to': 'Only transactions posted on or before this date. Leave it blank to search to the end.',

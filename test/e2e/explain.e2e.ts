@@ -57,7 +57,11 @@ test('explain values in the Console detail strip (median path)', async ({ page }
   await installFsaMock(page)
   await openPlan(page, full, { params: 'poolSize=3', at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Console')
-  await expect(page.getByText('Median path')).toBeVisible({ timeout: 60_000 })
+  // Once the run is done (Pin baseline is on then), so the median path isn't replaced while it's explained.
+  await expect(page.getByRole('button', { name: 'Pin baseline' })).toBeEnabled({ timeout: 90_000 })
+  await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText('Median path', {
+    timeout: 60_000,
+  })
   const strip = page.getByRole('grid', { name: 'Year-by-year strip' })
   const d = await explainAndCheck(page, strip, 2, 'Taxes', /^Taxes, 2028/)
   await expect(d).toContainText('Median path')

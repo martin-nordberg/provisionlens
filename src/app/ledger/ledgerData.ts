@@ -58,7 +58,7 @@ export function useRoleIssues(): RoleIssue[] {
   )
 }
 
-/** How many role-map problems the file's accounts have [FR-ROLE-10]: the Home checklist and Setup's Role map mark. */
+/** How many role-map problems the file's accounts have [FR-ROLE-10]: the Dashboard checklist and Setup's Role map mark. */
 export function useRoleProblemCount(): number {
   return useRoleIssues().length
 }

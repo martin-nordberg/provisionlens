@@ -19,6 +19,17 @@ async function openConsole(page: Page) {
 test('claim curve, fan, income and tax charts render with table views', async ({ page }) => {
   await openConsole(page)
   const charts = page.getByRole('region', { name: 'Charts' })
+  // The tabs' order, with the balance fan first and open.
+  await expect(charts.getByRole('tab')).toHaveText([
+    'Balance fan',
+    'Net worth',
+    'Income stack',
+    'Taxes',
+    'Claim-age curve',
+  ])
+  await expect(charts.getByRole('tab', { name: 'Balance fan' })).toHaveAttribute('aria-selected', 'true')
+  await expect(charts.getByRole('figure', { name: /Total liquid savings/ })).toBeVisible({ timeout: 30_000 })
+  await charts.getByRole('tab', { name: 'Claim-age curve' }).click()
   await expect(charts.getByTestId('claim-curve').locator('svg.recharts-surface').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/chart-claim.png' })
   await charts.getByRole('radio', { name: 'Table' }).click()
@@ -71,7 +82,7 @@ test('strip path selector: percentile paths, story line and fan overlay [FR-OUT-
   await openConsole(page)
   const story = page.getByTestId('path-story')
   await expect(story).toContainText('After-tax estate', { timeout: 60_000 })
-  await expect(page.getByText('Median path')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText('Median path')
   const median = await story.textContent()
   const picker = page.getByRole('radiogroup', { name: 'Path by after-tax estate percentile' })
   await picker.getByRole('radio', { name: '10th' }).click()

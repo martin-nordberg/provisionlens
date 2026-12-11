@@ -4,7 +4,7 @@ import { openPage } from './nav.ts'
 // FR-UI-19 … FR-UI-23: section tabs with page menus, addressable pages (hash routes), back/forward and reload.
 
 const sections = [
-  'Home',
+  'Dashboard',
   'Past',
   'This Year',
   'Next Year',

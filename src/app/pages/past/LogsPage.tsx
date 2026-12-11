@@ -114,7 +114,7 @@ function ChecksList() {
           <th className={thClass('report')}>Date</th>
           <th className={thClass('report', true)}>Statement</th>
           <th className={thClass('report', true)}>Register</th>
-          <th className={thClass('report')}>Status</th>
+          <th className={thClass('report', true)}>Status</th>
         </tr>
       </thead>
       {acctIds.map((id) => {
@@ -153,7 +153,7 @@ function AccountChecks({ account, label }: { account: Account; label: string }) 
               <td className={tdClass('report')}>{formatDate(r.assertion.assertionDate)}</td>
               <td className={tdClass('report', true)}>{formatCents(r.assertion.balance)}</td>
               <td className={tdClass('report', true)}>{formatCents(r.balance)}</td>
-              <td className={tdClass('report')}>
+              <td className={tdClass('report', true)}>
                 {r.matches ? 'Confirmed' : `Out by ${formatCents(Math.abs(r.difference))}`}
               </td>
             </tr>

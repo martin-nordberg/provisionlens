@@ -18,8 +18,14 @@ async function add(page: Page, kind: 'account' | 'category', name: string, under
   await expect(item(page, name)).toBeVisible()
 }
 
+/** Opens an item's side panel: an account's properties button (unless it's open already), or a category's name. */
 async function select(page: Page, name: string) {
-  await item(page, name).getByRole('button', { name, exact: true }).click()
+  const row = item(page, name)
+  const target = row
+    .getByRole('button', { name: `${name} properties`, exact: true })
+    .or(row.getByRole('button', { name, exact: true }))
+    .first()
+  if ((await target.getAttribute('aria-pressed')) !== 'true') await target.click()
 }
 
 test('set roles and attributes, use a category default, and confirm a role change that breaks a link', async ({
