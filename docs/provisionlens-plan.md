@@ -1100,6 +1100,130 @@ section.
 
 ---
 
+## P17 — Annuities
+
+Goal: an annuity is modeled whether it's still growing or already paying (D: OQ-RET-7, OQ-RET-8, OQ-RET-9). A
+non-qualified deferred annuity gets a role and an account kind of its own (FR-RET-10, FR-TAX-14); an Annuity income
+account can name the account that pays for it, so the plan moves the money out when payments start and nothing is
+counted twice (FR-RET-11); and a linked annuity can carry a choice, keep the account or annuitize, compared on the
+Console as pension choices are (FR-RET-12).
+
+- **Builds on P15.6 and P15.12.** Payout facts stay role attributes of the Annuity income account
+  (`src/engine/model/incomeFromLedger.ts`); the choice reuses the pension choice's schema, engine variants and
+  Console card (`src/ledger/pensions/choice.ts`, `src/engine/recommend/pension.ts`, `PensionChoiceEditor`).
+- **Older builds.** A new role id and new role attributes are refused by an older app (the role schema is an enum),
+  and the plan schema goes from 11 to 12 where the plan's account union gains the new kind. Each task that adds one
+  ships in a release before the file is opened on a second computer, as P16.1 did. No change-log migration is
+  needed: nothing already in the log changes meaning.
+- **Rules are data.** The 59½ age, the 10% additional tax and the gains-first rule live in `data/rules` with their
+  sources (IRC §72(e) and §72(q), IRS Pub. 575 and Pub. 939), and their tests cite them.
+- **Every task** updates its help pages (`setup-accounts`, `setup-income`, `setup-investment-accounts`,
+  `retiring-console`), tooltips, the glossary (deferred annuity, annuitize, exclusion ratio, investment in the
+  contract), the requirements it names, and the status section below.
+
+**P17.1 The deferred annuity account**
+- Covers: FR-ROLE-4, FR-RET-10 (growth and the account; withdrawals in P17.2).
+- Steps:
+  - role `deferred-annuity` in `src/ledger/roles/catalog.ts`: Asset, investments section, many; attributes owner
+    (a person, not joint: a contract has one owner), `basis` (investment in the contract, money, required for the plan)
+    and `fee` (a yearly rate, optional); hints "annuity", "deferred annuity", "variable annuity"; the role map suggests
+    it for accounts so named, and the Annuity income role's hint no longer catches an asset account;
+  - engine: account type `deferred_annuity` in `src/schema/model.ts` (owner, balance, `basis`, return spec, fee), its
+    `EngineAccountType`, and `engineAccountFor` (`src/engine/model/fromLedger.ts`); a planned one (no ledger account)
+    in the plan's account union, with the plan schema at 12;
+  - simulation: it grows at the scenario's returns less its fee each month, with no tax and no RMD; it passes to the
+    surviving spouse at the first death and to heirs at the second, like a taxable account but keeping its basis (no
+    step-up); the after-tax estate counts its value less the heirs' tax on its gain at the rate used for traditional
+    accounts (`src/engine/recommend/metrics.ts`);
+  - Setup › Accounts in the plan lists it with its basis and fee, overridable in a scenario like other linked accounts;
+    the role's missing basis marks the account and the Role map (`src/app/pages/setup/factMarks.ts`);
+  - balance sheet and net worth already read it as an asset; check the reports' investment groupings
+    (`src/ledger/reports/finance.ts`) put it with investments.
+- Done when: `bun run check` passes; unit tests: the role's attribute validation, `engineAccountFor`, a year's growth
+  less fee with no tax, the survivor and heir hand-off keeping basis, and the after-tax estate's heir tax on the gain;
+  an e2e test adds a Deferred annuity account with a basis and sees it in Accounts in the plan and in the Console's
+  balance fan by account; the sample goldens are unchanged.
+
+**P17.2 Withdrawals and taxes**
+- Covers: FR-RET-10 (withdrawals), FR-TAX-14.
+- Steps:
+  - rule data `data/rules/annuities.json` (or the federal table): the 59½ age, the 10% additional tax, the gains-first
+    rule's effective date, with `sourceUrl`s;
+  - `src/engine/accounts/deferredAnnuity.ts`: a withdrawal of X from value V with remaining basis B is taxable
+    min(X, max(0, V − B)), and the rest lowers B; the taxable part is ordinary income, adds the 10% tax before 59½
+    (by the owner's age, also for the survivor's own age once inherited by a spouse; death distributions to heirs are
+    exempt), and is net investment income;
+  - the withdrawal strategies: a new bucket `deferred_annuity` in `AccountType` and the shortfall order, after
+    taxable and before traditional by default; bracket-fill fills its gains as ordinary income in the same pass as
+    traditional withdrawals, and draws basis-only money (gains used up) like cash; `customOrder` accepts it;
+  - taxes: federal (`src/engine/tax/federal.ts`) adds the taxable part to ordinary income and NIIT's base and the
+    additional tax to the year's tax; the state interface passes it as annuity income, and SC's treatment is checked
+    against SC DOR guidance with a cited test (`src/engine/tax/state/sc.ts`);
+  - Explain (`src/engine/explain/explain.ts`) shows a year's annuity withdrawal split into gain and basis, and the
+    additional tax when there is one.
+- Done when: unit tests cite their sources: gains first, then basis; the additional tax at 59 and not at 60; NIIT on
+  the taxable part above the threshold; a withdrawal after the gains are used up is tax-free; the withdrawal order with
+  the new bucket in each strategy; a worked example in `docs/` (a $200,000 contract with $120,000 basis, withdrawn
+  $20,000 a year from 62) matches a hand calculation; the sample goldens are unchanged.
+
+**P17.3 Annuitizing an account**
+- Covers: FR-RET-11, FR-ROLE-10.
+- Steps:
+  - Annuity role attributes: `fundedBy` (a link to a deferred annuity, traditional IRA, traditional employer plan, SEP
+    IRA or traditional solo 401(k) account, optional), `amountUsed` (money, optional: empty is the whole balance) and
+    `quotePremium` (money, optional); tooltips say where each comes from on an annuity quote;
+  - facts (`annuityFacts`): a linked annuity's `qualified` follows the linked account's role, and a non-qualified
+    one's basis is the linked account's, in the share taken; an annuity whose own "Bought with after-tax money" or
+    basis disagrees with its link is a role-map problem with the fix named;
+  - engine (`src/schema/model.ts` `Annuity`, `src/engine/cashflow/annuities.ts`, `src/engine/sim/path.ts`): an annuity
+    with a funding account takes the amount used (or what's there) out of that account in the month of its first
+    payment, before that month's withdrawals; with a quote's premium the monthly payment is scaled by the amount taken
+    over the premium (recorded on the path so the detail strip and Explain can show it); the amount taken from a
+    traditional account leaves its RMD base from the next year and isn't a distribution; the taxed share of a
+    non-qualified annuity's payments uses the exclusion ratio until the carried basis is recovered;
+  - Setup › Other income shows a linked annuity's funding account, amount used and quote's premium, each overridable
+    in a scenario (`AnnuityOverride`), and says "Paid for by Fidelity annuity (the whole balance)" under the name;
+    Setup › Accounts in the plan notes on the funding account when its money leaves;
+  - the detail strip and Explain show the month the money moves and the payment it buys.
+- Done when: unit tests: the money moves once, in the first payment's month; the scaled payment with and without a
+  quote's premium; a balance short of the amount used; the RMD base after an IRA annuitizes; the non-qualified
+  annuity's carried basis and exclusion; the role-map problem for a mismatch; an e2e test links an Annuity income
+  account to a Deferred annuity account and sees the account's balance drop to zero and income start in the same
+  year on Results, with no double count in net worth; the sample goldens are unchanged.
+
+**P17.4 Annuity decisions**
+- Covers: FR-RET-12, FR-RET-7.
+- Steps:
+  - the choice schema (`src/ledger/pensions/choice.ts`, `PensionOptionE`): a `keep` option, allowed only on a linked
+    annuity; an `annuity` option gains an optional `quotePremium`; a pension can't offer `keep`, a linked annuity can't
+    offer `lump-sum`; the attribute (`kind: 'pension-choice'`, labeled "Pending choice") is added to the Annuity role;
+  - engine variants (`withOption`, `src/engine/recommend/pension.ts`, renamed to cover annuities): `keep` leaves the
+    account invested and drops the annuity; an annuitize option is the linked annuity with that option's facts;
+    `pendingChoices` lists annuity choices beside pension choices, and the Console runs each on the same paths at the
+    recommended claiming date;
+  - Explain: the options' success and after-tax estate, what the survivor keeps, and the age at which the payments
+    received pass the amount used (the break-even age), or that they don't within the plan;
+  - the Console's choice card and Setup › Other income's `PensionChoiceEditor` take annuity choices: **Choose keep**
+    removes the choice and the payout facts (the link stays, so a later choice can be added); choosing an annuitize
+    option writes its facts and drops the choice; both are undoable ledger changes.
+- Done when: unit tests for the schema rules, each variant, the break-even age and the write-back; an e2e test gives a
+  linked annuity a keep option and a single-life option, sees the Console recommend one with its reasons, chooses it,
+  and sees the account's attributes change; the sample goldens are unchanged.
+
+**P17.5 A sample with an annuity, and the release check**
+- Covers: FR-RET-10 to FR-RET-12, NFR-TEST-8.
+- Steps:
+  - one sample household gets a non-qualified deferred annuity with a pending choice (Chris and Pat, near retirement,
+    in `src/samples/generate.ts`); its goldens are regenerated and the change in its results recorded in the status;
+  - `docs/release-check.md` gains the annuity checks (add one, link it, choose); a "Plan an annuity" how-to page
+    (`src/help/how-to/`) walks the three cases: payments already known, a deferred annuity drawn as needed, and one to
+    annuitize, with when to use each role;
+  - the release notes describe the change when it ships.
+- Done when: `bun run check:all` passes; the sample opens with the annuity in Accounts in the plan, its choice on the
+  Console, and help linked from both pages.
+
+---
+
 ## After the first release
 
 - **States**, one task each with rule data, tests and a worked example: NC, GA, FL, NY, VA, PA, then others as users

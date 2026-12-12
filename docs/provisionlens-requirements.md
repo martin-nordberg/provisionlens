@@ -260,10 +260,10 @@ in the tree.
   | Type | Roles |
   |---|---|
   | **Asset: cash** | checking; savings; money market or CD |
-  | **Asset: investments** | taxable brokerage; traditional IRA; Roth IRA; traditional employer plan (401(k), 403(b), 457(b), TSP); Roth employer plan; SEP IRA; solo 401(k), traditional and Roth; inherited traditional IRA; inherited Roth IRA; HSA; 529 plan; custodial account (UTMA/UGMA); child's Roth IRA |
+  | **Asset: investments** | taxable brokerage; traditional IRA; Roth IRA; traditional employer plan (401(k), 403(b), 457(b), TSP); Roth employer plan; SEP IRA; solo 401(k), traditional and Roth; inherited traditional IRA; inherited Roth IRA; HSA; 529 plan; custodial account (UTMA/UGMA); child's Roth IRA; deferred annuity, non-qualified (FR-RET-10) |
   | **Asset: property** | primary home; other real estate (second home); vehicle; money owed to the household; other asset |
   | **Liability** | mortgage; home equity loan or HELOC; federal student loan; private student loan; auto loan; credit card; personal or family loan; other liability |
-  | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension and annuity (each with its payout facts, FR-RET-7); gifts received; inheritance received; tax refund; other taxable income and other non-taxable income (each with a yearly amount when it continues, FR-RET-7); rental income (linked to a property) |
+  | **Income** | wages and salary (per job, owned by a person); bonus; self-employment income (per business, owned by a person); employer retirement contributions *(D: OQ-ROLE-6)*; interest; dividends; realized capital gains; Social Security benefits (per person); pension and annuity (each with its payout facts, FR-RET-7; an annuity optionally linked to the account that pays for it, FR-RET-11); gifts received; inheritance received; tax refund; other taxable income and other non-taxable income (each with a yearly amount when it continues, FR-RET-7); rental income (linked to a property) |
   | **Expense: taxes** | federal income tax (one); state income tax (one) *(D: OQ-ROLE-5)*; Social Security tax (one shared, or one per person); Medicare tax (one shared, or one per person); self-employment tax (per person); estimated tax payments, federal and state; property tax (linked to a home); personal property tax (linked to a vehicle or other property) |
   | **Expense: housing** | rent; mortgage interest (linked to a mortgage); home insurance, HOA dues, home maintenance and repairs (each optionally linked to a property, the home if not); utilities |
   | **Expense: healthcare** | health insurance premiums (pre-tax or after-tax); Medicare premiums (per person); medical out-of-pocket |
@@ -943,7 +943,43 @@ ssmodel's requirements carry forward, with these changes:
   the first option until one is chosen. The Retiring Years Console runs each option at the recommended claiming date
   on the same paths, recommends one with the claiming search's objective, and Explain says why (how the others
   compare, what the survivor keeps, when each annuity pays as much as the lump sum). Choosing an option writes it to
-  the account's attributes.
+  the account's attributes. An annuity can be linked to the account that pays for it (FR-RET-11) and can carry a
+  pending choice of its own (FR-RET-12).
+- **FR-RET-10** **Deferred annuities** *(D: OQ-RET-7)*: a non-qualified deferred annuity in its accumulation years
+  (fixed, indexed or variable) is an asset account in the **Deferred annuity** role, with its owner, the
+  **investment in the contract** (what was paid in with after-tax money, the basis), and optionally its yearly fee.
+  The plan grows it like an invested account at the scenario's returns, less the fee, with no tax while it grows and
+  no required distributions in the owner's lifetime. The withdrawal strategy can draw it (its own place in the
+  conventional and custom orders, after taxable accounts and before traditional ones by default; bracket-fill
+  treats its gains as ordinary income). A withdrawal is taxed as in FR-TAX-14. At death it passes to the survivor,
+  then to heirs, and the after-tax estate counts its gains less the heirs' income tax, as for a traditional IRA. A
+  deferred annuity inside an IRA or employer plan is that account's role instead (traditional IRA, and so on); the
+  plan already treats it correctly. Surrender charges, income riders (GLWB, GMWB), indexed crediting caps and 1035
+  exchanges are out *(D: OQ-RET-7)*.
+- **FR-RET-11** **Annuitizing an account** *(D: OQ-RET-8)*: an income account in the **Annuity** role can be linked
+  to the asset account that pays for it: a deferred annuity, or a traditional IRA, traditional employer plan, SEP IRA
+  or traditional solo 401(k) whose money buys it. The link has an **amount used** (empty: the whole balance) and the
+  **quote's premium** (the amount the quoted monthly payment is for; empty: the payment is as quoted whatever the
+  balance). In the month of the first payment the plan takes the amount used out of the linked account (or what's
+  there, if less) and starts payments; with a quote's premium, the payment is the quoted payment times the amount
+  taken over the quote's premium, so a path whose balance grew more pays more. Nothing is counted twice: before the
+  first payment the money is the account's, after it the payments are the income. The payments' tax follows the
+  linked account: fully taxable from a traditional account (buying the annuity isn't a distribution; the amount taken
+  leaves the account's RMD base from the next year, and the payments stand in for its required distributions); from a
+  deferred annuity, non-qualified with the exclusion ratio from the contract and the basis carried over from the
+  account in the same share as the amount taken. A linked annuity whose own tax facts disagree with its account is a
+  role-map problem (FR-ROLE-10). In the ledger, the user moves the money out of the asset account when the contract
+  annuitizes; until then the ledger shows the account and the plan the annuity to come. Roth accounts can't be
+  linked yet.
+- **FR-RET-12** **Annuity decisions** *(D: OQ-RET-9)*: an annuity linked to an account can carry a **pending
+  choice**, as a pension can (FR-RET-7): **keep the account** (no annuity; the money stays invested and the
+  withdrawal strategy draws it as needed), or one or more **annuitize** options, each with its first payment, monthly
+  payment, survivor share and quote's premium. The plan assumes the first option until one is chosen. The Retiring
+  Years Console runs each option at the recommended claiming date on the same paths, recommends one with the
+  claiming search's objective, and Explain says why: how the options compare on success and after-tax estate, what
+  the survivor keeps, and the age at which the payments received pass the amount used. Choosing **keep** removes the
+  choice and the payout facts; choosing an annuitize option writes its facts to the account's attributes. A lump-sum
+  option isn't offered: the account already is the lump sum.
 - **FR-RET-8** **Retirement age search:** "the earliest retirement date for each adult with at least X% success" as
   an output, searched the same way as claiming dates *(D: OQ-BLD-20)*.
 - **FR-RET-9** **Goals in retirement:** goals dated in retirement are funded through the withdrawal strategy as in
@@ -982,6 +1018,14 @@ ssmodel's FR-TAX-1 to FR-TAX-7 carry forward. Added:
   apportionment is not modeled *(D: OQ-TAX-2)*.
 - **FR-TAX-12** **Estimated tax for the budget year:** the engine estimates the year's federal and state tax from
   the budget and shows it next to withholding (FR-BUD-25).
+- **FR-TAX-14** **Non-qualified annuity withdrawals** *(D: OQ-RET-7)*: a withdrawal from a deferred annuity (FR-RET-10)
+  is taxed gains first: ordinary income up to the account's gain (its value less the remaining investment in the
+  contract), then a tax-free return of the investment, which lowers the remaining basis (IRC §72(e), contracts after
+  August 13, 1982). The taxable part before the owner is 59½ adds the 10% additional tax (IRC §72(q)), and it counts
+  as net investment income for the 3.8% tax. States tax it as their rule data says; whether SC's retirement income
+  deduction covers a non-qualified annuity is checked against SC DOR guidance and recorded with a cited test. Payments from an annuitized contract use the exclusion ratio until the basis is
+  recovered (FR-RET-7, IRS Pub. 939). The 59½ age, the additional tax rate and the exclusion rules are rule data with
+  their sources.
 - **FR-TAX-13** **Property taxes** *(D: OQ-TAX-5)*:
   - real property tax on each home, as in ssmodel's home model, and on other real estate: itemized when the property
     isn't rented, a rental expense against the rent when it is (IRS Pub. 527);
@@ -1591,6 +1635,9 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-RET-4 | Inheritances | Keep, hidden by default, several benefactors | FR-RET-5 |
 | OQ-RET-5 | Divorced-spouse and survivor-of-ex benefits | Still out | §1.4 |
 | OQ-RET-6 | Defined-benefit pensions | In, as annuities; no accrual formulas | §1.4, FR-RET-7 |
+| OQ-RET-7 | Deferred annuities (2026-12-11) | **A role and an account kind of their own** for non-qualified deferred annuities: tax-deferred growth with a basis, gains-first withdrawals as ordinary income, the 10% additional tax before 59½, no step-up. Inside an IRA or employer plan, the existing roles. Surrender charges, income riders, crediting caps and 1035 exchanges are out | FR-ROLE-4, FR-RET-10, FR-TAX-14 |
+| OQ-RET-8 | Annuitizing an account (2026-12-11) | **A link from the Annuity income account to the account that pays for it**, with the amount used and the quote's premium; the plan moves the money out at the first payment and scales the payment to what's there, so nothing is counted twice. Tax follows the linked account; Roth accounts later | FR-RET-11 |
+| OQ-RET-9 | Annuity decisions (2026-12-11) | **A pending choice on a linked annuity**, as for pensions: keep the account, or annuitize at a date for a quoted payment; compared on the Console with the same objective | FR-RET-12 |
 
 **Taxes**
 
