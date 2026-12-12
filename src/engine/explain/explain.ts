@@ -502,6 +502,9 @@ function explainBalance(t: TraceData, i: number): Explanation {
   const end = t.balances.end[i]!
   const req = t.required[i] ?? 0
   const drawn = t.withdrawals[i] ?? 0
+  // Money moved out to buy an annuity [FR-RET-11]: in the first payment's month, for the payment it buys.
+  const moved = (t.annuitized ?? []).filter((x) => x.account === i)
+  const annuitized = moved.reduce((s, x) => s + x.amount, 0)
   return {
     title: `${a.label}, end of ${t.year}`,
     value: end,
@@ -512,9 +515,14 @@ function explainBalance(t: TraceData, i: number): Explanation {
           { label: 'Start of year', value: start },
           { label: 'Required distributions', value: -req },
           { label: 'Withdrawals', value: -drawn },
+          ...moved.map((x) => ({
+            label: `Annuitized: buys ${x.label}`,
+            value: -x.amount,
+            note: `in ${x.month}, for ${money(x.monthly)} a month`,
+          })),
           {
             label: 'Deposits (surplus, conversions, inheritances, sale proceeds)',
-            value: before - start + req + drawn,
+            value: before - start + req + drawn + annuitized,
           },
           {
             label: a.kind === 'hsa' ? 'Investment return and HSA contributions' : 'Investment return (mid-year flows)',

@@ -26,6 +26,18 @@ export function storyText(p: PercentilePath, names: [string, string]): string {
   ].join(' · ')
 }
 
+const whole = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`
+
+/** "Fidelity annuity buys Annuity (Chris) in 2030-01: $200,000 for $1,100 a month" [FR-RET-11]. */
+export function annuitizedText(rows: YearRow[]): string[] {
+  return rows.flatMap((r) =>
+    (r.annuitized ?? []).map(
+      (a) =>
+        `${a.label} is bought in ${a.month}: ${whole(a.amount)} moves out of its account for ${whole(a.monthly)} a month`,
+    ),
+  )
+}
+
 /** Compact year-by-year strip for the date shown [§8.2]; hovering a row highlights that year in charts. */
 export function DetailStrip({
   rows,
@@ -112,6 +124,11 @@ export function DetailStrip({
           {storyText(path, names)}
         </p>
       )}
+      {annuitizedText(rows).map((t) => (
+        <p key={t} className="text-muted-foreground text-xs" data-testid="annuitized">
+          {t}.
+        </p>
+      ))}
       <DataGrid
         label="Year-by-year strip"
         rows={rows}

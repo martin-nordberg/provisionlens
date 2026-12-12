@@ -3,6 +3,7 @@
 import type { HealthcareCost } from '../cashflow/healthcare.ts'
 import type { YM } from '../core/dates.ts'
 import type { FederalParams, FilingStatus } from '../rules/tables.ts'
+import type { Annuitized } from '../sim/path.ts'
 import type { FederalTaxInput, FederalTaxResult } from '../tax/federal.ts'
 import type { ItemizedInput } from '../tax/itemized.ts'
 import type { StateParams, StateTaxResult } from '../tax/state/parameterized.ts'
@@ -61,6 +62,8 @@ export type TraceData = {
   solver: { withdrawals: number[]; surplus: number; shortfall: number; tax: number; strategy: string }
   bracketAware: { account: number; amount: number; tax: number }[]
   conversions: ConversionTrace[]
+  /** Accounts annuitized this year [FR-RET-11]. */
+  annuitized?: Annuitized[]
   /** Deferred annuity withdrawals, split into gain and basis, with the additional tax [FR-TAX-14]. */
   annuityWithdrawals?: { account: number; amount: number; gain: number; basis: number; additionalTax: number }[]
   withdrawals: number[]

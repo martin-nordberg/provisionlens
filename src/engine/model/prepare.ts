@@ -231,6 +231,30 @@ function defaultLabel(acc: ScenarioT['accounts'][number]): string {
 const personIndex = (p: 'person1' | 'person2' | 'joint'): PersonIndex => (p === 'person2' ? 1 : 0)
 
 /**
+ * An annuity with the account that pays for it [FR-RET-11], found by its ledger id or plan id: a deferred annuity's
+ * payments are non-qualified (the basis carries over when the money moves), a traditional account's qualified. A link
+ * to an account the plan doesn't have, or of another kind, is ignored.
+ */
+function fundedAnnuity(
+  a: ScenarioT['income']['annuities'][number],
+  plan: ScenarioT['accounts'],
+  accounts: EngineAccount[],
+): EngineAnnuity {
+  const e = toEngineAnnuity(a)
+  if (a.fundedBy === undefined) return e
+  const i = plan.findIndex((x) => x.ledgerAcctId === a.fundedBy || x.id === a.fundedBy)
+  const kind = accounts[i]?.kind
+  if (kind !== 'deferred_annuity' && kind !== 'traditional') return e
+  const reference = a.quotePremium ?? a.amountUsed ?? null
+  return {
+    ...e,
+    qualified: kind === 'traditional',
+    basis: kind === 'traditional' ? null : 0,
+    funding: { account: i, amountUsed: a.amountUsed ?? null, reference },
+  }
+}
+
+/**
  * Projected earnings [FR-BLD-1, FR-SS-2]: with pay in the scenario's work model, wages from it replace the household's
  * projected wages from the base year on (self-employment stays as entered); otherwise the household's rows as entered.
  */
@@ -737,7 +761,10 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
     taxableMaxByYear,
     inheritances,
     properties,
-    annuities: [...scenario.income.annuities.filter((a) => a.included).map(toEngineAnnuity), ...pensionAnnuities],
+    annuities: [
+      ...scenario.income.annuities.filter((a) => a.included).map((a) => fundedAnnuity(a, scenario.accounts, accounts)),
+      ...pensionAnnuities,
+    ],
     rollovers,
     contributions: prepareContributions(scenario),
     seHealth: seHealthPremiums(scenario),

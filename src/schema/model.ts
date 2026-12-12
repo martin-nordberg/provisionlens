@@ -366,6 +366,14 @@ export const Annuity = z.object({
   exclusionRatio: Fraction.default(0),
   /** Investment in the contract for a non-qualified annuity; exclusion stops once recovered. */
   basis: NonNegMoney.optional(),
+  /**
+   * The account that pays for it [FR-RET-11]: a plan account's `ledgerAcctId` or `id` (a deferred annuity or a
+   * traditional account). In the month of the first payment the plan takes `amountUsed` (or what's there) out of it.
+   */
+  fundedBy: z.string().optional(),
+  amountUsed: NonNegMoney.optional(),
+  /** The premium the quote's monthly payment is for: the payment is scaled by the amount taken over it. */
+  quotePremium: NonNegMoney.optional(),
   /** Off leaves the row in place but out of the model, as if it were not there. */
   included: z.boolean().default(true),
 })
@@ -1294,6 +1302,10 @@ export const AnnuityOverride = z.object({
   qualified: z.boolean().optional(),
   exclusionRatio: Fraction.optional(),
   basis: NonNegMoney.optional(),
+  /** The account that pays for an annuity, the amount used and the quote's premium [FR-RET-11]. */
+  fundedBy: z.string().optional(),
+  amountUsed: NonNegMoney.optional(),
+  quotePremium: NonNegMoney.optional(),
 })
 
 /**
@@ -1314,6 +1326,9 @@ export const PlanAnnuity = z
     qualified: z.boolean().optional(),
     exclusionRatio: Fraction.optional(),
     basis: NonNegMoney.optional(),
+    fundedBy: z.string().optional(),
+    amountUsed: NonNegMoney.optional(),
+    quotePremium: NonNegMoney.optional(),
     override: AnnuityOverride.optional(),
   })
   .superRefine((a, ctx) => {

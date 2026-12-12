@@ -171,6 +171,16 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'An insurance contract bought with after-tax money that grows tax-deferred until you withdraw or annuitize it. Withdrawals are taxed gains first.',
   },
   {
+    term: 'Annuitize',
+    definition:
+      'To turn an account’s money into an annuity: a monthly payment for life (or a set time) in exchange for the balance.',
+  },
+  {
+    term: 'Exclusion ratio',
+    definition:
+      'The tax-free share of each payment from an annuity bought with after-tax money, until the investment in the contract is recovered (IRS Pub. 939).',
+  },
+  {
     term: 'Investment in the contract',
     definition:
       'What was paid into an annuity with after-tax money, less tax-free amounts already received: the part of it that comes back untaxed.',

@@ -138,6 +138,12 @@ export const TIPS = {
     "The share of the payment the spouse keeps after the owner's death: 0 for single life, 50% or 100% for joint and survivor.",
   'annuities.basis':
     'What you paid for a non-qualified annuity. Payments are partly tax-free, by the exclusion ratio, until this amount has been recovered.',
+  'annuities.fundedBy':
+    'The deferred annuity or traditional account whose money buys this annuity. The plan moves it out in the month of the first payment, so it isn’t counted twice; the payments are taxed as that money would be.',
+  'annuities.amountUsed':
+    'How much of the funding account buys the annuity. Empty uses the whole balance. If less is there when payments start, the plan uses what is there and scales the payment.',
+  'annuities.quotePremium':
+    'The premium on the insurer’s quote that its monthly payment is for. The plan scales the payment by the amount actually taken over this premium.',
   'streams.included':
     'No keeps the row but leaves it out of the model, so you can compare alternatives by switching rows on and off.',
   'streams.label': 'Your name for the income, shown in tables and explanations.',

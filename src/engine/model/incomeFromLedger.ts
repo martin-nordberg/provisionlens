@@ -40,6 +40,14 @@ export type AnnuityFacts = {
   qualified?: boolean
   exclusionRatio?: number
   basis?: number
+  /**
+   * The account that pays for it [FR-RET-11], with its role, how much of it is used and the quote's premium, in
+   * dollars.
+   */
+  fundedBy?: string
+  fundedByRole?: string
+  amountUsed?: number
+  quotePremium?: number
   /** A pending choice among options [P15.12], in dollars. */
   choice?: { options: PensionOptionT[]; chosen?: number }
   /** Received over the twelve months ending the day before the base date, in dollars. */
@@ -67,6 +75,27 @@ function choiceFacts(v: unknown): AnnuityFacts['choice'] {
   return { options, ...(chosen !== undefined && chosen < options.length ? { chosen } : {}) }
 }
 
+/** An annuity's funding account and amounts [FR-RET-11]; the account must exist. */
+function fundingFacts(x: Attrs, facts: Facts): Partial<AnnuityFacts> {
+  const funder = typeof x.fundedBy === 'string' ? facts.accounts.find((a) => a.id === x.fundedBy) : undefined
+  if (!funder) return {}
+  return {
+    fundedBy: funder.id as string,
+    fundedByRole: funder.role as string,
+    ...(num(x.amountUsed) !== undefined ? { amountUsed: centsToDollars(num(x.amountUsed)!) } : {}),
+    ...(num(x.quotePremium) !== undefined ? { quotePremium: centsToDollars(num(x.quotePremium)!) } : {}),
+  }
+}
+
+/**
+ * Whether an annuity paid for by an account of `role` is qualified [FR-RET-11]: a deferred annuity's isn't (its basis
+ * carries over), a traditional account's is.
+ */
+export function fundedQualified(role: string | undefined): boolean | undefined {
+  if (role === undefined) return undefined
+  return role !== 'deferred-annuity'
+}
+
 export function annuityFacts(a: FactAccount, facts: Facts): AnnuityFacts | null {
   if (a.acctType !== 'INCOME' || (a.role !== 'pension' && a.role !== 'annuity')) return null
   const x = attrsOf(a)
@@ -83,6 +112,7 @@ export function annuityFacts(a: FactAccount, facts: Facts): AnnuityFacts | null 
     ...(typeof x.nonQualified === 'boolean' ? { qualified: !x.nonQualified } : {}),
     ...(num(x.exclusionRatio) !== undefined ? { exclusionRatio: num(x.exclusionRatio)! } : {}),
     ...(num(x.basis) !== undefined ? { basis: centsToDollars(num(x.basis)!) } : {}),
+    ...(a.role === 'annuity' ? fundingFacts(x, facts) : {}),
     ...(a.role === 'pension' && choiceFacts(x.choice) ? { choice: choiceFacts(x.choice)! } : {}),
     received: centsToDollars(facts.lastYear.totals.get(a.id as string) ?? 0),
   }
@@ -175,6 +205,13 @@ function annuityRow(entry: PlanAnnuityT | undefined, i: number | null, l: Annuit
   }
   const monthly = o.monthly ?? l.monthly
   const start = o.start ?? l.start
+  // A linked annuity's tax follows its funding account; the basis is carried over from it when payments start.
+  const fundedBy = o.fundedBy ?? l.fundedBy
+  const funderRole = o.fundedBy === undefined ? l.fundedByRole : undefined
+  const linkQualified = fundedBy === undefined ? undefined : (fundedQualified(funderRole) ?? o.qualified)
+  const amountUsed = o.amountUsed ?? l.amountUsed
+  const quotePremium = o.quotePremium ?? l.quotePremium
+  const basis = fundedBy === undefined ? (o.basis ?? l.basis) : undefined
   const missing = [monthly === undefined ? 'monthly' : null, start === undefined ? 'start' : null].filter(
     Boolean,
   ) as PlanAnnuityRow['missing']
@@ -189,9 +226,12 @@ function annuityRow(entry: PlanAnnuityT | undefined, i: number | null, l: Annuit
             start: start!,
             colaPercent: o.colaPercent ?? l.colaPercent ?? 0,
             survivorPercent: o.survivorPercent ?? l.survivorPercent ?? 0,
-            qualified: o.qualified ?? l.qualified ?? true,
+            qualified: linkQualified ?? o.qualified ?? l.qualified ?? true,
             exclusionRatio: o.exclusionRatio ?? l.exclusionRatio ?? 0,
-            ...((o.basis ?? l.basis) !== undefined ? { basis: (o.basis ?? l.basis)! } : {}),
+            ...(basis !== undefined ? { basis } : {}),
+            ...(fundedBy !== undefined ? { fundedBy } : {}),
+            ...(fundedBy !== undefined && amountUsed !== undefined ? { amountUsed } : {}),
+            ...(fundedBy !== undefined && quotePremium !== undefined ? { quotePremium } : {}),
             included: true,
           }
         : null,
@@ -215,6 +255,9 @@ function plannedAnnuity(e: PlanAnnuityT): AnnuityT {
     qualified: e.qualified ?? true,
     exclusionRatio: e.exclusionRatio ?? 0,
     ...(e.basis !== undefined ? { basis: e.basis } : {}),
+    ...(e.fundedBy !== undefined ? { fundedBy: e.fundedBy } : {}),
+    ...(e.amountUsed !== undefined ? { amountUsed: e.amountUsed } : {}),
+    ...(e.quotePremium !== undefined ? { quotePremium: e.quotePremium } : {}),
     included: e.included !== false,
   }
 }
@@ -372,6 +415,9 @@ export function annuityAttrs(o: AnnuityOverrideT): Record<string, unknown> {
     ...(o.qualified !== undefined ? { nonQualified: !o.qualified } : {}),
     ...(o.exclusionRatio !== undefined ? { exclusionRatio: o.exclusionRatio } : {}),
     ...(o.basis !== undefined ? { basis: dollarsToCents(o.basis) } : {}),
+    ...(o.fundedBy !== undefined ? { fundedBy: o.fundedBy } : {}),
+    ...(o.amountUsed !== undefined ? { amountUsed: dollarsToCents(o.amountUsed) } : {}),
+    ...(o.quotePremium !== undefined ? { quotePremium: dollarsToCents(o.quotePremium) } : {}),
   }
 }
 

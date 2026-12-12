@@ -68,3 +68,76 @@ test('a deferred annuity is in Accounts in the plan with its basis, and in the b
   await charts.getByRole('radio', { name: 'Table' }).click()
   await expect(charts.getByRole('table').getByRole('columnheader', { name: /Deferred annuity/ })).toBeVisible()
 })
+
+const INCOME = 'actgincome000000000000000000'
+
+/** An Annuity income account paid for by an account, with its quote's payment from 2030. */
+async function addLinkedAnnuity(page: Page, funder: string) {
+  const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)
+  await c('accountCategories', 'createAccountCategory', {
+    id: id('actg', 'annuityincome'),
+    parentCtgId: INCOME,
+    acctType: 'INCOME',
+    name: 'Annuity income',
+  })
+  await c('accounts', 'createAccount', {
+    id: id('acct', 'incomeannuity'),
+    parentCtgId: id('actg', 'annuityincome'),
+    acctType: 'INCOME',
+    name: 'Income annuity',
+    role: 'annuity',
+    roleAttrs: {
+      owner: 'person1',
+      monthly: 100_000,
+      startDate: '2030-01-01',
+      nonQualified: true,
+      exclusionRatio: 0.4,
+      fundedBy: id('acct', funder),
+    },
+  })
+}
+
+/** A year's cell in Results' year table, as a number (dashes and blanks are 0). */
+async function cell(page: Page, year: number, header: string): Promise<number> {
+  const grid = page.getByRole('grid', { name: 'Year-by-year results' })
+  const headers = await grid.getByRole('columnheader').allTextContents()
+  const col = headers.findIndex((h) => h.trim() === header)
+  expect(col, `column ${header} in ${headers.join(' | ')}`).toBeGreaterThanOrEqual(0)
+  const row = grid.getByRole('row').filter({ has: page.getByRole('gridcell', { name: String(year), exact: true }) })
+  const text = (await row.first().getByRole('gridcell').nth(col).textContent()) ?? ''
+  const n = Number(text.replace(/[^0-9.-]/g, ''))
+  return Number.isFinite(n) ? n : 0
+}
+
+test('an annuity paid for by a deferred annuity: the balance moves to income in the same year, counted once', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await trySample(page)
+  await addDeferredAnnuity(page, 'fidelityannuity', 'Fidelity annuity', 20_000_000, 12_000_000)
+  await addLinkedAnnuity(page, 'fidelityannuity')
+
+  await openPage(page, 'Setup', 'Other income')
+  await expect(page.getByTestId('paid-for-by')).toContainText('Paid for by Fidelity annuity (the whole balance)')
+  await openPage(page, 'Setup', 'Accounts in the plan')
+  await expect(page.getByRole('list', { name: 'Accounts that pay for annuities' })).toContainText(
+    'Fidelity annuity pays for Income annuity: its whole balance leaves it in 2030-01.',
+  )
+
+  await openPage(page, 'Retiring Years', 'Results')
+  const grid = page.getByRole('grid', { name: 'Year-by-year results' })
+  await expect(grid).toContainText('2030', { timeout: 60_000 })
+  await page.getByRole('radio', { name: 'Nominal $' }).click()
+  const annuity = 'Deferred annuity (Person 1)'
+  expect(await cell(page, 2029, annuity)).toBeGreaterThan(190_000)
+  expect(await cell(page, 2030, annuity)).toBe(0)
+  // Income starts the same year: twelve payments of $1,000 more than the year before.
+  expect((await cell(page, 2030, 'Other income')) - (await cell(page, 2029, 'Other income'))).toBeGreaterThanOrEqual(
+    12_000,
+  )
+  // Counted once: the money left savings when it became income, so liquid savings fall that year despite the other
+  // accounts' growth (counted twice, they'd have grown).
+  const liquid29 = await cell(page, 2029, 'Total liquid')
+  const liquid30 = await cell(page, 2030, 'Total liquid')
+  expect(liquid29 - liquid30).toBeGreaterThan(50_000)
+})

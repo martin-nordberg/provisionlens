@@ -12,7 +12,7 @@ import { qualifiedBusinessIncome, selfEmploymentTax } from '../building/selfEmpl
 import { hasWork } from '../building/wages.ts'
 import { runWaterfall } from '../building/waterfall.ts'
 import { type SavingResult, savingFromPay } from '../building/yearSaving.ts'
-import { annuityForYear } from '../cashflow/annuities.ts'
+import { annuitize, annuityForYear } from '../cashflow/annuities.ts'
 import { earningsForYear, expenseForYear, incomeForYear } from '../cashflow/expenses.ts'
 import { type HealthcareCost, healthcareCost } from '../cashflow/healthcare.ts'
 import { formatYM, type YM, ym, ymYear } from '../core/dates.ts'
@@ -96,6 +96,8 @@ export type YearRow = {
   monthsWithheld: number
   /** Inheritances received (nominal) [FR-INH-5]. */
   inheritances?: number
+  /** Accounts annuitized this year: the money moved out in the first payment's month, and the payment it buys. */
+  annuitized?: Annuitized[]
   /** Roth conversions [FR-WD-4]. */
   conversions?: number
   /** Home and kept real estate, net of selling costs and the mortgage balance. */
@@ -139,6 +141,15 @@ export type YearRow = {
    */
   preTaxSaving?: number
   taxSavedByPreTax?: number
+}
+
+/** An account annuitized [FR-RET-11]: the annuity, the month, the amount moved, and the monthly payment it buys. */
+export interface Annuitized {
+  label: string
+  account: number
+  month: string
+  amount: number
+  monthly: number
 }
 
 export interface LimitUse {
@@ -301,6 +312,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     }
   }
   const annuityRecovered = new Float64Array(prep.annuities.length)
+  // Annuities an account pays for, from a first payment on or after the base date [FR-RET-11]: bought on the path, so
+  // their payments (scaled by what was there) and carried basis are the path's own, figured after the year's RMDs.
+  const fundedLater = prep.annuities.map((an) => an.funding !== undefined && an.start >= prep.baseYM)
+  const annuityScale = new Float64Array(prep.annuities.length).fill(1)
+  // A deferred annuity's basis carried into its annuity; one already paying before the base date has none known.
+  const annuityBasis = prep.annuities.map((an, i) => (an.funding && !fundedLater[i] ? null : an.basis))
   const soldOnce = new Set<number>()
   // Mortgage paid off at a sale (no new mortgage on a replacement home).
   const loanClosed = new Uint8Array(props.length)
@@ -623,9 +640,16 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         else otherTaxFree += amt
       }
       for (const [i, an] of prep.annuities.entries()) {
+        if (fundedLater[i]) continue
         const ownerDeath = an.owner === 0 ? deathP : deathS
         const otherDeath = an.owner === 0 ? deathS : deathP
-        const r = annuityForYear(an, y, ownerDeath, otherDeath, annuityRecovered[i]!)
+        const r = annuityForYear(
+          { ...an, basis: annuityBasis[i] ?? null },
+          y,
+          ownerDeath,
+          otherDeath,
+          annuityRecovered[i]!,
+        )
         annuityRecovered[i] = r.recovered
         otherOrdinary += r.taxable
         otherTaxFree += r.taxFree
@@ -671,6 +695,52 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         reqOrdinaryByPerson[a.owner] += amt
         retirementByPerson[a.owner] += amt
       }
+    }
+
+    // ---- annuitizing an account: the money moves in the first payment's month, after the year's RMDs [FR-RET-11] ----
+    const annuitized: Annuitized[] = []
+    for (const [i, an] of prep.annuities.entries()) {
+      if (!fundedLater[i] || ymYear(an.start) > y) continue
+      const ownerDeath = an.owner === 0 ? deathP : deathS
+      const otherDeath = an.owner === 0 ? deathS : deathP
+      if (ymYear(an.start) === y) {
+        // Bought only if the owner lives to the first payment; otherwise the account stays and passes on.
+        if (ownerDeath < an.start) annuityScale[i] = 0
+        else {
+          const f = an.funding!
+          const acc = accounts[f.account]!
+          const before = acc.balance
+          const r = annuitize(before, f.amountUsed, f.reference)
+          if (acc.kind === 'deferred_annuity') {
+            // The investment in the contract goes with the money, in the share taken (IRC 72(c)).
+            const carried = before > 0 ? acc.basis * (r.taken / before) : 0
+            acc.basis -= carried
+            annuityBasis[i] = carried
+          }
+          acc.balance -= r.taken
+          // Moved as of the year's start, so the year's return isn't figured on money that has left.
+          startBal[f.account] = Math.max(0, startBal[f.account]! - r.taken)
+          annuityScale[i] = r.scale
+          annuitized.push({
+            label: an.label,
+            account: f.account,
+            month: formatYM(an.start),
+            amount: r.taken,
+            monthly: an.monthly * r.scale,
+          })
+        }
+      }
+      if (annuityScale[i] === 0) continue
+      const pay = annuityForYear(
+        { ...an, monthly: an.monthly * annuityScale[i]!, basis: annuityBasis[i] ?? null },
+        y,
+        ownerDeath,
+        otherDeath,
+        annuityRecovered[i]!,
+      )
+      annuityRecovered[i] = pay.recovered
+      otherOrdinary += pay.taxable
+      otherTaxFree += pay.taxFree
     }
 
     // ---- healthcare ----
@@ -1072,6 +1142,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       td.bracketAware = []
       td.conversions = []
       td.annuityWithdrawals = []
+      td.annuitized = annuitized
     }
 
     // ---- apply withdrawals and surplus ----
@@ -1503,6 +1574,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         liquid,
         monthsWithheld,
         inheritances: inheritedThisYear,
+        ...(annuitized.length > 0 ? { annuitized } : {}),
         homeEquity,
         housing,
         conversions,

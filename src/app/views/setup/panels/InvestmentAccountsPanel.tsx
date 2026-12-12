@@ -5,7 +5,7 @@ import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { TIPS } from '@/app/tips.ts'
 import type { PlanAccountRow } from '@/engine/model/fromLedger.ts'
 import { Account, type AccountOverrideT, type AccountT, type PlanAccountT, type PlanScenarioT } from '@/schema/model.ts'
-import { updateScenario, useActiveScenario, usePlanAccountRows } from '@/state/scenario.ts'
+import { updateScenario, useActiveScenario, usePlanAccountRows, usePlanIncomeRows } from '@/state/scenario.ts'
 
 type Regular = Exclude<AccountT, { type: 'inherited_ira' }>
 type Inherited = Extract<AccountT, { type: 'inherited_ira' }>
@@ -496,6 +496,7 @@ export function InvestmentAccountsPanel() {
         newRow={() => Account.parse({ type: 'traditional_ira', owner: 'person1' }) as Regular}
         onChange={(r) => savePlanned(r, inherited)}
       />
+      <Annuitized linked={linked} />
       <GoalsFunded scenario={s} />
       <h3 className="font-medium text-xs">Planned inherited IRAs</h3>
       <p className="text-muted-foreground text-xs">
@@ -517,6 +518,27 @@ export function InvestmentAccountsPanel() {
         onChange={(i) => savePlanned(regular, i)}
       />
     </Panel>
+  )
+}
+
+/** Accounts that pay for an annuity, and when their money leaves [FR-RET-11]. */
+function Annuitized({ linked }: { linked: Linked[] }) {
+  const income = usePlanIncomeRows()
+  const notes = (income?.annuities ?? []).flatMap((r) => {
+    const a = r.annuity
+    const funder = a?.fundedBy ? linked.find((l) => l.ledger.acctId === a.fundedBy) : undefined
+    if (!a || !funder) return []
+    const how =
+      a.amountUsed === undefined ? 'its whole balance' : `$${Math.round(a.amountUsed).toLocaleString('en-US')}`
+    return [{ key: a.label, text: `${funder.ledger.name} pays for ${a.label}: ${how} leaves it in ${a.start}.` }]
+  })
+  if (notes.length === 0) return null
+  return (
+    <ul className="grid gap-0.5 text-muted-foreground text-xs" aria-label="Accounts that pay for annuities">
+      {notes.map((n) => (
+        <li key={n.key}>{n.text}</li>
+      ))}
+    </ul>
   )
 }
 

@@ -13,6 +13,12 @@ export type EngineAnnuity = {
   qualified: boolean
   exclusionRatio: number
   basis: number | null
+  /**
+   * The account that pays for it [FR-RET-11]: in the month of the first payment the plan takes `amountUsed` (or the
+   * whole balance) out of account `account`; with `reference` (the quote's premium, else the amount used) the payment
+   * is scaled by the amount taken over it.
+   */
+  funding?: { account: number; amountUsed: number | null; reference: number | null }
 }
 
 export function toEngineAnnuity(a: {
@@ -37,6 +43,20 @@ export function toEngineAnnuity(a: {
     exclusionRatio: a.exclusionRatio,
     basis: a.basis ?? null,
   }
+}
+
+/**
+ * Annuitizing an account [FR-RET-11]: what's taken from a balance (the amount used, or all of it, never more than
+ * there is) and the payment's scale (the amount taken over the quote's premium, or over the amount used; 1 without
+ * either).
+ */
+export function annuitize(
+  balance: number,
+  amountUsed: number | null,
+  reference: number | null,
+): { taken: number; scale: number } {
+  const taken = Math.max(0, Math.min(balance, amountUsed ?? balance))
+  return { taken, scale: reference && reference > 0 ? taken / reference : 1 }
 }
 
 /**

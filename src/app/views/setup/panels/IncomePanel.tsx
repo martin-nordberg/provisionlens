@@ -28,6 +28,7 @@ import {
   updateScenario,
   useActiveScenario,
   useFile,
+  usePlanAccountRows,
   usePlanIncomeRows,
 } from '@/state/scenario.ts'
 import { includedColumn, isExcluded } from './includedColumn.ts'
@@ -305,6 +306,123 @@ const periodOf = (p: { from: string; to: string }) => `from ${monthYear(p.from)}
 
 type LastYear = { from: string; to: string }
 
+/** The plan's accounts that can pay for an annuity [FR-RET-11]: deferred annuities and traditional accounts. */
+function useFundingAccounts(): { value: string; label: string }[] {
+  const rows = usePlanAccountRows() ?? []
+  return rows.flatMap((r) =>
+    r.ledger &&
+    (r.account.type === 'deferred_annuity' ||
+      r.account.type === 'traditional_ira' ||
+      r.account.type === 'traditional_401k')
+      ? [{ value: r.ledger.acctId, label: r.ledger.name }]
+      : [],
+  )
+}
+
+/** "Paid for by Fidelity annuity (the whole balance)" [FR-RET-11]. */
+export function paidForBy(name: string, amountUsed: number | undefined): string {
+  return `Paid for by ${name} (${amountUsed === undefined ? 'the whole balance' : `${usd(amountUsed)} of it`})`
+}
+
+/**
+ * An annuity's funding account, amount used and quote's premium [FR-RET-11], each the account's or this scenario's.
+ */
+function Funding({
+  name,
+  l,
+  o,
+  override,
+  clear,
+  save,
+}: {
+  name: string
+  l: NonNullable<PlanAnnuityRow['ledger']>
+  o: AnnuityOverrideT
+  override: (key: keyof AnnuityOverrideT, v: unknown) => void
+  clear: (keys: (keyof AnnuityOverrideT)[]) => void
+  save: ReturnType<typeof useSaveToAccount>
+}) {
+  const funders = useFundingAccounts()
+  const nameOf = (id: string | undefined) => funders.find((f) => f.value === id)?.label
+  const fundedBy = o.fundedBy ?? l.fundedBy
+  const money = (key: 'amountUsed' | 'quotePremium', label: string, empty: string) => (
+    <Fact
+      shown={l[key] === undefined ? empty : usd(l[key])}
+      ledger={l[key] === undefined ? undefined : usd(l[key])}
+      overridden={o[key] !== undefined}
+      onReset={() => override(key, undefined)}
+    >
+      {(hint) => (
+        <Field
+          label={`${name}: ${label}`}
+          tip={TIPS[`annuities.${key}`]}
+          type="currency"
+          optional
+          min={0}
+          value={o[key] ?? l[key]}
+          hint={l[key] === undefined && o[key] === undefined ? empty : hint}
+          onCommit={(v) => override(key, v === l[key] ? undefined : (v as number | undefined))}
+        />
+      )}
+    </Fact>
+  )
+  return (
+    <>
+      <Fact
+        shown={nameOf(l.fundedBy) ?? ''}
+        ledger={nameOf(l.fundedBy)}
+        overridden={o.fundedBy !== undefined}
+        onReset={() => override('fundedBy', undefined)}
+      >
+        {(hint) => (
+          <SelectField
+            label={`${name}: paid for by`}
+            tip={TIPS['annuities.fundedBy']}
+            value={fundedBy ?? ''}
+            options={[{ value: '', label: 'Nothing (already paid for)' }, ...funders]}
+            hint={hint}
+            onChange={(v) => override('fundedBy', v === (l.fundedBy ?? '') || v === '' ? undefined : v)}
+          />
+        )}
+      </Fact>
+      {fundedBy !== undefined && (
+        <>
+          {money('amountUsed', 'amount used', 'The whole balance.')}
+          {money('quotePremium', 'quote’s premium', 'None: the payment isn’t scaled.')}
+          <SaveFunding l={l} o={o} save={save} clear={clear} />
+        </>
+      )}
+    </>
+  )
+}
+
+/** Save to the account for the funding facts that are this scenario's. */
+function SaveFunding({
+  l,
+  o,
+  save,
+  clear,
+}: {
+  l: NonNullable<PlanAnnuityRow['ledger']>
+  o: AnnuityOverrideT
+  save: ReturnType<typeof useSaveToAccount>
+  clear: (keys: (keyof AnnuityOverrideT)[]) => void
+}) {
+  const keys = (['fundedBy', 'amountUsed', 'quotePremium'] as const).filter((k) => o[k] !== undefined)
+  if (keys.length === 0) return null
+  const attrs = annuityAttrs(Object.fromEntries(keys.map((k) => [k, o[k]])) as AnnuityOverrideT)
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="h-6 self-end px-1.5 text-xs"
+      onClick={() => save(l.acctId, attrs, () => clear(keys))}
+    >
+      Save funding to the account
+    </Button>
+  )
+}
+
 function LinkedAnnuity({
   r,
   lastYear,
@@ -321,7 +439,11 @@ function LinkedAnnuity({
   const override = (key: keyof AnnuityOverrideT, v: unknown) =>
     edit((e) => setOverride(e, key, v), v === undefined ? 'use the account’s value' : 'override a pension fact')
   const src = source(l.acctId, name)
-  const qualified = o.qualified ?? l.qualified ?? true
+  const fundedBy = o.fundedBy ?? l.fundedBy
+  const funders = useFundingAccounts()
+  const funderName = funders.find((f) => f.value === fundedBy)?.label
+  // A linked annuity's tax follows the account that pays for it [FR-RET-11].
+  const qualified = r.annuity?.fundedBy !== undefined ? r.annuity.qualified : (o.qualified ?? l.qualified ?? true)
   const start = o.start ?? l.start
   const owner = o.owner ?? l.owner ?? 'person1'
   const ownerLabel = (v: string | undefined) => PEOPLE.find((p) => p.value === v)?.label
@@ -347,6 +469,12 @@ function LinkedAnnuity({
       />
       {r.included && (
         <>
+          {funderName && (
+            <p className="text-muted-foreground text-xs" data-testid="paid-for-by">
+              {paidForBy(funderName, o.amountUsed ?? l.amountUsed)}. The plan moves the money out in the month of the
+              first payment.
+            </p>
+          )}
           {l.role === 'pension' && (
             <PensionChoiceEditor acctId={l.acctId} name={name} baseYear={Number(lastYear.to.slice(0, 4)) + 1} />
           )}
@@ -437,28 +565,44 @@ function LinkedAnnuity({
                 }
               />
             )}
-            <Fact
-              shown={l.qualified === false ? 'after-tax' : 'pre-tax'}
-              ledger={l.qualified === undefined ? undefined : l.qualified ? 'pre-tax' : 'after-tax'}
-              overridden={o.qualified !== undefined}
-              onReset={() => override('qualified', undefined)}
-            >
-              {(hint) => (
-                <SelectField
-                  label={`${name}: paid for with`}
-                  tip={TIPS['annuities.qual']}
-                  value={qualified ? 'pre' : 'after'}
-                  options={[
-                    { value: 'pre' as const, label: 'Pre-tax money (fully taxable)' },
-                    { value: 'after' as const, label: 'After-tax money' },
-                  ]}
-                  hint={hint}
-                  onChange={(v) =>
-                    override('qualified', (v === 'pre') === (l.qualified ?? true) ? undefined : v === 'pre')
-                  }
-                />
-              )}
-            </Fact>
+            {l.role === 'annuity' && (
+              <Funding
+                name={name}
+                l={l}
+                o={o}
+                override={override}
+                clear={(keys) =>
+                  edit((e) => {
+                    for (const k of keys) setOverride(e, k, undefined)
+                  }, 'save an annuity’s funding to its account')
+                }
+                save={save}
+              />
+            )}
+            {fundedBy === undefined && (
+              <Fact
+                shown={l.qualified === false ? 'after-tax' : 'pre-tax'}
+                ledger={l.qualified === undefined ? undefined : l.qualified ? 'pre-tax' : 'after-tax'}
+                overridden={o.qualified !== undefined}
+                onReset={() => override('qualified', undefined)}
+              >
+                {(hint) => (
+                  <SelectField
+                    label={`${name}: paid for with`}
+                    tip={TIPS['annuities.qual']}
+                    value={qualified ? 'pre' : 'after'}
+                    options={[
+                      { value: 'pre' as const, label: 'Pre-tax money (fully taxable)' },
+                      { value: 'after' as const, label: 'After-tax money' },
+                    ]}
+                    hint={hint}
+                    onChange={(v) =>
+                      override('qualified', (v === 'pre') === (l.qualified ?? true) ? undefined : v === 'pre')
+                    }
+                  />
+                )}
+              </Fact>
+            )}
             {!qualified && (
               <>
                 <LedgerValue
@@ -475,19 +619,21 @@ function LinkedAnnuity({
                     save(l.acctId, { exclusionRatio: v }, () => override('exclusionRatio', undefined))
                   }
                 />
-                <LedgerValue
-                  label={`${name}: investment (basis)`}
-                  tip={TIPS['annuities.basis']}
-                  type="currency"
-                  min={0}
-                  ledgerValue={l.basis}
-                  source={src}
-                  override={o.basis}
-                  onOverride={(v) => override('basis', v)}
-                  onSaveToAccount={(v) =>
-                    save(l.acctId, { basis: dollarsToCents(v) }, () => override('basis', undefined))
-                  }
-                />
+                {fundedBy === undefined && (
+                  <LedgerValue
+                    label={`${name}: investment (basis)`}
+                    tip={TIPS['annuities.basis']}
+                    type="currency"
+                    min={0}
+                    ledgerValue={l.basis}
+                    source={src}
+                    override={o.basis}
+                    onOverride={(v) => override('basis', v)}
+                    onSaveToAccount={(v) =>
+                      save(l.acctId, { basis: dollarsToCents(v) }, () => override('basis', undefined))
+                    }
+                  />
+                )}
               </>
             )}
           </FieldRow>

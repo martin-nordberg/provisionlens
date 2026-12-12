@@ -1960,3 +1960,28 @@ Console as pension choices are (FR-RET-12).
     - Death distributions to heirs aren't modeled (the estate counts the heirs' tax), so their exemption from the
       additional tax needs no code.
     - Strategy's custom order has no editor; Setup › Saving's shortfall order lists the deferred annuity.
+  - **P17.3 done** (2026-12-11). The Annuity role gained `fundedBy` (a link to a deferred annuity, traditional IRA,
+    traditional employer plan, SEP IRA or traditional solo 401(k)), `amountUsed` and `quotePremium`; `annuityFacts`
+    carries them with the funding account's role, and a linked annuity is non-qualified when a deferred annuity pays
+    for it, qualified otherwise, with no basis of its own. The engine's `Annuity` (and `AnnuityOverride`,
+    `PlanAnnuity`) gained the same three fields; `prepare` finds the account by ledger id or plan id and sets
+    `funding` (an account of another kind, or none, leaves the annuity as it was). On the path, in the first
+    payment's year and after that year's RMDs, `annuitize` takes the amount used (or what's there), moves the
+    deferred annuity's basis over in the share taken, and scales the payment by the amount taken over the quote's
+    premium (or over the amount used); the year row records it (`annuitized`), and the detail strip and the funding
+    account's Explain show the month, amount and payment. The role map reports `annuity-mismatch` (after-tax flag,
+    basis or exclusion ratio that disagree with the link; a missing exclusion ratio on a deferred annuity's is a
+    warning). Other income shows the funding fields and "Paid for by …"; Accounts in the plan notes when the money
+    leaves. Tests: `test/engine/cashflow/annuitize.test.ts` (the amount and scale, one move in the first payment's
+    year, the quote's premium, the carried basis and when its exclusion ends, the RMD base, an owner who dies first,
+    the facts and the role-map problems) and `test/e2e/annuity.e2e.ts` (the balance moves to income in 2030 on
+    Results). Goldens unchanged. Where the build differs from the task:
+    - The money moves as of the year's start (after the RMD, before withdrawals), so the year's return isn't figured
+      on it; with a first payment later in the year the account loses those months' growth. Payments still start in
+      their month.
+    - Without a quote's premium, a balance short of the amount used still scales the payment (by the amount used).
+    - Planned annuities can name a funding account too (the schema allows it), but Setup's planned grid doesn't show
+      the fields yet.
+    - An annuity funded by an account and already paying before the base date is treated as before (the ledger's
+      balances already reflect the move); its basis is its own exclusion ratio's, uncapped.
+    - The owner who dies before the first payment never buys it; the account passes on as usual.

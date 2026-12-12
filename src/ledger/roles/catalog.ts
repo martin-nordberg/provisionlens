@@ -396,6 +396,31 @@ const payout: AttrSpec[] = [
   },
   { key: 'basis', label: 'Investment in the contract', kind: 'money', tip: 'What was paid in with after-tax money.' },
 ]
+/**
+ * Annuitizing an account [FR-RET-11]: the account that pays for the annuity, how much of it, and the premium the
+ * quote's payment is for. The plan moves the money out in the month of the first payment.
+ */
+const annuitize: AttrSpec[] = [
+  {
+    key: 'fundedBy',
+    label: 'Paid for by',
+    kind: 'link',
+    roles: ['deferred-annuity', 'traditional-ira', 'traditional-employer-plan', 'sep-ira', 'solo-401k-traditional'],
+    tip: 'The deferred annuity or traditional account whose money buys this annuity. The plan moves it out in the month of the first payment, so it isn’t counted twice. Leave it empty for an annuity already paid for.',
+  },
+  {
+    key: 'amountUsed',
+    label: 'Amount used',
+    kind: 'money',
+    tip: 'How much of that account buys the annuity. Leave it empty to use the whole balance.',
+  },
+  {
+    key: 'quotePremium',
+    label: 'Quote’s premium',
+    kind: 'money',
+    tip: 'The premium on the insurer’s quote (the single premium or purchase amount) that its monthly payment is for. The plan scales the payment by what is actually there over this amount.',
+  },
+]
 /** An income stream's facts [P15.6, U4]: an account with a yearly amount is a plan income stream. */
 const stream: AttrSpec[] = [
   { key: 'owner', label: 'Owner', kind: 'owner', allowJoint: true, tip: 'Whose income this is.' },
@@ -954,7 +979,7 @@ const defs: RoleDef[] = [
     id: 'annuity',
     label: 'Annuity',
     cardinality: 'many',
-    attrs: [owner(false), ...payout],
+    attrs: [owner(false), ...payout, ...annuitize],
     tax: 'pension',
     hints: ['annuity'],
   }),

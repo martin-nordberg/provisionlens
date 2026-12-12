@@ -35,6 +35,7 @@ export type RoleIssueCode =
   | 'no-such-person'
   | 'duplicate'
   | 'missing-required'
+  | 'annuity-mismatch'
 
 export interface RoleIssue {
   code: RoleIssueCode
@@ -140,6 +141,45 @@ export function validateRoles(
           })
         }
       }
+    }
+  }
+
+  // An annuity paid for by an account [FR-RET-11]: its tax follows the link, so its own facts must agree.
+  for (const { acct, def } of valid) {
+    if (def.id !== 'annuity' || typeof acct.attrs.fundedBy !== 'string') continue
+    const funder = byId.get(acct.attrs.fundedBy)
+    if (!funder) continue
+    const issue = (attr: string, message: string, severity: 'error' | 'warning' = 'error') =>
+      issues.push({
+        code: 'annuity-mismatch',
+        severity,
+        message: `${acct.name} is paid for by ${funder.name}: ${message}`,
+        acctIds: [acct.id, funder.id],
+        role: def.id,
+        attr,
+      })
+    if (funder.role === 'deferred-annuity') {
+      if (acct.attrs.nonQualified === false)
+        issue(
+          'nonQualified',
+          'a deferred annuity is after-tax money. Turn on Bought with after-tax money, or clear it.',
+        )
+      if (acct.attrs.basis !== undefined)
+        issue('basis', 'its investment in the contract comes from that account when payments start. Clear it here.')
+      if (acct.attrs.exclusionRatio === undefined)
+        issue(
+          'exclusionRatio',
+          'enter the exclusion ratio from the quote, or the whole payment is taxed until it is.',
+          'warning',
+        )
+    } else if (funder.role !== undefined) {
+      if (acct.attrs.nonQualified === true)
+        issue('nonQualified', 'a traditional account’s annuity is fully taxable. Clear Bought with after-tax money.')
+      if (acct.attrs.basis !== undefined || acct.attrs.exclusionRatio !== undefined)
+        issue(
+          acct.attrs.basis !== undefined ? 'basis' : 'exclusionRatio',
+          'a traditional account’s annuity has no tax-free part. Clear the investment in the contract and exclusion ratio.',
+        )
     }
   }
 
