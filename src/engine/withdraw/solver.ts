@@ -13,6 +13,8 @@ export type SolverKind =
   | 'roth'
   | 'inherited_roth'
   | 'hsa'
+  /** A non-qualified deferred annuity [FR-RET-10]. */
+  | 'deferred_annuity'
 export type PersonIndex = 0 | 1
 
 export type SolverAccount = {

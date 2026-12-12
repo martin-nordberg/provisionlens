@@ -59,4 +59,15 @@ describe('planning document', () => {
     db.run('UPDATE plan_document SET schema_version = 10')
     await expect(readPlan(db, f.codec)).rejects.toThrow(/older version of the app \(schema 10\)/)
   })
+
+  // P17.1: schema 12 only added the deferred annuity account to schema 11, so an 11 reads as it is.
+  test('a schema 11 plan reads as schema 12', async () => {
+    const f = await newFile()
+    const db = f.store.actionLog.driver
+    const doc = await household()
+    const { iv, payload } = await f.codec.encode(JSON.stringify({ ...doc, schemaVersion: 11 }))
+    await writePlan(db, f.codec, doc)
+    db.run('UPDATE plan_document SET schema_version = 11, iv = ?, payload = ?', [iv, payload])
+    expect((await readPlan(db, f.codec))!.doc).toEqual(doc)
+  })
 })

@@ -1922,3 +1922,20 @@ Console as pension choices are (FR-RET-12).
     requirements mention the cleared date only in FR-LED-1's note and the OQ-LED-7 and OQ-LED-10 decisions; the
     help and glossary never had it. With the list gone, the owner's review queue can't list old transactions as not
     cleared.
+- **P17 in progress** (from 2026-12-11). Annuities (D: OQ-RET-7, OQ-RET-8, OQ-RET-9).
+  - **P17.1 done** (2026-12-11). The `deferred-annuity` role (Asset: investments; owner, `basis` required, `fee`;
+    hints "annuity", "deferred annuity", "variable annuity", "fixed annuity") maps to the plan account
+    `deferred_annuity` (owner, balance, `basis`, return, fee) and the engine kind of the same name. The plan schema is
+    12; a schema 11 plan reads as it is and is saved as 12 (`readRawPlan`), since 12 only adds the account kind, so
+    the owner's file needs no migration. The engine grows it at its return less its fee with no tax and no RMD, the
+    survivor takes it at the first death with its basis, and the after-tax estate counts its value less the heir tax
+    on its gain (in `runPath`'s terminal wealth, where the estate is figured, not `metrics.ts`). Until P17.2 the
+    withdrawal strategy doesn't draw it. Accounts in the plan shows its basis in the cost basis column: the ledger's,
+    or this scenario's `override.basis` when one is entered there (clearing it goes back to the ledger's). Tests:
+    `test/engine/accounts/deferredAnnuity.test.ts` (attributes, the role map's suggestion, `engineAccountFor`, the
+    basis override, a year's growth less the fee with tax unchanged, the estate's heir tax on the gain) and a schema
+    11 case in `test/store/plan/planDocument.test.ts`. Where the build differs from the task:
+    - The role map's suggestions already match by account type, so the Annuity income role's "annuity" hint never
+      caught an asset account; nothing changed there.
+    - The reports' investment groupings read the role's section, so the new role is grouped with investments
+      unchanged.

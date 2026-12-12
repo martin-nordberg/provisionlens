@@ -231,6 +231,7 @@ const typeLabels: Record<string, string> = {
   taxable: 'Taxable',
   cash: 'Cash',
   inherited_ira: 'Inherited IRA',
+  deferred_annuity: 'Deferred annuity',
 }
 
 /** Accounts as options: the value is the account's id, given one when picked (`#n` until then). */

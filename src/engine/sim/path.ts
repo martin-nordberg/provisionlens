@@ -977,7 +977,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       kind: a.kind,
       owner: a.owner,
       // Money reserved for goals is kept out of reach [FR-GOAL-37]; a 529 pays only its goals.
-      available: a.goalOnly ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
+      // A deferred annuity isn't drawn yet [FR-RET-10, P17.2].
+      available:
+        a.goalOnly || a.kind === 'deferred_annuity' ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
       gainFrac: a.kind === 'taxable' && a.balance > 0 ? Math.max(0, 1 - a.basis / a.balance) : 0,
       reserve: a.kind === 'cash' ? (a.cashTargetMonths * spending) / 12 : 0,
       penaltyRate: a.kind === 'hsa' && (a.owner === 0 ? y - P.birthYear : y - S.birthYear) < 65 ? 0.2 : 0,
@@ -1521,7 +1523,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
   for (const a of accounts) {
     terminalNominal += a.balance
     const taxed = a.kind === 'traditional' || a.kind === 'inherited_traditional' || a.kind === 'hsa'
-    afterTax += taxed ? a.balance * (1 - asm.heirTaxRate) : a.balance
+    // A deferred annuity keeps its basis (no step-up): heirs pay income tax on its gain [FR-RET-10, IRC §691].
+    if (a.kind === 'deferred_annuity') afterTax += a.balance - Math.max(0, a.balance - a.basis) * asm.heirTaxRate
+    else afterTax += taxed ? a.balance * (1 - asm.heirTaxRate) : a.balance
   }
   // Property passes to heirs with a stepped-up basis: net of selling costs, no income tax.
   for (const [k, pr] of props.entries()) {

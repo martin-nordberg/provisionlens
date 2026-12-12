@@ -45,6 +45,18 @@ export function engineAccountFor(a: LedgerSnapshot['accounts'][number], balance:
         : ({ type: 'roth_ira', owner: person, ...base } as never)
     case 'hsa':
       return { type: 'hsa', owner: person, ...base, annualContribution: 0, payMedicalFirst: true } as never
+    case 'deferred_annuity': {
+      // A contract's investment in the contract is a ledger fact (cents); its yearly fee seeds the scenario's [FR-RET-10].
+      const basis = ledgerBasis(attrs)
+      const fee = typeof attrs.fee === 'number' ? { fee: Math.min(0.05, attrs.fee) } : {}
+      return {
+        type: 'deferred_annuity',
+        owner: person,
+        ...base,
+        ...(basis === undefined ? {} : { basis }),
+        ...fee,
+      } as never
+    }
     case 'inherited_traditional':
     case 'inherited_roth': {
       // The engine needs the original owner's dates; without them the account waits until they're entered.
@@ -64,6 +76,11 @@ export function engineAccountFor(a: LedgerSnapshot['accounts'][number], balance:
   }
 }
 
+/** A deferred annuity's investment in the contract from its role attributes, in dollars [FR-RET-10]. */
+export function ledgerBasis(attrs: Record<string, unknown>): number | undefined {
+  return typeof attrs.basis === 'number' ? centsToDollars(attrs.basis) : undefined
+}
+
 /** A plan account with where it comes from: the ledger account behind it, if any, and whether the scenario stores it. */
 export type PlanAccountRow = {
   /** The account as the engine sees it: the ledger's balance unless the scenario overrides it. */
@@ -77,9 +94,13 @@ export type PlanAccountRow = {
     /** The ledger's balance the day before the base date, in dollars. */
     balance: number
     asOf: string
+    /** A deferred annuity's investment in the contract from its role, in dollars [FR-RET-10]. */
+    basis?: number
   }
   /** The scenario's balance replaces the ledger's [P15.1, U8]. */
   overridden: boolean
+  /** The scenario's basis replaces a deferred annuity's [FR-RET-10]. */
+  basisOverridden?: boolean
 }
 
 /** A stored entry as the engine sees it, with its balance. */
@@ -99,12 +120,16 @@ export function planAccountRows(
 ): PlanAccountRow[] {
   const byId = new Map(ledger.accounts.map((a) => [a.id as string, a]))
   const dollars = (id: string) => centsToDollars(Math.max(0, ledger.balances.get(id) ?? 0))
-  const source = (id: string) => ({
-    acctId: id,
-    name: byId.get(id)?.name ?? id,
-    balance: dollars(id),
-    asOf: ledger.asOf,
-  })
+  const source = (id: string) => {
+    const basis = ledgerBasis((byId.get(id)?.roleAttrs ?? {}) as Record<string, unknown>)
+    return {
+      acctId: id,
+      name: byId.get(id)?.name ?? id,
+      balance: dollars(id),
+      asOf: ledger.asOf,
+      ...(basis === undefined ? {} : { basis }),
+    }
+  }
   const out: PlanAccountRow[] = []
   const linked = new Set<string>()
   s.accounts.forEach((entry, i) => {
@@ -115,11 +140,21 @@ export function planAccountRows(
     if (!byId.has(entry.ledgerAcctId)) return
     linked.add(entry.ledgerAcctId)
     const override = entry.override?.balance
+    const ledgerSource = source(entry.ledgerAcctId)
+    let account = engineAccount(entry, override ?? dollars(entry.ledgerAcctId))
+    // A deferred annuity's basis is the ledger's unless the scenario overrides it.
+    const basisOverride = entry.override?.basis
+    if (account.type === 'deferred_annuity') {
+      const basis = basisOverride ?? ledgerSource.basis
+      const { basis: _, ...rest } = account
+      account = (basis === undefined ? rest : { ...rest, basis }) as AccountT
+    }
     out.push({
-      account: engineAccount(entry, override ?? dollars(entry.ledgerAcctId)),
+      account,
       storedIndex: i,
-      ledger: source(entry.ledgerAcctId),
+      ledger: ledgerSource,
       overridden: override !== undefined,
+      ...(basisOverride !== undefined ? { basisOverridden: true } : {}),
     })
   })
   for (const a of ledger.accounts) {

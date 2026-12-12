@@ -86,7 +86,7 @@ export const TIPS = {
     'Your own volatility: the standard deviation of yearly returns. Leave blank to use the preset. Higher values mean wider swings across simulated paths.',
   'accounts.fee': fee,
   'accounts.basis':
-    'What you paid for the holdings in the taxable account. Selling realizes a capital gain on the part above basis. Blank assumes basis equals balance (no gain).',
+    'What you paid for the holdings in a taxable account, or a deferred annuity’s investment in the contract. Gains above it are taxed when sold or withdrawn. Blank assumes basis equals balance (no gain).',
   'accounts.yield':
     'Dividends paid each year as a share of the balance. They are taxed every year as qualified dividends, whether or not you spend them.',
   'accounts.rate': 'Interest rate the cash account earns, taxed each year as ordinary income.',

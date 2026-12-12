@@ -166,6 +166,16 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'An education savings account: it grows tax-free and pays college and K–12 tuition tax-free; South Carolina deducts contributions.',
   },
   {
+    term: 'Deferred annuity',
+    definition:
+      'An insurance contract bought with after-tax money that grows tax-deferred until you withdraw or annuitize it. Withdrawals are taxed gains first.',
+  },
+  {
+    term: 'Investment in the contract',
+    definition:
+      'What was paid into an annuity with after-tax money, less tax-free amounts already received: the part of it that comes back untaxed.',
+  },
+  {
     term: 'HSA',
     definition:
       'Health savings account: deductible contributions, tax-free growth and tax-free withdrawals for medical costs, with a high-deductible health plan.',

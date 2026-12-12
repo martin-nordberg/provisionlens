@@ -41,6 +41,7 @@ export type EngineAccount = {
   owner: PersonIndex
   joint: boolean
   balance: number
+  /** A taxable account's cost basis; a deferred annuity's remaining investment in the contract [FR-RET-10]. */
   basis: number
   mean: number
   sd: number
@@ -199,6 +200,8 @@ export function accountKind(a: ScenarioT['accounts'][number]): SolverKind {
       return 'taxable'
     case 'cash':
       return 'cash'
+    case 'deferred_annuity':
+      return 'deferred_annuity'
     case 'education_529':
       // Tax-free growth and withdrawals, like a Roth; only its goals draw it (EngineAccount.goalOnly).
       return 'roth'
@@ -215,6 +218,7 @@ const TYPE_LABELS: Record<ScenarioT['accounts'][number]['type'], string> = {
   taxable: 'Taxable',
   cash: 'Cash',
   education_529: '529 plan',
+  deferred_annuity: 'Deferred annuity',
 }
 
 function defaultLabel(acc: ScenarioT['accounts'][number]): string {
@@ -398,7 +402,12 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
       owner,
       joint: 'owner' in acc && acc.owner === 'joint',
       balance: acc.balance,
-      basis: acc.type === 'taxable' ? (acc.costBasis ?? acc.balance) : 0,
+      basis:
+        acc.type === 'taxable'
+          ? (acc.costBasis ?? acc.balance)
+          : acc.type === 'deferred_annuity'
+            ? (acc.basis ?? acc.balance)
+            : 0,
       mean: ret.mean,
       sd: ret.sd,
       fee: acc.type === 'cash' ? 0 : acc.fee,

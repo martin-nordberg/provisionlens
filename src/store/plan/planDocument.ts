@@ -45,6 +45,15 @@ export async function readRawPlan(
       `The plan was saved by a newer version of the app (schema ${row.schema_version}); update the app to open it.`,
     )
   }
+  // Schema 12 only added to schema 11 (the deferred annuity account, P17.1): an 11 reads as it is, saved as 12.
+  if (row.schema_version === 11) {
+    try {
+      const raw = JSON.parse(await codec.decode(row.iv, row.payload)) as Record<string, unknown>
+      return { version: CURRENT_SCHEMA_VERSION, raw: { ...raw, schemaVersion: CURRENT_SCHEMA_VERSION } }
+    } catch (err) {
+      throw new PlanDocumentError(`The plan can't be read: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
   if (row.schema_version < CURRENT_SCHEMA_VERSION) {
     throw new PlanDocumentError(
       `The plan was saved by an older version of the app (schema ${row.schema_version}), which this version can’t ` +

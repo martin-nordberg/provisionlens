@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 11
+export const CURRENT_SCHEMA_VERSION = 12
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -126,8 +126,11 @@ const engineBalance = {
   balance: NonNegMoney.default(0),
 }
 
-/** Facts of a linked account that a scenario replaces [P15.2, U8]: shown as "Overridden in this scenario". */
-export const AccountOverride = z.object({ balance: NonNegMoney.optional() })
+/**
+ * Facts of a linked account that a scenario replaces [P15.2, U8]: shown as "Overridden in this scenario". A deferred
+ * annuity's basis (its investment in the contract) is a ledger fact too [FR-RET-10].
+ */
+export const AccountOverride = z.object({ balance: NonNegMoney.optional(), basis: NonNegMoney.optional() })
 
 /**
  * The stored plan's account fields [P15.2]: a linked entry (`ledgerAcctId`) takes its balance from the ledger unless
@@ -186,6 +189,16 @@ function accountUnion<B extends z.ZodRawShape>(balance: B) {
       ...accountBase,
       costBasis: NonNegMoney.optional(),
       dividendYield: z.number().finite().min(0).max(0.2).default(0.015),
+    }),
+    /**
+     * A non-qualified deferred annuity [FR-RET-10]: grows tax-deferred at its return less its fee, with no RMDs;
+     * `basis` is the investment in the contract (the balance when not known, so no gain). A contract has one owner.
+     */
+    z.object({
+      type: z.literal('deferred_annuity'),
+      owner: Person,
+      ...accountBase,
+      basis: NonNegMoney.optional(),
     }),
     /**
      * A 529 education savings plan [FR-GOAL-3, FR-GOAL-12]: grows tax-free and pays only the goals it funds (college,

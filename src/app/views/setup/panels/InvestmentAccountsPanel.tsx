@@ -4,7 +4,7 @@ import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { TIPS } from '@/app/tips.ts'
 import type { PlanAccountRow } from '@/engine/model/fromLedger.ts'
-import { Account, type AccountT, type PlanAccountT, type PlanScenarioT } from '@/schema/model.ts'
+import { Account, type AccountOverrideT, type AccountT, type PlanAccountT, type PlanScenarioT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario, usePlanAccountRows } from '@/state/scenario.ts'
 
 type Regular = Exclude<AccountT, { type: 'inherited_ira' }>
@@ -19,6 +19,7 @@ const typeOptions = [
   { value: 'taxable', label: 'Taxable brokerage' },
   { value: 'cash', label: 'Cash reserve' },
   { value: 'education_529', label: '529 plan' },
+  { value: 'deferred_annuity', label: 'Deferred annuity' },
 ]
 const ownerOptions = [
   { value: 'person1', label: 'Person 1' },
@@ -144,8 +145,11 @@ const regularColumns: GridColumn<Regular>[] = [
     type: 'currency',
     optional: true,
     width: 100,
-    get: (r) => (r.type === 'taxable' ? r.costBasis : undefined),
-    set: (r, v) => setField(r, 'costBasis', v, r.type === 'taxable'),
+    get: (r) => (r.type === 'taxable' ? r.costBasis : r.type === 'deferred_annuity' ? r.basis : undefined),
+    set: (r, v) =>
+      r.type === 'deferred_annuity'
+        ? { ...r, basis: v as number | undefined }
+        : setField(r, 'costBasis', v, r.type === 'taxable'),
   },
   {
     id: 'yield',
@@ -372,12 +376,24 @@ const linkedColumns: GridColumn<Linked>[] = [
  * The scenario entry for a ledger account, stored when it changes: its assumptions, and the balance only as an
  * override [P15.2].
  */
-function linkedEntry(account: AccountT, acctId: string, override: number | undefined): PlanAccountT {
+function linkedEntry(account: AccountT, acctId: string, override: AccountOverrideT): PlanAccountT {
   const { balance: _b, ...rest } = account
-  return { ...rest, ledgerAcctId: acctId, ...(override === undefined ? {} : { override: { balance: override } }) }
+  // A deferred annuity's basis is the ledger's; a different one is the scenario's override [FR-RET-10].
+  if (rest.type === 'deferred_annuity') delete (rest as { basis?: number }).basis
+  const stored = Object.fromEntries(Object.entries(override).filter(([, v]) => v !== undefined))
+  return { ...rest, ledgerAcctId: acctId, ...(Object.keys(stored).length === 0 ? {} : { override: stored }) }
 }
 
-function saveLinked(changes: { row: Linked; account: AccountT; override: number | undefined }[], label?: string) {
+/** The row's overrides: its balance as overridden, and a deferred annuity's basis where it isn't the ledger's. */
+function overridesOf(row: Linked, account: AccountT, balance: number | undefined): AccountOverrideT {
+  const basis =
+    account.type === 'deferred_annuity' && account.basis !== undefined && account.basis !== row.ledger.basis
+      ? account.basis
+      : undefined
+  return { balance, basis }
+}
+
+function saveLinked(changes: { row: Linked; account: AccountT; override: AccountOverrideT }[], label?: string) {
   if (changes.length === 0) return
   updateScenario((d) => {
     for (const { row, account, override } of changes) {
@@ -427,7 +443,11 @@ export function InvestmentAccountsPanel() {
             onChange={(next) =>
               saveLinked(
                 next
-                  .map((row, i) => ({ row: linked[i]!, account: row.account, override: overrideOf(linked[i]!) }))
+                  .map((row, i) => ({
+                    row: linked[i]!,
+                    account: row.account,
+                    override: overridesOf(linked[i]!, row.account, overrideOf(linked[i]!)),
+                  }))
                   .filter((c, i) => c.account !== linked[i]!.account),
               )
             }
@@ -455,7 +475,7 @@ export function InvestmentAccountsPanel() {
                 override={overrideOf(r)}
                 onOverride={(v) =>
                   saveLinked(
-                    [{ row: r, account: r.account, override: v }],
+                    [{ row: r, account: r.account, override: overridesOf(r, r.account, v) }],
                     v === undefined ? 'use the ledger’s balance' : 'override a balance',
                   )
                 }

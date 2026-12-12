@@ -61,6 +61,7 @@ export type EngineAccountType =
   | 'roth'
   | 'inherited_roth'
   | 'hsa'
+  | 'deferred_annuity'
 
 /** How the planning engines treat an account in a role [FR-ROLE-2]. */
 export interface EngineBehavior {
@@ -156,6 +157,7 @@ export const roleIds = [
   'inherited-traditional-ira',
   'inherited-roth-ira',
   'hsa',
+  'deferred-annuity',
   'plan-529',
   'custodial',
   'child-roth-ira',
@@ -620,6 +622,36 @@ const defs: RoleDef[] = [
     tax: 'none',
     engine: invest('hsa'),
     hints: ['hsa', 'health savings'],
+  }),
+  /**
+   * A non-qualified deferred annuity [FR-RET-10]: bought with after-tax money, it grows tax-deferred with no RMDs.
+   * Withdrawals are taxed gains first (IRC §72(e)); its basis is the investment in the contract.
+   */
+  def({
+    id: 'deferred-annuity',
+    label: 'Deferred annuity (non-qualified)',
+    section: inv,
+    acctType: 'ASSET',
+    cardinality: 'many',
+    attrs: [
+      owner(),
+      {
+        key: 'basis',
+        label: 'Investment in the contract',
+        kind: 'money',
+        required: true,
+        tip: 'What was paid in with after-tax money, less any tax-free amounts already taken out. The contract’s statement or the insurer’s yearly summary shows it.',
+      },
+      {
+        key: 'fee',
+        label: 'Yearly fee',
+        kind: 'rate',
+        tip: 'The contract’s yearly charges (mortality and expense, administration, fund expenses) as a share of its value, such as 0.0125 for 1.25%.',
+      },
+    ],
+    tax: 'none',
+    engine: invest('deferred_annuity'),
+    hints: ['annuity', 'deferred annuity', 'variable annuity', 'fixed annuity'],
   }),
   def({
     id: 'plan-529',

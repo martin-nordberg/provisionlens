@@ -1,4 +1,4 @@
-import { PlanDocument, type PlanDocumentInput } from '@/schema/model.ts'
+import { CURRENT_SCHEMA_VERSION, PlanDocument, type PlanDocumentInput } from '@/schema/model.ts'
 import type { SampleAdult, SampleDef } from './definitions.ts'
 
 // The sample generator [FR-HLP-1, D: OQ-HLP-3, D: OQ-HLP-7, NFR-TEST-12]: turns a sample's seeded parameters into a
@@ -689,7 +689,7 @@ function samplePlan(def: SampleDef, today: string, ids: Map<string, string>): Pl
     }),
   ]
   const input: PlanDocumentInput = {
-    schemaVersion: 11,
+    schemaVersion: CURRENT_SCHEMA_VERSION,
     household: {
       baseDate: `${Y + 1}-01`,
       state: def.state,
