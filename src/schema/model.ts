@@ -605,7 +605,18 @@ export const Saving = z
     debtRate: z.number().finite().min(0).max(0.5).default(0.06),
     retirementTarget: Fraction.default(0.15),
     shortfallOrder: z
-      .array(z.enum(['cash', 'taxable', 'traditional', 'inherited_traditional', 'roth', 'inherited_roth', 'hsa']))
+      .array(
+        z.enum([
+          'cash',
+          'taxable',
+          'traditional',
+          'inherited_traditional',
+          'roth',
+          'inherited_roth',
+          'hsa',
+          'deferred_annuity',
+        ]),
+      )
       .default(['cash', 'taxable', 'roth', 'traditional', 'inherited_traditional', 'inherited_roth', 'hsa']),
   })
   .prefault({})
@@ -1009,6 +1020,7 @@ export const AccountType = z.enum([
   'roth',
   'inherited_roth',
   'hsa',
+  'deferred_annuity',
 ])
 
 export const Strategy = z

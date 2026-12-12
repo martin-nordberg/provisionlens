@@ -237,7 +237,8 @@ function explainFederal(t: TraceData, columnId: string): Explanation {
       { label: 'Wages', value: wages },
       { label: 'Self-employment, less half the SE tax', value: se - halfSe },
       { label: 'Required distributions, annuities and other ordinary income', value: i.ordinary },
-      { label: 'Withdrawals and conversions (traditional, HSA)', value: x.extraOrdinary },
+      { label: 'Withdrawals and conversions (traditional, HSA)', value: x.extraOrdinary - (x.extraNii ?? 0) },
+      ...(x.extraNii ? [{ label: 'Deferred annuity withdrawals, taxable part (gains first)', value: x.extraNii }] : []),
       { label: 'Interest and rent', value: i.investmentOrdinary },
       { label: 'Qualified dividends', value: i.qualifiedDividends },
       { label: 'Long-term capital gains', value: ltcg },
@@ -451,10 +452,45 @@ function explainWithdrawal(t: TraceData, i: number): Explanation {
   }
   if (a.kind === 'hsa') lines.push({ label: 'Qualified medical costs paid', value: t.required[i] ?? 0 })
   const total = (t.withdrawals[i] ?? 0) + (a.kind === 'hsa' ? (t.required[i] ?? 0) : 0)
+  // A deferred annuity's withdrawal is taxed gains first (IRC 72(e)): the gain, then basis back tax-free [FR-TAX-14].
+  const annuity = (t.annuityWithdrawals ?? []).filter((w) => w.account === i)
+  const split =
+    annuity.length > 0
+      ? [
+          section(
+            'Taxed gains first',
+            [
+              {
+                label: 'Gain: ordinary income and net investment income',
+                value: annuity.reduce((s, w) => s + w.gain, 0),
+              },
+              {
+                label: 'Investment in the contract returned, tax-free',
+                value: annuity.reduce((s, w) => s + w.basis, 0),
+              },
+            ],
+            'Withdrawn',
+          ),
+          ...(annuity.some((w) => w.additionalTax > 0)
+            ? [
+                section(
+                  'Additional tax before 59½',
+                  [
+                    {
+                      label: '10% of the taxable part (IRC 72(q))',
+                      value: annuity.reduce((s, w) => s + w.additionalTax, 0),
+                    },
+                  ],
+                  'Additional tax',
+                ),
+              ]
+            : []),
+        ]
+      : []
   return {
     title: `Withdrawal from ${a.label}, ${t.year}`,
     value: total,
-    sections: [section('Withdrawals', lines, `From ${a.label}`), cashFlowSection(t)],
+    sections: [section('Withdrawals', lines, `From ${a.label}`), ...split, cashFlowSection(t)],
   }
 }
 

@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Field, FieldRow, Panel, SelectField } from '@/app/components/fields.tsx'
 import { Button } from '@/components/ui/button'
+import { completeOrder } from '@/engine/withdraw/solver.ts'
 import type { ScenarioT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario } from '@/state/scenario.ts'
 
@@ -28,6 +29,7 @@ const KIND_LABELS: Record<ScenarioT['saving']['shortfallOrder'][number], string>
   inherited_traditional: 'Inherited traditional',
   inherited_roth: 'Inherited Roth',
   hsa: 'HSA',
+  deferred_annuity: 'Deferred annuity',
 }
 
 function Ordered<T extends string>({
@@ -166,7 +168,7 @@ export function SavingPanel() {
       <h3 className="font-medium text-xs">Where a shortfall comes from</h3>
       <Ordered
         label="Where a shortfall comes from"
-        items={[...sv.shortfallOrder]}
+        items={completeOrder(sv.shortfallOrder) as ScenarioT['saving']['shortfallOrder']}
         labels={KIND_LABELS}
         onChange={(order) =>
           set((x) => {

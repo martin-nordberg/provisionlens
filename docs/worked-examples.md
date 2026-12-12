@@ -163,3 +163,31 @@ medical costs 15,000 and charitable gifts 5,000.
 - Ordinary tax = 2,480 + 12% × (74,054.81 − 24,800) = **8,390.58**. Capital gains tax is still 0 (under 98,900).
 
 With mortgage interest of 14,000 instead, itemized deductions would be 30,445.19 and the standard 35,500 would win.
+
+## 11. Withdrawals from a deferred annuity
+
+**Rule** (FR-RET-10, FR-TAX-14): a non-qualified deferred annuity's withdrawals are taxed gains first (IRC §72(e)):
+each is taxable up to the contract's gain (its value less the investment in the contract), and only what's beyond the
+gain returns basis, tax-free. The taxable part is ordinary income and net investment income (IRC §1411(c)(1)(A)(i)),
+with a 10% additional tax before 59½ (IRC §72(q)). South Carolina's retirement income deduction doesn't cover it
+(SC Code §12-6-1170(A)(2) names only qualified plans).
+
+A $200,000 contract with $120,000 basis, owner 62, withdrawing $20,000 at the start of each year; the rest grows 5%
+over the year (a convention for this example; the engine uses its mid-year one).
+
+| Age | Value before | Gain | Taxable | Basis back | Basis after | Value after, grown |
+|---|---|---|---|---|---|---|
+| 62 | 200,000.00 | 80,000.00 | 20,000.00 | 0 | 120,000.00 | 189,000.00 |
+| 63 | 189,000.00 | 69,000.00 | 20,000.00 | 0 | 120,000.00 | 177,450.00 |
+| 64 | 177,450.00 | 57,450.00 | 20,000.00 | 0 | 120,000.00 | 165,322.50 |
+| 65 | 165,322.50 | 45,322.50 | 20,000.00 | 0 | 120,000.00 | 152,588.63 |
+| 66 | 152,588.63 | 32,588.63 | 20,000.00 | 0 | 120,000.00 | 139,218.06 |
+| 67 | 139,218.06 | 19,218.06 | **19,218.06** | **781.94** | 119,218.06 | 125,178.96 |
+| 68 | 125,178.96 | 5,960.90 | **5,960.90** | **14,039.10** | 105,178.96 | 110,437.91 |
+
+- Through 66 every withdrawal is all gain, so all $20,000 is ordinary income.
+- At 67 the gain runs out: $19,218.06 is taxed and $781.94 is basis back. The value then equals the basis.
+- From 68 only the year's growth is gain: $5,960.90 is taxed and $14,039.10 comes back tax-free.
+- The owner is past 59½, so there's no additional tax. At 58, the first withdrawal would add 10% × 20,000 = **2,000**.
+- NIIT: married filing jointly with MAGI 260,000 including the 20,000 of gain, the 3.8% tax applies to the smaller of
+  the net investment income (20,000) and MAGI above the 250,000 threshold (10,000): 3.8% × 10,000 = **380**.

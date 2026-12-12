@@ -1,0 +1,14 @@
+{
+  "description": "Withdrawals from a non-qualified deferred annuity [FR-RET-10, FR-TAX-14]: taxed gains first as ordinary income, with a 10% additional tax on the taxable part before age 59½ (death distributions excepted), and net investment income. SC's retirement income deduction doesn't reach them: it covers qualified plans only.",
+  "sources": {
+    "gainsFirst": "IRC 72(e)(2)(B) and 72(e)(3): an amount not received as an annuity is income to the extent the cash value exceeds the investment in the contract, for investment in the contract after August 13, 1982 (TEFRA). IRS Pub. 575, \"Nonperiodic Distributions\", https://www.irs.gov/publications/p575",
+    "additionalTax": "IRC 72(q)(1) and (2)(A)-(B): 10% of the taxable amount, unless made on or after age 59½ or after the holder's death. IRS Pub. 575, \"Tax on Early Distributions\", https://www.irs.gov/publications/p575",
+    "niit": "IRC 1411(c)(1)(A)(i): net investment income includes annuities, other than distributions from qualified plans (1411(c)(5)). Treas. Reg. 1.1411-4(a)(1)(i). https://www.irs.gov/newsroom/questions-and-answers-on-the-net-investment-income-tax",
+    "exclusionRatio": "IRC 72(b): payments received as an annuity are tax-free in the ratio of the investment in the contract to the expected return, until the investment is recovered. IRS Pub. 939, https://www.irs.gov/publications/p939",
+    "southCarolina": "SC Code 12-6-1170(A)(2): retirement income is income from qualified retirement plans (IRC 401, 403, 408, 457) and public employee plans; a non-qualified annuity is none of these. https://www.scstatehouse.gov/code/t12c006.php"
+  },
+  "verification": "Checked 2026-12-11 against IRC 72(e), 72(q), 1411(c) and SC Code 12-6-1170. These rules are unindexed.",
+  "earlyAge": 59.5,
+  "additionalTaxRate": 0.1,
+  "gainsFirstFrom": "1982-08-14"
+}

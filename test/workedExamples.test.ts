@@ -1,5 +1,6 @@
 // Asserts every figure in docs/worked-examples.md [NFR-TEST-6].
 import { describe, expect, test } from 'bun:test'
+import { additionalTaxRate, withdrawDeferredAnnuity } from '@/engine/accounts/deferredAnnuity.ts'
 import { inheritedRequired, inheritedRules, inheritedScheduled } from '@/engine/accounts/inheritedIra.ts'
 import { lifetimeRmd } from '@/engine/accounts/rmd.ts'
 import { parseYM, SsaAge } from '@/engine/core/dates.ts'
@@ -7,7 +8,7 @@ import { medicareRules, ssaRules } from '@/engine/rules/tables.ts'
 import { monthlyBenefit, ownBenefitFactor } from '@/engine/ss/ownBenefit.ts'
 import { bendPoints, colaWithFallback, PiaCalculator, projectedAwi } from '@/engine/ss/pia.ts'
 import { spousalExcess } from '@/engine/ss/spouse.ts'
-import { emptyFederalInput, federalTax } from '@/engine/tax/federal.ts'
+import { emptyFederalInput, federalEvaluator, federalTax } from '@/engine/tax/federal.ts'
 import { irmaaTier, monthlyPremiums } from '@/engine/tax/irmaa.ts'
 import { scTax } from '@/engine/tax/state/sc.ts'
 import { fundConversionTax } from '@/engine/withdraw/conversionFunding.ts'
@@ -189,5 +190,35 @@ describe('10. Itemized deductions', () => {
     expect(fed.itemized).toBeCloseTo(30445.19, 2)
     expect(fed.itemizing).toBe(false)
     expect(fed.deduction).toBe(47500)
+  })
+})
+
+describe('11. Withdrawals from a deferred annuity', () => {
+  // IRC 72(e)(2)(B): gains first; IRC 72(q): 10% before 59½; IRC 1411(c)(1)(A)(i): annuities are net investment
+  // income. IRS Pub. 575, https://www.irs.gov/publications/p575
+  test('gains first, then basis, year by year', () => {
+    const a = { balance: 200_000, basis: 120_000 }
+    const rows: [number, number, number][] = []
+    for (let k = 0; k < 7; k++) {
+      const r = withdrawDeferredAnnuity(a, 20_000)
+      rows.push([r.gain, r.basis, a.basis])
+      a.balance *= 1.05
+    }
+    expect(rows.slice(0, 5).every(([gain, basis]) => gain === 20_000 && basis === 0)).toBe(true)
+    expect(rows[5]![0]).toBeCloseTo(19_218.06, 2)
+    expect(rows[5]![1]).toBeCloseTo(781.94, 2)
+    expect(rows[5]![2]).toBeCloseTo(119_218.06, 2)
+    expect(rows[6]![0]).toBeCloseTo(5_960.9, 2)
+    expect(rows[6]![1]).toBeCloseTo(14_039.1, 2)
+    expect(a.balance).toBeCloseTo(110_437.91, 2)
+  })
+  test('the additional tax at 58, none past 59½', () => {
+    expect(additionalTaxRate(58) * 20_000).toBeCloseTo(2_000, 6)
+    expect(additionalTaxRate(62)).toBe(0)
+  })
+  test('NIIT on the smaller of the gain and MAGI above the threshold', () => {
+    const i = { ...emptyFederalInput(2026, 'mfj'), ordinary: 240_000 }
+    expect(federalEvaluator(i)(20_000, 0, undefined, 20_000).niit).toBeCloseTo(380, 6)
+    expect(federalEvaluator(i)(20_000, 0).niit).toBe(0)
   })
 })

@@ -1939,3 +1939,24 @@ Console as pension choices are (FR-RET-12).
       caught an asset account; nothing changed there.
     - The reports' investment groupings read the role's section, so the new role is grouped with investments
       unchanged.
+  - **P17.2 done** (2026-12-11). `data/rules/irs/annuities.json` holds the 59½ age, the 10% additional tax and the
+    gains-first date with their sources (`annuityRules`). `src/engine/accounts/deferredAnnuity.ts` takes a
+    withdrawal gains first and lowers the basis by the rest. The solver's `TaxDelta` gains `annuityGain`: ordinary
+    income and net investment income (the federal evaluator's new `extraNii`), and the additional tax by the owner's
+    age in the year (the survivor's own once a spouse takes the account). The conventional order draws it after
+    taxable and before traditional; bracket-fill draws its gain in the traditional pass and its basis (gains used up)
+    right after cash; `completeOrder` puts it after taxable in a custom or shortfall order saved without it (other
+    kinds left out still go at the end, as before). Explain shows a withdrawal's gain and basis and the additional
+    tax, and the AGI section its taxable part. Worked example 11 in `docs/worked-examples.md`. Tests: gains first
+    then basis, the additional tax at 59 and not 60, NIIT above the threshold, a tax-free withdrawal once the gains
+    are used up, each strategy's order, a plan year at 59 and 60, and SC's treatment. Goldens unchanged. Where the
+    build differs from the task:
+    - SC (checked against SC Code §12-6-1170(A)(2), 2026-12-11): the retirement income deduction covers qualified
+      plans only, so a non-qualified annuity's gain is SC income with no retirement deduction (the age-65 deduction
+      still applies). The engine passes the gain to the state in AGI and not as retirement income; no SC table
+      changed. FR-TAX-14 says so.
+    - The age test is yearly: an owner who is 59 in the year pays the additional tax on the whole year's taxable
+      withdrawals, even after turning 59½ (a conservative simplification).
+    - Death distributions to heirs aren't modeled (the estate counts the heirs' tax), so their exemption from the
+      additional tax needs no code.
+    - Strategy's custom order has no editor; Setup › Saving's shortfall order lists the deferred annuity.

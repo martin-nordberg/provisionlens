@@ -147,8 +147,16 @@ export function seniorDeduction(year: number, count65: number, magi: number, sta
   return count65 * Math.max(0, sd.amount - reduction)
 }
 
-/** Evaluates tax for extra income; writes into `out` when given (to avoid allocation in hot loops). */
-export type FederalEvaluator = (extraOrdinary: number, extraLtcg: number, out?: FederalTaxResult) => FederalTaxResult
+/**
+ * Evaluates tax for extra income; writes into `out` when given (to avoid allocation in hot loops). `extraNii` is the
+ * part of `extraOrdinary` that is also net investment income, such as a deferred annuity's gain [FR-TAX-14].
+ */
+export type FederalEvaluator = (
+  extraOrdinary: number,
+  extraLtcg: number,
+  out?: FederalTaxResult,
+  extraNii?: number,
+) => FederalTaxResult
 
 /**
  * Precomputes everything in a household-year that does not depend on discretionary withdrawals, and returns a
@@ -179,7 +187,7 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
   const fixedAgi = wages + se - pay.halfSe - seHealth + i.ordinary + i.investmentOrdinary + i.qualifiedDividends
   const dependents = i.dependents
   const earned = wages + se * federalRules.payroll.seNetFactor
-  return (extraOrdinary, extraLtcg, out) => {
+  return (extraOrdinary, extraLtcg, out, extraNii = 0) => {
     const pref = i.qualifiedDividends + Math.max(0, i.ltcg + extraLtcg)
     const agiExSs = fixedAgi + extraOrdinary + Math.max(0, i.ltcg + extraLtcg)
     const taxableSs = taxableSocialSecurity(i.socialSecurity, agiExSs + i.taxExemptInterest, st)
@@ -222,7 +230,8 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     const at15 = Math.max(0, Math.min(taxableIncome, fifteenTop) - Math.max(ordinaryTaxable, zeroTop))
     const at20 = Math.max(0, prefTaxable - at0 - at15)
     const capitalGainsTax = 0.15 * at15 + 0.2 * at20
-    const nii = i.investmentOrdinary + pref
+    // Annuities are net investment income (IRC 1411(c)(1)(A)(i)), other than qualified plans' (1411(c)(5)).
+    const nii = i.investmentOrdinary + extraNii + pref
     const niit = niitRate * Math.max(0, Math.min(nii, magi - niitThreshold))
     let childCredit = 0
     let refundableCredit = 0

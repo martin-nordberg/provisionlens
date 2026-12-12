@@ -2,6 +2,7 @@
 // projected by the caller-supplied price factor and flagged as projected [FR-DATA-2].
 import collegeJson from '../../../data/rules/college/costs.json'
 import federalJson from '../../../data/rules/federalTax.json'
+import annuityJson from '../../../data/rules/irs/annuities.json'
 import edu529Json from '../../../data/rules/irs/education529.json'
 import giftJson from '../../../data/rules/irs/giftTax.json'
 import limitsJson from '../../../data/rules/irs/limits.json'
@@ -416,4 +417,13 @@ export const giftRules = {
     if (year <= tableYear) return v.annualExclusion
     return Math.floor((v.annualExclusion * priceFactor) / giftJson.rounding) * giftJson.rounding
   },
+}
+
+// ---------- non-qualified deferred annuities [FR-RET-10, FR-TAX-14] ----------
+
+export const annuityRules = {
+  /** The age from which a withdrawal carries no additional tax (IRC 72(q)(2)(A)). */
+  earlyAge: annuityJson.earlyAge,
+  /** The additional tax on a withdrawal's taxable part before that age (IRC 72(q)(1)). */
+  additionalTaxRate: annuityJson.additionalTaxRate,
 }

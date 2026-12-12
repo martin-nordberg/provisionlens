@@ -61,11 +61,15 @@ export type TraceData = {
   solver: { withdrawals: number[]; surplus: number; shortfall: number; tax: number; strategy: string }
   bracketAware: { account: number; amount: number; tax: number }[]
   conversions: ConversionTrace[]
+  /** Deferred annuity withdrawals, split into gain and basis, with the additional tax [FR-TAX-14]. */
+  annuityWithdrawals?: { account: number; amount: number; gain: number; basis: number; additionalTax: number }[]
   withdrawals: number[]
   tax: {
     fedInput: FederalTaxInput
     fedParams: FederalParams
     extraOrdinary: number
+    /** Of `extraOrdinary`, a deferred annuity's taxable withdrawals (net investment income too) [FR-TAX-14]. */
+    extraNii?: number
     extraLtcg: number
     itemizable: ItemizedInput
     fed: FederalTaxResult

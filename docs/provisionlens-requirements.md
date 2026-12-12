@@ -1022,8 +1022,10 @@ ssmodel's FR-TAX-1 to FR-TAX-7 carry forward. Added:
   is taxed gains first: ordinary income up to the account's gain (its value less the remaining investment in the
   contract), then a tax-free return of the investment, which lowers the remaining basis (IRC §72(e), contracts after
   August 13, 1982). The taxable part before the owner is 59½ adds the 10% additional tax (IRC §72(q)), and it counts
-  as net investment income for the 3.8% tax. States tax it as their rule data says; whether SC's retirement income
-  deduction covers a non-qualified annuity is checked against SC DOR guidance and recorded with a cited test. Payments from an annuitized contract use the exclusion ratio until the basis is
+  as net investment income for the 3.8% tax (IRC §1411(c)(1)(A)(i)). It is ordinary income for the state but not
+  retirement income: SC's retirement income deduction covers qualified plans only (IRC §401, §403, §408, §457 and
+  public employee plans, SC Code §12-6-1170(A)(2)), so SC taxes the gain in full, less only the age-65 deduction
+  that applies to any income. Payments from an annuitized contract use the exclusion ratio until the basis is
   recovered (FR-RET-7, IRS Pub. 939). The 59½ age, the additional tax rate and the exclusion rules are rule data with
   their sources.
 - **FR-TAX-13** **Property taxes** *(D: OQ-TAX-5)*:

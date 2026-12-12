@@ -1,5 +1,7 @@
 // One simulated path for one claiming date [FR-SIM-1..4]. Annual steps with monthly precision for benefits,
 // earnings test, deaths and dated items. Order within a year follows FR-SIM-3.
+
+import { additionalTaxRate, annuityGain, withdrawDeferredAnnuity } from '../accounts/deferredAnnuity.ts'
 import { inheritedRules, inheritedScheduled } from '../accounts/inheritedIra.ts'
 import { makeMortgage, mortgageBalance, mortgageInterestInYear, mortgagePaidInYear } from '../accounts/mortgage.ts'
 import { sellProperty } from '../accounts/property.ts'
@@ -32,6 +34,7 @@ import { personalPropertyTax } from '../tax/property.ts'
 import type { StateTaxResult } from '../tax/state/parameterized.ts'
 import { type FundingSources, fundConversionTax, fundingCapacity } from '../withdraw/conversionFunding.ts'
 import {
+  noDelta,
   ordinaryRoom,
   type SolverAccount,
   type Strategy,
@@ -936,12 +939,17 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
     const fedScratch = {} as ReturnType<typeof federalTax>
     const stateScratch = {} as StateTaxResult
     const retScratch: [number, number] = [0, 0]
-    let curDelta: TaxDelta = { ordinaryByPerson: [0, 0], ltcg: 0, penalty: 0 }
+    let curDelta: TaxDelta = noDelta()
     const outScratch: TaxOutcome = { total: 0, ordinaryTaxable: 0, magi: 0 }
     // Solver calls reuse scratch objects; the recorded row uses a fresh evaluation below.
     const tax = (d: TaxDelta): TaxOutcome => {
       curDelta = d
-      const fed = fedEval(d.ordinaryByPerson[0] + d.ordinaryByPerson[1], d.ltcg, fedScratch)
+      const fed = fedEval(
+        d.ordinaryByPerson[0] + d.ordinaryByPerson[1] + d.annuityGain,
+        d.ltcg,
+        fedScratch,
+        d.annuityGain,
+      )
       outScratch.total = fed.total + fed.stateTax + d.penalty
       outScratch.ordinaryTaxable = fed.ordinaryTaxable
       outScratch.magi = fed.magi
@@ -977,12 +985,17 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       kind: a.kind,
       owner: a.owner,
       // Money reserved for goals is kept out of reach [FR-GOAL-37]; a 529 pays only its goals.
-      // A deferred annuity isn't drawn yet [FR-RET-10, P17.2].
-      available:
-        a.goalOnly || a.kind === 'deferred_annuity' ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
+      available: a.goalOnly ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
       gainFrac: a.kind === 'taxable' && a.balance > 0 ? Math.max(0, 1 - a.basis / a.balance) : 0,
       reserve: a.kind === 'cash' ? (a.cashTargetMonths * spending) / 12 : 0,
-      penaltyRate: a.kind === 'hsa' && (a.owner === 0 ? y - P.birthYear : y - S.birthYear) < 65 ? 0.2 : 0,
+      // A deferred annuity's additional tax is by its owner's age: the survivor's own once a spouse takes it over.
+      penaltyRate:
+        a.kind === 'hsa' && (a.owner === 0 ? y - P.birthYear : y - S.birthYear) < 65
+          ? 0.2
+          : a.kind === 'deferred_annuity'
+            ? additionalTaxRate(a.owner === 0 ? y - P.birthYear : y - S.birthYear)
+            : 0,
+      ...(a.kind === 'deferred_annuity' ? { gain: annuityGain(a.balance, a.basis) } : {}),
     }))
     const inflows =
       ssP +
@@ -1058,6 +1071,7 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       }
       td.bracketAware = []
       td.conversions = []
+      td.annuityWithdrawals = []
     }
 
     // ---- apply withdrawals and surplus ----
@@ -1066,7 +1080,11 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       if (w <= 0) continue
       const a = accounts[i]!
       if (a.kind === 'taxable') sellTaxable(a, w)
-      else a.balance -= w
+      else if (a.kind === 'deferred_annuity') {
+        const rate = solverAccounts[i]!.penaltyRate
+        const r = withdrawDeferredAnnuity(a, w)
+        td?.annuityWithdrawals?.push({ account: i, ...r, additionalTax: r.gain * rate })
+      } else a.balance -= w
     }
     if (solved.surplus > 0 && !working) {
       let left = solved.surplus
@@ -1325,7 +1343,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       }
     }
     curDelta = finalDelta
-    const fedRes = fedEval(finalDelta.ordinaryByPerson[0] + finalDelta.ordinaryByPerson[1], finalDelta.ltcg)
+    const fedRes = fedEval(
+      finalDelta.ordinaryByPerson[0] + finalDelta.ordinaryByPerson[1] + finalDelta.annuityGain,
+      finalDelta.ltcg,
+      undefined,
+      finalDelta.annuityGain,
+    )
     const stateRes = stateEval(fedRes.agi, fedRes.taxableSocialSecurity, finalDelta.ltcg + realizedGain, [
       retirementByPerson[0] + finalDelta.ordinaryByPerson[0],
       retirementByPerson[1] + finalDelta.ordinaryByPerson[1],
@@ -1359,9 +1382,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       )(
         finalDelta.ordinaryByPerson[0] +
           finalDelta.ordinaryByPerson[1] +
+          finalDelta.annuityGain +
           waterfallDeductions[0] +
           waterfallDeductions[1],
         finalDelta.ltcg,
+        undefined,
+        finalDelta.annuityGain,
       )
       taxSavedByPreTax = Math.max(0, without.total + without.stateTax - (fedRes.total + fedRes.stateTax))
     }
@@ -1373,7 +1399,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       td.tax = {
         fedInput: { ...fedInputBase, itemized: { ...itemizable }, stateIncomeTax: () => stateTaxValue },
         fedParams,
-        extraOrdinary: finalDelta.ordinaryByPerson[0] + finalDelta.ordinaryByPerson[1],
+        extraOrdinary: finalDelta.ordinaryByPerson[0] + finalDelta.ordinaryByPerson[1] + finalDelta.annuityGain,
+        ...(finalDelta.annuityGain > 0 ? { extraNii: finalDelta.annuityGain } : {}),
         extraLtcg: finalDelta.ltcg,
         itemizable: { ...itemizable },
         fed: { ...fedRes },
