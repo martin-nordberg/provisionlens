@@ -475,8 +475,13 @@ function LinkedAnnuity({
               first payment.
             </p>
           )}
-          {l.role === 'pension' && (
-            <PensionChoiceEditor acctId={l.acctId} name={name} baseYear={Number(lastYear.to.slice(0, 4)) + 1} />
+          {(l.role === 'pension' || fundedBy !== undefined) && (
+            <PensionChoiceEditor
+              acctId={l.acctId}
+              name={name}
+              baseYear={Number(lastYear.to.slice(0, 4)) + 1}
+              annuity={l.role === 'annuity'}
+            />
           )}
           {r.missing.length > 0 && (
             <p className="text-warning text-xs">

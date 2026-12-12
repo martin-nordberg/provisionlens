@@ -381,7 +381,16 @@ export const Annuity = z.object({
 /** One option of a pension's pending choice [P15.12]: a lump sum rolled into a traditional IRA, or an annuity. */
 export const PensionOptionE = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('lump-sum'), amount: NonNegMoney, date: YearMonth }),
-  z.object({ kind: z.literal('annuity'), monthly: NonNegMoney, start: YearMonth, survivorPercent: Fraction }),
+  z.object({
+    kind: z.literal('annuity'),
+    monthly: NonNegMoney,
+    start: YearMonth,
+    survivorPercent: Fraction,
+    /** A linked annuity's quote: the premium the payment is for [FR-RET-12]. */
+    quotePremium: NonNegMoney.optional(),
+  }),
+  /** Keep the account that would pay for a linked annuity invested [FR-RET-12]. */
+  z.object({ kind: z.literal('keep') }),
 ])
 
 /**
@@ -397,6 +406,13 @@ export const PensionChoice = z.object({
   decided: z.boolean().default(false),
   /** The pension's income account, so a choice can be written back. */
   ledgerAcctId: z.string().optional(),
+  /**
+   * An annuity paid for by an account [FR-RET-12]: the account (as for `Annuity.fundedBy`), the amount used, and the
+   * exclusion ratio its annuitize options are taxed by when a deferred annuity pays.
+   */
+  fundedBy: z.string().optional(),
+  amountUsed: NonNegMoney.optional(),
+  exclusionRatio: Fraction.optional(),
 })
 
 export const IncomeStream = z.object({

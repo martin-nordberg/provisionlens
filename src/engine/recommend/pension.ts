@@ -11,6 +11,7 @@ import { type ObjectiveSettings, qualifies } from './recommend.ts'
 
 /** An option's name: "Lump sum", "Single life" or "Joint and 50% survivor". */
 export function optionLabel(o: PensionOptionT): string {
+  if (o.kind === 'keep') return 'Keep the account'
   if (o.kind === 'lump-sum') return 'Lump sum'
   if (o.survivorPercent === 0) return 'Single life'
   return `Joint and ${Math.round(o.survivorPercent * 100)}% survivor`
@@ -73,7 +74,7 @@ export function recommendOption(metrics: CandidateMetrics[], o: ObjectiveSetting
  * by `until`. The owner is assumed alive throughout: it's the break-even, not a forecast.
  */
 export function breakEvenMonth(
-  lump: Extract<PensionOptionT, { kind: 'lump-sum' }>,
+  lump: { amount: number },
   annuity: Extract<PensionOptionT, { kind: 'annuity' }>,
   colaPercent: number,
   until: YM,
@@ -96,6 +97,11 @@ export type PensionText = {
   until: YM
   /** The owner's name. */
   owner: string
+  /**
+   * A linked annuity's choice [FR-RET-12]: what annuitizing would take from the account (the amount used, else its
+   * balance today), for the break-even age.
+   */
+  amountUsed?: number
 }
 
 /** Explain: why the recommended option, how the others compare, and what the survivor keeps. */
@@ -125,6 +131,10 @@ export function explainOption(rec: OptionRecommendation, c: PensionChoiceT, t: P
     lines.push(`After ${t.owner}’s death the spouse keeps ${pct(opt.survivorPercent)} of the payment, for life.`)
   else if (opt.kind === 'annuity' && c.options.some((o) => o.kind === 'annuity' && o.survivorPercent > 0))
     lines.push(`Single life pays more each month, but nothing after ${t.owner}’s death.`)
+  else if (opt.kind === 'keep')
+    lines.push(
+      'Keeping the account leaves it invested, drawn as needed and taxed gains first; what’s left goes to the spouse, then to heirs, who pay tax on its gain.',
+    )
   else if (opt.kind === 'lump-sum')
     lines.push(
       `The lump sum goes into a traditional IRA: taxed as it’s withdrawn, and the spouse’s after ${t.owner}’s death.`,
@@ -133,6 +143,17 @@ export function explainOption(rec: OptionRecommendation, c: PensionChoiceT, t: P
     lines.push(
       'What’s left of the IRA is part of the estate, where an annuity’s payments stop; terminal wealth counts that.',
     )
+  // A linked annuity's options: the age the payments received pass the amount used [FR-RET-12].
+  if (c.fundedBy !== undefined && t.amountUsed !== undefined && t.amountUsed > 0)
+    for (const o of c.options) {
+      if (o.kind !== 'annuity') continue
+      const m = breakEvenMonth({ amount: t.amountUsed }, o, c.colaPercent, t.until)
+      lines.push(
+        m === null
+          ? `${t.name(o)} never pays back the ${t.money(t.amountUsed)} it uses, before inflation, by age 100.`
+          : `${t.name(o)} pays back the ${t.money(t.amountUsed)} it uses, before inflation, by ${t.when(m)}.`,
+      )
+    }
   const lump = c.options.find((o) => o.kind === 'lump-sum')
   if (lump?.kind === 'lump-sum')
     for (const o of c.options) {

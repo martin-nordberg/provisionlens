@@ -979,7 +979,17 @@ const defs: RoleDef[] = [
     id: 'annuity',
     label: 'Annuity',
     cardinality: 'many',
-    attrs: [owner(false), ...payout, ...annuitize],
+    attrs: [
+      owner(false),
+      ...payout,
+      ...annuitize,
+      {
+        key: 'choice',
+        label: 'Pending choice',
+        kind: 'pension-choice',
+        tip: 'For an annuity paid for by an account: keep the account invested, or annuitize it on one of the quotes. The Console compares them.',
+      },
+    ],
     tax: 'pension',
     hints: ['annuity'],
   }),

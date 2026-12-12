@@ -19,6 +19,8 @@ export type RunResult = {
 }
 
 export type PensionComparison = {
+  /** The choice's label, to tell a stale result from a current one after the choices change. */
+  label: string
   /** The choice's index in the scenario's `income.choices`. */
   index: number
   claim: YM

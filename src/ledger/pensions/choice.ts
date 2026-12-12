@@ -7,6 +7,10 @@ import { z } from 'zod'
 // Choosing an annuity writes its payout to the account's own attributes and drops the choice; choosing the lump sum
 // keeps the choice, marked chosen, so the plan still rolls it into a traditional IRA until the money moves. Amounts
 // are cents.
+//
+// An annuity paid for by an account [P17.4, FR-RET-12] uses the same choice: keep the account invested, or annuitize
+// it on one of the quotes (each an annuity option, with the premium its payment is for). Choosing keep, like a lump
+// sum, keeps the choice marked chosen, without a payout: the account stays invested and the link stays.
 
 const date = z.string().regex(/^(19|20)\d\d-\d\d-\d\d$/, 'Use a date like 2028-07-01.')
 
@@ -24,14 +28,18 @@ export const PensionOption = z.discriminatedUnion('kind', [
     startDate: date,
     /** What the spouse keeps after the owner dies: 0 for single life. */
     survivorPercent: z.number().finite().min(0).max(1),
+    /** An annuity's quote: the premium the monthly payment is for (FR-RET-12). */
+    quotePremium: z.int().min(1).optional(),
   }),
+  /** Keep the account that would pay for the annuity invested (a linked annuity only). */
+  z.strictObject({ kind: z.literal('keep') }),
 ])
 export type PensionOption = z.infer<typeof PensionOption>
 
 export const pensionChoiceSchema = z
   .strictObject({
     options: z.array(PensionOption).min(2).max(8),
-    /** The option chosen, when it's a lump sum still to be paid (an annuity choice replaces the choice). */
+    /** The option chosen, when it's a lump sum still to be paid or keep (an annuity choice replaces the choice). */
     chosen: z.int().min(0).optional(),
     /** When the plan needs the answer, if it says. */
     deadline: date.optional(),
@@ -40,12 +48,17 @@ export const pensionChoiceSchema = z
     message: 'The chosen option isn’t one of the options.',
     path: ['chosen'],
   })
+  .refine((c) => c.options.filter((o) => o.kind === 'keep').length <= 1, {
+    message: 'Keep the account is one option.',
+    path: ['options'],
+  })
 export type PensionChoice = z.infer<typeof pensionChoiceSchema>
 
 const usd = (cents: number) => `$${Math.round(cents / 100).toLocaleString('en-US')}`
 
 /** An option's name: "Lump sum", "Single life" or "Joint and 50% survivor". */
 export function optionName(o: PensionOption): string {
+  if (o.kind === 'keep') return 'Keep the account'
   if (o.kind === 'lump-sum') return 'Lump sum'
   if (o.survivorPercent === 0) return 'Single life'
   return `Joint and ${Math.round(o.survivorPercent * 100)}% survivor`
@@ -60,6 +73,7 @@ const monthYear = (d: string) =>
 
 /** An option's amounts in a few words: "$412,000 in Jul 2028" or "$2,350 a month from Jul 2028". */
 export function optionSummary(o: PensionOption): string {
+  if (o.kind === 'keep') return 'stays invested'
   return o.kind === 'lump-sum'
     ? `${usd(o.amount)} in ${monthYear(o.date)}`
     : `${usd(o.monthly)} a month from ${monthYear(o.startDate)}`
@@ -76,5 +90,16 @@ export function attrsChoosing(attrs: Readonly<Record<string, unknown>>, i: numbe
   const o = choice.options[i]!
   const rest = Object.fromEntries(Object.entries(attrs).filter(([k]) => !PAYOUT_KEYS.has(k)))
   if (o.kind === 'lump-sum') return { ...rest, choice: { ...choice, chosen: i } }
-  return { ...rest, monthly: o.monthly, startDate: o.startDate, survivorPercent: o.survivorPercent }
+  // Keep the account [FR-RET-12]: no annuity, so no payout and no quote; the choice stays, marked chosen.
+  if (o.kind === 'keep') {
+    const { quotePremium: _q, ...kept } = rest
+    return { ...kept, choice: { ...choice, chosen: i } }
+  }
+  return {
+    ...rest,
+    monthly: o.monthly,
+    startDate: o.startDate,
+    survivorPercent: o.survivorPercent,
+    ...(o.quotePremium !== undefined ? { quotePremium: o.quotePremium } : {}),
+  }
 }

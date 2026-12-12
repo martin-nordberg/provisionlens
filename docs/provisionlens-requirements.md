@@ -978,7 +978,8 @@ ssmodel's requirements carry forward, with these changes:
   Years Console runs each option at the recommended claiming date on the same paths, recommends one with the
   claiming search's objective, and Explain says why: how the options compare on success and after-tax estate, what
   the survivor keeps, and the age at which the payments received pass the amount used. Choosing **keep** removes the
-  choice and the payout facts; choosing an annuitize option writes its facts to the account's attributes. A lump-sum
+  payout facts and keeps the choice, marked chosen (as a chosen lump sum is), so the decision is on record and the
+  link stays; choosing an annuitize option writes its facts to the account's attributes. A lump-sum
   option isn't offered: the account already is the lump sum.
 - **FR-RET-8** **Retirement age search:** "the earliest retirement date for each adult with at least X% success" as
   an output, searched the same way as claiming dates *(D: OQ-BLD-20)*.

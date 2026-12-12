@@ -68,7 +68,9 @@ function choiceFacts(v: unknown): AnnuityFacts['choice'] {
         monthly: centsToDollars(num(o.monthly)!),
         start: ym(o.startDate)!,
         survivorPercent: num(o.survivorPercent) ?? 0,
+        ...(num(o.quotePremium) !== undefined ? { quotePremium: centsToDollars(num(o.quotePremium)!) } : {}),
       })
+    else if (o.kind === 'keep') options.push({ kind: 'keep' })
   }
   if (options.length === 0) return undefined
   const chosen = num(c.chosen)
@@ -113,7 +115,7 @@ export function annuityFacts(a: FactAccount, facts: Facts): AnnuityFacts | null 
     ...(num(x.exclusionRatio) !== undefined ? { exclusionRatio: num(x.exclusionRatio)! } : {}),
     ...(num(x.basis) !== undefined ? { basis: centsToDollars(num(x.basis)!) } : {}),
     ...(a.role === 'annuity' ? fundingFacts(x, facts) : {}),
-    ...(a.role === 'pension' && choiceFacts(x.choice) ? { choice: choiceFacts(x.choice)! } : {}),
+    ...(choiceFacts(x.choice) ? { choice: choiceFacts(x.choice)! } : {}),
     received: centsToDollars(facts.lastYear.totals.get(a.id as string) ?? 0),
   }
 }
@@ -161,6 +163,8 @@ export type PlanAnnuityRow = {
   entry?: PlanAnnuityT
   /** A pension with a pending choice [P15.12]: in the plan as a choice, not an annuity; null when left out. */
   choice?: PensionChoiceT | null
+  /** A linked annuity whose choice is to keep the account [FR-RET-12]: no annuity, and nothing missing. */
+  kept?: boolean
 }
 
 export type PlanStreamRow = {
@@ -180,6 +184,18 @@ function annuityRow(entry: PlanAnnuityT | undefined, i: number | null, l: Annuit
   const o = entry?.override ?? {}
   // A choice still to make, or a chosen lump sum still to be paid: the options, with the scenario's owner and COLA.
   const c = l.choice
+  // Keep the account chosen [FR-RET-12]: no annuity; the account stays invested.
+  if (c && c.chosen !== undefined && c.options[c.chosen]!.kind === 'keep')
+    return {
+      annuity: null,
+      kept: true,
+      storedIndex: i,
+      ledger: l,
+      overridden: keysOf(entry?.override),
+      missing: [],
+      included: entry?.included !== false,
+      ...(entry ? { entry } : {}),
+    }
   if (c && (c.chosen === undefined || c.options[c.chosen]!.kind === 'lump-sum')) {
     const included = entry?.included !== false
     return {
@@ -193,6 +209,12 @@ function annuityRow(entry: PlanAnnuityT | undefined, i: number | null, l: Annuit
             picked: c.chosen ?? 0,
             decided: c.chosen !== undefined,
             ledgerAcctId: l.acctId,
+            // An annuity's choice annuitizes its funding account [FR-RET-12].
+            ...((o.fundedBy ?? l.fundedBy) !== undefined ? { fundedBy: (o.fundedBy ?? l.fundedBy)! } : {}),
+            ...((o.amountUsed ?? l.amountUsed) !== undefined ? { amountUsed: (o.amountUsed ?? l.amountUsed)! } : {}),
+            ...((o.exclusionRatio ?? l.exclusionRatio) !== undefined
+              ? { exclusionRatio: (o.exclusionRatio ?? l.exclusionRatio)! }
+              : {}),
           }
         : null,
       storedIndex: i,

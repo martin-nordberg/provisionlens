@@ -72,7 +72,7 @@ test('a deferred annuity is in Accounts in the plan with its basis, and in the b
 const INCOME = 'actgincome000000000000000000'
 
 /** An Annuity income account paid for by an account, with its quote's payment from 2030. */
-async function addLinkedAnnuity(page: Page, funder: string) {
+async function addLinkedAnnuity(page: Page, funder: string, extra: object = {}) {
   const c = (entity: string, method: string, input: object) => store(page, 'command', entity, method, input)
   await c('accountCategories', 'createAccountCategory', {
     id: id('actg', 'annuityincome'),
@@ -93,6 +93,7 @@ async function addLinkedAnnuity(page: Page, funder: string) {
       nonQualified: true,
       exclusionRatio: 0.4,
       fundedBy: id('acct', funder),
+      ...extra,
     },
   })
 }
@@ -140,4 +141,44 @@ test('an annuity paid for by a deferred annuity: the balance moves to income in 
   const liquid29 = await cell(page, 2029, 'Total liquid')
   const liquid30 = await cell(page, 2030, 'Total liquid')
   expect(liquid29 - liquid30).toBeGreaterThan(50_000)
+})
+
+test('an annuity decision: the Console compares keeping the account with its quotes; choosing writes the account', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await trySample(page)
+  await addDeferredAnnuity(page, 'fidelityannuity', 'Fidelity annuity', 20_000_000, 12_000_000)
+  await addLinkedAnnuity(page, 'fidelityannuity', {
+    choice: {
+      options: [
+        { kind: 'keep' },
+        { kind: 'annuity', monthly: 110_000, startDate: '2030-01-01', survivorPercent: 0, quotePremium: 20_000_000 },
+        { kind: 'annuity', monthly: 95_000, startDate: '2030-01-01', survivorPercent: 1, quotePremium: 20_000_000 },
+      ],
+    },
+  })
+
+  await openPage(page, 'Setup', 'Other income')
+  const editor = page.getByTestId('pension-choice').filter({ hasText: 'Income annuity: a pending choice.' })
+  await expect(editor.getByLabel('Income annuity, option 1: kind')).toHaveValue('keep')
+  await expect(editor.getByLabel('Income annuity, option 2: quote’s premium')).toBeVisible()
+
+  await openPage(page, 'Retiring Years', 'Console')
+  const decision = page.getByRole('region', { name: 'Annuity decision: Income annuity' })
+  await expect(decision.getByTestId('pension-recommendation')).toContainText(/Income annuity: (keep|take)/, {
+    timeout: 150_000,
+  })
+  await expect(decision.locator('tbody tr')).toHaveCount(3)
+  await expect(decision).toContainText('quote for $200k')
+  await expect(decision.getByTestId('pension-explanation')).toContainText('pays back the $200k it uses')
+
+  // Choose single life: the payout and premium go to the account and the choice is gone.
+  await decision.getByRole('button', { name: 'Choose single life for Income annuity' }).click()
+  await expect(page.getByRole('region', { name: 'Annuity decision: Income annuity' })).toHaveCount(0, {
+    timeout: 60_000,
+  })
+  await openPage(page, 'Setup', 'Other income')
+  await expect(page.getByTestId('pension-choice').filter({ hasText: 'Income annuity' })).toHaveCount(0)
+  await expect(page.getByTestId('paid-for-by')).toContainText('Paid for by Fidelity annuity')
 })

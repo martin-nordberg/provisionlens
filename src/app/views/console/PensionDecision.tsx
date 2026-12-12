@@ -24,17 +24,34 @@ const monthYear = (m: YM) =>
   })
 
 function amounts(o: PensionOptionT): string {
+  if (o.kind === 'keep') return 'Stays invested, drawn as needed'
   return o.kind === 'lump-sum'
     ? `${money(o.amount)} in ${monthYear(parseYM(o.date))}, into an IRA`
-    : `${money(o.monthly)} a month from ${monthYear(parseYM(o.start))}`
+    : `${money(o.monthly)} a month from ${monthYear(parseYM(o.start))}` +
+        (o.quotePremium !== undefined ? ` (quote for ${money(o.quotePremium)})` : '')
+}
+
+/** "keep the account" or "take single life", for the recommendation's heading and the toast. */
+const verb = (o: PensionOptionT) => (o.kind === 'keep' ? 'keep the account' : `take ${optionLabel(o).toLowerCase()}`)
+
+/**
+ * What annuitizing would use [FR-RET-12]: the amount used, or the funding account's balance at the base date.
+ */
+function amountUsed(prep: Prepared, c: PensionChoiceT): number | undefined {
+  if (c.fundedBy === undefined) return undefined
+  if (c.amountUsed !== undefined) return c.amountUsed
+  const i = prep.scenario.accounts.findIndex((a) => a.ledgerAcctId === c.fundedBy || a.id === c.fundedBy)
+  return prep.accounts[i]?.balance
 }
 
 export function PensionDecisions({ prep, pensions }: { prep: Prepared; pensions: PensionComparison[] }) {
   return (
     <>
       {pensions.map((p) => {
+        // A result from before a choice was made can point at a choice that has moved: show it only if it still fits.
         const c = prep.scenario.income.choices[p.index]
-        return c && p.rec ? <PensionDecision key={p.index} prep={prep} choice={c} comparison={p} /> : null
+        const fits = c && p.rec && !c.decided && c.label === p.label && c.options.length === p.rec.metrics.length
+        return fits ? <PensionDecision key={p.index} prep={prep} choice={c} comparison={p} /> : null
       })}
     </>
   )
@@ -59,6 +76,7 @@ function PensionDecision({
     when: (m) => `${monthYear(m)} (age ${Math.floor((m - birth) / 12)})`,
     until: birth + 100 * 12,
     owner: owner.name,
+    ...(amountUsed(prep, c) !== undefined ? { amountUsed: amountUsed(prep, c)! } : {}),
   })
   const choose = (i: number) => {
     const acct = accounts.find((a) => a.id === c.ledgerAcctId)
@@ -68,15 +86,16 @@ function PensionDecision({
       roleAttrs: attrsChoosing((acct.roleAttrs ?? {}) as Record<string, unknown>, i) as never,
     }).then((ok) => ok && toast.success(`${c.label}: ${optionLabel(c.options[i]!).toLowerCase()} chosen`))
   }
+  const kind = c.fundedBy !== undefined ? 'Annuity decision' : 'Pension decision'
   return (
     <section
-      aria-label={`Pension decision: ${c.label}`}
+      aria-label={`${kind}: ${c.label}`}
       className="grid gap-2 rounded-lg border p-3"
       data-testid="pension-decision"
     >
       <div className="flex flex-wrap items-baseline gap-x-3">
         <h2 className="font-semibold text-base" data-testid="pension-recommendation">
-          {c.label}: take {optionLabel(c.options[rec.best]!).toLowerCase()}
+          {c.label}: {verb(c.options[rec.best]!)}
         </h2>
         <span className="text-muted-foreground text-xs">
           each option claiming at {describeClaim(prep, p.claim)}

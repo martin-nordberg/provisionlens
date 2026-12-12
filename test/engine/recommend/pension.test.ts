@@ -149,7 +149,12 @@ test('break-even: the month an annuity has paid as much as the lump sum, before 
 test('Explain names the recommended option, compares the others and says what the survivor keeps', () => {
   const rec = recommendOption([m(0.9, 1e6), m(0.93, 1.2e6), m(0.91, 1.1e6)], objective)!
   const lines = explainOption(rec, choice, {
-    name: (o) => (o.kind === 'lump-sum' ? 'Lump sum' : o.survivorPercent ? 'Joint and 50% survivor' : 'Single life'),
+    name: (o) =>
+      o.kind === 'lump-sum'
+        ? 'Lump sum'
+        : o.kind === 'annuity' && o.survivorPercent
+          ? 'Joint and 50% survivor'
+          : 'Single life',
     money: (x) => `$${Math.round(x).toLocaleString('en-US')}`,
     when: (mm) => String(mm),
     until: parseYM('2061-05'),

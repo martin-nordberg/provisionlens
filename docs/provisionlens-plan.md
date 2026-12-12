@@ -1985,3 +1985,20 @@ Console as pension choices are (FR-RET-12).
     - An annuity funded by an account and already paying before the base date is treated as before (the ledger's
       balances already reflect the move); its basis is its own exclusion ratio's, uncapped.
     - The owner who dies before the first payment never buys it; the account passes on as usual.
+  - **P17.4 done** (2026-12-11). A pending choice's options gained `keep` (at most one) and an annuity option's
+    `quotePremium`, in the ledger (`src/ledger/pensions/choice.ts`) and the engine (`PensionOptionE`); the engine's
+    choice gained `fundedBy`, `amountUsed` and `exclusionRatio`. The Annuity role has the "Pending choice" attribute;
+    the role map reports a pension offering keep, an annuity offering a lump sum, or an annuity choice with no
+    Paid for by. `prepare` runs keep as no annuity and an annuitize option as the linked annuity on that quote
+    (`fundedAnnuity`, so the account moves as in P17.3). `pendingChoices` and the Console's runner were already
+    generic, so annuity choices run beside pension choices on the same paths. Explain adds what keeping means and
+    each quote's break-even against the amount used (else the funding account's balance today). The Console card
+    reads "Annuity decision", "keep the account" and the quote's premium; Setup › Other income's editor offers keep
+    or a quote, with the premium. Tests: `test/engine/recommend/annuityChoice.test.ts` (the variants, Explain, the
+    schema, the write-back, the facts, the role-map rules) and `test/e2e/annuity.e2e.ts` (the Console compares keep
+    with two quotes and choosing single life writes the account). Goldens unchanged. Where the build differs:
+    - Choosing keep keeps the choice, marked chosen (as a lump sum does), rather than removing it, so the plan
+      doesn't report the annuity's missing payment and the decision stays on record; FR-RET-12 updated.
+    - `src/engine/recommend/pension.ts` keeps its name.
+    - Fixed: after a choice was made, a Console result from before it could be shown against a different choice and
+      crash; each comparison now carries its choice's label and is shown only while it still fits.

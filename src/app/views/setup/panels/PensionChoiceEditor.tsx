@@ -8,13 +8,28 @@ import { optionName, type PensionChoice, type PensionOption, pensionChoiceSchema
 
 // A pension's pending choice on Setup › Other income [P15.12, Q23]: the options (a lump sum, single life, joint and
 // survivor) with their amounts and dates, kept on the pension's account. The Console compares them and recommends one.
+// An annuity paid for by an account [P17.4, FR-RET-12] has the same editor: keep the account, or annuitize it on a
+// quote (its monthly payment, first payment, survivor share and the premium the quote is for).
 
 type Attrs = Record<string, unknown>
 
 const ymOf = (d: string) => d.slice(0, 7)
 const dateOf = (ym: string) => `${ym}-01`
+const startOf = (o: PensionOption | undefined, fallback: string) =>
+  o === undefined || o.kind === 'keep' ? fallback : o.kind === 'lump-sum' ? o.date : o.startDate
 
-export function PensionChoiceEditor({ acctId, name, baseYear }: { acctId: string; name: string; baseYear: number }) {
+export function PensionChoiceEditor({
+  acctId,
+  name,
+  baseYear,
+  annuity = false,
+}: {
+  acctId: string
+  name: string
+  baseYear: number
+  /** A linked annuity's choice: keep the account or annuitize it (no lump sum). */
+  annuity?: boolean
+}) {
   const accounts = useAccounts()
   const acct = accounts.find((a) => a.id === acctId)
   if (!acct) return null
@@ -35,17 +50,23 @@ export function PensionChoiceEditor({ acctId, name, baseYear }: { acctId: string
     const startDate = typeof attrs.startDate === 'string' ? attrs.startDate : `${baseYear + 1}-01-01`
     return (
       <div className="flex items-center gap-2 text-xs">
-        <span className="text-muted-foreground">A choice still to make, such as a lump sum or joint and survivor?</span>
+        <span className="text-muted-foreground">
+          {annuity
+            ? 'Still deciding whether to annuitize the account, or on which quote?'
+            : 'A choice still to make, such as a lump sum or joint and survivor?'}
+        </span>
         <Button
           variant="outline"
           size="sm"
           className="h-6 px-1.5 text-xs"
           onClick={() =>
             write({
-              options: [
-                { kind: 'annuity', monthly, startDate, survivorPercent: 0 },
-                { kind: 'annuity', monthly: Math.round(monthly * 0.9), startDate, survivorPercent: 0.5 },
-              ],
+              options: annuity
+                ? [{ kind: 'keep' }, { kind: 'annuity', monthly, startDate, survivorPercent: 0 }]
+                : [
+                    { kind: 'annuity', monthly, startDate, survivorPercent: 0 },
+                    { kind: 'annuity', monthly: Math.round(monthly * 0.9), startDate, survivorPercent: 0.5 },
+                  ],
             })
           }
         >
@@ -63,7 +84,11 @@ export function PensionChoiceEditor({ acctId, name, baseYear }: { acctId: string
       <p className="text-xs">
         <strong>{name}: a pending choice.</strong>{' '}
         {chosen !== undefined ? (
-          <>{optionName(choice.options[chosen]!)} chosen: the plan rolls it into a traditional IRA when it’s paid.</>
+          choice.options[chosen]!.kind === 'keep' ? (
+            <>Keep the account chosen: it stays invested, and the plan has no annuity.</>
+          ) : (
+            <>{optionName(choice.options[chosen]!)} chosen: the plan rolls it into a traditional IRA when it’s paid.</>
+          )
         ) : (
           <>
             The plan assumes the first option until one is chosen; the{' '}
@@ -81,24 +106,37 @@ export function PensionChoiceEditor({ acctId, name, baseYear }: { acctId: string
           <FieldRow key={`${i}-${o.kind}`}>
             <SelectField
               label={`${label}: kind`}
-              tip={TIPS['pensionChoice.kind']}
-              value={o.kind === 'lump-sum' ? 'lump-sum' : 'annuity'}
-              options={[
-                { value: 'annuity' as const, label: 'Monthly annuity' },
-                { value: 'lump-sum' as const, label: 'Lump sum' },
-              ]}
+              tip={TIPS[annuity ? 'annuityChoice.kind' : 'pensionChoice.kind']}
+              value={o.kind}
+              options={
+                annuity
+                  ? [
+                      { value: 'annuity' as const, label: 'Annuitize on a quote' },
+                      { value: 'keep' as const, label: 'Keep the account' },
+                    ]
+                  : [
+                      { value: 'annuity' as const, label: 'Monthly annuity' },
+                      { value: 'lump-sum' as const, label: 'Lump sum' },
+                    ]
+              }
               onChange={(v) => {
                 if (v === o.kind) return
-                const date = o.kind === 'lump-sum' ? o.date : o.startDate
+                const date = startOf(o, `${baseYear + 1}-01-01`)
                 setOption(
                   i,
-                  v === 'lump-sum'
-                    ? { kind: 'lump-sum', amount: o.kind === 'annuity' ? o.monthly * 150 : 1, date }
-                    : { kind: 'annuity', monthly: 200_000, startDate: date, survivorPercent: 0 },
+                  v === 'keep'
+                    ? { kind: 'keep' }
+                    : v === 'lump-sum'
+                      ? { kind: 'lump-sum', amount: o.kind === 'annuity' ? o.monthly * 150 : 1, date }
+                      : { kind: 'annuity', monthly: 200_000, startDate: date, survivorPercent: 0 },
                 )
               }}
             />
-            {o.kind === 'lump-sum' ? (
+            {o.kind === 'keep' ? (
+              <span className="self-end text-muted-foreground text-xs">
+                The account stays invested, drawn as needed.
+              </span>
+            ) : o.kind === 'lump-sum' ? (
               <>
                 <Field
                   label={`${label}: amount`}
@@ -142,6 +180,23 @@ export function PensionChoiceEditor({ acctId, name, baseYear }: { acctId: string
                   value={o.survivorPercent}
                   onCommit={(v) => setOption(i, { ...o, survivorPercent: v as number })}
                 />
+                {annuity && (
+                  <Field
+                    label={`${label}: quote’s premium`}
+                    tip={TIPS['annuities.quotePremium']}
+                    type="currency"
+                    optional
+                    min={1}
+                    value={o.quotePremium === undefined ? undefined : centsToDollars(o.quotePremium)}
+                    onCommit={(v) => {
+                      const { quotePremium: _q, ...rest } = o
+                      setOption(
+                        i,
+                        typeof v === 'number' ? { ...rest, quotePremium: Math.max(1, dollarsToCents(v)) } : rest,
+                      )
+                    }}
+                  />
+                )}
               </>
             )}
             <Button
@@ -168,9 +223,14 @@ export function PensionChoiceEditor({ acctId, name, baseYear }: { acctId: string
           className="h-6 px-1.5 text-xs"
           disabled={choice.options.length >= 8}
           onClick={() => {
-            const first = choice.options[0]!
-            const date = first.kind === 'lump-sum' ? first.date : first.startDate
-            write({ ...choice, options: [...choice.options, { kind: 'lump-sum', amount: 25_000_000, date }] })
+            const date = startOf(
+              choice.options.find((o) => o.kind !== 'keep'),
+              `${baseYear + 1}-01-01`,
+            )
+            const added: PensionOption = annuity
+              ? { kind: 'annuity', monthly: 200_000, startDate: date, survivorPercent: 0.5 }
+              : { kind: 'lump-sum', amount: 25_000_000, date }
+            write({ ...choice, options: [...choice.options, added] })
           }}
         >
           Add an option

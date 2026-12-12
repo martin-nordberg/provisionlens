@@ -144,6 +144,29 @@ export function validateRoles(
     }
   }
 
+  // A pending choice's options fit its account [FR-RET-12]: a pension can't keep an account, and an annuity's choice
+  // is to keep its funding account or annuitize it, never a lump sum.
+  for (const { acct, def } of valid) {
+    const choice = acct.attrs.choice as { options?: { kind?: string }[] } | undefined
+    if (!choice || !Array.isArray(choice.options)) continue
+    const kinds = new Set(choice.options.map((o) => o.kind))
+    const problem = (message: string) =>
+      issues.push({
+        code: 'invalid-attribute',
+        severity: 'error',
+        message: `${acct.name}: ${message}`,
+        acctIds: [acct.id],
+        role: def.id,
+        attr: 'choice',
+      })
+    if (def.id === 'pension' && kinds.has('keep'))
+      problem('a pension’s choice can’t keep an account. Remove the Keep the account option.')
+    if (def.id === 'annuity' && kinds.has('lump-sum'))
+      problem('an annuity’s choice is to keep its account or annuitize it, not a lump sum. Remove that option.')
+    if (def.id === 'annuity' && typeof acct.attrs.fundedBy !== 'string')
+      problem('a pending choice needs the account that pays for the annuity. Set Paid for by, or remove the choice.')
+  }
+
   // An annuity paid for by an account [FR-RET-11]: its tax follows the link, so its own facts must agree.
   for (const { acct, def } of valid) {
     if (def.id !== 'annuity' || typeof acct.attrs.fundedBy !== 'string') continue

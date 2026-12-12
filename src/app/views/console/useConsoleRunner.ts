@@ -100,7 +100,12 @@ export function useConsoleRunner() {
               })
               metrics.push(candidateMetrics(samples[0]!))
             }
-            pensions.push({ index: p.index, claim: best, rec: recommendOption(metrics, objective) })
+            pensions.push({
+              index: p.index,
+              label: p.choice.label,
+              claim: best,
+              rec: recommendOption(metrics, objective),
+            })
           }
           const cur = useConsole.getState().result
           if (cur) set({ result: { ...cur, pensions } })

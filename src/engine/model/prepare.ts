@@ -538,18 +538,28 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
     const o = c.options[Math.min(c.picked, c.options.length - 1)]!
     if (o.kind === 'lump-sum')
       rollovers.push({ label: c.label, month: parseYM(o.date), amount: o.amount, accountIndex: ira })
-    else
+    // Keep the account [FR-RET-12]: no annuity; the account stays invested.
+    else if (o.kind === 'annuity')
       pensionAnnuities.push(
-        toEngineAnnuity({
-          label: c.label,
-          owner: c.owner,
-          monthly: o.monthly,
-          start: o.start,
-          colaPercent: c.colaPercent,
-          survivorPercent: o.survivorPercent,
-          qualified: true,
-          exclusionRatio: 0,
-        }),
+        // A linked annuity's option annuitizes its account on that quote (FR-RET-11); a pension's is qualified.
+        fundedAnnuity(
+          {
+            label: c.label,
+            owner: c.owner,
+            monthly: o.monthly,
+            start: o.start,
+            colaPercent: c.colaPercent,
+            survivorPercent: o.survivorPercent,
+            qualified: true,
+            exclusionRatio: c.exclusionRatio ?? 0,
+            included: true,
+            ...(c.fundedBy !== undefined ? { fundedBy: c.fundedBy } : {}),
+            ...(c.amountUsed !== undefined ? { amountUsed: c.amountUsed } : {}),
+            ...(o.quotePremium !== undefined ? { quotePremium: o.quotePremium } : {}),
+          },
+          scenario.accounts,
+          accounts,
+        ),
       )
   }
 
