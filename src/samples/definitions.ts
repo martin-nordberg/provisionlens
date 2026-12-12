@@ -82,6 +82,19 @@ export interface SampleDef {
   rental?: { name: string; value: number; basis: number; rent: number; propertyTax: number; insurance: number }
   /** An inheritance expected (S6). */
   inheritance?: { from: string; age: number; amount: number }
+  /**
+   * A non-qualified deferred annuity (S6) [P17.5]: its basis (balance is `balances.annuity1`), and a pending choice
+   * between keeping it and annuitizing it at an age on two quotes (monthly, single life and joint and 100% survivor),
+   * with the exclusion ratio its payments would have.
+   */
+  deferredAnnuity?: {
+    name: string
+    basis: number
+    annuitizeAge: number
+    singleLife: number
+    joint100: number
+    exclusionRatio: number
+  }
 }
 
 const living = (groceries: number, dining: number, extra: SampleSpend[] = []): SampleSpend[] => [
@@ -387,7 +400,7 @@ export const SAMPLES: readonly SampleDef[] = [
     id: 'S6',
     title: 'Chris and Pat: near retirement',
     story:
-      'Married, 62 and 60, near retirement: when each should claim Social Security, how Chris should take his pension, and an expected inheritance.',
+      'Married, 62 and 60, near retirement: when each should claim Social Security, how Chris should take his pension, whether to annuitize his variable annuity, and an expected inheritance.',
     seed: 606,
     state: 'SC',
     adults: [
@@ -410,6 +423,7 @@ export const SAMPLES: readonly SampleDef[] = [
       k401_1: 640_000,
       k401_2: 310_000,
       roth1: 60_000,
+      annuity1: 150_000,
       home: 390_000,
     },
     loans: [],
@@ -428,6 +442,14 @@ export const SAMPLES: readonly SampleDef[] = [
       { id: 'car', kind: 'last-vehicles', name: 'Cars', amount: 38_000, date: '+2-03', every: 8, endAge: 82 },
     ],
     inheritance: { from: 'Pat’s mother', age: 86, amount: 250_000 },
+    deferredAnnuity: {
+      name: 'Variable annuity (Chris)',
+      basis: 110_000,
+      annuitizeAge: 67,
+      singleLife: 880,
+      joint100: 770,
+      exclusionRatio: 0.55,
+    },
   },
   {
     id: 'S7',

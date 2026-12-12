@@ -1,13 +1,13 @@
 {
  "id": "S6",
- "accounts": 29,
- "transactions": 1164,
+ "accounts": 31,
+ "transactions": 1165,
  "budgets": [
   2026,
   2027
  ],
  "budgetLines": 24,
- "netWorth": 2089974,
+ "netWorth": 2239974,
  "people": [
   "Chris",
   "Pat"
@@ -20,5 +20,5 @@
  "baseDate": "2027-01",
  "success": true,
  "mustHavesMet": true,
- "estate": 5483000
+ "estate": 5739000
 }

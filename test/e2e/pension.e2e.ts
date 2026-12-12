@@ -19,14 +19,14 @@ test('the Console compares a pending pension choice and recommends one; choosing
 
   // Other income: the pending choice, with its four options.
   await openPage(page, 'Setup', 'Other income')
-  const choice = page.getByTestId('pension-choice')
+  const choice = page.getByTestId('pension-choice').filter({ hasText: 'Pension (Chris): a pending choice.' })
   await expect(choice).toContainText('Pension (Chris): a pending choice.')
   await expect(choice.getByLabel('Pension (Chris), option 4: kind')).toHaveValue('lump-sum')
 
   // The Console: a recommendation among the options, with Explain's reasons.
   await openPage(page, 'Retiring Years', 'Console')
   await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 60_000 })
-  const decision = page.getByTestId('pension-decision')
+  const decision = page.getByRole('region', { name: 'Pension decision: Pension (Chris)' })
   await expect(decision.getByTestId('pension-recommendation')).toContainText('Pension (Chris): take', {
     timeout: 90_000,
   })
@@ -36,9 +36,11 @@ test('the Console compares a pending pension choice and recommends one; choosing
 
   // Choose joint and 100% survivor: the account gets its payout and the choice is gone.
   await decision.getByRole('button', { name: 'Choose joint and 100% survivor for Pension (Chris)' }).click()
-  await expect(page.getByTestId('pension-decision')).toHaveCount(0, { timeout: 60_000 })
+  await expect(page.getByRole('region', { name: 'Pension decision: Pension (Chris)' })).toHaveCount(0, {
+    timeout: 60_000,
+  })
   await openPage(page, 'Setup', 'Other income')
-  await expect(page.getByTestId('pension-choice')).toHaveCount(0)
+  await expect(page.getByTestId('pension-choice').filter({ hasText: 'Pension (Chris)' })).toHaveCount(0)
   const pension = page.getByRole('region', { name: 'Pension (Chris)' })
   await expect(pension.getByRole('status').first()).toHaveText('$2,020')
   await expect(page.getByLabel('Pension (Chris): survivor share')).toHaveCount(1)

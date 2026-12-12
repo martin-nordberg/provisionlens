@@ -11,3 +11,5 @@ To try a different balance in one scenario, choose **Override in this scenario**
 **Planned accounts** are accounts the plan needs that don't exist yet, such as a future employer's 401(k). They live in the plan only, with the balance you enter. Once the real account is opened, give it its role in the ledger and remove the planned one.
 
 The goals each account funds are listed below the tables. See [Accounts and roles](help:accounts-and-roles).
+
+To annuitize an account or plan a deferred annuity, see [Plan an annuity](help:plan-an-annuity).

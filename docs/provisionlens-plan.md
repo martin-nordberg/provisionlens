@@ -1922,7 +1922,7 @@ Console as pension choices are (FR-RET-12).
     requirements mention the cleared date only in FR-LED-1's note and the OQ-LED-7 and OQ-LED-10 decisions; the
     help and glossary never had it. With the list gone, the owner's review queue can't list old transactions as not
     cleared.
-- **P17 in progress** (from 2026-12-11). Annuities (D: OQ-RET-7, OQ-RET-8, OQ-RET-9).
+- **P17 done** (from 2026-12-11). Annuities (D: OQ-RET-7, OQ-RET-8, OQ-RET-9).
   - **P17.1 done** (2026-12-11). The `deferred-annuity` role (Asset: investments; owner, `basis` required, `fee`;
     hints "annuity", "deferred annuity", "variable annuity", "fixed annuity") maps to the plan account
     `deferred_annuity` (owner, balance, `basis`, return, fee) and the engine kind of the same name. The plan schema is
@@ -2002,3 +2002,13 @@ Console as pension choices are (FR-RET-12).
     - `src/engine/recommend/pension.ts` keeps its name.
     - Fixed: after a choice was made, a Console result from before it could be shown against a different choice and
       crash; each comparison now carries its choice's label and is shown only while it still fits.
+  - **P17.5 done** (2026-12-11). Chris and Pat (S6) have a variable annuity: Variable annuity (Chris), $150,000 with
+    $110,000 of basis and a 1.25% fee, and Income annuity (Chris), linked to it, with a pending choice: keep the
+    account, or annuitize the whole balance at 67 on two quotes ($880 a month single life, $770 joint and 100%
+    survivor, exclusion ratio 0.55). S6's golden changed: 31 accounts (was 29), 1,165 transactions (was 1,164), net
+    worth $2,239,974 (was $2,089,974) and median estate $5,739,000 (was $5,483,000), with keep assumed. Its tests
+    pick the pension's choice by label and check the annuity's choice. `docs/release-check.md` has the annuity
+    checks; the how-to "Plan an annuity" (`src/help/how-to/plan-an-annuity.md`) walks the three cases and is linked
+    from the help of Accounts in the plan, Other income and the Console. `test/e2e/annuity.e2e.ts` opens the sample
+    with the annuity in Accounts in the plan, its choice on the Console and the help links; `pension.e2e.ts` scopes
+    its locators to the pension now that the sample has two choices. The release notes are for when it ships.

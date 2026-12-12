@@ -203,6 +203,32 @@ export function buildSample(def: SampleDef, today: string): SampleBuild {
         },
       })
     }
+    // A non-qualified deferred annuity and the income annuity it could buy, with keep-or-annuitize still to decide
+    // [P17.5, FR-RET-10 to FR-RET-12]. The quotes use the whole balance as their premium.
+    const da = i === 0 ? def.deferredAnnuity : undefined
+    if (da && def.balances[`annuity${p}`] !== undefined) {
+      acct(`annuity${p}`, da.name, 'ASSET', 'Retirement', 'deferred-annuity', {
+        owner: who,
+        basis: da.basis * 100,
+        fee: 0.0125,
+      })
+      const start = `${Y - a.age + da.annuitizeAge}-01-01`
+      const premium = (def.balances[`annuity${p}`] ?? 0) * 100
+      const quote = (monthly: number, survivorPercent: number) => ({
+        kind: 'annuity',
+        monthly: monthly * 100,
+        startDate: start,
+        survivorPercent,
+        quotePremium: premium,
+      })
+      acct(`spia${p}`, `Income annuity (${a.name})`, 'INCOME', 'Retirement income', 'annuity', {
+        owner: who,
+        fundedBy: ids.get(`annuity${p}`),
+        nonQualified: true,
+        exclusionRatio: da.exclusionRatio,
+        choice: { options: [{ kind: 'keep' }, quote(da.singleLife, 0), quote(da.joint100, 1)] },
+      })
+    }
     if (def.balances[`roth${p}`] !== undefined || (def.monthlySaving.roth && i === 0))
       acct(`roth${p}`, `Roth IRA (${a.name})`, 'ASSET', 'Retirement', 'roth-ira', { owner: who })
     if (def.balances[`ira${p}`] !== undefined)

@@ -66,7 +66,8 @@ test('a deferred annuity is in Accounts in the plan with its basis, and in the b
   await charts.getByRole('radio', { name: 'By account' }).click()
   await expect(charts.getByRole('figure', { name: /Median balance by account/ })).toBeVisible({ timeout: 60_000 })
   await charts.getByRole('radio', { name: 'Table' }).click()
-  await expect(charts.getByRole('table').getByRole('columnheader', { name: /Deferred annuity/ })).toBeVisible()
+  // The sample's variable annuity and the one added.
+  await expect(charts.getByRole('table').getByRole('columnheader', { name: /Deferred annuity/ })).toHaveCount(2)
 })
 
 const INCOME = 'actgincome000000000000000000'
@@ -119,7 +120,9 @@ test('an annuity paid for by a deferred annuity: the balance moves to income in 
   await addLinkedAnnuity(page, 'fidelityannuity')
 
   await openPage(page, 'Setup', 'Other income')
-  await expect(page.getByTestId('paid-for-by')).toContainText('Paid for by Fidelity annuity (the whole balance)')
+  await expect(page.getByTestId('paid-for-by').filter({ hasText: 'Fidelity' })).toContainText(
+    'Paid for by Fidelity annuity (the whole balance)',
+  )
   await openPage(page, 'Setup', 'Accounts in the plan')
   await expect(page.getByRole('list', { name: 'Accounts that pay for annuities' })).toContainText(
     'Fidelity annuity pays for Income annuity: its whole balance leaves it in 2030-01.',
@@ -165,7 +168,7 @@ test('an annuity decision: the Console compares keeping the account with its quo
   await expect(editor.getByLabel('Income annuity, option 2: quote’s premium')).toBeVisible()
 
   await openPage(page, 'Retiring Years', 'Console')
-  const decision = page.getByRole('region', { name: 'Annuity decision: Income annuity' })
+  const decision = page.getByRole('region', { name: 'Annuity decision: Income annuity', exact: true })
   await expect(decision.getByTestId('pension-recommendation')).toContainText(/Income annuity: (keep|take)/, {
     timeout: 150_000,
   })
@@ -175,10 +178,35 @@ test('an annuity decision: the Console compares keeping the account with its quo
 
   // Choose single life: the payout and premium go to the account and the choice is gone.
   await decision.getByRole('button', { name: 'Choose single life for Income annuity' }).click()
-  await expect(page.getByRole('region', { name: 'Annuity decision: Income annuity' })).toHaveCount(0, {
+  await expect(page.getByRole('region', { name: 'Annuity decision: Income annuity', exact: true })).toHaveCount(0, {
     timeout: 60_000,
   })
   await openPage(page, 'Setup', 'Other income')
-  await expect(page.getByTestId('pension-choice').filter({ hasText: 'Income annuity' })).toHaveCount(0)
-  await expect(page.getByTestId('paid-for-by')).toContainText('Paid for by Fidelity annuity')
+  await expect(page.getByTestId('pension-choice').filter({ hasText: 'Income annuity:' })).toHaveCount(0)
+  await expect(page.getByTestId('paid-for-by').filter({ hasText: 'Fidelity' })).toContainText(
+    'Paid for by Fidelity annuity',
+  )
+})
+
+test('the near-retirement sample has a variable annuity in the plan, its choice on the Console, and help', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await trySample(page)
+  await openPage(page, 'Setup', 'Accounts in the plan')
+  const grid = page.getByRole('grid', { name: 'Accounts from the ledger' })
+  await expect(grid.getByRole('row').filter({ hasText: 'Variable annuity (Chris)' })).toContainText('Deferred annuity')
+  await page.getByRole('button', { name: 'Help for this page' }).click()
+  await expect(page.getByTestId('help-panel').getByRole('link', { name: 'Plan an annuity' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close help' }).click()
+
+  await openPage(page, 'Retiring Years', 'Console')
+  const decision = page.getByRole('region', { name: 'Annuity decision: Income annuity (Chris)' })
+  await expect(decision.getByTestId('pension-recommendation')).toContainText('Income annuity (Chris):', {
+    timeout: 150_000,
+  })
+  await expect(decision.locator('tbody tr')).toHaveCount(3)
+  await expect(decision.getByTestId('pension-explanation')).toContainText('pays back the $150k it uses')
+  await page.getByRole('button', { name: 'Help for this page' }).click()
+  await expect(page.getByTestId('help-panel').getByRole('link', { name: 'Plan an annuity' })).toBeVisible()
 })

@@ -108,7 +108,7 @@ describe.each(SAMPLES.map((s) => s.id))('sample %s', (id) => {
 test('S6: Chris’s pending pension choice gets a recommendation', async () => {
   const o = await open('S6')
   const id = o.engineFile.scenarios[0]!.id
-  const [pending] = pendingChoices(o.engineFile, id)
+  const pending = pendingChoices(o.engineFile, id).find((c) => c.choice.label.startsWith('Pension'))
   expect(pending!.choice.options.map(optionLabel)).toEqual([
     'Single life',
     'Joint and 50% survivor',
@@ -133,4 +133,27 @@ test('S6: Chris’s pending pension choice gets a recommendation', async () => {
   })
   expect(lines[0]).toContain(optionLabel(pending!.choice.options[rec.best]!))
   expect(lines.length).toBeGreaterThan(3)
+}, 60_000)
+
+// P17.5 [FR-RET-10 to FR-RET-12]: Chris's variable annuity is in the plan, with keep-or-annuitize still to decide.
+test('S6: Chris’s deferred annuity and its pending choice', async () => {
+  const o = await open('S6')
+  const id = o.engineFile.scenarios[0]!.id
+  const prep = prepare(o.engineFile)
+  const acct = prep.accounts.find((a) => a.kind === 'deferred_annuity')!
+  expect(acct.balance).toBe(150_000)
+  expect(acct.basis).toBe(110_000)
+  const pending = pendingChoices(o.engineFile, id).find((c) => c.choice.label === 'Income annuity (Chris)')!
+  expect(pending.choice.options.map(optionLabel)).toEqual([
+    'Keep the account',
+    'Single life',
+    'Joint and 100% survivor',
+  ])
+  expect(pending.choice.fundedBy).toBeDefined()
+  // Keep is assumed until a choice is made: no annuity, the account stays invested.
+  expect(prep.annuities.some((a) => a.label === 'Income annuity (Chris)')).toBe(false)
+  const single = prepare(withOption(o.engineFile, id, pending.index, 1))
+  const a = single.annuities.find((x) => x.label === 'Income annuity (Chris)')!
+  expect(a.funding).toBeDefined()
+  expect(a.qualified).toBe(false)
 }, 60_000)

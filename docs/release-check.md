@@ -39,6 +39,26 @@ the owner's agreement as a known issue, or a fix, before the first friend instal
   - S7's care reserve took no starting balance (fixed in P10.1).
   - A sample's plan load could redirect to Retiring Years › Setup (fixed in P10.4).
 
+## Annuities (P17.5, FR-RET-10 to FR-RET-12)
+
+Check these by hand before a release that includes P17, in the sample "Chris and Pat: near retirement" and in a
+plan of your own:
+
+- **Add one.** Give an asset account the Deferred annuity role, with owner and basis. It's in Setup › Accounts in the
+  plan as a deferred annuity with its basis, in the balance fan by account, and in the withdrawal order after the
+  brokerage account. A withdrawal before 59½ shows the additional tax in Explain.
+- **Link it.** Give an income account the Annuity role, with Paid for by set to that account. Other income says "Paid
+  for by …", Accounts in the plan says when the money leaves, and on Results the account's year-end balance is $0 in
+  the first payment's year while Other income starts that year. The role map flags an after-tax flag or basis that
+  disagrees with the link.
+- **Choose.** In the sample, the Retiring Years Console has an "Annuity decision" card for Income annuity (Chris):
+  keep the account, single life or joint and 100% survivor, with the recommended one, Explain's reasons and each
+  quote's break-even age. Choose writes the decision; Undo takes it back. Choosing keep leaves the choice marked
+  chosen and no annuity in the plan.
+- **Help.** Setup › Accounts in the plan, Setup › Other income and the Console's help link to "Plan an annuity".
+- **Sample results.** S6's golden changed with the annuity: two more accounts, one more transaction, net worth
+  $150,000 higher, and the median estate $256,000 higher (keep is assumed until a choice is made).
+
 ## The household's own plan (NFR-TEST-8)
 
 - **The household YAML in `private/`, checked with the current engine.** Amounts are not recorded here.
