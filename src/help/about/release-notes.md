@@ -2,6 +2,14 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.12
+
+- **Deferred annuities**: give an account the **Deferred annuity** role, with its owner, its investment in the contract (the premiums paid, its basis) and its yearly fee, and it's in the plan like any savings account: in Accounts in the plan, the balance fan and Results. Withdrawals come after the brokerage account in the usual order. They're taxed gains first, with a 10% additional tax before 59½, and the gain counts toward the 3.8% net investment income tax. Heirs pay tax on what's left of the gain. South Carolina taxes the gain without the retirement deduction.
+- **Annuitizing an account**: an Annuity income account can be **Paid for by** a deferred annuity, traditional IRA or traditional employer plan, with the amount used and the quote's premium. In the month of the first payment the plan moves that money out of the account, so nothing is counted twice. It scales the payment if less is there than the quote assumed. Payments are taxed as the money would have been: a traditional account's in full, a deferred annuity's by the exclusion ratio until its basis is recovered. Other income says "Paid for by …", Accounts in the plan says when the money leaves, and the Role map flags an annuity whose tax facts disagree with its link.
+- **Annuity decisions**: a linked annuity can carry a choice still to make, as a pension can: **Keep the account**, or annuitize it on one of your quotes, each with its monthly payment, first payment, survivor share and premium. The Console compares them on the same paths and recommends one. Explain says what keeping means and the age at which each quote's payments pay back the money it uses. **Choose** writes the decision to the account.
+- **The sample "Chris and Pat: near retirement"** has a variable annuity with this choice, and a new how-to, **Plan an annuity**, says which role to use when.
+- **Your plan is upgraded when you open the file**. After that, earlier versions of the app can't open it.
+
 ## 26.12.10.18.19
 
 - **One date per transaction**: a transaction has a single date, the one on the bank or card statement. The register, balance checks, reports and budget actuals all use it. The Cleared field, the Cleared filter in transaction search, and the review queue's "Not cleared" list are gone.
