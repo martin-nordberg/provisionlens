@@ -273,6 +273,10 @@ const handlers: Handlers = {
     )
   },
 
+  async contentVersion() {
+    return readContentVersion(requireOpen().file)
+  },
+
   async setLease({ lease }) {
     writeLease(requireWriter().file, lease)
     return null

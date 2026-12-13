@@ -15,6 +15,7 @@ import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeByt
 import {
   ago,
   beat,
+  checkSave,
   DEFAULT_TIMINGS,
   type EditRequest,
   followerAction,
@@ -59,6 +60,8 @@ export type Prompt = { id: number } & (
   | { kind: 'set-password'; title: string; description: string; resolve: (password: string | null) => void }
   | { kind: 'recovery-key'; words: string[]; resolve: (done: true) => void }
   | { kind: 'confirm'; title: string; description: string; action: string; resolve: (ok: boolean) => void }
+  /** A save was refused because another computer has the file [FR-STO-15]: save this one's changes as a copy? */
+  | { kind: 'set-aside'; name: string; who: string; reason: 'taken' | 'changed'; resolve: (save: boolean) => void }
   /** Another computer asks to edit [FR-STO-14]: hand the file over (true) or keep editing. */
   | { kind: 'edit-request'; name: string; who: string; seconds: number; resolve: (handOver: boolean) => void }
   | { kind: 'recover'; name: string; resolve: (source: 'working-copy' | 'file' | null) => void }
@@ -140,7 +143,19 @@ let session: {
   lease?: Lease
   /** Following another computer's edits through the file on disk [FR-STO-12]. */
   follow?: Follow
+  /** The writer's checked saves [FR-STO-15]. */
+  guard?: SaveGuard
 } | null = null
+
+/**
+ * What the writer knows of the file on disk [FR-STO-15]: the content version it last wrote or read, the modified time
+ * and size of its own last write (an unchanged file needs no check), and a refusal, once a check fails.
+ */
+interface SaveGuard {
+  known: number
+  writtenKey: string | null
+  refused: { reason: 'taken' | 'changed'; lease: Lease | null } | null
+}
 
 /** A follower's state: the file, the lease as last read, and when it last changed by this computer's clock. */
 interface Follow {
@@ -201,11 +216,35 @@ async function attachWriter(
 ): Promise<void> {
   const client = getStoreClient()
   trackActivity()
-  const autosaver = new Autosaver({
-    delayMs: autosaveDelay(),
-    save: async () => writeBytes(file.handle!, await client.request('export', {})),
+  const guard: SaveGuard = { known: await client.request('contentVersion', {}), writtenKey: null, refused: null }
+  // Every write is checked first [FR-STO-15]: the file on disk must still be the one this computer last wrote or read,
+  // and the lease still its own (or, before its first save, the one it took the file from).
+  const save = async () => {
+    const handle = file.handle!
+    if (guard.refused) throw new Error(`${guard.refused.lease?.deviceName ?? 'Another computer'} has the file.`)
+    const disk = await handle.getFile().catch(() => null)
+    if (disk && disk.size > 0 && `${disk.lastModified}:${disk.size}` !== guard.writtenKey) {
+      const info = await client.request('inspect', { bytes: new Uint8Array(await disk.arrayBuffer()) })
+      const check = checkSave(info, guard.known, deviceId(), previous)
+      if (!check.ok) {
+        guard.refused = { reason: check.reason, lease: info.lease }
+        throw new Error(`${info.lease?.deviceName ?? 'Another computer'} has the file.`)
+      }
+    }
+    const bytes = await client.request('export', {})
+    // Read after the export: a change in between only makes `known` newer than the disk, which is safe.
+    const version = await client.request('contentVersion', {})
+    await writeBytes(handle, bytes)
+    guard.known = version
+    const after = await handle.getFile().catch(() => null)
+    guard.writtenKey = after ? `${after.lastModified}:${after.size}` : null
+  }
+  const autosaver = new Autosaver({ delayMs: autosaveDelay(), save })
+  autosaver.subscribe((autosave) => {
+    usePlensFile.setState({ autosave })
+    if (autosave.state === 'error' && guard.refused && session?.guard === guard && !closing)
+      void onSaveRefused(file, guard)
   })
-  autosaver.subscribe((autosave) => usePlensFile.setState({ autosave }))
   // The lease [FR-STO-11]: taken now, then refreshed by the heartbeat, which saves it.
   const writeLease = (lease: Lease) => {
     if (session) session.lease = lease
@@ -232,7 +271,7 @@ async function attachWriter(
     () => clearInterval(heartbeat),
     () => clearInterval(watchdog),
   ]
-  session = { autosaver, lock, channel, cleanups }
+  session = { autosaver, lock, channel, cleanups, guard }
   // The file is saved at once (below), so it shows as pending until then, never "Saved" before the first save.
   autosaver.noteChange()
   usePlensFile.setState({ file: { ...file, readOnly: false }, autosave: autosaver.current, share: null })
@@ -415,6 +454,55 @@ async function takeOver(force: boolean): Promise<void> {
   }
 }
 
+/**
+ * A save was refused [FR-STO-15]: another computer took the file over (while this one slept, say) or changed it. This
+ * one stops writing and follows the file read-only. Its changes since its last save aren't written over the other's:
+ * they go into this browser's backups, and can be saved as a separate file.
+ */
+async function onSaveRefused(file: Omit<OpenPlens, 'readOnly'>, guard: SaveGuard): Promise<void> {
+  const s = session
+  if (!s || s.guard !== guard || !guard.refused) return
+  const { reason, lease } = guard.refused
+  const client = getStoreClient()
+  endSession()
+  s.guard = undefined
+  try {
+    const unsaved = (await client.request('contentVersion', {})) > guard.known
+    const mine = unsaved ? await client.request('export', {}) : null
+    if (mine) await saveRollingBackup(file.fileId, mine).catch(() => undefined)
+    s.channel.announceClosed()
+    const disk = await readBytes(file.handle!)
+    const info = await client.request('inspect', { bytes: disk.slice() })
+    await client.request('demote', { bytes: disk, keepWorkingCopy: false })
+    s.lock?.release()
+    session = null
+    attachFollower(file, s.channel, info.contentVersion, info.lease)
+    const who = lease?.deviceName ?? 'Another computer'
+    if (!mine) {
+      toast.info(`${who} has ${file.name} now, so it’s read-only here. Nothing here was unsaved.`)
+      return
+    }
+    const save = await ask<Extract<Prompt, { kind: 'set-aside' }>>({ kind: 'set-aside', name: file.name, who, reason })
+    if (save) await saveSetAside(file, mine)
+  } catch (err) {
+    toast.error(`${file.name}: ${errorText(err)}`)
+  }
+}
+
+/** Saves changes set aside by a refused save as their own file: "Household (Chris’s laptop 2026-12-13).plens". */
+async function saveSetAside(file: Omit<OpenPlens, 'readOnly'>, bytes: Uint8Array): Promise<void> {
+  const name = `${file.name.replace(/\.plens$/i, '')} (${deviceName()} ${todayIso()}).plens`
+  const handle = await pickPlensToSave(name)
+  if (!handle) return
+  try {
+    await writeBytes(handle, bytes)
+    toast.success(`Saved your changes as ${handle.name}`)
+  } catch (err) {
+    toast.error(`Could not save your changes: ${errorText(err)}`)
+  }
+}
+
+let closing = false
 let handing = false
 
 /**
@@ -434,6 +522,7 @@ async function handOver(reason: 'idle' | 'request'): Promise<void> {
     s.lease = released
     s.autosaver.noteChange()
     if (!(await s.autosaver.flush())) {
+      if (s.guard?.refused) return // another computer has the file: onSaveRefused takes it from here
       // Not saved: keep editing, and take the lease back.
       const kept = beat(released, me(), Date.now(), lastInput())
       await client.request('setLease', { lease: { ...kept, released: false } })
@@ -619,8 +708,20 @@ export async function closePlens(): Promise<boolean> {
     if (session.lease)
       await client.request('setLease', { lease: release(session.lease, Date.now()) }).catch(() => undefined)
     autosaver.noteChange()
-    saved = await autosaver.flush()
-    if (!saved) {
+    closing = true
+    saved = await autosaver.flush().finally(() => {
+      closing = false
+    })
+    if (!saved && session.guard?.refused) {
+      // Another computer has the file [FR-STO-15]: keep this one's changes in the backups, and close.
+      const version = await client.request('contentVersion', {})
+      if (version > session.guard.known)
+        await saveRollingBackup(file.fileId, await client.request('export', {})).catch(() => undefined)
+      toast.info(
+        `${file.name} was closed without saving here: ${session.guard.refused.lease?.deviceName ?? 'another computer'} has it. This computer’s changes are in its backups (File settings).`,
+      )
+      saved = true
+    } else if (!saved) {
       const close = window.confirm(
         `${file.name} could not be saved (${usePlensFile.getState().autosave.error}). Close anyway? ` +
           'The unsaved changes stay in this browser and are offered the next time you open the file.',

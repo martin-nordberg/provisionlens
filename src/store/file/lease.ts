@@ -114,11 +114,14 @@ export type SaveCheck = { ok: true } | { ok: false; reason: 'taken' | 'changed' 
 
 /**
  * Before every write [FR-STO-15]: the file must still be the one this device last wrote or read (no newer content)
- * and its lease must still be this device's. An older content version on disk is this device's own save not yet
- * visible (or a late sync), not someone else's change, so it doesn't stop the save.
+ * and its lease must still be this device's (or, before its first save, the one it took the file from). An older
+ * content version on disk is this device's own save not yet visible (or a late sync), not someone else's change, so
+ * it doesn't stop the save.
  */
-export function checkSave(disk: DiskState, known: number, me: string): SaveCheck {
-  if (disk.lease && disk.lease.deviceId !== me) return { ok: false, reason: 'taken' }
+export function checkSave(disk: DiskState, known: number, me: string, took: Lease | null = null): SaveCheck {
+  // The lease this device took the file from is still there until its first save writes its own.
+  const from = took !== null && disk.lease?.deviceId === took.deviceId && disk.lease.beat === took.beat
+  if (disk.lease && disk.lease.deviceId !== me && !from) return { ok: false, reason: 'taken' }
   if (disk.contentVersion > known) return { ok: false, reason: 'changed' }
   return { ok: true }
 }

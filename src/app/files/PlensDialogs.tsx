@@ -264,6 +264,33 @@ function ConfirmDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'confirm' }
   )
 }
 
+function SetAsideDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'set-aside' }> }) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && prompt.resolve(false)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {prompt.who} has {prompt.name}
+          </DialogTitle>
+          <DialogDescription>
+            {prompt.reason === 'taken'
+              ? `${prompt.who} took the file over while this computer was away, so this computer’s latest changes weren’t saved to it.`
+              : `${prompt.who} changed the file since this computer last saved it, so this computer’s latest changes weren’t saved to it.`}{' '}
+            They aren’t lost: they’re in this browser’s backups (File settings). You can also save them as a separate
+            file now. The file is read-only here, with {prompt.who}’s changes.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => prompt.resolve(false)}>
+            Not now
+          </Button>
+          <Button onClick={() => prompt.resolve(true)}>Save my changes as a copy…</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function EditRequestDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'edit-request' }> }) {
   const minutes = Math.max(1, Math.round(prompt.seconds / 60))
   return (
@@ -352,6 +379,8 @@ export function PlensDialogs() {
       return <RecoveryKeyDialog key={prompt.id} prompt={prompt} />
     case 'confirm':
       return <ConfirmDialog key={prompt.id} prompt={prompt} />
+    case 'set-aside':
+      return <SetAsideDialog key={prompt.id} prompt={prompt} />
     case 'edit-request':
       return <EditRequestDialog key={prompt.id} prompt={prompt} />
   }

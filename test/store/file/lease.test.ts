@@ -93,6 +93,13 @@ describe('saves are checked against the disk', () => {
     })
     expect(checkSave({ contentVersion: 8, lease: mine }, 7, 'A')).toEqual({ ok: false, reason: 'changed' })
   })
+  test('before its first save, the lease it took the file from is still on disk: save', () => {
+    const theirs = release(takeLease(B, null, 0, 0), 1)
+    expect(checkSave({ contentVersion: 7, lease: theirs }, 7, 'A', theirs)).toEqual({ ok: true })
+    // But a newer lease of theirs (they took it back) is not.
+    const again = takeLease(B, theirs, 2, 2)
+    expect(checkSave({ contentVersion: 7, lease: again }, 7, 'A', theirs)).toMatchObject({ reason: 'taken' })
+  })
 })
 
 describe('the read-only device', () => {

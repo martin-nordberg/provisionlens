@@ -100,6 +100,8 @@ export interface StoreOps {
    * `bytes` are opened as a read-only snapshot with the session's key.
    */
   demote: { req: { bytes: Uint8Array; keepWorkingCopy: boolean }; res: OpenResult }
+  /** The open file's change counter (FR-STO-3), for the checked save [FR-STO-15]. */
+  contentVersion: { req: Record<string, never>; res: number }
   /** Records (or clears) the writer's lease [FR-STO-11]. Not a change. */
   setLease: { req: { lease: Lease | null }; res: null }
   encryptionInfo: { req: Record<string, never>; res: EncryptionInfo }

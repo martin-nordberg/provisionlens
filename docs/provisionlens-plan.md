@@ -2168,3 +2168,16 @@ takes it automatically when its user is active, and a save never overwrites chan
     - A computer waiting for an answer to its request counts as active, so it takes the file when it's handed over.
     - Unapplied what-ifs and undo history aren't mentioned at a hand-off: undo history is per session already (it
       clears whenever the file reopens), and what-ifs stay in this window either way.
+  - **P18.4 done** (2026-12-13). The writer's save (`attachWriter` in `plensFile.ts`) checks first: unless the file
+    on disk has the modified time and size of this computer's own last write, it reads the disk's content version and
+    lease (`inspect`) and saves only if `checkSave` passes (with the lease it took the file from accepted until its
+    first save writes its own; `checkSave` gained that argument). It records the version saved (the worker's new
+    `contentVersion`). A refusal stops the writer (`onSaveRefused`): its changes since the last save, if any, go to
+    this browser's rolling backups, it demotes to the file as on disk and follows it, and a dialog (`set-aside`) says
+    who has the file and offers **Save my changes as a copy…** (`<name> (<device> <date>).plens`). Closing with a
+    refused save keeps the changes in the backups and closes without the "close anyway?" question. Tests: the
+    took-from case in `lease.test.ts`; `share.e2e.ts` (B takes over while A has the file open; A's edit is refused,
+    set aside and saved as a copy; the shared file has B's version), repeated five times. Where the build differs:
+    - The set-aside changes are kept in the rolling backups, not left in the working copy: offering a working copy
+      ahead of the file at the next open (as after a crash) would invite putting it over the other computer's
+      changes.
