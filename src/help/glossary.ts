@@ -186,6 +186,11 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'For a file shared between two computers, the record in the file of which computer is editing it. The other computer follows it read-only until the lease is handed over or stops being refreshed.',
   },
   {
+    term: 'Conflict copy',
+    definition:
+      'A second copy of a file that a sync service such as OneDrive keeps when two computers changed the file at the same time. ProvisionLens warns of one but doesn’t merge it.',
+  },
+  {
     term: 'Investment in the contract',
     definition:
       'What was paid into an annuity with after-tax money, less tax-free amounts already received: the part of it that comes back untaxed.',

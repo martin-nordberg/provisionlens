@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from '@playwright/test'
-import { category, createFile, openFile, store } from './plensHelpers.ts'
+import { category, createFile, openFile, plensMenu, store } from './plensHelpers.ts'
 import { SharedDisk } from './sharedDisk.ts'
 
 // P18 [FR-STO-11 to FR-STO-16, NFR-TEST-20]: one .plens file in a synced folder, used from two computers. Each
@@ -124,4 +124,34 @@ test('a computer that lost the file can’t save over it: its changes are set as
   expect(await store(b, 'query', 'accountCategories', 'findAccountCategoryById', category.id)).toBeFalsy()
   await a.context().close()
   await b.context().close()
+})
+
+test('a conflict copy in the folder is reported, can be ignored until it changes, and opened read-only', async ({
+  browser,
+}) => {
+  const disk = new SharedDisk()
+  const a = await device(browser, disk, 'A', 'Chris’s laptop')
+  await createFile(a, undefined)
+  await plensMenu(a, 'File settings…')
+  await a.getByRole('button', { name: 'Allow the folder…' }).click()
+  await expect(a.getByTestId('settings-share-folder')).toContainText('The file’s folder is allowed')
+  await a.keyboard.press('Escape')
+
+  // OneDrive kept both versions of an edit made on two computers at once: "<name>-<computer>.plens".
+  disk.put('B', 'Household-PATS-LAPTOP.plens', disk.bytes('A', 'Household.plens')!)
+  // A copy of another file, by name only, isn't reported.
+  disk.put('B', 'Household (1).plens', 'not a ledger')
+  const warning = a.getByTestId('conflict-banner')
+  await expect(warning).toContainText('Household-PATS-LAPTOP.plens', { timeout: 10_000 })
+  await expect(warning).not.toContainText('Household (1).plens')
+  await warning.getByRole('button', { name: 'Ignore' }).click()
+  await expect(warning).toHaveCount(0)
+  // Changed again: reported again.
+  disk.put('B', 'Household-PATS-LAPTOP.plens', disk.bytes('A', 'Household.plens')!)
+  await expect(warning).toContainText('Household-PATS-LAPTOP.plens', { timeout: 10_000 })
+  await warning.getByRole('button', { name: 'Open read-only' }).click()
+  await expect(a.getByTestId('status-plens')).toHaveText(
+    'Household-PATS-LAPTOP.plens • Read-only: a conflict copy • not encrypted',
+  )
+  await a.context().close()
 })

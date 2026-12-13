@@ -2118,7 +2118,7 @@ takes it automatically when its user is active, and a save never overwrites chan
     from the help of Accounts in the plan, Other income and the Console. `test/e2e/annuity.e2e.ts` opens the sample
     with the annuity in Accounts in the plan, its choice on the Console and the help links; `pension.e2e.ts` scopes
     its locators to the pension now that the sample has two choices. The release notes are for when it ships.
-- **P18 in progress**
+- **P18 done**
   - **P18.1 done** (2026-12-13). `Lease` (`src/store/ledger/ledgerFile.ts`) replaces `OpenBy` in the `open_by`
     metadata row: device id and name, `beat`, `at`, `activeAt` (rounded to the minute) and `released`; an older
     build's marker reads as a held lease with beat 0. `inspect` returns it; the worker's `setLease` replaces
@@ -2181,3 +2181,20 @@ takes it automatically when its user is active, and a save never overwrites chan
     - The set-aside changes are kept in the rolling backups, not left in the working copy: offering a working copy
       ahead of the file at the next open (as after a crash) would invite putting it over the other computer's
       changes.
+  - **P18.5 done** (2026-12-13). With the folder allowed (P18.3), each check (writer or follower) scans it for
+    conflict copies: `isConflictCopyName` in `lease.ts` matches OneDrive's `<name>-<computer>.plens`, Google Drive's
+    `<name> (1).plens`, Syncthing's `<name>.sync-conflict-….plens` and Dropbox's `<name> (… conflicted copy
+    …).plens`, and a match counts only if its file id is the open file's (each copy inspected once per modified time
+    and size). `ConflictBanner` under the toolbar names each copy and when it changed, with **Open read-only** (closes
+    the file and opens the copy read-only; the status bar says "Read-only: a conflict copy"), **Move to the backup
+    folder** (choosing one if needed) and **Ignore** (until the copy changes). The how-to "Share a file between two
+    computers" (`src/help/how-to/share-a-file.md`) covers the OneDrive setup, the banners and conflict copies; File
+    settings' help links to it; the glossary has "Lease" and "Conflict copy"; `docs/release-check.md` has the
+    two-laptop checks to do by hand. Tests: the names in `lease.test.ts`; `share.e2e.ts` (a copy reported, another
+    file's look-alike not, Ignore until it changes, Open read-only). `bun run check:all` passes. Not done here:
+    - The manual two-laptop check in the release check needs two real computers with OneDrive; it's the owner's to
+      do before the release that includes P18.
+    - The release notes are for when it ships.
+    - Fixed from P18.4 (found by `check:all`): a new file saved over an existing file of the same name was checked
+      against that other file and refused; a save is now checked only when the file on disk is the same file (same
+      file id), and a file there that isn't a ledger doesn't stop it.

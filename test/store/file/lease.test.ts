@@ -5,6 +5,7 @@ import {
   checkSave,
   followerAction,
   isActive,
+  isConflictCopyName,
   isIdle,
   LeaseWatch,
   leaseStatus,
@@ -152,4 +153,26 @@ test('how long ago, in words', () => {
   expect(ago(0, 3 * MIN)).toBe('3 minutes ago')
   expect(ago(0, 3 * 60 * MIN)).toBe('3 hours ago')
   expect(ago(0, 3 * 24 * 60 * MIN)).toBe('3 days ago')
+})
+
+test('conflict copies by their names, as each sync service makes them', () => {
+  const ok = [
+    'Household-DESKTOP-4FJ2K.plens',
+    'Household-Pats-Laptop.plens',
+    'Household (1).plens',
+    'Household.sync-conflict-20261213-101500-ABCDEFG.plens',
+    'Household (Pat’s conflicted copy 2026-12-13).plens',
+  ]
+  for (const n of ok) expect(isConflictCopyName(n, 'Household.plens')).toBe(true)
+  const not = [
+    'Household.plens',
+    'Household 2026-11-23.plens', // a backup folder copy
+    'Household (Chris’s laptop 2026-12-13).plens', // changes set aside and saved as a copy
+    'Household copy.plens',
+    'Other-DESKTOP.plens',
+    'Household.plens.request',
+  ]
+  for (const n of not) expect(isConflictCopyName(n, 'Household.plens')).toBe(false)
+  // Names with regex characters are matched literally.
+  expect(isConflictCopyName('Plan (2026) (1).plens', 'Plan (2026).plens')).toBe(true)
 })

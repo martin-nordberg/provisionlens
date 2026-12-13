@@ -30,11 +30,13 @@ function PlensStatus() {
       {file.name} •{' '}
       {file.sample
         ? 'Sample: changes aren’t saved'
-        : file.readOnly
-          ? holder
-            ? `Read-only: open on ${holder}`
-            : 'Read-only: open for editing in another window'
-          : autosaveText[autosave.state]}
+        : file.conflictCopy
+          ? 'Read-only: a conflict copy'
+          : file.readOnly
+            ? holder
+              ? `Read-only: open on ${holder}`
+              : 'Read-only: open for editing in another window'
+            : autosaveText[autosave.state]}
       {file.encrypted ? '' : ' • not encrypted'}
     </span>
   )

@@ -59,6 +59,26 @@ plan of your own:
 - **Sample results.** S6's golden changed with the annuity: two more accounts, one more transaction, net worth
   $150,000 higher, and the median estate $256,000 higher (keep is assumed until a choice is made).
 
+## Sharing a file between two computers (P18, FR-STO-11 to FR-STO-16)
+
+Check these by hand before a release that includes P18, on two real Windows laptops with the file in a OneDrive
+folder marked "Always keep on this device", both on the new build, each with its own computer name and the folder
+allowed (File settings › Sharing with another computer):
+
+- **Open on both.** The first to open edits; the second shows "Read-only: <name> is editing" and follows an edit
+  made on the first within about half a minute (sync time plus the 20-second check).
+- **Idle hand-off.** Leave the editor unused past its idle time (set 5 minutes to make it quicker): it hands over, and
+  the other takes the file as soon as it's used, after its settle wait. Its banner goes away and edits save.
+- **Ask to edit.** From the read-only laptop, while the editor is in use: the editor is asked; **Keep editing** tells
+  the asker; asking again and **Hand over** (or no answer for two minutes) hands it over.
+- **Asleep mid-edit.** Close the editor's lid with unsaved changes. After ten minutes the other laptop says it has
+  stopped and takes the file when used (or use **Take over now**). Wake the first and edit: it turns read-only,
+  offers **Save my changes as a copy…**, and the shared file keeps the second laptop's version.
+- **Conflict copy.** Take both laptops offline, edit the file on each (force it with **Take over now**), and go back
+  online: OneDrive makes a `-<computer>` copy, and the app warns of it with Open read-only, Move to the backup folder
+  and Ignore.
+- **Help.** File settings' help and the how-to "Share a file between two computers" describe what's seen.
+
 ## The household's own plan (NFR-TEST-8)
 
 - **The household YAML in `private/`, checked with the current engine.** Amounts are not recorded here.

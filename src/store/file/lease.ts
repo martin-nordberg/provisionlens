@@ -183,3 +183,22 @@ export function ago(at: number, now: number): string {
   if (h < 48) return `${h} hours ago`
   return `${Math.round(h / 24)} days ago`
 }
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Whether `name` looks like a copy a sync service made of `fileName` when two edits collided [FR-STO-16]: OneDrive's
+ * `<name>-<computer>.plens`, Google Drive's `<name> (1).plens`, Syncthing's `<name>.sync-conflict-….plens`, Dropbox's
+ * `<name> (… conflicted copy …).plens`. A match is confirmed by the copy's file id before it's reported.
+ */
+export function isConflictCopyName(name: string, fileName: string): boolean {
+  const m = /^(.*)\.plens$/i.exec(fileName)
+  if (!m || name === fileName) return false
+  const base = escapeRegExp(m[1]!)
+  return [
+    new RegExp(`^${base}-[^\\s()]+\\.plens$`, 'i'),
+    new RegExp(`^${base} \\(\\d+\\)\\.plens$`, 'i'),
+    new RegExp(`^${base}\\.sync-conflict-[^/]+\\.plens$`, 'i'),
+    new RegExp(`^${base} \\([^)]*conflicted copy[^)]*\\)\\.plens$`, 'i'),
+  ].some((r) => r.test(name))
+}

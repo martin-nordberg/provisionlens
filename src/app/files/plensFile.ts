@@ -20,6 +20,7 @@ import {
   type EditRequest,
   followerAction,
   isActive,
+  isConflictCopyName,
   isIdle,
   type LeaseStatus,
   type LeaseTimings,
@@ -29,6 +30,7 @@ import {
   parseRequest,
   release,
   requestAction,
+  type SaveCheck,
   settled,
   takeLease,
 } from '@/store/file/lease.ts'
@@ -78,6 +80,15 @@ export interface OpenPlens {
   encrypted: boolean
   /** Open for editing in another tab or window: this one follows it and refuses edits. */
   readOnly: boolean
+  /** A sync service's conflict copy, opened read-only to look at [FR-STO-16]. */
+  conflictCopy?: boolean
+}
+
+/** A copy of the open file that a sync service made when two edits collided [FR-STO-16]. */
+export interface ConflictCopy {
+  name: string
+  /** When it last changed, ms since the epoch. */
+  modified: number
 }
 
 /**
@@ -104,6 +115,8 @@ interface PlensState {
   autosave: AutosaveStatus
   prompt: Prompt | null
   share: ShareState | null
+  /** Conflict copies of the open file found in its folder, not dismissed [FR-STO-16]. */
+  conflicts: ConflictCopy[]
 }
 
 export const usePlensFile = create<PlensState>()(() => ({
@@ -111,6 +124,7 @@ export const usePlensFile = create<PlensState>()(() => ({
   autosave: { state: 'saved', lastSavedAt: null, error: null },
   prompt: null,
   share: null,
+  conflicts: [],
 }))
 
 /**
@@ -224,9 +238,13 @@ async function attachWriter(
     if (guard.refused) throw new Error(`${guard.refused.lease?.deviceName ?? 'Another computer'} has the file.`)
     const disk = await handle.getFile().catch(() => null)
     if (disk && disk.size > 0 && `${disk.lastModified}:${disk.size}` !== guard.writtenKey) {
-      const info = await client.request('inspect', { bytes: new Uint8Array(await disk.arrayBuffer()) })
-      const check = checkSave(info, guard.known, deviceId(), previous)
-      if (!check.ok) {
+      // Another file there (New or Save a copy over an existing file), or not a ledger at all: nothing to check.
+      const info = await client
+        .request('inspect', { bytes: new Uint8Array(await disk.arrayBuffer()) })
+        .catch(() => null)
+      const check: SaveCheck =
+        info?.fileId === file.fileId ? checkSave(info, guard.known, deviceId(), previous) : { ok: true }
+      if (info && !check.ok) {
         guard.refused = { reason: check.reason, lease: info.lease }
         throw new Error(`${info.lease?.deviceName ?? 'Another computer'} has the file.`)
       }
@@ -367,6 +385,7 @@ function attachFollower(
       } else if (status !== 'held') state = { ...state, asked: undefined }
     }
     state = { ...state, folder: (await shareFolder(file)) !== null }
+    await scanConflicts(file)
     usePlensFile.setState({ share: share() })
     maybeTakeOver()
   }
@@ -558,6 +577,7 @@ let answering: string | null = null
 /** The writer's regular check [FR-STO-13, FR-STO-14]: idle long enough, or another computer asking to edit. */
 async function writerCheck(file: Omit<OpenPlens, 'readOnly'>): Promise<void> {
   if (!session?.autosaver || handing) return
+  await scanConflicts(file)
   const t = timings()
   const now = Date.now()
   if (isIdle(lastInput(), now, t)) return handOver('idle')
@@ -640,6 +660,102 @@ export async function shareFolderAllowed(): Promise<boolean> {
 }
 
 const requestName = (file: { name: string }) => `${file.name}.request`
+
+/** Copies already looked at (name, modified time and size → whether its file id matched), and the ones dismissed. */
+const checkedCopies = new Map<string, boolean>()
+const dismissed = new Set<string>()
+
+/**
+ * Looks in the file's folder for conflict copies of it [FR-STO-16]: names a sync service gives them, confirmed by the
+ * file id inside. Runs at each check (writer or follower) once the folder is allowed.
+ */
+async function scanConflicts(file: Omit<OpenPlens, 'readOnly'>): Promise<void> {
+  const folder = await shareFolder(file)
+  if (!folder) return
+  const found: ConflictCopy[] = []
+  try {
+    for await (const [name, handle] of (
+      folder as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }
+    ).entries()) {
+      if (handle.kind !== 'file' || !isConflictCopyName(name, file.name)) continue
+      const f = await (handle as FileSystemFileHandle).getFile()
+      const key = `${name}:${f.lastModified}:${f.size}`
+      if (dismissed.has(key)) continue
+      if (!checkedCopies.has(key)) {
+        const info = await getStoreClient()
+          .request('inspect', { bytes: new Uint8Array(await f.arrayBuffer()) })
+          .catch(() => null)
+        checkedCopies.set(key, info?.fileId === file.fileId)
+      }
+      if (checkedCopies.get(key)) found.push({ name, modified: f.lastModified })
+    }
+  } catch {
+    return
+  }
+  const before = usePlensFile.getState().conflicts
+  if (before.map((c) => c.name).join() !== found.map((c) => c.name).join()) usePlensFile.setState({ conflicts: found })
+}
+
+/** The warning's Ignore: hides a copy until it changes again. */
+export async function dismissConflict(name: string): Promise<void> {
+  const file = usePlensFile.getState().file
+  const folder = file ? await shareFolder(file) : null
+  if (folder) {
+    const f = await (await folder.getFileHandle(name)).getFile()
+    dismissed.add(`${name}:${f.lastModified}:${f.size}`)
+  }
+  usePlensFile.setState({ conflicts: usePlensFile.getState().conflicts.filter((c) => c.name !== name) })
+}
+
+/** The warning's Move to the backup folder: copies it there (choosing the folder if there's none), then removes it. */
+export async function moveConflictToBackups(name: string): Promise<void> {
+  const file = usePlensFile.getState().file
+  const folder = file ? await shareFolder(file) : null
+  if (!file || !folder) return
+  const backups = (await backupFolder()) ?? ((await chooseBackupFolder()) ? await backupFolder() : null)
+  if (!backups) return
+  try {
+    const bytes = new Uint8Array(await (await (await folder.getFileHandle(name)).getFile()).arrayBuffer())
+    const target = await backups.getFileHandle(name, { create: true })
+    await writeBytes(target as FileSystemFileHandle, bytes)
+    await folder.removeEntry(name)
+    usePlensFile.setState({ conflicts: usePlensFile.getState().conflicts.filter((c) => c.name !== name) })
+    toast.success(`Moved ${name} to ${backups.name}.`)
+  } catch (err) {
+    toast.error(`Could not move ${name}: ${errorText(err)}`)
+  }
+}
+
+/**
+ * The warning's Open read-only: closes the open file and opens the conflict copy read-only, to look at (its changes
+ * can be entered again in the file by hand) [FR-STO-16].
+ */
+export async function openConflictCopy(name: string): Promise<void> {
+  const file = usePlensFile.getState().file
+  const folder = file ? await shareFolder(file) : null
+  if (!folder) return
+  const handle = (await folder.getFileHandle(name)) as FileSystemFileHandle
+  if (!(await closePlens())) return
+  const client = getStoreClient()
+  try {
+    const bytes = await readBytes(handle)
+    const info = await client.request('inspect', { bytes: bytes.slice() })
+    const opened = await withUnlock(name, info.encrypted, (unlock) =>
+      client.request('openReadOnly', { bytes, ...unlock }),
+    )
+    if (!opened) return
+    const channel = new FileChannel(`${info.fileId}:copy`)
+    session = { autosaver: null, lock: null, channel, cleanups: [] }
+    usePlensFile.setState({
+      file: { name, handle, fileId: info.fileId, encrypted: info.encrypted, readOnly: true, conflictCopy: true },
+      share: null,
+      conflicts: [],
+    })
+    toast.info(`${name} is open read-only. Open the shared file again to edit.`)
+  } catch (err) {
+    toast.error(`Could not open ${name}: ${errorText(err)}`)
+  }
+}
 
 async function readRequest(file: Omit<OpenPlens, 'readOnly'>): Promise<EditRequest | null> {
   const folder = await shareFolder(file)
@@ -737,7 +853,12 @@ export async function closePlens(): Promise<boolean> {
   session = null
   await client.request('close', { keepWorkingCopy: !saved })
   lock?.release()
-  usePlensFile.setState({ file: null, share: null, autosave: { state: 'saved', lastSavedAt: null, error: null } })
+  usePlensFile.setState({
+    file: null,
+    share: null,
+    conflicts: [],
+    autosave: { state: 'saved', lastSavedAt: null, error: null },
+  })
   return true
 }
 
