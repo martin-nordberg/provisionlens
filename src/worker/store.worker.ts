@@ -231,6 +231,48 @@ const handlers: Handlers = {
     return null
   },
 
+  async promote({ bytes, deviceName }) {
+    const open = requireOpen()
+    if (!open.readOnly) throw new StoreFailure('invalid-request', 'Only a read-only session becomes the writer.')
+    const { codec } = open
+    const { info } = await inspectBytes(bytes)
+    if (info.fileId !== open.fileId) throw new StoreFailure('invalid-request', 'The file is a different file.')
+    await closeCurrent(true)
+    const wcs = await workingCopies()
+    await wcs.importBytes(info.fileId, bytes)
+    const file = await wcs.openCopy(info.fileId)
+    return start(
+      file,
+      false,
+      (memory) => openLedgerFile(file, memory, { password: undefined, codec, deviceName, allowMigration: false }),
+      () => wcs.closeCopy(info.fileId, file, true),
+    )
+  },
+
+  async demote({ bytes, keepWorkingCopy }) {
+    const open = requireWriter()
+    const { codec, fileId } = open
+    const snapshot = openWasmMemory(await loadSqlite(), bytes)
+    if (inspectLedgerFile(snapshot).fileId !== fileId) {
+      snapshot.close()
+      throw new StoreFailure('invalid-request', 'The file is a different file.')
+    }
+    await closeCurrent(keepWorkingCopy)
+    return start(
+      snapshot,
+      true,
+      (memory) =>
+        openLedgerFile(snapshot, memory, {
+          password: undefined,
+          codec,
+          deviceName: '',
+          allowMigration: false,
+          readOnly: true,
+        }),
+      () => snapshot.close(),
+    )
+  },
+
   async setLease({ lease }) {
     writeLease(requireWriter().file, lease)
     return null

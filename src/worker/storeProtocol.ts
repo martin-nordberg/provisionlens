@@ -90,6 +90,16 @@ export interface StoreOps {
   openReadOnly: { req: { bytes: Uint8Array; password: string | undefined; recoveryWords?: string }; res: OpenResult }
   /** Replaces a read-only session's snapshot with a newer one (no password needed again). */
   reload: { req: { bytes: Uint8Array }; res: null }
+  /**
+   * A read-only session becomes the writer [FR-STO-14]: `bytes` (the file as now on disk) replace the working copy,
+   * opened with the session's key (no password again).
+   */
+  promote: { req: { bytes: Uint8Array; deviceName: string }; res: OpenResult }
+  /**
+   * The writer becomes read-only [FR-STO-13, FR-STO-15]: the working copy is closed (kept if `keepWorkingCopy`) and
+   * `bytes` are opened as a read-only snapshot with the session's key.
+   */
+  demote: { req: { bytes: Uint8Array; keepWorkingCopy: boolean }; res: OpenResult }
   /** Records (or clears) the writer's lease [FR-STO-11]. Not a change. */
   setLease: { req: { lease: Lease | null }; res: null }
   encryptionInfo: { req: Record<string, never>; res: EncryptionInfo }

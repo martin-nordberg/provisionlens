@@ -264,6 +264,31 @@ function ConfirmDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'confirm' }
   )
 }
 
+function EditRequestDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'edit-request' }> }) {
+  const minutes = Math.max(1, Math.round(prompt.seconds / 60))
+  return (
+    <Dialog open onOpenChange={(open) => !open && prompt.resolve(false)}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {prompt.who} asks to edit {prompt.name}
+          </DialogTitle>
+          <DialogDescription>
+            Handing it over saves your changes and makes it read-only here until {prompt.who} is done. With no answer,
+            it’s handed over in {minutes === 1 ? 'a minute' : `${minutes} minutes`}.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => prompt.resolve(false)}>
+            Keep editing
+          </Button>
+          <Button onClick={() => prompt.resolve(true)}>Hand over</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function RecoverDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'recover' }> }) {
   return (
     <Dialog open onOpenChange={(open) => !open && prompt.resolve(null)}>
@@ -327,5 +352,7 @@ export function PlensDialogs() {
       return <RecoveryKeyDialog key={prompt.id} prompt={prompt} />
     case 'confirm':
       return <ConfirmDialog key={prompt.id} prompt={prompt} />
+    case 'edit-request':
+      return <EditRequestDialog key={prompt.id} prompt={prompt} />
   }
 }

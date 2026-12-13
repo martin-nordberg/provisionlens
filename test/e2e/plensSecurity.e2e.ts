@@ -90,9 +90,11 @@ test('encryption can be turned off with a warning, and on again with a new recov
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': plain ?? [] })
   await page2.goto('/?e2e')
+  // Another device: the first one still edits it, so it opens read-only [FR-STO-12].
   await plensMenu(page2, 'Open file…')
-  await page2.getByRole('button', { name: 'Open anyway' }).click()
-  await expect(page2.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted')
+  await expect(page2.getByTestId('status-plens')).toHaveText(
+    'Household.plens • Read-only: open on This device • not encrypted',
+  )
   await context.close()
 
   // The settings dialog comes back after each of its own dialogs.

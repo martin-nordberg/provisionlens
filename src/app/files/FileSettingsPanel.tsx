@@ -7,12 +7,14 @@ import { getStoreClient } from '@/state/storeClient.ts'
 import { listRollingBackups, type RollingBackup } from '@/store/file/backup.ts'
 import type { EncryptionInfo } from '@/worker/storeProtocol.ts'
 import {
+  allowShareFolder,
   backupFolderName,
   changePlensPassword,
   chooseBackupFolder,
   replacePlensRecoveryKey,
   saveRollingBackupAs,
   setPlensEncryption,
+  shareFolderAllowed,
   stopBackupFolder,
   usePlensFile,
 } from './plensFile.ts'
@@ -36,6 +38,11 @@ function SharingSettings() {
   const idle = useSettings((s) => s.shareIdleMinutes)
   const auto = useSettings((s) => s.autoTakeover)
   const set = useSettings((s) => s.set)
+  const file = usePlensFile((s) => s.file)
+  const [allowed, setAllowed] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (file?.handle) void shareFolderAllowed().then(setAllowed)
+  }, [file])
   return (
     <section className="grid gap-2" aria-labelledby="plens-settings-sharing">
       <h3 id="plens-settings-sharing" className="font-medium">
@@ -67,6 +74,24 @@ function SharingSettings() {
           onChange={(v) => set({ autoTakeover: v })}
         />
       </div>
+      {file?.handle && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span data-testid="settings-share-folder" className="text-muted-foreground">
+            {allowed
+              ? 'The file’s folder is allowed: either computer can ask the other to hand the file over.'
+              : 'Allow the folder the file is in, on both computers, so either can ask the other to hand the file over.'}
+          </span>
+          {!allowed && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void allowShareFolder().then((ok) => ok && setAllowed(true))}
+            >
+              Allow the folder…
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   )
 }

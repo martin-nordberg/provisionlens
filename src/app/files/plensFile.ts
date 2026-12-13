@@ -13,19 +13,27 @@ import { FileChannel } from '@/store/file/broadcast.ts'
 import { FileFollower } from '@/store/file/follow.ts'
 import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
 import {
+  ago,
   beat,
   DEFAULT_TIMINGS,
+  type EditRequest,
+  followerAction,
+  isActive,
+  isIdle,
   type LeaseStatus,
   type LeaseTimings,
   LeaseWatch,
   leaseStatus,
   type Me,
+  parseRequest,
   release,
+  requestAction,
+  settled,
   takeLease,
 } from '@/store/file/lease.ts'
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
 import type { Lease } from '@/store/ledger/ledgerFile.ts'
-import { lastInput, trackActivity } from './activity.ts'
+import { lastInput, onInput, trackActivity } from './activity.ts'
 import { loadFilePlan } from './planSync.ts'
 import { forgetRecent, getStored, putStored, type RecentFile, rememberRecent } from './recentFiles.ts'
 
@@ -51,6 +59,8 @@ export type Prompt = { id: number } & (
   | { kind: 'set-password'; title: string; description: string; resolve: (password: string | null) => void }
   | { kind: 'recovery-key'; words: string[]; resolve: (done: true) => void }
   | { kind: 'confirm'; title: string; description: string; action: string; resolve: (ok: boolean) => void }
+  /** Another computer asks to edit [FR-STO-14]: hand the file over (true) or keep editing. */
+  | { kind: 'edit-request'; name: string; who: string; seconds: number; resolve: (handOver: boolean) => void }
   | { kind: 'recover'; name: string; resolve: (source: 'working-copy' | 'file' | null) => void }
   | { kind: 'migrate'; name: string; resolve: (ok: boolean) => void }
 )
@@ -78,6 +88,12 @@ export interface ShareState {
   unchangedMs: number
   /** When the file on disk was last checked. */
   checkedAt: number
+  /** Taking the file over: waiting, read-only, to see the lease is still this computer's [FR-STO-14]. */
+  settling?: boolean
+  /** When this computer asked the editor to hand the file over, if it's waiting for an answer. */
+  asked?: number
+  /** This computer may read and write beside the file (the request to edit, conflict copies) [FR-STO-14, FR-STO-16]. */
+  folder?: boolean
 }
 
 interface PlensState {
@@ -122,7 +138,28 @@ let session: {
   cleanups: (() => void)[]
   /** The writer's lease as last written [FR-STO-11]. */
   lease?: Lease
+  /** Following another computer's edits through the file on disk [FR-STO-12]. */
+  follow?: Follow
 } | null = null
+
+/** A follower's state: the file, the lease as last read, and when it last changed by this computer's clock. */
+interface Follow {
+  file: Omit<OpenPlens, 'readOnly'>
+  watch: LeaseWatch
+  lease: Lease | null
+  follower: FileFollower
+  share: () => ShareState
+}
+
+/** Ends a session's timers and subscriptions, leaving the worker's file open. */
+function endSession(): void {
+  if (!session) return
+  for (const cleanup of session.cleanups) cleanup()
+  session.autosaver?.dispose()
+  session.cleanups = []
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** Autosave pause; `?autosaveMs=N` overrides it (e2e tests). */
 function autosaveDelay(): number {
@@ -183,6 +220,8 @@ async function attachWriter(
       return autosaver.flush()
     })
   }, timings().heartbeatMs)
+  // Idle hand-off and requests to edit [FR-STO-13, FR-STO-14], checked as often as a follower checks the file.
+  const watchdog = setInterval(() => void writerCheck(file), timings().followMs)
   const cleanups = [
     client.subscribe((n) => {
       if (n.kind !== 'change') return
@@ -191,11 +230,12 @@ async function attachWriter(
     }),
     channel.serveSnapshots(() => client.request('export', {})),
     () => clearInterval(heartbeat),
+    () => clearInterval(watchdog),
   ]
   session = { autosaver, lock, channel, cleanups }
   // The file is saved at once (below), so it shows as pending until then, never "Saved" before the first save.
   autosaver.noteChange()
-  usePlensFile.setState({ file: { ...file, readOnly: false }, autosave: autosaver.current })
+  usePlensFile.setState({ file: { ...file, readOnly: false }, autosave: autosaver.current, share: null })
   await rememberRecent(file.handle!)
   // Record this device in the file and save, with any new, recovered or migrated content [FR-STO-4].
   await markOpen()
@@ -228,24 +268,35 @@ function attachReader(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel): 
 
 /**
  * Follows a file another computer is editing [FR-STO-12]: checks the file on disk every few seconds, reloads it when
- * its content changes, and keeps the lease's status for the banner. It never writes the file.
+ * its content changes, and keeps the lease's status for the banner. It never writes the file (only, with the folder
+ * allowed, its request to edit beside it). It takes the file over when the rules say so [FR-STO-14].
  */
-function attachFollower(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel, version: number, lease: Lease | null) {
+function attachFollower(
+  file: Omit<OpenPlens, 'readOnly'>,
+  channel: FileChannel,
+  version: number,
+  lease: Lease | null,
+  extra: Partial<ShareState> = {},
+  /** Input before this time doesn't count toward a takeover (the input that handed the file over) [FR-STO-13]. */
+  inputAfter = 0,
+): void {
   const client = getStoreClient()
   trackActivity()
   const watch = new LeaseWatch()
-  let current = lease
+  watch.see(lease, Date.now())
+  let state: Partial<ShareState> = { ...extra }
   const share = (): ShareState => {
     const now = Date.now()
     const unchangedMs = watch.unchangedFor(now)
+    const current = follow.lease
     return {
+      ...state,
       lease: current,
       status: leaseStatus(current, deviceId(), unchangedMs, timings()),
       unchangedMs,
       checkedAt: now,
     }
   }
-  watch.see(lease, Date.now())
   const follower = new FileFollower({
     read: () => file.handle!.getFile(),
     inspect: async (bytes) => {
@@ -258,16 +309,299 @@ function attachFollower(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel,
       await loadFilePlan().catch(() => undefined)
     },
     onLease: (l) => {
-      current = l
+      follow.lease = l
       watch.see(l, Date.now())
     },
-    onCheck: () => usePlensFile.setState({ share: share() }),
+    onCheck: () => void followerCheck(),
     onError: () => undefined,
     intervalMs: timings().followMs,
   })
+  const follow: Follow = { file, watch, lease, follower, share }
+  /** After each check: the banner, an answer to this computer's request, and the takeover rules. */
+  const followerCheck = async () => {
+    if (session?.follow !== follow) return
+    if (state.asked !== undefined) {
+      const status = share().status
+      if (status === 'held' && !(await readRequest(file))) {
+        state = { ...state, asked: undefined }
+        toast.info(`${follow.lease?.deviceName ?? 'The other computer'} is still editing ${file.name}.`)
+      } else if (status !== 'held') state = { ...state, asked: undefined }
+    }
+    state = { ...state, folder: (await shareFolder(file)) !== null }
+    usePlensFile.setState({ share: share() })
+    maybeTakeOver()
+  }
+  const maybeTakeOver = () => {
+    if (session?.follow !== follow) return
+    const t = timings()
+    // Active: recent input since the hand-off, or waiting for an answer to this computer's request to edit.
+    const active = (lastInput() > inputAfter && isActive(lastInput(), Date.now(), t)) || state.asked !== undefined
+    const action = followerAction(share().status, active, useSettings.getState().autoTakeover)
+    if (action === 'take-over') void takeOver(false)
+  }
   follower.start()
-  session = { autosaver: null, lock: null, channel, cleanups: [() => follower.stop()] }
+  session = { autosaver: null, lock: null, channel, cleanups: [() => follower.stop(), onInput(maybeTakeOver)], follow }
   usePlensFile.setState({ file: { ...file, readOnly: true }, share: share() })
+  void followerCheck()
+}
+
+let taking = false
+
+/**
+ * Takes the file over [FR-STO-14]: reads it from disk, writes this computer's lease, waits the settle time read-only,
+ * and edits only if the lease is still this computer's then; otherwise it goes back to following. `force` takes a
+ * lease that's still held (Take over now, after the user confirmed).
+ */
+async function takeOver(force: boolean): Promise<void> {
+  const s = session
+  const f = s?.follow
+  if (!s || !f || taking) return
+  taking = true
+  const client = getStoreClient()
+  const { file } = f
+  const t = timings()
+  let lock: FileLock | null = null
+  try {
+    const bytes = await readBytes(file.handle!)
+    const info = await client.request('inspect', { bytes: bytes.slice() })
+    f.lease = info.lease
+    f.watch.see(info.lease, Date.now())
+    const status = leaseStatus(info.lease, deviceId(), f.watch.unchangedFor(Date.now()), t)
+    if (!force && status !== 'free' && status !== 'stale') return
+    lock = await tryLockFile(file.fileId)
+    if (!lock) {
+      toast.info(`${file.name} is open for editing in another window here.`)
+      return
+    }
+    f.follower.stop()
+    endSession()
+    usePlensFile.setState({ share: { ...f.share(), settling: true } })
+    await client.request('promote', { bytes, deviceName: deviceName() })
+    const lease = takeLease(me(), info.lease, Date.now(), lastInput())
+    await client.request('setLease', { lease })
+    await writeBytes(file.handle!, await client.request('export', {}))
+    await sleep(t.settleMs)
+    if (session !== s) return lock.release()
+    const after = await client.request('inspect', { bytes: await readBytes(file.handle!) })
+    if (settled(after.lease, deviceId())) {
+      session = null
+      const previous = info.lease?.deviceName
+      await attachWriter(file, lock, s.channel, lease)
+      lock = null
+      if (info.lease?.deviceId !== deviceId())
+        toast.success(`You’re editing ${file.name} now${previous ? `; ${previous} is read-only` : ''}.`)
+      return
+    }
+    // Another computer took it at the same moment: follow it.
+    lock.release()
+    lock = null
+    const latest = await readBytes(file.handle!)
+    const opened = await client.request('inspect', { bytes: latest.slice() })
+    await client.request('demote', { bytes: latest, keepWorkingCopy: false })
+    session = null
+    attachFollower(file, s.channel, opened.contentVersion, opened.lease)
+    toast.info(
+      `${opened.lease?.deviceName ?? 'The other computer'} took ${file.name} first, so it stays read-only here.`,
+    )
+  } catch (err) {
+    lock?.release()
+    toast.error(`Could not take ${file.name} over: ${errorText(err)}`)
+    if (session === s && s.follow === f && s.cleanups.length === 0) {
+      session = null
+      attachFollower(file, s.channel, -1, f.lease)
+    }
+  } finally {
+    taking = false
+  }
+}
+
+let handing = false
+
+/**
+ * The writer gives the file up [FR-STO-13, FR-STO-14]: saves, marks its lease released, and follows the file
+ * read-only. Any input here takes it back while no other computer has.
+ */
+async function handOver(reason: 'idle' | 'request'): Promise<void> {
+  const s = session
+  const file = usePlensFile.getState().file
+  if (!s?.autosaver || !s.lease || !file || file.readOnly || handing) return
+  handing = true
+  const client = getStoreClient()
+  try {
+    await savePendingDrafts()
+    const released = release(s.lease, Date.now())
+    await client.request('setLease', { lease: released })
+    s.lease = released
+    s.autosaver.noteChange()
+    if (!(await s.autosaver.flush())) {
+      // Not saved: keep editing, and take the lease back.
+      const kept = beat(released, me(), Date.now(), lastInput())
+      await client.request('setLease', { lease: { ...kept, released: false } })
+      s.lease = { ...kept, released: false }
+      return
+    }
+    if (reason === 'request') await removeRequest(file)
+    const bytes = await client.request('export', {})
+    endSession()
+    s.channel.announceClosed()
+    await client.request('demote', { bytes, keepWorkingCopy: false })
+    s.lock?.release()
+    const info = await client.request('inspect', { bytes: bytes.slice() })
+    session = null
+    // After a request, the asker takes it within a check or two; this computer takes it back only on later input.
+    const t = timings()
+    const quiet = Date.now() + (reason === 'request' ? 3 * t.followMs + t.settleMs : 0)
+    attachFollower(file, s.channel, info.contentVersion, released, {}, quiet)
+    toast.info(
+      reason === 'idle'
+        ? `You were idle, so ${file.name} is free for the other computer. It’s yours again when you use it.`
+        : `${file.name} was handed over.`,
+    )
+  } catch (err) {
+    toast.error(`Could not hand ${file.name} over: ${errorText(err)}`)
+  } finally {
+    handing = false
+  }
+}
+
+let answering: string | null = null
+
+/** The writer's regular check [FR-STO-13, FR-STO-14]: idle long enough, or another computer asking to edit. */
+async function writerCheck(file: Omit<OpenPlens, 'readOnly'>): Promise<void> {
+  if (!session?.autosaver || handing) return
+  const t = timings()
+  const now = Date.now()
+  if (isIdle(lastInput(), now, t)) return handOver('idle')
+  const request = await readRequest(file)
+  const action = requestAction(request, deviceId(), lastInput(), now, t)
+  if (action === 'none' || !request) return
+  if (action === 'hand-over') return handOver('request')
+  const key = `${request.deviceId}:${request.at}`
+  if (answering === key) return
+  answering = key
+  const seconds = Math.round(t.requestAnswerMs / 1000)
+  const timer = setTimeout(() => {
+    const p = usePlensFile.getState().prompt
+    if (p?.kind === 'edit-request') p.resolve(true)
+  }, t.requestAnswerMs)
+  const give = await ask<Extract<Prompt, { kind: 'edit-request' }>>({
+    kind: 'edit-request',
+    name: file.name,
+    who: request.deviceName,
+    seconds,
+  })
+  clearTimeout(timer)
+  answering = null
+  if (give) await handOver('request')
+  else await removeRequest(file)
+}
+
+// The folder beside the file [FR-STO-14, FR-STO-16]: allowed once per file, for the request to edit (and, P18.5,
+// conflict copies). Kept in IndexedDB like the backup folder.
+
+const folders = new Map<string, FileSystemDirectoryHandle | null>()
+
+/** The file's folder, if allowed and still granted; null otherwise. */
+async function shareFolder(file: Omit<OpenPlens, 'readOnly'>): Promise<FileSystemDirectoryHandle | null> {
+  if (!file.handle) return null
+  if (!folders.has(file.fileId))
+    folders.set(file.fileId, (await getStored<FileSystemDirectoryHandle>(`shareFolder:${file.fileId}`)) ?? null)
+  const folder = folders.get(file.fileId) ?? null
+  if (!folder) return null
+  try {
+    const granted = await (
+      folder as unknown as { queryPermission(o: object): Promise<PermissionState> }
+    ).queryPermission({ mode: 'readwrite' })
+    return granted === 'granted' ? folder : null
+  } catch {
+    return null
+  }
+}
+
+/** File settings, or the banner: allow the folder the open file is in. */
+export async function allowShareFolder(): Promise<boolean> {
+  const file = usePlensFile.getState().file
+  if (!file?.handle) return false
+  try {
+    const folder = await window.showDirectoryPicker!({ id: 'plens-share', mode: 'readwrite' })
+    const path = await (folder as unknown as { resolve(h: FileSystemHandle): Promise<string[] | null> }).resolve(
+      file.handle,
+    )
+    if (path?.length !== 1) {
+      toast.error(`Choose the folder ${file.name} is in.`)
+      return false
+    }
+    folders.set(file.fileId, folder)
+    await putStored(`shareFolder:${file.fileId}`, folder)
+    const share = usePlensFile.getState().share
+    if (share) usePlensFile.setState({ share: { ...share, folder: true } })
+    toast.success(`${folder.name} is allowed: the other computer can ask to edit.`)
+    return true
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return false
+    toast.error(`Could not use that folder: ${errorText(e)}`)
+    return false
+  }
+}
+
+/** Whether the open file's folder is allowed (for File settings). */
+export async function shareFolderAllowed(): Promise<boolean> {
+  const file = usePlensFile.getState().file
+  return file ? (await shareFolder(file)) !== null : false
+}
+
+const requestName = (file: { name: string }) => `${file.name}.request`
+
+async function readRequest(file: Omit<OpenPlens, 'readOnly'>): Promise<EditRequest | null> {
+  const folder = await shareFolder(file)
+  if (!folder) return null
+  try {
+    const f = await (await folder.getFileHandle(requestName(file))).getFile()
+    return parseRequest(await f.text())
+  } catch {
+    return null
+  }
+}
+
+async function removeRequest(file: Omit<OpenPlens, 'readOnly'>): Promise<void> {
+  const folder = await shareFolder(file)
+  await folder?.removeEntry(requestName(file)).catch(() => undefined)
+}
+
+/** The banner's Ask to edit [FR-STO-14]: writes the request beside the file; the editor answers at its next check. */
+export async function askToEdit(): Promise<void> {
+  const s = session
+  const f = s?.follow
+  if (!f) return
+  const folder = await shareFolder(f.file)
+  if (!folder) return
+  const request: EditRequest = { deviceId: deviceId(), deviceName: deviceName(), at: Date.now() }
+  const handle = await folder.getFileHandle(requestName(f.file), { create: true })
+  const w = await handle.createWritable()
+  await w.write(JSON.stringify(request))
+  await w.close()
+  usePlensFile.setState({ share: { ...f.share(), asked: request.at, folder: true } })
+  toast.info(`Asked ${f.lease?.deviceName ?? 'the other computer'} to hand ${f.file.name} over.`)
+}
+
+/** The banner's Take over now [FR-STO-14]: after a confirmation naming the editor and its last activity. */
+export async function takeOverNow(): Promise<void> {
+  const f = session?.follow
+  if (!f) return
+  const who = f.lease?.deviceName ?? 'the other computer'
+  const status = f.share().status
+  if (status === 'held' || status === 'stale') {
+    const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
+      kind: 'confirm',
+      title: `Take ${f.file.name} over from ${who}?`,
+      description:
+        `${who} was last active ${ago(f.lease?.activeAt ?? 0, Date.now())}. Do this if it’s off or asleep. ` +
+        'If it is still open there, it stops editing when it next tries to save, and its unsaved changes are set aside on that computer, not lost.',
+      action: 'Take over',
+    })
+    if (!ok) return
+  }
+  await takeOver(true)
 }
 
 /** Closes the open file after saving it. Returns false if the user chose to keep it open. */

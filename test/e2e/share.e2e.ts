@@ -42,3 +42,50 @@ test('the other computer opens the file read-only and follows the editor’s cha
   await a.context().close()
   await b.context().close()
 })
+
+test('an idle editor hands the file over, the other computer takes it, and a request to edit hands it back', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const disk = new SharedDisk()
+  const a = await device(browser, disk, 'A', 'Chris’s laptop', `${FAST}&idleMs=4000`)
+  await createFile(a, undefined)
+  const b = await device(browser, disk, 'B', 'Pat’s laptop')
+  await openFile(b)
+  await expect(banner(b)).toContainText('Chris’s laptop is editing')
+  // B allows the folder, so requests to edit can be read and written beside the file.
+  await banner(b).getByRole('button', { name: 'Allow the folder…' }).click()
+  await expect(banner(b).getByRole('button', { name: 'Ask to edit' })).toBeVisible()
+
+  // A goes idle: it saves and hands the file over; B, in use, takes it after the settle wait. (A's "you handed the
+  // file over" can be too brief to see when B is quick.)
+  await b.keyboard.press('Shift')
+  await expect(b.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted', {
+    timeout: 15_000,
+  })
+  await expect(banner(a)).toContainText('Pat’s laptop is editing', { timeout: 10_000 })
+  await store(b, 'command', 'accountCategories', 'createAccountCategory', category)
+  await expect
+    .poll(() => store(a, 'query', 'accountCategories', 'findAccountCategoryById', category.id), { timeout: 10_000 })
+    .toMatchObject({ name: 'Bank' })
+
+  // A asks to edit; B, in use, is asked and hands over; A takes the file.
+  await banner(a).getByRole('button', { name: 'Allow the folder…' }).click()
+  await banner(a).getByRole('button', { name: 'Ask to edit' }).click()
+  await expect(banner(a)).toContainText('asked Pat’s laptop to hand the file over')
+  const dialog = b.getByRole('dialog', { name: 'Chris’s laptop asks to edit Household.plens' })
+  await expect(dialog).toBeVisible({ timeout: 10_000 })
+  await dialog.getByRole('button', { name: 'Hand over' }).click()
+  await expect
+    .poll(
+      async () => {
+        await a.keyboard.press('Shift')
+        return a.getByTestId('status-plens').textContent()
+      },
+      { timeout: 15_000 },
+    )
+    .toBe('Household.plens • Saved • not encrypted')
+  await expect(banner(b)).toContainText('Chris’s laptop is editing', { timeout: 10_000 })
+  await a.context().close()
+  await b.context().close()
+})

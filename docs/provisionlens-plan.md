@@ -2149,3 +2149,22 @@ takes it automatically when its user is active, and a save never overwrites chan
     `test/store/file/follow.test.ts`. Where the build differs:
     - The lease's last activity is the exact time, not rounded to the minute (rounding made "active just now" read
       "a minute ago").
+  - **P18.3 done** (2026-12-13). The worker gained `promote` (a read-only session becomes the writer on the file's
+    current bytes, with its key: no password again) and `demote` (the writer becomes read-only). In
+    `plensFile.ts`: the writer checks every `followMs` for idleness and for a request to edit; `handOver` saves,
+    marks the lease released, demotes and follows; `takeOver` reads the file, takes the Web Lock, promotes, writes
+    its lease and the file, waits `settleMs` read-only, and edits only if the lease is still its own (otherwise it
+    demotes and follows, saying who took it). The follower takes over when `followerAction` says so, after each check
+    and on input. The request to edit is `<name>.request` beside the file, written by **Ask to edit** and read by
+    the writer, which hands over at once if idle 2 minutes, otherwise asks (`edit-request` dialog) and hands over
+    when unanswered; Keep editing deletes the request and the asker is told. **Take over now** confirms, naming the
+    editor and its last activity. The folder grant (`allowShareFolder`, per file in IndexedDB, checked with
+    `resolve` to be the file's own folder) is on the banner and in File settings. Tests: `share.e2e.ts` (A idle,
+    B takes over, B's edit reaches A, A asks, B hands over, A takes it), repeated five times without a failure;
+    `plensSecurity.e2e.ts` opens a second device read-only instead of answering the warning. Where the build differs:
+    - The folder grant came here from P18.5, with the request file (see P18.1).
+    - Input before a hand-off doesn't count toward taking the file back, and after a hand-off on request this
+      computer waits three checks and the settle time before its own input does, so the asker gets it.
+    - A computer waiting for an answer to its request counts as active, so it takes the file when it's handed over.
+    - Unapplied what-ifs and undo history aren't mentioned at a hand-off: undo history is per session already (it
+      clears whenever the file reopens), and what-ifs stay in this window either way.
