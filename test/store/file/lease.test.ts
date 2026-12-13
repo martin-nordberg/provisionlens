@@ -27,9 +27,9 @@ const MIN = 60_000
 describe('the lease', () => {
   test('taking, beating and releasing it', () => {
     const a = takeLease(A, null, 10 * MIN + 5_000, 9 * MIN + 30_000)
-    expect(a).toEqual({ ...A, beat: 1, at: 10 * MIN + 5_000, activeAt: 9 * MIN, released: false })
+    expect(a).toEqual({ ...A, beat: 1, at: 10 * MIN + 5_000, activeAt: 9 * MIN + 30_000, released: false })
     const a2 = beat(a, A, 12 * MIN, 11 * MIN + 59_000)
-    expect(a2).toMatchObject({ beat: 2, at: 12 * MIN, activeAt: 11 * MIN, released: false })
+    expect(a2).toMatchObject({ beat: 2, at: 12 * MIN, activeAt: 11 * MIN + 59_000, released: false })
     const r = release(a2, 13 * MIN)
     expect(r).toMatchObject({ beat: 3, released: true })
     // The next holder continues the counter, so another device sees a change even if both beats were equal.

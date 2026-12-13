@@ -10,11 +10,23 @@ import { getStoreClient, StoreError } from '@/state/storeClient.ts'
 import { Autosaver, type AutosaveStatus } from '@/store/file/autosave.ts'
 import { readRollingBackup, saveRollingBackup, writeFolderBackup } from '@/store/file/backup.ts'
 import { FileChannel } from '@/store/file/broadcast.ts'
+import { FileFollower } from '@/store/file/follow.ts'
 import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
-import { beat, DEFAULT_TIMINGS, type LeaseTimings, type Me, release, takeLease } from '@/store/file/lease.ts'
+import {
+  beat,
+  DEFAULT_TIMINGS,
+  type LeaseStatus,
+  type LeaseTimings,
+  LeaseWatch,
+  leaseStatus,
+  type Me,
+  release,
+  takeLease,
+} from '@/store/file/lease.ts'
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
 import type { Lease } from '@/store/ledger/ledgerFile.ts'
 import { lastInput, trackActivity } from './activity.ts'
+import { loadFilePlan } from './planSync.ts'
 import { forgetRecent, getStored, putStored, type RecentFile, rememberRecent } from './recentFiles.ts'
 
 // The open .plens file [FR-STO-1 … FR-STO-4, FR-STO-7]: New, Open…, Close, Save a copy… and recent files, with the
@@ -41,7 +53,6 @@ export type Prompt = { id: number } & (
   | { kind: 'confirm'; title: string; description: string; action: string; resolve: (ok: boolean) => void }
   | { kind: 'recover'; name: string; resolve: (source: 'working-copy' | 'file' | null) => void }
   | { kind: 'migrate'; name: string; resolve: (ok: boolean) => void }
-  | { kind: 'other-device'; name: string; lease: Lease; resolve: (ok: boolean) => void }
 )
 
 export interface OpenPlens {
@@ -56,16 +67,31 @@ export interface OpenPlens {
   readOnly: boolean
 }
 
+/**
+ * A file shared with another computer, as this one last saw it [FR-STO-12]: who holds the lease and its status here.
+ * Null while no other computer is involved (this one edits, or another tab does).
+ */
+export interface ShareState {
+  lease: Lease | null
+  status: LeaseStatus
+  /** How long the lease has been unchanged, by this computer's clock, at the last check. */
+  unchangedMs: number
+  /** When the file on disk was last checked. */
+  checkedAt: number
+}
+
 interface PlensState {
   file: OpenPlens | null
   autosave: AutosaveStatus
   prompt: Prompt | null
+  share: ShareState | null
 }
 
 export const usePlensFile = create<PlensState>()(() => ({
   file: null,
   autosave: { state: 'saved', lastSavedAt: null, error: null },
   prompt: null,
+  share: null,
 }))
 
 /**
@@ -185,6 +211,7 @@ function attachReader(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel): 
     reloading = reloading.then(async () => {
       const bytes = await channel.requestSnapshot()
       if (bytes) await client.request('reload', { bytes }).catch(() => undefined)
+      if (bytes) await loadFilePlan().catch(() => undefined)
     })
   }
   const cleanups = [
@@ -197,6 +224,50 @@ function attachReader(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel): 
   ]
   session = { autosaver: null, lock: null, channel, cleanups }
   usePlensFile.setState({ file: { ...file, readOnly: true } })
+}
+
+/**
+ * Follows a file another computer is editing [FR-STO-12]: checks the file on disk every few seconds, reloads it when
+ * its content changes, and keeps the lease's status for the banner. It never writes the file.
+ */
+function attachFollower(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel, version: number, lease: Lease | null) {
+  const client = getStoreClient()
+  trackActivity()
+  const watch = new LeaseWatch()
+  let current = lease
+  const share = (): ShareState => {
+    const now = Date.now()
+    const unchangedMs = watch.unchangedFor(now)
+    return {
+      lease: current,
+      status: leaseStatus(current, deviceId(), unchangedMs, timings()),
+      unchangedMs,
+      checkedAt: now,
+    }
+  }
+  watch.see(lease, Date.now())
+  const follower = new FileFollower({
+    read: () => file.handle!.getFile(),
+    inspect: async (bytes) => {
+      const info = await client.request('inspect', { bytes })
+      return { contentVersion: info.contentVersion, lease: info.lease }
+    },
+    version,
+    onContent: async ({ bytes }) => {
+      await client.request('reload', { bytes })
+      await loadFilePlan().catch(() => undefined)
+    },
+    onLease: (l) => {
+      current = l
+      watch.see(l, Date.now())
+    },
+    onCheck: () => usePlensFile.setState({ share: share() }),
+    onError: () => undefined,
+    intervalMs: timings().followMs,
+  })
+  follower.start()
+  session = { autosaver: null, lock: null, channel, cleanups: [() => follower.stop()] }
+  usePlensFile.setState({ file: { ...file, readOnly: true }, share: share() })
 }
 
 /** Closes the open file after saving it. Returns false if the user chose to keep it open. */
@@ -231,7 +302,7 @@ export async function closePlens(): Promise<boolean> {
   session = null
   await client.request('close', { keepWorkingCopy: !saved })
   lock?.release()
-  usePlensFile.setState({ file: null, autosave: { state: 'saved', lastSavedAt: null, error: null } })
+  usePlensFile.setState({ file: null, share: null, autosave: { state: 'saved', lastSavedAt: null, error: null } })
   return true
 }
 
@@ -326,6 +397,21 @@ export async function openPlensHandle(handle: FileSystemFileHandle): Promise<voi
       return
     }
 
+    // Another computer is editing it [FR-STO-12]: open it read-only and follow the file on disk.
+    if (leaseStatus(info.lease, deviceId(), 0, timings()) === 'held') {
+      lock.release()
+      lock = null
+      const holder = info.lease!.deviceName
+      const opened = await withUnlock(handle.name, info.encrypted, (unlock) =>
+        client.request('openReadOnly', { bytes: bytes.slice(), ...unlock }),
+      )
+      if (!opened) return cancel()
+      attachFollower(file, channel, info.contentVersion, info.lease)
+      await rememberRecent(handle)
+      toast.info(`${handle.name} is open on ${holder}, so it opened read-only here.`)
+      return
+    }
+
     let source: 'file' | 'working-copy' = 'file'
     const workingVersion = await client.request('workingCopyVersion', { fileId: info.fileId })
     if (workingVersion !== null && workingVersion > info.contentVersion) {
@@ -335,15 +421,6 @@ export async function openPlensHandle(handle: FileSystemFileHandle): Promise<voi
     }
     if (info.needsMigration) {
       const ok = await ask<Extract<Prompt, { kind: 'migrate' }>>({ kind: 'migrate', name: handle.name })
-      if (!ok) return cancel()
-    }
-    const lease = info.lease
-    if (lease && !lease.released && lease.deviceId !== deviceId() && Date.now() - lease.at < 15 * 60_000) {
-      const ok = await ask<Extract<Prompt, { kind: 'other-device' }>>({
-        kind: 'other-device',
-        name: handle.name,
-        lease,
-      })
       if (!ok) return cancel()
     }
     const opened = await withUnlock(handle.name, info.encrypted, (unlock) =>

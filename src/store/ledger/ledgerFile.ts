@@ -142,7 +142,7 @@ export interface Lease {
   beat: number
   /** The last heartbeat, ms since the epoch, by the holder's clock (shown, never compared across devices). */
   at: number
-  /** The holder's last input, ms since the epoch, rounded down to the minute. */
+  /** The holder's last input, ms since the epoch (by its clock). */
   activeAt: number
   /** The holder has given the file up (idle, or closed it): another device may take it. */
   released: boolean

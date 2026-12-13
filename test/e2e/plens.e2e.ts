@@ -24,19 +24,16 @@ test('autosave and reopen', async ({ page, browser }) => {
   const page2 = await context.newPage()
   await installFsaMock(page2, { 'Household.plens': saved ?? [] })
   await page2.goto('/?e2e')
-  // Another browser profile is another device, and the file says it's open on the first one [FR-STO-4].
+  // Another browser profile is another device, and the file's lease says the first one is editing it, so it opens
+  // read-only here [FR-STO-4, FR-STO-12].
   await plensMenu(page2, 'Open file…')
-  await expect(page2.getByText('Household.plens may be open on another device')).toBeVisible()
-  await page2.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page2.getByTestId('status-plens')).toHaveCount(0)
-  await plensMenu(page2, 'Open file…')
-  await page2.getByRole('button', { name: 'Open anyway' }).click()
   await page2.getByLabel('Password').fill('wrong')
   await page2.getByRole('button', { name: 'Open' }).click()
   await expect(page2.getByText('That password is not right. Try again.')).toBeVisible()
   await page2.getByLabel('Password').fill('correct horse')
   await page2.getByRole('button', { name: 'Open' }).click()
-  await expect(page2.getByTestId('status-plens')).toHaveText('Household.plens • Saved')
+  await expect(page2.getByTestId('status-plens')).toHaveText('Household.plens • Read-only: open on This device')
+  await expect(page2.getByTestId('share-banner')).toContainText('This device is editing')
   expect(await store(page2, 'query', 'accountCategories', 'findAccountCategoryById', category.id)).toMatchObject({
     name: 'Bank',
   })

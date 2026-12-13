@@ -2136,3 +2136,16 @@ takes it automatically when its user is active, and a save never overwrites chan
       writing the shared file itself could put an out-of-date copy over the writer's last save when the sync service
       is behind. `EditRequest` and `parseRequest` are in `lease.ts`; the request file comes in P18.3, which therefore
       also brings the folder grant planned for P18.5.
+  - **P18.2 done** (2026-12-13). Opening a file whose lease another device holds (`leaseStatus` `held` at first
+    sight) opens it read-only (`openReadOnly`) and attaches a follower instead of asking "Open anyway"; the
+    `other-device` prompt and its dialog are gone. `FileFollower` (`src/store/file/follow.ts`) checks the file every
+    `followMs` (modified time and size first, then `inspect`'s content version and lease), reloads the snapshot and
+    the plan when the content changes, and feeds the lease to a `LeaseWatch`. `usePlensFile` gained `share` (the
+    lease, its status, how long it's been unchanged), shown by `ShareBanner` under the toolbar ("Read-only: Pat's
+    laptop is editing, active 3 minutes ago") and in the status bar ("Read-only: open on …"). A second tab's reload
+    now reloads the plan too. The e2e harness `test/e2e/sharedDisk.ts` gives each browser context its own copy of a
+    synced folder in the test process, with an optional delay; `test/e2e/share.e2e.ts` opens the file on two devices
+    and follows an edit; `plens.e2e.ts` expects read-only where it used to answer the warning. Unit tests:
+    `test/store/file/follow.test.ts`. Where the build differs:
+    - The lease's last activity is the exact time, not rounded to the minute (rounding made "active just now" read
+      "a minute ago").

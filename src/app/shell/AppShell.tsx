@@ -6,6 +6,7 @@ import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { usePlanSync } from '@/app/files/planSync.ts'
 import { flushPlens, hasUnsavedPlens, openPlensHandle, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
+import { ShareBanner } from '@/app/files/ShareBanner.tsx'
 import { savePendingDrafts } from '@/app/ledger/draft.ts'
 import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
 import { usePwa } from '@/app/pwa/usePwa.ts'
@@ -100,6 +101,7 @@ export function AppShell() {
           <CircleHelp className="size-4" />
         </Button>
       </header>
+      <ShareBanner />
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 overflow-auto">
           <Outlet />

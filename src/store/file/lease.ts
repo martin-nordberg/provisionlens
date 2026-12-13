@@ -46,8 +46,6 @@ export interface Me {
  */
 export type LeaseStatus = 'free' | 'mine' | 'held' | 'stale'
 
-const minute = (t: number) => Math.floor(t / 60_000) * 60_000
-
 /** Tracks when this device last saw another device's lease change, by its own clock. */
 export class LeaseWatch {
   private key: string | null = null
@@ -81,14 +79,14 @@ export function takeLease(me: Me, previous: Lease | null, now: number, lastInput
     deviceName: me.deviceName,
     beat: (previous?.beat ?? 0) + 1,
     at: now,
-    activeAt: minute(lastInput),
+    activeAt: lastInput,
     released: false,
   }
 }
 
 /** The writer's heartbeat: the counter moves on, with its time and last input. */
 export function beat(lease: Lease, me: Me, now: number, lastInput: number): Lease {
-  return { ...lease, deviceName: me.deviceName, beat: lease.beat + 1, at: now, activeAt: minute(lastInput) }
+  return { ...lease, deviceName: me.deviceName, beat: lease.beat + 1, at: now, activeAt: lastInput }
 }
 
 /** The lease given up (idle, or the file closed): another device may take it. */

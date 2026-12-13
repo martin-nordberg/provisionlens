@@ -23,6 +23,7 @@ const autosaveText = { saved: 'Saved', pending: 'Unsaved changes', saving: 'Savi
 function PlensStatus() {
   const file = usePlensFile((s) => s.file)
   const autosave = usePlensFile((s) => s.autosave)
+  const holder = usePlensFile((s) => s.share?.lease?.deviceName)
   if (!file) return <span>No file open</span>
   return (
     <span data-testid="status-plens" title={autosave.error ?? undefined}>
@@ -30,7 +31,9 @@ function PlensStatus() {
       {file.sample
         ? 'Sample: changes aren’t saved'
         : file.readOnly
-          ? 'Read-only: open for editing in another window'
+          ? holder
+            ? `Read-only: open on ${holder}`
+            : 'Read-only: open for editing in another window'
           : autosaveText[autosave.state]}
       {file.encrypted ? '' : ' • not encrypted'}
     </span>
