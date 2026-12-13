@@ -1,5 +1,5 @@
 import type { SvcBundle } from '@/ledger/services/SvcBundle.ts'
-import type { LedgerFileInfo, OpenBy } from '@/store/ledger/ledgerFile.ts'
+import type { Lease, LedgerFileInfo } from '@/store/ledger/ledgerFile.ts'
 import type { Change, CommandInputs, Entity } from '@/store/ledger/session.ts'
 
 export type { Change, Entity }
@@ -90,8 +90,8 @@ export interface StoreOps {
   openReadOnly: { req: { bytes: Uint8Array; password: string | undefined; recoveryWords?: string }; res: OpenResult }
   /** Replaces a read-only session's snapshot with a newer one (no password needed again). */
   reload: { req: { bytes: Uint8Array }; res: null }
-  /** Records (or clears) which device has the file open for editing. Not a change. */
-  setOpenBy: { req: { openBy: OpenBy | null }; res: null }
+  /** Records (or clears) the writer's lease [FR-STO-11]. Not a change. */
+  setLease: { req: { lease: Lease | null }; res: null }
   encryptionInfo: { req: Record<string, never>; res: EncryptionInfo }
   /** Rewraps the file key with a new password; the recovery key keeps working. */
   changePassword: { req: { newPassword: string }; res: null }

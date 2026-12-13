@@ -126,32 +126,51 @@ export interface LedgerFileInfo {
   encrypted: boolean
   schemaVersion: number
   needsMigration: boolean
-  /** The device that has (or last had) the file open for editing, if it didn't close it [FR-STO-4]. */
-  openBy: OpenBy | null
+  /** The writer's lease: the device that has (or last had) the file open for editing [FR-STO-4, FR-STO-11]. */
+  lease: Lease | null
 }
 
-/** Who has a file open for editing, refreshed by a heartbeat and cleared on close [FR-STO-4, D: OQ-STO-5]. */
-export interface OpenBy {
+/**
+ * The writer's lease [FR-STO-11, D: OQ-STO-8]: which device edits the file, refreshed by a heartbeat. Kept in the
+ * file's metadata (the `open_by` row, readable before the password), outside the change log. Only the device named in
+ * a lease that isn't released writes the file.
+ */
+export interface Lease {
   deviceId: string
   deviceName: string
-  /** Last heartbeat, ms since the epoch. */
+  /** The heartbeat's counter: another device judges staleness by when it last saw this change, by its own clock. */
+  beat: number
+  /** The last heartbeat, ms since the epoch, by the holder's clock (shown, never compared across devices). */
   at: number
+  /** The holder's last input, ms since the epoch, rounded down to the minute. */
+  activeAt: number
+  /** The holder has given the file up (idle, or closed it): another device may take it. */
+  released: boolean
 }
 
-export function readOpenBy(db: DbDriver): OpenBy | null {
+/** Reads the lease. An older build's open-by marker (`deviceId`, `deviceName`, `at`) reads as a held lease. */
+export function readLease(db: DbDriver): Lease | null {
   const value = getMetaValue(db, 'open_by')
   if (!value) return null
   try {
-    const parsed = JSON.parse(value) as OpenBy
-    return typeof parsed.deviceId === 'string' && typeof parsed.at === 'number' ? parsed : null
+    const p = JSON.parse(value) as Partial<Lease>
+    if (typeof p.deviceId !== 'string' || typeof p.at !== 'number') return null
+    return {
+      deviceId: p.deviceId,
+      deviceName: typeof p.deviceName === 'string' ? p.deviceName : 'Another device',
+      beat: typeof p.beat === 'number' ? p.beat : 0,
+      at: p.at,
+      activeAt: typeof p.activeAt === 'number' ? p.activeAt : p.at,
+      released: p.released === true,
+    }
   } catch {
     return null
   }
 }
 
-/** Records (or with null, clears) who has the file open. Not a change: content_version is untouched. */
-export function writeOpenBy(db: DbDriver, openBy: OpenBy | null): void {
-  setMetaValue(db, 'open_by', openBy ? JSON.stringify(openBy) : '')
+/** Records (or with null, clears) the lease. Not a change: content_version is untouched. */
+export function writeLease(db: DbDriver, lease: Lease | null): void {
+  setMetaValue(db, 'open_by', lease ? JSON.stringify(lease) : '')
 }
 
 export function inspectLedgerFile(db: DbDriver): LedgerFileInfo {
@@ -172,7 +191,7 @@ export function inspectLedgerFile(db: DbDriver): LedgerFileInfo {
     encrypted: getMetaValue(db, 'encrypted') !== 'false',
     schemaVersion,
     needsMigration: hasPendingMigrations(db),
-    openBy: readOpenBy(db),
+    lease: readLease(db),
   }
 }
 

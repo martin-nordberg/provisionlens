@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Field, SelectField, SwitchField } from '@/app/components/fields.tsx'
+import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
+import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient } from '@/state/storeClient.ts'
 import { listRollingBackups, type RollingBackup } from '@/store/file/backup.ts'
 import type { EncryptionInfo } from '@/worker/storeProtocol.ts'
@@ -14,8 +17,59 @@ import {
   usePlensFile,
 } from './plensFile.ts'
 
-// File settings for the open .plens file: encryption, password, recovery key [FR-STO-5] and backups [FR-STO-6].
-// Shown on Setup › File settings.
+// File settings for the open .plens file: encryption, password, recovery key [FR-STO-5], backups [FR-STO-6] and
+// sharing it with another computer [FR-STO-16]. Shown on Setup › File settings.
+
+const IDLE_OPTIONS = [
+  { value: '5', label: '5 minutes' },
+  { value: '10', label: '10 minutes' },
+  { value: '15', label: '15 minutes' },
+  { value: '30', label: '30 minutes' },
+  { value: '60', label: '1 hour' },
+  { value: '120', label: '2 hours' },
+  { value: 'never', label: 'Never' },
+] as const
+
+/** This computer's sharing settings [FR-STO-16]: kept in this browser, not in the file. */
+function SharingSettings() {
+  const deviceName = useSettings((s) => s.deviceName)
+  const idle = useSettings((s) => s.shareIdleMinutes)
+  const auto = useSettings((s) => s.autoTakeover)
+  const set = useSettings((s) => s.set)
+  return (
+    <section className="grid gap-2" aria-labelledby="plens-settings-sharing">
+      <h3 id="plens-settings-sharing" className="font-medium">
+        Sharing with another computer
+      </h3>
+      <p className="text-muted-foreground text-sm">
+        For a file in a synced folder, such as OneDrive, used from two computers: one edits at a time, and the other
+        follows it read-only. These settings are this computer’s.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <Field
+          label="This computer’s name"
+          tip={TIPS['share.deviceName']}
+          type="text"
+          value={deviceName}
+          onCommit={(v) => set({ deviceName: String(v ?? '').trim() || 'This device' })}
+        />
+        <SelectField
+          label="Hand the file over after"
+          tip={TIPS['share.idle']}
+          value={idle === null ? 'never' : String(idle)}
+          options={[...IDLE_OPTIONS]}
+          onChange={(v) => set({ shareIdleMinutes: v === 'never' ? null : Number(v) })}
+        />
+        <SwitchField
+          label="Take the file when it’s free"
+          tip={TIPS['share.autoTakeover']}
+          checked={auto}
+          onChange={(v) => set({ autoTakeover: v })}
+        />
+      </div>
+    </section>
+  )
+}
 
 export function FileSettingsPanel() {
   const file = usePlensFile((s) => s.file)
@@ -87,6 +141,8 @@ export function FileSettingsPanel() {
           )}
         </div>
       </section>
+
+      <SharingSettings />
 
       <section className="grid gap-2" aria-labelledby="plens-settings-backups">
         <h3 id="plens-settings-backups" className="font-medium">

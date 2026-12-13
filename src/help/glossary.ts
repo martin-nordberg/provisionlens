@@ -181,6 +181,11 @@ const terms: Omit<GlossaryTerm, 'id'>[] = [
       'The tax-free share of each payment from an annuity bought with after-tax money, until the investment in the contract is recovered (IRS Pub. 939).',
   },
   {
+    term: 'Lease',
+    definition:
+      'For a file shared between two computers, the record in the file of which computer is editing it. The other computer follows it read-only until the lease is handed over or stops being refreshed.',
+  },
+  {
     term: 'Investment in the contract',
     definition:
       'What was paid into an annuity with after-tax money, less tax-free amounts already received: the part of it that comes back untaxed.',

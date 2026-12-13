@@ -309,14 +309,14 @@ function MigrateDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'migrate' }
 }
 
 function OtherDeviceDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'other-device' }> }) {
-  const minutes = Math.max(1, Math.round((Date.now() - prompt.openBy.at) / 60_000))
+  const minutes = Math.max(1, Math.round((Date.now() - prompt.lease.at) / 60_000))
   return (
     <Dialog open onOpenChange={(open) => !open && prompt.resolve(false)}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{prompt.name} may be open on another device</DialogTitle>
           <DialogDescription>
-            It was open on “{prompt.openBy.deviceName}” {minutes === 1 ? 'a minute' : `${minutes} minutes`} ago. If you
+            It was open on “{prompt.lease.deviceName}” {minutes === 1 ? 'a minute' : `${minutes} minutes`} ago. If you
             edit it in both places, one device's changes will overwrite the other's. Close it there first if you can.
           </DialogDescription>
         </DialogHeader>

@@ -11,8 +11,10 @@ import { Autosaver, type AutosaveStatus } from '@/store/file/autosave.ts'
 import { readRollingBackup, saveRollingBackup, writeFolderBackup } from '@/store/file/backup.ts'
 import { FileChannel } from '@/store/file/broadcast.ts'
 import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
+import { beat, DEFAULT_TIMINGS, type LeaseTimings, type Me, release, takeLease } from '@/store/file/lease.ts'
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
-import type { OpenBy } from '@/store/ledger/ledgerFile.ts'
+import type { Lease } from '@/store/ledger/ledgerFile.ts'
+import { lastInput, trackActivity } from './activity.ts'
 import { forgetRecent, getStored, putStored, type RecentFile, rememberRecent } from './recentFiles.ts'
 
 // The open .plens file [FR-STO-1 … FR-STO-4, FR-STO-7]: New, Open…, Close, Save a copy… and recent files, with the
@@ -39,7 +41,7 @@ export type Prompt = { id: number } & (
   | { kind: 'confirm'; title: string; description: string; action: string; resolve: (ok: boolean) => void }
   | { kind: 'recover'; name: string; resolve: (source: 'working-copy' | 'file' | null) => void }
   | { kind: 'migrate'; name: string; resolve: (ok: boolean) => void }
-  | { kind: 'other-device'; name: string; openBy: OpenBy; resolve: (ok: boolean) => void }
+  | { kind: 'other-device'; name: string; lease: Lease; resolve: (ok: boolean) => void }
 )
 
 export interface OpenPlens {
@@ -66,9 +68,25 @@ export const usePlensFile = create<PlensState>()(() => ({
   prompt: null,
 }))
 
-/** How often the editing tab refreshes the file's open-by marker, and how old a marker is taken as stale. */
-const heartbeatMs = 5 * 60_000
-const staleOpenByMs = 15 * 60_000
+/**
+ * The lease's timings [FR-STO-11, FR-STO-16]: the defaults, the idle time from settings, and URL overrides for tests
+ * (`?heartbeatMs=`, `staleMs`, `followMs`, `idleMs`, `settleMs`, `activeMs`, `requestIdleMs`, `requestAnswerMs`).
+ */
+export function timings(): LeaseTimings {
+  const idle = useSettings.getState().shareIdleMinutes
+  const t: LeaseTimings = { ...DEFAULT_TIMINGS, idleMs: idle === null ? null : idle * 60_000 }
+  const params = new URLSearchParams(globalThis.location?.search ?? '')
+  for (const key of Object.keys(t) as (keyof LeaseTimings)[]) {
+    const v = Number(params.get(key))
+    if (v > 0) t[key] = v
+  }
+  return t
+}
+
+/** This device, as the lease names it. */
+function me(): Me {
+  return { deviceId: deviceId(), deviceName: deviceName() }
+}
 
 /** Everything that lives while a file is open, torn down by closePlens. */
 let session: {
@@ -76,6 +94,8 @@ let session: {
   lock: FileLock | null
   channel: FileChannel
   cleanups: (() => void)[]
+  /** The writer's lease as last written [FR-STO-11]. */
+  lease?: Lease
 } | null = null
 
 /** Autosave pause; `?autosaveMs=N` overrides it (e2e tests). */
@@ -109,22 +129,34 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-/** Starts editing the newly open file: autosave, the open-by heartbeat, and serving read-only tabs. */
-async function attachWriter(file: Omit<OpenPlens, 'readOnly'>, lock: FileLock, channel: FileChannel): Promise<void> {
+/** Starts editing the newly open file: autosave, the lease's heartbeat, and serving read-only tabs. */
+async function attachWriter(
+  file: Omit<OpenPlens, 'readOnly'>,
+  lock: FileLock,
+  channel: FileChannel,
+  previous: Lease | null,
+): Promise<void> {
   const client = getStoreClient()
+  trackActivity()
   const autosaver = new Autosaver({
     delayMs: autosaveDelay(),
     save: async () => writeBytes(file.handle!, await client.request('export', {})),
   })
   autosaver.subscribe((autosave) => usePlensFile.setState({ autosave }))
-  const markOpen = () =>
-    client.request('setOpenBy', { openBy: { deviceId: deviceId(), deviceName: deviceName(), at: Date.now() } })
+  // The lease [FR-STO-11]: taken now, then refreshed by the heartbeat, which saves it.
+  const writeLease = (lease: Lease) => {
+    if (session) session.lease = lease
+    return client.request('setLease', { lease })
+  }
+  const markOpen = () => writeLease(takeLease(me(), previous, Date.now(), lastInput()))
   const heartbeat = setInterval(() => {
-    void markOpen().then(() => {
+    const current = session?.lease
+    if (!current) return
+    void writeLease(beat(current, me(), Date.now(), lastInput())).then(() => {
       autosaver.noteChange()
       return autosaver.flush()
     })
-  }, heartbeatMs)
+  }, timings().heartbeatMs)
   const cleanups = [
     client.subscribe((n) => {
       if (n.kind !== 'change') return
@@ -178,7 +210,9 @@ export async function closePlens(): Promise<boolean> {
   const { autosaver, lock, channel, cleanups } = session
   let saved = true
   if (autosaver) {
-    await client.request('setOpenBy', { openBy: null }).catch(() => undefined)
+    // Closing gives the file up [FR-STO-13]: the lease is marked released, so another computer may take it.
+    if (session.lease)
+      await client.request('setLease', { lease: release(session.lease, Date.now()) }).catch(() => undefined)
     autosaver.noteChange()
     saved = await autosaver.flush()
     if (!saved) {
@@ -214,7 +248,7 @@ export async function newPlens(): Promise<void> {
     const lock = await tryLockFile(opened.fileId)
     if (!lock) throw new Error('the new file is locked by another tab')
     const file = { name: handle.name, handle, fileId: opened.fileId, encrypted: opened.encrypted }
-    await attachWriter(file, lock, new FileChannel(opened.fileId))
+    await attachWriter(file, lock, new FileChannel(opened.fileId), null)
     if (opened.recoveryWords) await showRecoveryKey(opened.recoveryWords)
     toast.success(`Created ${handle.name}`)
   } catch (err) {
@@ -303,12 +337,12 @@ export async function openPlensHandle(handle: FileSystemFileHandle): Promise<voi
       const ok = await ask<Extract<Prompt, { kind: 'migrate' }>>({ kind: 'migrate', name: handle.name })
       if (!ok) return cancel()
     }
-    const openBy = info.openBy
-    if (openBy && openBy.deviceId !== deviceId() && Date.now() - openBy.at < staleOpenByMs) {
+    const lease = info.lease
+    if (lease && !lease.released && lease.deviceId !== deviceId() && Date.now() - lease.at < 15 * 60_000) {
       const ok = await ask<Extract<Prompt, { kind: 'other-device' }>>({
         kind: 'other-device',
         name: handle.name,
-        openBy,
+        lease,
       })
       if (!ok) return cancel()
     }
@@ -322,7 +356,7 @@ export async function openPlensHandle(handle: FileSystemFileHandle): Promise<voi
       }),
     )
     if (!opened) return cancel()
-    await attachWriter(file, lock, channel)
+    await attachWriter(file, lock, channel, info.lease)
     if (opened.usedRecoveryKey) {
       // Opened with the recovery key: the password was forgotten, so set a new one now.
       const password = await ask<Extract<Prompt, { kind: 'set-password' }>>({

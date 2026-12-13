@@ -27,6 +27,10 @@ export type Settings = {
   savedViews: SavedView[]
   /** Column groups hidden in Building Years › Results [D: OQ-UI-16]. */
   resultsHiddenGroups: string[]
+  /** Minutes without input before this computer hands a shared file over; null never [FR-STO-13, FR-STO-16]. */
+  shareIdleMinutes: number | null
+  /** Take a shared file over when it's free or its editor has stopped and you're active here [FR-STO-14]. */
+  autoTakeover: boolean
 }
 
 /** A report's filters saved under a name [FR-RPT-7]: the page and its search params. */
@@ -59,6 +63,8 @@ const defaults: Settings = {
   csvMappingByAccount: {},
   savedViews: [],
   resultsHiddenGroups: [],
+  shareIdleMinutes: 15,
+  autoTakeover: true,
 }
 
 function load(): Settings {

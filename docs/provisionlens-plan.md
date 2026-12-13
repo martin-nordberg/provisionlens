@@ -2118,3 +2118,21 @@ takes it automatically when its user is active, and a save never overwrites chan
     from the help of Accounts in the plan, Other income and the Console. `test/e2e/annuity.e2e.ts` opens the sample
     with the annuity in Accounts in the plan, its choice on the Console and the help links; `pension.e2e.ts` scopes
     its locators to the pension now that the sample has two choices. The release notes are for when it ships.
+- **P18 in progress**
+  - **P18.1 done** (2026-12-13). `Lease` (`src/store/ledger/ledgerFile.ts`) replaces `OpenBy` in the `open_by`
+    metadata row: device id and name, `beat`, `at`, `activeAt` (rounded to the minute) and `released`; an older
+    build's marker reads as a held lease with beat 0. `inspect` returns it; the worker's `setLease` replaces
+    `setOpenBy`. The rules are in `src/store/file/lease.ts`: `LeaseWatch` (when this device last saw the lease change,
+    by its own clock), `leaseStatus` (free, mine, held, stale), `takeLease`, `beat`, `release`, `isIdle`, `isActive`,
+    `checkSave`, `followerAction`, `settled`, `requestAction` and the timings' defaults. `src/app/files/activity.ts`
+    tracks the last input. The writer takes the lease on open, beats every 2 minutes (saving), and marks it released
+    on close instead of clearing it. Settings (this computer's): `shareIdleMinutes` (15; 5 to 120, or never) and
+    `autoTakeover` (on), with the device name, in a new "Sharing with another computer" section of File settings;
+    `timings()` in `plensFile.ts` adds the URL overrides. Tests: `test/store/file/lease.test.ts` (each status and
+    decision, a holder whose clock is three hours off, two devices taking over at once, requests) and the lease's
+    round trip in `ledgerFile.test.ts`. Where the build differs from the task:
+    - There was no setting for the device name in the app (it was always "This device"); File settings has it now.
+    - The request to edit is a small file beside the `.plens` file, not a field in the lease: a read-only device
+      writing the shared file itself could put an out-of-date copy over the writer's last save when the sync service
+      is behind. `EditRequest` and `parseRequest` are in `lease.ts`; the request file comes in P18.3, which therefore
+      also brings the folder grant planned for P18.5.

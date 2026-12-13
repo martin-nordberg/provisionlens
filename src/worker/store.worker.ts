@@ -20,7 +20,7 @@ import {
   LedgerFileError,
   type OpenedLedger,
   openLedgerFile,
-  writeOpenBy,
+  writeLease,
 } from '@/store/ledger/ledgerFile.ts'
 import { InvalidRequestError, LedgerSession, ReadOnlyError } from '@/store/ledger/session.ts'
 import { PlanDocumentError, readPlan, writePlan } from '@/store/plan/planDocument.ts'
@@ -231,8 +231,8 @@ const handlers: Handlers = {
     return null
   },
 
-  async setOpenBy({ openBy }) {
-    writeOpenBy(requireWriter().file, openBy)
+  async setLease({ lease }) {
+    writeLease(requireWriter().file, lease)
     return null
   },
 

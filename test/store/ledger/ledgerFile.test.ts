@@ -8,8 +8,8 @@ import {
   inspectLedgerFile,
   type LedgerFileErrorCode,
   openLedgerFile,
-  readOpenBy,
-  writeOpenBy,
+  readLease,
+  writeLease,
 } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession, ReadOnlyError } from '@/store/ledger/session.ts'
 
@@ -150,16 +150,26 @@ describe('read-only opening and the open-by marker (FR-STO-4)', () => {
     expect(await again.store.svcs.accounts.countAccountsAll()).toBe(1)
   })
 
-  test('the open-by marker round-trips, clears, and is not a change', async () => {
+  test('the lease round-trips, clears, and is not a change; an older build’s open-by marker reads as held', async () => {
     const db = openBunDriver()
     await createLedgerFile(db, openBunDriver(), { password: undefined, deviceName: 'Laptop' })
     const version = readContentVersion(db)
-    const openBy = { deviceId: 'd1', deviceName: 'Laptop', at: 1_700_000_000_000 }
-    writeOpenBy(db, openBy)
-    expect(inspectLedgerFile(db).openBy).toEqual(openBy)
-    writeOpenBy(db, null)
-    expect(readOpenBy(db)).toBeNull()
+    const lease = {
+      deviceId: 'd1',
+      deviceName: 'Laptop',
+      beat: 3,
+      at: 1_700_000_000_000,
+      activeAt: 1_699_999_980_000,
+      released: false,
+    }
+    writeLease(db, lease)
+    expect(inspectLedgerFile(db).lease).toEqual(lease)
+    writeLease(db, null)
+    expect(readLease(db)).toBeNull()
     expect(readContentVersion(db)).toBe(version)
+    // FR-STO-11: the marker an older build wrote.
+    setMetaValue(db, 'open_by', JSON.stringify({ deviceId: 'd2', deviceName: 'Old', at: 5 }))
+    expect(readLease(db)).toEqual({ deviceId: 'd2', deviceName: 'Old', beat: 0, at: 5, activeAt: 5, released: false })
   })
 
   test('a read-only session refuses commands', async () => {
