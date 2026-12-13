@@ -1222,6 +1222,111 @@ Console as pension choices are (FR-RET-12).
 - Done when: `bun run check:all` passes; the sample opens with the annuity in Accounts in the plan, its choice on the
   Console, and help linked from both pages.
 
+## P18 — Sharing a file between two computers
+
+Goal: two people use one `.plens` file from their own Windows laptops through a OneDrive folder (D: OQ-STO-8). One
+computer edits at a time and the other follows read-only; an idle editor hands the file over, the other computer
+takes it automatically when its user is active, and a save never overwrites changes made elsewhere
+(FR-STO-11 to FR-STO-16, NFR-TEST-20).
+
+- **Builds on P1's file handling.** The open-by marker (`OpenBy` in `src/store/ledger/ledgerFile.ts`, written by
+  `setOpenBy`, refreshed by the heartbeat in `src/app/files/plensFile.ts`) becomes the lease. The read-only mode a
+  second tab uses (`attachReader`, `openReadOnly`) is reused for the other computer, with the file on disk as its
+  source instead of the BroadcastChannel. Autosave (`src/store/file/autosave.ts`) gains a check before each write.
+- **The rules are pure.** The lease's decisions (hold, follow, hand over, take over, refuse a save) live in
+  `src/store/file/lease.ts` with no DOM and no clock of their own, so they're unit tested with a fake clock and a
+  fake shared file that delivers writes late (NFR-TEST-20). `plensFile.ts` wires them to timers, input and the file.
+- **Only the file coordinates.** No server, no network calls, no new permissions beyond the folder grant in P18.5.
+  The lease is in the file's metadata, readable before the password, so a read-only computer can show who is
+  editing before unlocking.
+- **Older builds.** An older build reads the lease as an open-by marker (it has the same `deviceId` and `at`) and
+  only warns, as today. Both computers must run a build with P18 before sharing; the how-to and the release notes
+  say so. No schema or change-log migration is needed.
+- **Timings** are settings with defaults (heartbeat 2 min, stale after 10 min unchanged, follow check every 20 s,
+  idle hand-off 15 min, takeover settle 60 s) and URL overrides for tests, as `?autosaveMs=` is.
+- **Every task** updates its help (`files`, the status bar, a how-to in P18.5), the requirements it names, and the
+  status section below.
+
+**P18.1 The lease**
+- Covers: FR-STO-11, FR-STO-16 (settings), NFR-TEST-20 (the lease's unit tests).
+- Steps:
+  - `Lease` in `ledgerFile.ts`, replacing `OpenBy`: `deviceId`, `deviceName`, `beat` (a counter), `at`, `activeAt`,
+    `released`, and an optional `request` (`{deviceId, deviceName, at}`); `readLease`/`writeLease` in the `open_by`
+    metadata row (old markers read as a held lease with `beat` 0); `inspect` returns it; writing it leaves the
+    content version alone;
+  - `src/store/file/lease.ts`: `observe(lease, now)` tracks when the counter last changed by the observer's clock;
+    `status(...)` → `mine | held | released | stale`; `decide(...)` for the writer (keep, hand over, refuse the
+    save) and the follower (follow, take over, ask);
+  - an activity tracker in the app (keyboard, pointer, touch, and the window becoming visible), its last time read
+    by the heartbeat;
+  - settings: the idle time (5 to 120 minutes, or never), automatic takeover, and the device name (exists).
+- Done when: unit tests cover each status and decision, a stale lease judged by an observer whose clock is hours off,
+  and old markers; the app behaves as before apart from the lease's new fields.
+
+**P18.2 Read-only on the other computer**
+- Covers: FR-STO-12, FR-STO-4.
+- Steps:
+  - opening a file: a lease held by another device, current and not released, opens read-only (`openReadOnly`)
+    instead of the "other device" warning, which is removed;
+  - `FileFollower` (`src/store/file/follow.ts`): every 20 s, the file's modified time and size, then on a change its
+    metadata (content version and lease); a content change reloads the snapshot (`reload`), a lease change updates
+    the banner; the route, scroll and selection stay where they are;
+  - the banner and status bar: "Read-only: <device> is editing, active N minutes ago", with **Ask to edit** and
+    **Take over now** (wired in P18.3);
+  - the e2e harness: `installFsaMock` gains a shared mode in which the disk lives in the test process
+    (`exposeBinding`), so two browser contexts, two devices, open one file; a `syncDelayMs` delays what one context
+    sees of the other's writes.
+- Done when: an e2e test opens the file on device A, then on device B read-only with the banner, edits on A, and
+  sees B update within the follow interval; B's edits are refused.
+
+**P18.3 Idle hand-off and taking over**
+- Covers: FR-STO-13, FR-STO-14.
+- Steps:
+  - the writer: no input for the idle time → save, mark the lease released, become a follower with a banner ("You
+    were idle, so the file is free for others; it's yours again when you're back"); closing the file or the app saves
+    and releases; any input on a released computer takes the file back when no one else has;
+  - the follower: when its user is active and the lease is released or stale, it takes over automatically (unless
+    the setting is off), with a notice;
+  - takeover: reload from disk, write this device's lease, stay read-only for the settle time, read again; edit only
+    if the lease is still this device's, otherwise stay read-only and say who has it;
+  - **Ask to edit**: writes the request; the writer, at its next heartbeat or check, hands over at once if idle 2
+    minutes or more, else asks its user (a dialog with Hand over and Keep editing) and hands over if unanswered in 2
+    minutes; the request is cleared either way, with a notice on the asking computer;
+  - **Take over now**: a confirmation naming the device and its last activity, then the takeover above;
+  - unapplied what-ifs and undo history stay on the computer that made them; a hand-off says so if any are open.
+- Done when: unit tests cover hand-off, automatic takeover, a request answered and unanswered, and two computers
+  taking over at once (one wins, the other stays read-only); the e2e test runs A idle → B takes over → A follows →
+  A asks → B hands over.
+
+**P18.4 Checked saves**
+- Covers: FR-STO-15, FR-STO-3.
+- Steps:
+  - every write to the file (`Autosaver`'s save, close, hidden, heartbeat) first reads the file's metadata; it writes
+    only if the content version is the one it last wrote or read and the lease is its own;
+  - otherwise: no write, the app becomes read-only following the file, the unsaved changes stay in the working copy,
+    and a dialog offers **Save my changes as a copy…** (`pickPlensToSave`, suggested name
+    `<name> (<device> <date>).plens`);
+  - on the next open on that computer, a working copy ahead of the file is offered as after a crash (exists), with
+    wording for this case.
+- Done when: unit tests and the e2e test cover a writer that sleeps through a takeover and then tries to save: the
+  save is refused, nothing on disk changes, and its changes are saved as a copy.
+
+**P18.5 Conflict copies, help and the release check**
+- Covers: FR-STO-16, NFR-TEST-20.
+- Steps:
+  - **Watch this folder**: a one-time folder grant (directory handle in IndexedDB, as the backup folder's), offered
+    when a file is first opened with a lease from another device; on open and at each follow check, the folder is
+    scanned for conflict copies of the file (OneDrive, Google Drive and Syncthing name patterns, matched against the
+    file's name and confirmed by its file id) with a warning that lists each and offers **Open read-only** or **Move
+    to the backup folder**;
+  - the how-to "Share a file between two computers" (`src/help/how-to/`): OneDrive setup ("Always keep on this
+    device" on the folder, both laptops updated, the same password, each laptop's device name), what each banner
+    means, and what to do with a conflict copy; the files help and glossary (lease, hand-off);
+  - `docs/release-check.md`: the two-laptop checks, done by hand on two real computers with OneDrive (open on both,
+    edit, idle hand-off, takeover, a laptop put to sleep mid-edit, a conflict copy made by editing both offline);
+  - the release notes when it ships.
+- Done when: `bun run check:all` passes; the manual two-laptop check in the release check is done and recorded.
+
 ---
 
 ## After the first release
@@ -1243,7 +1348,8 @@ Console as pension choices are (FR-RET-12).
 | Risk | Mitigation |
 |---|---|
 | SQLite WASM, OPFS or browser scrypt too slow for the real file | P0 gate before any porting; snapshotting the materialized store; scrypt in WASM |
-| Data loss from autosave, crashes or a second device | OPFS working copy and crash recovery; rolling and daily backups; the single-writer lock and device warning; storage e2e tests [NFR-TEST-14] |
+| Data loss from autosave, crashes or a second device | OPFS working copy and crash recovery; rolling and daily backups; the single-writer lock; the writer's lease and checked saves across computers (P18); storage e2e tests [NFR-TEST-14, NFR-TEST-20] |
+| A sync service delivers the file late or makes conflict copies (P18) | Staleness judged by the observer's clock; a settle wait before editing after a takeover; checked saves that set changes aside rather than overwrite; conflict copies detected and warned of; a direct OneDrive backend with conditional writes held in reserve (D: OQ-STO-8) |
 | Converting the `.checquery` file is harder than expected | Generic roles at conversion, real roles later in the role map; fallback to export plus import (D: OQ-STO-7) |
 | Generalizing ssmodel's engine breaks the current household | Golden continuity at every P5 task [NFR-TEST-8]; the reference engine |
 | Monte Carlo too slow over 70-year horizons and joint claiming | P5.9 and P8.7 measurements; deterministic prefilters [NFR-SIM-4]; 500-path previews; Rust/WASM as the last resort [NFR-ARCH-6] |

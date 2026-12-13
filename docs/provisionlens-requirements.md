@@ -1195,8 +1195,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - A Web Lock per file prevents two tabs from writing the same file. A second tab or window opens read-only and
     follows the writer's changes live through a BroadcastChannel *(D: OQ-UI-8)*.
   - The file records the device that has it open, with a heartbeat. Opening it on another device (for example
-    through a synced folder) warns before editing. Merging diverged copies is not supported, but the change log keeps
-    the timestamps and origins that a later merge would need *(D: OQ-STO-5)*.
+    through a synced folder) opens it read-only while that device holds the file, and hands the file over when it
+    goes idle (FR-STO-11 to FR-STO-16). Merging diverged copies is not supported, but the change log keeps the
+    timestamps and origins that a later merge would need *(D: OQ-STO-5, OQ-STO-8)*.
 - **FR-STO-5** **Encryption** is on by default and can be turned off, with a clear warning. Unencrypted files are
   useful for test fixtures *(D: OQ-STO-2)*:
   - The change log's payloads are encrypted with AES-GCM, using a key derived from the file password with scrypt.
@@ -1228,6 +1229,61 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   fact filled in, since they have no ledger.
 - **FR-STO-10** Browsers without the File System Access API or OPFS get the "Chromium-based browser required"
   message (ssmodel FR-FILE-7), with no fallback *(D5)*.
+
+### Sharing a file between two computers (FR-STO-11 to FR-STO-16)
+
+Two people (typically spouses) use one `.plens` file from their own computers, through a folder that a sync service
+keeps the same on both: OneDrive is the supported setup; Google Drive for desktop, Syncthing and a Windows file
+share work the same way *(D: OQ-STO-8)*. One computer edits at a time; the other follows read-only. There is no
+server and no live co-editing: the computers coordinate only through the file itself, which a sync service delivers
+seconds to minutes late, so every rule below allows for that delay.
+
+- **FR-STO-11** **The writer's lease.** The file's metadata (outside the change log, readable before the password,
+  like the open-by marker it replaces) records the **lease**: the holding device's id and name, its **heartbeat**
+  (a counter and a time, refreshed every 2 minutes while it holds the file), its **last activity** (the last
+  keyboard, pointer or touch input in the app, rounded to the minute), whether it has **released** the file, and an
+  optional **request to edit** from another device. Only the device named in a current lease writes the file.
+  Writing the lease doesn't change the file's content version.
+  - Staleness is judged by the observer's own clock: a lease is **stale** when its heartbeat counter hasn't changed
+    for 10 minutes of the observer's time (not by comparing the two computers' clocks, which can disagree).
+  - The intervals are settings (FR-STO-16) with these defaults.
+- **FR-STO-12** **Read-only on the other computer.** Opening a file whose lease another device holds, current and
+  not released, opens it read-only, as a second tab does (FR-STO-4): edits are refused, and a banner says who is
+  editing and when they were last active ("Read-only: Pat's laptop is editing, active 3 minutes ago"). The read-only
+  computer checks the file on disk every 20 seconds (its modified time, then its content version) and reloads it
+  when its content changes, keeping the page, scroll and selection where possible. It never writes the file.
+- **FR-STO-13** **Idle hand-off.** A writer with no input for 15 minutes saves, marks its lease released and
+  becomes read-only itself, following the file as in FR-STO-12, with a banner that says why. Closing the file or the
+  app releases the lease too (after the save). Any input on the released computer takes the file back if no other
+  device has taken it (FR-STO-14).
+- **FR-STO-14** **Taking over.** The read-only computer takes the file **automatically**, with a notice ("You're
+  editing now; Pat's laptop was idle"), when its user is active (input within the last minute) and the lease is
+  released or stale. It also offers:
+  - **Ask to edit**, which writes a request to edit into the file. The writer sees it at its next check; if its user
+    has been idle 2 minutes or more it hands over at once (save, release), otherwise it asks its user, who can hand
+    over or keep editing; with no answer in 2 minutes it hands over.
+  - **Take over now**, for a lease that is current but whose device is known to be off (for example a laptop that
+    went to sleep mid-edit), after a confirmation that names the device, its last activity, and that its unsaved
+    changes won't be lost but will be set aside (FR-STO-15).
+  - A takeover reloads the file from disk, writes this device's lease, waits 60 seconds while still read-only, and
+    reads the file again: if the lease is still this device's, editing starts; if another device's lease is there
+    instead, this one stays read-only and says so.
+- **FR-STO-15** **Checked saves.** Before every write to the file (autosave, close, the app being hidden, the
+  heartbeat), the writer reads the file's metadata and writes only if the file is still the one it last wrote or
+  read (same content version) and the lease is still its own. Otherwise it doesn't write: it becomes read-only, keeps
+  its unsaved changes in its working copy, and offers **Save my changes as a copy…** (a new file, named with the
+  device and date), so nothing is lost and nothing is overwritten. The working copy's changes are offered again the
+  next time the file is opened on that computer, as after a crash (FR-STO-3).
+- **FR-STO-16** **Sync conflicts and settings.**
+  - **Conflict copies:** when the user grants the app the file's folder (once, as for the backup folder,
+    FR-STO-6), the app looks there, on open and at each check, for the copies sync services make when two edits
+    collide (OneDrive's `<name>-<computer>.plens`, Google Drive's `<name> (1).plens`, Syncthing's
+    `<name>.sync-conflict-….plens`). It warns, naming each copy and its last change, and offers to open it read-only
+    or move it to the backup folder. It doesn't merge (D: OQ-STO-5).
+  - **Settings** (per computer): the idle time before hand-off (default 15 minutes, 5 to 120, or never), automatic
+    takeover (on by default), and the device name the other computer sees.
+  - **Help:** a how-to page sets up OneDrive for it: the file in a OneDrive folder marked "Always keep on this
+    device" on both computers, both computers on a build with sharing, and the same password.
 
 ---
 
@@ -1661,6 +1717,7 @@ with their options and leans are in draft 0.2 (commit `2ba45fe`).
 | OQ-STO-3 | Recovery key | Random recovery key shown once as words, wrapping the file key | FR-STO-5 |
 | OQ-STO-4 | Backups | Last 10 in OPFS; daily in the backup folder, 30 days plus monthly | FR-STO-6 |
 | OQ-STO-5 | Two computers | Warning only; log designed so merging stays possible | FR-STO-4 |
+| OQ-STO-8 | Sharing a file between two computers (2026-12-13) | **Through a synced folder (OneDrive supported)**: a writer's lease in the file, read-only on the other computer, hand-off when idle, automatic takeover, checked saves, conflict copies warned of; no merging and no live co-editing. A direct OneDrive (Microsoft Graph) backend with conditional writes stays an option if conflicts occur | FR-STO-4, FR-STO-11 to FR-STO-16 |
 | OQ-STO-6 | Where each kind of data lives | Ledger and budget as entities; the plan as one JSON document | NFR-ARCH-10, FR-BUD-5, FR-STO-8 |
 | OQ-STO-7 | `.checquery` files | **Convert the single file once**; if too complicated, no conversion at all | FR-MIG-1 |
 
@@ -1784,3 +1841,8 @@ ssmodel's NFR-TEST-1 to NFR-TEST-7 carry forward. Added:
   automated accessibility checks (axe) pass on every page in both themes (NFR-UI-3).
 - **NFR-TEST-19** **Checquery's tests:** its domain and storage tests are ported to `bun test`. Its Solid page tests
   are replaced by Playwright e2e tests on the sample households *(D: OQ-DEL-3)*.
+- **NFR-TEST-20** **Sharing a file:** the lease rules (FR-STO-11 to FR-STO-15) are unit tested with a fake clock
+  and a fake shared file that delivers writes late, as a sync service does, including two computers taking over at
+  once, a clock that disagrees, and a writer that sleeps through a takeover. An e2e test runs two browser contexts
+  (two devices) on one shared fake file: one edits, the other follows read-only, the editor goes idle, the other takes
+  over, and the first one's late save is refused and set aside.
