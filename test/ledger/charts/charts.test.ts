@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { chartCommands } from '@/ledger/charts/applyChart.ts'
-import { charts } from '@/ledger/charts/charts.ts'
+import { chartById, charts, withPeopleNames } from '@/ledger/charts/charts.ts'
 import { roleCatalog } from '@/ledger/roles/catalog.ts'
 import { suggestRoles } from '@/ledger/roles/suggest.ts'
 import { validateRoles } from '@/ledger/roles/validate.ts'
@@ -44,4 +44,22 @@ describe.each(charts.map((c) => [c.id, c] as const))('the %s chart', (_id, chart
 
 test('the charts cover the variants onboarding offers', () => {
   expect(charts.map((c) => c.id)).toEqual(['single', 'family', 'retired', 'self-employed'])
+})
+
+test('the adults’ names go into the account names and the links that name them', () => {
+  const chart = withPeopleNames(chartById('family'), { person1: 'Pat', person2: 'Sam' })
+  const names = chart.accounts.map((a) => a.name)
+  expect(names).toContain('Salary (Pat)')
+  expect(names).toContain('Salary (Sam)')
+  expect(names.some((n) => n.includes('Person 1') || n.includes('Person 2'))).toBe(false)
+  // Links still find their accounts, so the chart applies cleanly.
+  for (const a of chart.accounts) for (const target of Object.values(a.links ?? {})) expect(names).toContain(target)
+  expect(() => chartCommands(chart)).not.toThrow()
+})
+
+test('role problems call the adults by name', () => {
+  const salary = { id: 'a', name: 'Salary', acctType: 'INCOME', role: 'wages', attrs: { owner: 'person1' } } as never
+  const issues = validateRoles([salary], { adults: 2, stateIncomeTax: true, names: { person1: 'Pat', person2: 'Sam' } })
+  expect(issues.some((i) => i.message.includes('Pat'))).toBe(true)
+  expect(issues.some((i) => i.message.includes('Person 1'))).toBe(false)
 })

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Panel, SelectField } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { TIPS } from '@/app/tips.ts'
+import { nameColumns, usePersonLabels } from '@/app/views/setup/people.ts'
 import { Inheritance, type InheritanceT, InheritedRealEstate } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario } from '@/state/scenario.ts'
 
@@ -314,6 +315,7 @@ const reColumns: GridColumn<RealEstateT>[] = [
 
 /** Future inheritances [§3.9, FR-INH-1, FR-INH-7]. */
 export function InheritancesPanel() {
+  const labels = usePersonLabels()
   const s = useActiveScenario()
   const [sel, setSel] = useState(0)
   if (!s) return null
@@ -327,7 +329,7 @@ export function InheritancesPanel() {
       <DataGrid
         label="Inheritances"
         rows={s.inheritances}
-        columns={columns}
+        columns={nameColumns(columns, labels)}
         newRow={() => Inheritance.parse({ label: 'Inheritance', heir: 'person1', decedentBirthDate: '1940-01-01' })}
         onChange={(rows) =>
           updateScenario((d) => {

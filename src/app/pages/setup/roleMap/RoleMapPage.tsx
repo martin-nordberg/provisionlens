@@ -4,6 +4,7 @@ import { PanelHeader } from '@/app/components/fields.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { HEAD, HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { runCommand, useAccounts, useCategories, useEditable } from '@/app/ledger/ledgerData.ts'
+import { usePersonLabels } from '@/app/views/setup/people.ts'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import type { AccountCategory } from '@/ledger/accountCategories/AccountCategory.ts'
@@ -11,7 +12,7 @@ import type { Account } from '@/ledger/accounts/Account.ts'
 import { attrsForRole } from '@/ledger/roles/attributes.ts'
 import { type Owner, type RoleDef, type RoleId, roleCatalog, roles } from '@/ledger/roles/catalog.ts'
 import { type RoleSuggestion, suggestRoles } from '@/ledger/roles/suggest.ts'
-import { type RoleIssue, validateRoles } from '@/ledger/roles/validate.ts'
+import { defaultHouseholdShape, type RoleIssue, validateRoles } from '@/ledger/roles/validate.ts'
 import { cn } from '@/lib/utils'
 import { roleAccount } from '../accounts/AccountsPage.tsx'
 
@@ -37,14 +38,20 @@ function categoryPath(categories: AccountCategory[], parentCtgId: string): strin
   return path
 }
 
-const ownerLabel: Record<Owner, string> = { person1: 'Person 1', person2: 'Person 2', joint: 'Joint' }
-
 function RoleMap() {
   const accounts = useAccounts()
   const categories = useCategories()
   const editable = useEditable()
   const [showEmpty, setShowEmpty] = useState(false)
-  const issues = useMemo(() => validateRoles(accounts.map(roleAccount)), [accounts])
+  const people = usePersonLabels()
+  const issues = useMemo(
+    () =>
+      validateRoles(accounts.map(roleAccount), {
+        ...defaultHouseholdShape,
+        names: { person1: people.person1, person2: people.person2 },
+      }),
+    [accounts, people.person1, people.person2],
+  )
   const suggestions = useMemo(
     () =>
       suggestRoles(accounts.map((a) => ({ ...roleAccount(a), categoryPath: categoryPath(categories, a.parentCtgId) }))),
@@ -221,6 +228,7 @@ function AssignRole({
   accounts: Account[]
   editable: boolean
 }) {
+  const ownerLabel = usePersonLabels()
   const def = roleCatalog[role]
   // Accounts with a generic role first: they're the likely candidates.
   const candidates = accounts
@@ -276,6 +284,7 @@ function AssignRole({
 }
 
 function RoleTable({ accounts, showEmpty }: { accounts: Account[]; showEmpty: boolean }) {
+  const ownerLabel = usePersonLabels()
   const holders = new Map<RoleId, Account[]>()
   for (const a of accounts) holders.set(a.role, [...(holders.get(a.role) ?? []), a])
   const sections = new Map<string, RoleDef[]>()

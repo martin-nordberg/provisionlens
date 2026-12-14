@@ -21,6 +21,8 @@ export interface HouseholdShape {
   adults: 1 | 2
   /** The state of residence taxes income (SC does), so earners need a state income tax account. */
   stateIncomeTax: boolean
+  /** What the messages call the adults; "Person 1" and "Person 2" without names. */
+  names?: { person1: string; person2: string }
 }
 
 export const defaultHouseholdShape: HouseholdShape = { adults: 2, stateIncomeTax: true }
@@ -49,14 +51,17 @@ export interface RoleIssue {
   owner?: Owner
 }
 
-const personLabel: Record<Owner, string> = { person1: 'Person 1', person2: 'Person 2', joint: 'joint' }
-
 /** Every role problem in the household, in a stable order (account problems first, then household ones). */
 export function validateRoles(
   accounts: readonly RoleAccount[],
   household: HouseholdShape = defaultHouseholdShape,
 ): RoleIssue[] {
   const issues: RoleIssue[] = []
+  const personLabel: Record<Owner, string> = {
+    person1: household.names?.person1 ?? 'Person 1',
+    person2: household.names?.person2 ?? 'Person 2',
+    joint: 'joint',
+  }
   const byId = new Map(accounts.map((a) => [a.id, a]))
   const valid: { acct: RoleAccount; def: RoleDef }[] = []
 

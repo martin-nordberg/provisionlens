@@ -3,6 +3,7 @@ import { FieldRow, Panel } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { TIPS } from '@/app/tips.ts'
+import { nameColumns, usePersonLabels } from '@/app/views/setup/people.ts'
 import { Button } from '@/components/ui/button'
 import type { PlanAccountRow } from '@/engine/model/fromLedger.ts'
 import { Account, type AccountOverrideT, type AccountT, type PlanAccountT, type PlanScenarioT } from '@/schema/model.ts'
@@ -424,6 +425,7 @@ function saveLinked(changes: LinkedChange[], label?: string) {
 export function InvestmentAccountsPanel() {
   const s = useActiveScenario()
   const rows = usePlanAccountRows()
+  const labels = usePersonLabels()
   if (!s) return null
   const linked = (rows ?? []).filter((r): r is Linked => r.ledger !== undefined)
   const planned = s.accounts.filter((a) => !a.ledgerAcctId)
@@ -457,7 +459,7 @@ export function InvestmentAccountsPanel() {
           <DataGrid
             label="Accounts from the ledger"
             rows={linked}
-            columns={linkedColumns}
+            columns={nameColumns(linkedColumns, labels)}
             onChange={(next) =>
               saveLinked(
                 next
@@ -514,7 +516,7 @@ export function InvestmentAccountsPanel() {
       <DataGrid
         label="Planned accounts"
         rows={regular}
-        columns={regularColumns}
+        columns={nameColumns(regularColumns, labels)}
         newRow={() => Account.parse({ type: 'traditional_ira', owner: 'person1' }) as Regular}
         onChange={(r) => savePlanned(r, inherited)}
       />
@@ -528,7 +530,7 @@ export function InvestmentAccountsPanel() {
       <DataGrid
         label="Inherited IRAs"
         rows={inherited}
-        columns={inheritedColumns}
+        columns={nameColumns(inheritedColumns, labels)}
         newRow={() =>
           Account.parse({
             type: 'inherited_ira',

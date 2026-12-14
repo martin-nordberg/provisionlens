@@ -383,3 +383,20 @@ export const charts: readonly ChartOfAccounts[] = [single, family, retired, self
 export function chartById(id: ChartId): ChartOfAccounts {
   return charts.find((c) => c.id === id)!
 }
+
+/**
+ * The chart with the adults' names in its account names ("Salary (Alex)" for "Salary (Person 1)"), and in the
+ * links that name those accounts. Unnamed adults keep "Person 1" and "Person 2".
+ */
+export function withPeopleNames(chart: ChartOfAccounts, names: { person1: string; person2: string }): ChartOfAccounts {
+  const rename = (text: string) =>
+    text.replace(/\(Person 1\)/g, `(${names.person1})`).replace(/\(Person 2\)/g, `(${names.person2})`)
+  return {
+    ...chart,
+    accounts: chart.accounts.map((a) => ({
+      ...a,
+      name: rename(a.name),
+      ...(a.links ? { links: Object.fromEntries(Object.entries(a.links).map(([k, v]) => [k, rename(v)])) } : {}),
+    })),
+  }
+}

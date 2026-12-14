@@ -5,6 +5,7 @@ import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { runCommand, useAccounts } from '@/app/ledger/ledgerData.ts'
 import { TIPS } from '@/app/tips.ts'
+import { nameColumns, nameOptions, usePersonLabels } from '@/app/views/setup/people.ts'
 import { Button } from '@/components/ui/button'
 import {
   annuityAttrs,
@@ -446,7 +447,8 @@ function LinkedAnnuity({
   const qualified = r.annuity?.fundedBy !== undefined ? r.annuity.qualified : (o.qualified ?? l.qualified ?? true)
   const start = o.start ?? l.start
   const owner = o.owner ?? l.owner ?? 'person1'
-  const ownerLabel = (v: string | undefined) => PEOPLE.find((p) => p.value === v)?.label
+  const named = nameOptions(PEOPLE, usePersonLabels())
+  const ownerLabel = (v: string | undefined) => named.find((p) => p.value === v)?.label
   // Once payments start, the ledger confirms or corrects the amount.
   const due = r.annuity ? annuityExpected(r.annuity, lastYear.from) : 0
   const expected = due > 0 || l.received > 0 ? due : null
@@ -536,7 +538,7 @@ function LinkedAnnuity({
                   label={`${name}: owner`}
                   tip={TIPS['annuities.owner']}
                   value={owner}
-                  options={PEOPLE}
+                  options={named}
                   hint={hint}
                   onChange={(v) => override('owner', v === l.owner ? undefined : v)}
                 />
@@ -679,7 +681,8 @@ function LinkedStream({
   const override = (key: keyof StreamOverrideT, v: unknown) =>
     edit((e) => setOverride(e, key, v), v === undefined ? 'use the account’s value' : 'override an income fact')
   const src = source(l.acctId, name)
-  const ownerLabel = (v: string | undefined) => OWNERS.find((p) => p.value === v)?.label
+  const owners = nameOptions(OWNERS, usePersonLabels())
+  const ownerLabel = (v: string | undefined) => owners.find((p) => p.value === v)?.label
   return (
     <section aria-label={name} className="grid gap-2 rounded-md border p-2" data-testid="linked-stream">
       <SwitchField
@@ -750,7 +753,7 @@ function LinkedStream({
                   label={`${name}: owner`}
                   tip={TIPS['streams.owner']}
                   value={o.owner ?? l.owner ?? 'joint'}
-                  options={OWNERS}
+                  options={owners}
                   hint={hint}
                   onChange={(v) => override('owner', v === l.owner ? undefined : v)}
                 />
@@ -805,6 +808,7 @@ const plannedStream = (e: PlanStreamT): IncomeStreamT => ({
 
 /** Income other than Social Security and earnings [FR-INC-2, FR-INC-3, P15.6]. */
 export function IncomePanel() {
+  const labels = usePersonLabels()
   const s = useActiveScenario()
   const file = useFile()
   const rows = usePlanIncomeRows()
@@ -841,7 +845,7 @@ export function IncomePanel() {
       <DataGrid
         label="Planned pensions and annuities"
         rows={plannedAnnuities.map(plannedAnnuity)}
-        columns={annuityColumns}
+        columns={nameColumns(annuityColumns, labels)}
         dimRow={isExcluded}
         newRow={(): AnnuityT => ({
           label: 'Annuity',
@@ -865,7 +869,7 @@ export function IncomePanel() {
       <DataGrid
         label="Planned other income"
         rows={plannedStreams.map(plannedStream)}
-        columns={streamColumns}
+        columns={nameColumns(streamColumns, labels)}
         dimRow={isExcluded}
         newRow={(): IncomeStreamT => ({
           label: 'Income',

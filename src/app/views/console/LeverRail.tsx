@@ -1,6 +1,7 @@
 import { RotateCcw, Save } from 'lucide-react'
 import { Lever, SegmentedLever } from '@/app/components/lever/Lever.tsx'
 import { TIPS, tipForPath } from '@/app/tips.ts'
+import { usePersonLabels, withNames } from '@/app/views/setup/people.ts'
 import { Button } from '@/components/ui/button'
 import { formatAge, formatYM } from '@/engine/core/dates.ts'
 import type { Prepared } from '@/engine/model/prepare.ts'
@@ -11,6 +12,7 @@ import { DEFAULT_LEVERS, goalLevers, humanizePath, promotedFormat } from './leve
 
 /** Left rail of levers [FR-UI-6, FR-UI-7, FR-UI-7a, FR-UI-8]. */
 export function LeverRail({ saved, effective, prep }: { saved: PlanScenarioT; effective: ScenarioT; prep: Prepared }) {
+  const people = usePersonLabels()
   const doc = useDocument.getState
   const nOverrides = useDocument((s) => Object.keys(s.overrides[saved.id] ?? {}).length)
   const setConsole = useConsole((s) => s.set)
@@ -79,7 +81,7 @@ export function LeverRail({ saved, effective, prep }: { saved: PlanScenarioT; ef
           l.kind === 'slider' ? (
             <Lever
               key={l.id}
-              label={l.label}
+              label={withNames(l.label, people)}
               tip={l.tip}
               value={l.get(effective)}
               saved={l.get(saved)}
@@ -98,7 +100,7 @@ export function LeverRail({ saved, effective, prep }: { saved: PlanScenarioT; ef
           ) : (
             <SegmentedLever
               key={l.id}
-              label={l.label}
+              label={withNames(l.label, people)}
               tip={l.tip}
               value={l.get(effective)}
               saved={l.get(saved)}
@@ -115,7 +117,7 @@ export function LeverRail({ saved, effective, prep }: { saved: PlanScenarioT; ef
         return (
           <Lever
             key={p.path}
-            label={p.label ?? humanizePath(p.path)}
+            label={withNames(p.label ?? humanizePath(p.path), people)}
             tip={tipForPath(p.path)}
             value={cur}
             saved={Number(getPath(saved, p.path) ?? p.min)}

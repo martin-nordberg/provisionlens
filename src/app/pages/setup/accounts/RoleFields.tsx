@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { DatePicker } from '@/app/components/DatePicker.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
+import { usePersonLabels } from '@/app/views/setup/people.ts'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import type { Account } from '@/ledger/accounts/Account.ts'
@@ -112,6 +113,7 @@ function AttrField(props: {
 }) {
   const { spec, value, onChange, disabled } = props
   const id = `attr-${spec.key}`
+  const people = usePersonLabels()
   const label = (
     <TipLabel htmlFor={id} tip={tipFor(spec, props.role)}>
       {spec.label}
@@ -130,8 +132,8 @@ function AttrField(props: {
           onChange={(e) => onChange(e.target.value)}
         >
           <option value="">Not set</option>
-          <option value="person1">Person 1</option>
-          <option value="person2">Person 2</option>
+          <option value="person1">{people.person1}</option>
+          <option value="person2">{people.person2}</option>
           {spec.allowJoint && <option value="joint">Joint</option>}
         </select>
       )

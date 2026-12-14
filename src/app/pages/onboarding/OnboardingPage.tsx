@@ -6,11 +6,12 @@ import { Field, FieldRow, SelectField, SwitchField } from '@/app/components/fiel
 import { loadFilePlan } from '@/app/files/planSync.ts'
 import { newPlens, usePlensFile } from '@/app/files/plensFile.ts'
 import { useAccounts } from '@/app/ledger/ledgerData.ts'
+import { usePersonLabels } from '@/app/views/setup/people.ts'
 import { Button } from '@/components/ui/button'
 import { budgetTemplates } from '@/engine/budget/start.ts'
 import { supportedStates } from '@/engine/tax/state/index.ts'
 import { chartCommands } from '@/ledger/charts/applyChart.ts'
-import { type ChartId, chartById, charts } from '@/ledger/charts/charts.ts'
+import { type ChartId, chartById, charts, withPeopleNames } from '@/ledger/charts/charts.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { cn } from '@/lib/utils'
 import type { PlanDocument } from '@/schema/model.ts'
@@ -346,10 +347,11 @@ function AccountsStep({ onDone }: { onDone: () => void }) {
   const file = usePlensFile((s) => s.file)
   const accounts = useAccounts()
   const [chart, setChart] = useState<ChartId>(suggestedChart(answers))
+  const people = usePersonLabels()
   if (!file) return <NeedsFile />
   const existing = accounts.filter((a) => a.id !== NET_WORTH).length
   const create = async () => {
-    const commands = chartCommands(chartById(chart)).map((c) => ({
+    const commands = chartCommands(withPeopleNames(chartById(chart), people)).map((c) => ({
       entity: c.method === 'createAccount' ? ('accounts' as const) : ('accountCategories' as const),
       method: c.method,
       input: c.input,

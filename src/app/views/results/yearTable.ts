@@ -318,8 +318,8 @@ export function yearColumns(
   const cols: YearColumn[] = [
     { id: 'year', header: 'Year', group: '', money: false, value: (r) => r.year },
     agesColumn(handOff),
-    money('ssP', 'SS Person 1', 'Income', (r) => r.ss[0]),
-    money('ssS', 'SS Person 2', 'Income', (r) => r.ss[1]),
+    money('ssP', `SS ${names[0]}`, 'Income', (r) => r.ss[0]),
+    money('ssS', `SS ${names[1]}`, 'Income', (r) => r.ss[1]),
     money('earnings', 'Earnings', 'Income', (r) => r.earnings),
     money('other', 'Other income', 'Income', (r) => r.otherIncome),
     money('invest', 'Dividends + interest', 'Income', (r) => r.investmentIncome),

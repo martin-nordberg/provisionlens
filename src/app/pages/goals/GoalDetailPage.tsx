@@ -20,6 +20,7 @@ import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { HEAD_ROW, ROW, TABLE, tdClass, thClass } from '@/app/components/table/tableStyles.ts'
 import { money } from '@/app/views/console/KpiTiles.tsx'
+import { personName } from '@/app/views/setup/people.ts'
 import { Button } from '@/components/ui/button'
 import { parseYM } from '@/engine/core/dates.ts'
 import { explainGoalReserve } from '@/engine/explain/plans.ts'
@@ -1001,8 +1002,8 @@ function KindSettings({
             tip="The adult in school."
             value={e.person}
             options={[
-              { value: 'person1', label: file?.household.people.person1.name ?? 'Person 1' },
-              { value: 'person2', label: file?.household.people.person2?.name ?? 'Person 2' },
+              { value: 'person1', label: file ? personName(file, 'person1') : 'Person 1' },
+              { value: 'person2', label: file ? personName(file, 'person2') : 'Person 2' },
             ]}
             onChange={(x) => set({ person: x })}
           />
@@ -1248,8 +1249,8 @@ function KindSettings({
             tip="The adult who works part time."
             value={ph.person}
             options={[
-              { value: 'person1', label: file?.household.people.person1.name ?? 'Person 1' },
-              { value: 'person2', label: file?.household.people.person2?.name ?? 'Person 2' },
+              { value: 'person1', label: file ? personName(file, 'person1') : 'Person 1' },
+              { value: 'person2', label: file ? personName(file, 'person2') : 'Person 2' },
             ]}
             onChange={(x) =>
               update((g) => {
@@ -1543,8 +1544,8 @@ function KindSettings({
             tip="The adult whose pay changes."
             value={b.person}
             options={[
-              { value: 'person1', label: file?.household.people.person1.name ?? 'Person 1' },
-              { value: 'person2', label: file?.household.people.person2?.name ?? 'Person 2' },
+              { value: 'person1', label: file ? personName(file, 'person1') : 'Person 1' },
+              { value: 'person2', label: file ? personName(file, 'person2') : 'Person 2' },
             ]}
             onChange={(x) => set({ person: x })}
           />

@@ -175,7 +175,7 @@ export function FamilyPanel() {
               disabled={uses.length > 0}
               title={
                 uses.length > 0
-                  ? `Move Person 2’s ${uses.join(', ')} to Person 1 first.`
+                  ? `Move ${personName(file, 'person2')}’s ${uses.join(', ')} to ${personName(file, 'person1')} first.`
                   : 'Make this a one-adult household.'
               }
               onClick={() =>
@@ -208,7 +208,7 @@ export function FamilyPanel() {
               })
             }
           >
-            Add Person 2 (spouse)
+            Add a spouse or partner
           </Button>
         </div>
       )}

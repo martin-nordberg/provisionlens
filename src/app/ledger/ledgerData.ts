@@ -1,4 +1,5 @@
 import { usePlensFile } from '@/app/files/plensFile.ts'
+import { personLabels } from '@/app/views/setup/people.ts'
 import type { AccountCategory } from '@/ledger/accountCategories/AccountCategory.ts'
 import type { Account } from '@/ledger/accounts/Account.ts'
 import { type RoleIssue, validateRoles } from '@/ledger/roles/validate.ts'
@@ -54,7 +55,11 @@ export function useRoleIssues(): RoleIssue[] {
       role: a.role as string,
       attrs: (a.roleAttrs ?? {}) as never,
     })),
-    { adults: plan?.household.people.person2 ? 2 : 1, stateIncomeTax: (plan?.household.state ?? 'SC') === 'SC' },
+    {
+      adults: plan?.household.people.person2 ? 2 : 1,
+      stateIncomeTax: (plan?.household.state ?? 'SC') === 'SC',
+      names: personLabels(plan),
+    },
   )
 }
 
