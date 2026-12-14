@@ -2,6 +2,15 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.14.18.12
+
+- **Date pickers in forms**: date fields in forms and dialogs (report periods, transaction search, an account's dates, Setup) take a typed date or shortcut keys, with a calendar button at the end (Alt+↓ opens it). Month fields open a month picker.
+- **Faster transaction entry**: the new transaction dialog has **Save and add another** (Enter) and **Save and close**. Small arrows beside the calendar move the date a day later or earlier (so do + and −). A new transaction starts on the date of the last one you added in that register.
+- **Repeat the prior transaction**: after you choose a vendor, this copies the description, accounts and amounts of that vendor's last transaction in the register, keeping your date and number. It turns off once you change anything else.
+- **Backups when you close the app**: closing the window or the browser with a file open now writes the browser backup and the backup-folder copy, as File › Close does, if the file changed since its last backup.
+- **People by name**: the adults' names replace "Person 1" and "Person 2" in owner, heir and beneficiary choices, the account editor, the Role map and its problems, Console levers, the Social Security columns in Results and the Family panel. New starter accounts carry the names too, such as "Salary (Pat)"; rename existing accounts to change theirs.
+- **Transaction search keeps what you type**: changing one filter no longer clears the words you were typing in another.
+
 ## 26.12.14.15.46
 
 - **Accounts in the plan follow the ledger**: change an account's role and every scenario follows at once. An IRA changed to a deferred annuity is a deferred annuity in the plan, keeping its return and fee; a note on Accounts in the plan says what changed, with **Save in its new kind**. An account changed to a role the plan doesn't model leaves the plan.
