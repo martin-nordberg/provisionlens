@@ -7,9 +7,17 @@ import { SharedDisk } from './sharedDisk.ts'
 
 const FAST = 'autosaveMs=300&followMs=300&heartbeatMs=1000&staleMs=4000&settleMs=1000&activeMs=60000'
 
-async function device(browser: Browser, disk: SharedDisk, id: string, name: string, params = FAST): Promise<Page> {
+async function device(
+  browser: Browser,
+  disk: SharedDisk,
+  id: string,
+  name: string,
+  params = FAST,
+  clock = false,
+): Promise<Page> {
   const context = await browser.newContext()
   const page = await context.newPage()
+  if (clock) await page.clock.install()
   await disk.install(page, id, name)
   await page.goto(`/?e2e&${params}`)
   return page
@@ -122,6 +130,37 @@ test('a computer that lost the file can’t save over it: its changes are set as
   await expect(banner(a)).toContainText('Pat’s laptop is editing')
   // The shared file has B's version, without A's change.
   expect(await store(b, 'query', 'accountCategories', 'findAccountCategoryById', category.id)).toBeFalsy()
+  await a.context().close()
+  await b.context().close()
+})
+
+test('a computer waking after a takeover waits for the sync service before saving, so it doesn’t save over it', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const disk = new SharedDisk()
+  // A has a fake clock, to close its lid: a gap of 10 s between its checks counts as waking.
+  const a = await device(browser, disk, 'A', 'Chris’s laptop', `${FAST}&wakeMs=10000&wakeHoldMs=60000`, true)
+  await createFile(a, undefined)
+  const b = await device(browser, disk, 'B', 'Pat’s laptop')
+  await openFile(b)
+  await expect(banner(b)).toContainText('Chris’s laptop is editing')
+
+  // From here the sync service is slow: each computer sees the other's writes 15 s late.
+  disk.delayMs = 15_000
+  await banner(b).getByRole('button', { name: 'Take over now' }).click()
+  await b.getByRole('button', { name: 'Take over', exact: true }).click()
+  await expect(b.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted', {
+    timeout: 15_000,
+  })
+
+  // A wakes after three minutes, before B's version reaches it, and is used at once.
+  const woke = disk.writes.length
+  await a.clock.fastForward('03:00')
+  await store(a, 'command', 'accountCategories', 'createAccountCategory', category)
+  // It holds its saves until B's version arrives, then sees the takeover and sets its change aside.
+  await expect(a.getByRole('dialog', { name: 'Pat’s laptop has Household.plens' })).toBeVisible({ timeout: 30_000 })
+  expect(disk.writes.slice(woke)).not.toContain('A:Household.plens')
   await a.context().close()
   await b.context().close()
 })

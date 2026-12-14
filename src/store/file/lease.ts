@@ -21,6 +21,10 @@ export interface LeaseTimings {
   requestIdleMs: number
   /** How long a writer's user has to answer a request before the file is handed over. */
   requestAnswerMs: number
+  /** A gap this long between the writer's own checks means the computer was asleep (or the app suspended). */
+  wakeMs: number
+  /** After waking, the writer holds its saves this long unless the file on disk changes first (sync catching up). */
+  wakeHoldMs: number
 }
 
 export const DEFAULT_TIMINGS: LeaseTimings = {
@@ -32,6 +36,8 @@ export const DEFAULT_TIMINGS: LeaseTimings = {
   activeMs: 60_000,
   requestIdleMs: 2 * 60_000,
   requestAnswerMs: 2 * 60_000,
+  wakeMs: 2 * 60_000,
+  wakeHoldMs: 60_000,
 }
 
 /** Who this device is, as the lease names it. */
@@ -201,4 +207,25 @@ export function isConflictCopyName(name: string, fileName: string): boolean {
     new RegExp(`^${base}\\.sync-conflict-[^/]+\\.plens$`, 'i'),
     new RegExp(`^${base} \\([^)]*conflicted copy[^)]*\\)\\.plens$`, 'i'),
   ].some((r) => r.test(name))
+}
+
+/**
+ * The writer woke [FR-STO-15]: its last check was `wakeMs` or more ago by its own clock, so it was asleep, off the
+ * network or suspended, and the sync service may not have brought it the other computer's version yet.
+ */
+export function wokeUp(lastAlive: number, now: number, t: LeaseTimings): boolean {
+  return now - lastAlive >= t.wakeMs
+}
+
+/**
+ * A save held after waking may go ahead [FR-STO-15]: the file on disk (its modified time and size) is no longer this
+ * computer's own last write, so the sync service has delivered something to check against; or the hold is over.
+ */
+export function wakeHoldOver(
+  diskKey: string | null,
+  writtenKey: string | null,
+  holdUntil: number,
+  now: number,
+): boolean {
+  return (diskKey !== null && diskKey !== writtenKey) || now >= holdUntil
 }

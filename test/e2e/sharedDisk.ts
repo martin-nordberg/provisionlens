@@ -11,6 +11,8 @@ export class SharedDisk {
   private clock = 1_000
 
   delayMs: number
+  /** Every write, as `<device>:<name>`, in order. */
+  readonly writes: string[] = []
 
   constructor(delayMs = 0) {
     this.delayMs = delayMs
@@ -41,6 +43,7 @@ export class SharedDisk {
   put(device: string, name: string, data: string | Uint8Array): void {
     const b64 = typeof data === 'string' ? data : Buffer.from(data).toString('base64')
     const entry = { data: b64, modified: ++this.clock }
+    this.writes.push(`${device}:${name}`)
     this.view(device).set(name, entry)
     const deliver = () => {
       for (const [d, v] of this.views) if (d !== device) v.set(name, { ...entry })

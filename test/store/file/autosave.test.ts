@@ -77,6 +77,30 @@ describe('Autosaver', () => {
     expect(h.saves).toEqual([0])
   })
 
+  test('flushAll saves a change that arrives during the save at once (closing, handing over)', async () => {
+    let autosaver: Autosaver | null = null
+    let first = true
+    const h = harness(async () => {
+      // The released lease's change notice lands mid-save, the first time.
+      if (first) autosaver?.noteChange()
+      first = false
+    })
+    autosaver = h.autosaver
+    h.autosaver.noteChange()
+    expect(await h.autosaver.flushAll()).toBe(true)
+    expect(h.saves).toEqual([0, 0])
+    expect(h.autosaver.current.state).toBe('saved')
+  })
+
+  test('flushAll stops at an error', async () => {
+    const h = harness(async () => {
+      throw new Error('disk full')
+    })
+    h.autosaver.noteChange()
+    expect(await h.autosaver.flushAll()).toBe(false)
+    expect(h.saves).toEqual([0])
+  })
+
   test('a change during a save is saved afterwards', async () => {
     let release: () => void = () => {}
     const h = harness(() => new Promise<void>((r) => (release = r)))

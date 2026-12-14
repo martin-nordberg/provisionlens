@@ -115,6 +115,18 @@ export class Autosaver {
     return false
   }
 
+  /**
+   * Saves until nothing is pending, for closing or handing the file over: a change that arrives during a save (such
+   * as the released lease's) is saved too, at once. Resolves false on an error, or if changes keep arriving.
+   */
+  async flushAll(maxRounds = 5): Promise<boolean> {
+    for (let i = 0; i < maxRounds; i++) {
+      if (await this.flush()) return true
+      if (this.status.state === 'error') return false
+    }
+    return false
+  }
+
   /** Stops the timer (call after a final flush). */
   dispose(): void {
     if (this.timer !== null) this.opts.clearTimer(this.timer)

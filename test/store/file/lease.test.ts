@@ -3,6 +3,7 @@ import {
   ago,
   beat,
   checkSave,
+  DEFAULT_TIMINGS,
   followerAction,
   isActive,
   isConflictCopyName,
@@ -15,6 +16,8 @@ import {
   settled,
   DEFAULT_TIMINGS as t,
   takeLease,
+  wakeHoldOver,
+  wokeUp,
 } from '@/store/file/lease.ts'
 import type { Lease } from '@/store/ledger/ledgerFile.ts'
 
@@ -175,4 +178,24 @@ test('conflict copies by their names, as each sync service makes them', () => {
   for (const n of not) expect(isConflictCopyName(n, 'Household.plens')).toBe(false)
   // Names with regex characters are matched literally.
   expect(isConflictCopyName('Plan (2026) (1).plens', 'Plan (2026).plens')).toBe(true)
+})
+
+describe('waking [FR-STO-15]', () => {
+  const t = DEFAULT_TIMINGS
+  test('a gap of wakeMs between the writer’s own checks means it woke', () => {
+    expect(wokeUp(0, t.followMs, t)).toBe(false)
+    expect(wokeUp(0, t.wakeMs - 1, t)).toBe(false)
+    expect(wokeUp(0, t.wakeMs, t)).toBe(true)
+  })
+  test('a held save goes ahead once the disk changes or the hold ends', () => {
+    // The disk is still this computer's own last write: the sync service hasn't caught up.
+    expect(wakeHoldOver('100:5', '100:5', 1000, 999)).toBe(false)
+    expect(wakeHoldOver('100:5', '100:5', 1000, 1000)).toBe(true)
+    // Something else arrived: check it now.
+    expect(wakeHoldOver('200:6', '100:5', 1000, 0)).toBe(true)
+    // Before its first save the computer has no write of its own, so any file there is something to check.
+    expect(wakeHoldOver('100:5', null, 1000, 0)).toBe(true)
+    // The file can't be read: wait out the hold.
+    expect(wakeHoldOver(null, '100:5', 1000, 0)).toBe(false)
+  })
 })

@@ -1274,6 +1274,10 @@ seconds to minutes late, so every rule below allows for that delay.
   its unsaved changes in its working copy, and offers **Save my changes as a copy…** (a new file, named with the
   device and date), so nothing is lost and nothing is overwritten. The working copy's changes are offered again the
   next time the file is opened on that computer, as after a crash (FR-STO-3).
+  - **After waking:** a writer that was asleep (a gap of 2 minutes or more between its own checks) may not yet have
+    the other computer's version from the sync service, so the file on disk still looks like its own last write. Its
+    saves wait until the file on disk changes or a minute has passed, then are checked as above. Edits go on
+    meanwhile; only the writes wait.
 - **FR-STO-16** **Sync conflicts and settings.**
   - **Conflict copies:** when the user grants the app the file's folder (once, as for the backup folder,
     FR-STO-6), the app looks there, on open and at each check, for the copies sync services make when two edits

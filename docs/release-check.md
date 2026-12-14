@@ -73,7 +73,9 @@ allowed (File settings › Sharing with another computer):
   the asker; asking again and **Hand over** (or no answer for two minutes) hands it over.
 - **Asleep mid-edit.** Close the editor's lid with unsaved changes. After ten minutes the other laptop says it has
   stopped and takes the file when used (or use **Take over now**). Wake the first and edit: it turns read-only,
-  offers **Save my changes as a copy…**, and the shared file keeps the second laptop's version.
+  offers **Save my changes as a copy…**, and the shared file keeps the second laptop's version. Try it once editing
+  the moment the lid opens, before the Wi-Fi reconnects: the status bar says "Saving…" until OneDrive catches up,
+  and no conflict copy appears.
 - **Conflict copy.** Take both laptops offline, edit the file on each (force it with **Take over now**), and go back
   online: OneDrive makes a `-<computer>` copy, and the app warns of it with Open read-only, Move to the backup folder
   and Ignore.

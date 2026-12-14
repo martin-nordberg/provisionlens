@@ -1327,6 +1327,20 @@ takes it automatically when its user is active, and a save never overwrites chan
   - the release notes when it ships.
 - Done when: `bun run check:all` passes; the manual two-laptop check in the release check is done and recorded.
 
+**P18.6 Waiting for the sync service after waking**
+- Covers: FR-STO-15.
+- Why: a writer that wakes after the other computer took the file sees the file as it left it until the sync service
+  catches up (seconds to minutes after the network comes back). Its checked save compares the disk with its own last
+  write, finds them the same, and saves over the takeover; the sync service then makes a conflict copy.
+- Steps:
+  - the writer notes the time at each of its own checks (the 20-second check, the heartbeat, a save, the app becoming
+    visible); a gap of `wakeMs` (2 minutes) means it woke;
+  - after waking, its saves wait until the file on disk is no longer its own last write, or for `wakeHoldMs`
+    (1 minute), then go through the usual check (P18.4); edits aren't blocked;
+  - both timings are URL-overridable like the others.
+- Done when: unit tests cover the rules; an e2e test wakes a writer (Playwright's clock) while the other computer's
+  takeover is still on its way through a slow sync, and the writer sets its change aside without writing the file.
+
 ---
 
 ## After the first release
@@ -2198,3 +2212,15 @@ takes it automatically when its user is active, and a save never overwrites chan
     - Fixed from P18.4 (found by `check:all`): a new file saved over an existing file of the same name was checked
       against that other file and refused; a save is now checked only when the file on disk is the same file (same
       file id), and a file there that isn't a ledger doesn't stop it.
+  - **P18.6 done** (2026-12-14). `wokeUp` and `wakeHoldOver` in `lease.ts`, with `wakeMs` (2 min) and `wakeHoldMs`
+    (1 min) in `LeaseTimings`. `attachWriter` notes the time at the watchdog, the heartbeat, each save and the page
+    becoming visible; after a gap it holds saves (`SaveGuard.holdUntil`) until the disk's modified time and size
+    differ from its own last write, or the hold ends, then checks as before. While held the status bar says
+    "Saving…". Tests: the rules in `lease.test.ts`; `share.e2e.ts` wakes A with `page.clock.fastForward` while B's
+    takeover is 15 s away through `SharedDisk.delayMs`, and A shows the set-aside dialog without writing the file (the
+    test fails with wake detection off). `SharedDisk` records every write.
+    - Fixed on the way: `Autosaver.flush` returns false when a change arrives during the save, and closing or handing
+      over writes the released lease just before saving, whose change notice could land mid-save: close then asked
+      "Close anyway?" and a hand-over gave up. The extra wait made it show in the e2e tests. `flushAll` saves again
+      until nothing is pending, and closing and handing over use it.
+    - A close or hand-over right after waking waits for the hold too (up to a minute).

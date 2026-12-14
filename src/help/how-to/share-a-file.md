@@ -17,6 +17,7 @@ Two people can use one household file from their own computers, through a folder
 - When the editing computer has gone unused for the set time, it saves and hands the file over. The other takes it as soon as someone uses it there, after a short wait in case both try at once.
 - **Ask to edit** on the banner asks the editing computer to hand it over. If no one has used that computer for two minutes, it does so at once; otherwise it asks there, and hands over if no one answers within two minutes.
 - **Take over now** is for when the other computer is off or asleep with the file open. A laptop that stops (asleep, off, offline) for ten minutes is shown as stopped, and the other takes the file as soon as someone uses it.
+- When a laptop wakes, it waits for OneDrive to catch up (up to a minute) before it saves. You can keep working; the status bar says _Saving…_ meanwhile.
 - If the other computer did take the file while yours was away, yours doesn't save over it when it wakes: it becomes read-only with the other's version, keeps your latest changes in this browser's backups, and offers **Save my changes as a copy…**. Enter those changes again in the shared file by hand.
 
 **Conflict copies**

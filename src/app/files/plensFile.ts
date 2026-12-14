@@ -33,6 +33,8 @@ import {
   type SaveCheck,
   settled,
   takeLease,
+  wakeHoldOver,
+  wokeUp,
 } from '@/store/file/lease.ts'
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
 import type { Lease } from '@/store/ledger/ledgerFile.ts'
@@ -169,6 +171,8 @@ interface SaveGuard {
   known: number
   writtenKey: string | null
   refused: { reason: 'taken' | 'changed'; lease: Lease | null } | null
+  /** Saves are held until then after the computer woke, unless the file on disk changes first. */
+  holdUntil: number | null
 }
 
 /** A follower's state: the file, the lease as last read, and when it last changed by this computer's clock. */
@@ -230,12 +234,41 @@ async function attachWriter(
 ): Promise<void> {
   const client = getStoreClient()
   trackActivity()
-  const guard: SaveGuard = { known: await client.request('contentVersion', {}), writtenKey: null, refused: null }
+  const guard: SaveGuard = {
+    known: await client.request('contentVersion', {}),
+    writtenKey: null,
+    refused: null,
+    holdUntil: null,
+  }
+  const diskKey = async () => {
+    const disk = await file.handle!.getFile().catch(() => null)
+    return disk ? `${disk.lastModified}:${disk.size}` : null
+  }
+  // Waking [FR-STO-15]: a long gap between this computer's own checks means it was asleep, and the sync service may
+  // not have brought the other computer's version yet. Its saves wait for the file on disk to change, or for the hold
+  // to end, before they're checked, so it doesn't save over a takeover it hasn't seen.
+  let lastAlive = Date.now()
+  const noticeWake = () => {
+    const now = Date.now()
+    if (wokeUp(lastAlive, now, timings()) && guard.holdUntil === null) guard.holdUntil = now + timings().wakeHoldMs
+    lastAlive = now
+  }
+  const holdAfterWake = async () => {
+    while (guard.holdUntil !== null && !wakeHoldOver(await diskKey(), guard.writtenKey, guard.holdUntil, Date.now()))
+      await sleep(Math.min(1000, timings().followMs))
+    guard.holdUntil = null
+  }
   // Every write is checked first [FR-STO-15]: the file on disk must still be the one this computer last wrote or read,
   // and the lease still its own (or, before its first save, the one it took the file from).
   const save = async () => {
     const handle = file.handle!
-    if (guard.refused) throw new Error(`${guard.refused.lease?.deviceName ?? 'Another computer'} has the file.`)
+    const stopIfRefused = () => {
+      if (guard.refused) throw new Error(`${guard.refused.lease?.deviceName ?? 'Another computer'} has the file.`)
+    }
+    stopIfRefused()
+    noticeWake()
+    await holdAfterWake()
+    stopIfRefused()
     const disk = await handle.getFile().catch(() => null)
     if (disk && disk.size > 0 && `${disk.lastModified}:${disk.size}` !== guard.writtenKey) {
       // Another file there (New or Save a copy over an existing file), or not a ledger at all: nothing to check.
@@ -270,6 +303,7 @@ async function attachWriter(
   }
   const markOpen = () => writeLease(takeLease(me(), previous, Date.now(), lastInput()))
   const heartbeat = setInterval(() => {
+    noticeWake()
     const current = session?.lease
     if (!current) return
     void writeLease(beat(current, me(), Date.now(), lastInput())).then(() => {
@@ -278,7 +312,14 @@ async function attachWriter(
     })
   }, timings().heartbeatMs)
   // Idle hand-off and requests to edit [FR-STO-13, FR-STO-14], checked as often as a follower checks the file.
-  const watchdog = setInterval(() => void writerCheck(file), timings().followMs)
+  const watchdog = setInterval(() => {
+    noticeWake()
+    void writerCheck(file)
+  }, timings().followMs)
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') noticeWake()
+  }
+  document.addEventListener('visibilitychange', onVisible)
   const cleanups = [
     client.subscribe((n) => {
       if (n.kind !== 'change') return
@@ -288,6 +329,7 @@ async function attachWriter(
     channel.serveSnapshots(() => client.request('export', {})),
     () => clearInterval(heartbeat),
     () => clearInterval(watchdog),
+    () => document.removeEventListener('visibilitychange', onVisible),
   ]
   session = { autosaver, lock, channel, cleanups, guard }
   // The file is saved at once (below), so it shows as pending until then, never "Saved" before the first save.
@@ -540,7 +582,7 @@ async function handOver(reason: 'idle' | 'request'): Promise<void> {
     await client.request('setLease', { lease: released })
     s.lease = released
     s.autosaver.noteChange()
-    if (!(await s.autosaver.flush())) {
+    if (!(await s.autosaver.flushAll())) {
       if (s.guard?.refused) return // another computer has the file: onSaveRefused takes it from here
       // Not saved: keep editing, and take the lease back.
       const kept = beat(released, me(), Date.now(), lastInput())
@@ -825,7 +867,7 @@ export async function closePlens(): Promise<boolean> {
       await client.request('setLease', { lease: release(session.lease, Date.now()) }).catch(() => undefined)
     autosaver.noteChange()
     closing = true
-    saved = await autosaver.flush().finally(() => {
+    saved = await autosaver.flushAll().finally(() => {
       closing = false
     })
     if (!saved && session.guard?.refused) {
