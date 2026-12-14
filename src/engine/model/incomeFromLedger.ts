@@ -288,7 +288,7 @@ function plannedAnnuity(e: PlanAnnuityT): AnnuityT {
  * The scenario's annuities with their sources: its entries (linked ones dropped when the account is gone), then
  * pension and annuity accounts it doesn't mention, unless it takes only the accounts it links.
  */
-export function planAnnuityRows(s: Pick<PlanScenarioT, 'income' | 'ledgerAccounts'>, facts: Facts): PlanAnnuityRow[] {
+export function planAnnuityRows(s: Pick<PlanScenarioT, 'income'>, facts: Facts): PlanAnnuityRow[] {
   const ledger = new Map<string, AnnuityFacts>()
   for (const a of facts.accounts) {
     const f = annuityFacts(a, facts)
@@ -314,8 +314,7 @@ export function planAnnuityRows(s: Pick<PlanScenarioT, 'income' | 'ledgerAccount
     linked.add(l.acctId)
     out.push(annuityRow(e, i, l))
   })
-  if (s.ledgerAccounts !== 'linked')
-    for (const l of ledger.values()) if (!linked.has(l.acctId)) out.push(annuityRow(undefined, null, l))
+  for (const l of ledger.values()) if (!linked.has(l.acctId)) out.push(annuityRow(undefined, null, l))
   return out
 }
 
@@ -355,7 +354,7 @@ function streamRow(entry: PlanStreamT | undefined, i: number | null, l: StreamFa
  * The scenario's income streams with their sources: its entries, then other-income accounts with a yearly amount
  * that it doesn't mention (one-off income, without an amount, isn't a stream).
  */
-export function planStreamRows(s: Pick<PlanScenarioT, 'income' | 'ledgerAccounts'>, facts: Facts): PlanStreamRow[] {
+export function planStreamRows(s: Pick<PlanScenarioT, 'income'>, facts: Facts): PlanStreamRow[] {
   const ledger = new Map<string, StreamFacts>()
   for (const a of facts.accounts) {
     const f = streamFacts(a, facts)
@@ -392,15 +391,14 @@ export function planStreamRows(s: Pick<PlanScenarioT, 'income' | 'ledgerAccounts
     linked.add(l.acctId)
     out.push(streamRow(e, i, l))
   })
-  if (s.ledgerAccounts !== 'linked')
-    for (const l of ledger.values())
-      if (!linked.has(l.acctId) && l.annual !== undefined) out.push(streamRow(undefined, null, l))
+  for (const l of ledger.values())
+    if (!linked.has(l.acctId) && l.annual !== undefined) out.push(streamRow(undefined, null, l))
   return out
 }
 
 /** The scenario's income as the engine sees it. */
 export function assembleIncome(
-  s: Pick<PlanScenarioT, 'income' | 'ledgerAccounts'>,
+  s: Pick<PlanScenarioT, 'income'>,
   facts: Facts,
 ): { annuities: AnnuityT[]; streams: IncomeStreamT[]; choices: PensionChoiceT[] } {
   const rows = planAnnuityRows(s, facts)

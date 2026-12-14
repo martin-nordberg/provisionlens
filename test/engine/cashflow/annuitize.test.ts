@@ -157,10 +157,7 @@ describe('the link in the ledger', () => {
       amountUsed: 100_000,
       quotePremium: 125_000,
     })
-    const row = planAnnuityRows(
-      { income: { annuities: [], streams: [] }, ledgerAccounts: 'all' } as never,
-      facts(accts),
-    )
+    const row = planAnnuityRows({ income: { annuities: [], streams: [] } } as never, facts(accts))
     expect(row[0]!.annuity).toMatchObject({
       fundedBy: 'fidelity',
       qualified: false,

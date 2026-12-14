@@ -76,18 +76,15 @@ describe('the deferred annuity account', () => {
       balances: new Map([['acctannuity', 20_000_000]]),
       asOf: '2026-12-31',
     }
-    const derived = planAccountRows({ accounts: [], ledgerAccounts: 'all' }, ledger)
+    const derived = planAccountRows({ accounts: [] }, ledger)
     expect(derived[0]!.account).toMatchObject({ type: 'deferred_annuity', balance: 200_000, basis: 120_000 })
     expect(derived[0]!.ledger?.basis).toBe(120_000)
     const stored = Account.parse({ type: 'deferred_annuity', owner: 'person1', basis: 1 })
     const entry = { ...stored, ledgerAcctId: 'acctannuity', balance: undefined }
-    const linked = planAccountRows({ accounts: [entry as never], ledgerAccounts: 'all' }, ledger)
+    const linked = planAccountRows({ accounts: [entry as never] }, ledger)
     expect(linked[0]!.account).toMatchObject({ basis: 120_000 })
     expect(linked[0]!.basisOverridden).toBeUndefined()
-    const overridden = planAccountRows(
-      { accounts: [{ ...entry, override: { basis: 90_000 } } as never], ledgerAccounts: 'all' },
-      ledger,
-    )
+    const overridden = planAccountRows({ accounts: [{ ...entry, override: { basis: 90_000 } } as never] }, ledger)
     expect(overridden[0]!.account).toMatchObject({ basis: 90_000 })
     expect(overridden[0]!.basisOverridden).toBe(true)
   })

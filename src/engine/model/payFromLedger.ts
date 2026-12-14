@@ -199,7 +199,7 @@ function linkedRow(
  * takes only the accounts it links.
  */
 export function planWorkView(
-  s: Pick<PlanScenarioT, 'work' | 'ledgerAccounts'>,
+  s: Pick<PlanScenarioT, 'work'>,
   pays: Record<Who, PayFacts | null>,
   person: Who,
 ): PlanWorkView {
@@ -232,8 +232,7 @@ export function planWorkView(
     linked.add(e.ledgerAcctId)
     rows.push(linkedRow(e, i, e.ledgerAcctId, lines.get(e.ledgerAcctId)))
   })
-  if (s.ledgerAccounts !== 'linked')
-    for (const l of lines.values()) if (!linked.has(l.acctId)) rows.push(linkedRow(undefined, null, l.acctId, l))
+  for (const l of lines.values()) if (!linked.has(l.acctId)) rows.push(linkedRow(undefined, null, l.acctId, l))
   return {
     person,
     pay,
@@ -244,7 +243,7 @@ export function planWorkView(
 }
 
 /** The scenario's work as the engine sees it: today's shape, with salary and saving resolved. */
-export function assembleWork(s: Pick<PlanScenarioT, 'work' | 'ledgerAccounts'>, facts: Facts): Record<Who, WorkT> {
+export function assembleWork(s: Pick<PlanScenarioT, 'work'>, facts: Facts): Record<Who, WorkT> {
   const pays = payFacts(facts)
   const one = (person: Who): WorkT => {
     const { contributions: _, salary: __, ...rest } = s.work[person]

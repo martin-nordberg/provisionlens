@@ -41,7 +41,7 @@ function facts(accounts: (FactAccount & { cents: number })[]): LedgerFacts {
 const loan = (id: string, role: string, cents: number, roleAttrs: object = {}) =>
   ({ id, name: id, acctType: 'LIABILITY', role, roleAttrs, cents }) as FactAccount & { cents: number }
 const scenario = (debts: PlanDebtT[], extra: Partial<PlanScenarioT> = {}) =>
-  ({ debts, ledgerAccounts: 'all', ...extra }) as Pick<PlanScenarioT, 'debts' | 'ledgerAccounts' | 'home'>
+  ({ debts, ...extra }) as Pick<PlanScenarioT, 'debts' | 'home'>
 
 describe('loan accounts as plan debts', () => {
   const f = facts([
@@ -89,17 +89,12 @@ describe('loan accounts as plan debts', () => {
     expect(rows.map((r) => r.ledger?.acctId)).toEqual(['car', 'student', 'carried', 'card'])
   })
 
-  test('a scenario with only linked accounts ignores loans it doesn’t mention; a gone account’s entry is dropped', () => {
-    const s = scenario(
-      [
-        { ledgerAcctId: 'car', refinances: [] },
-        { ledgerAcctId: 'gone', refinances: [] },
-      ],
-      {
-        ledgerAccounts: 'linked',
-      },
-    )
-    expect(planDebtRows(s, f).map((r) => r.ledger?.acctId)).toEqual(['car'])
+  test('a gone account’s entry is dropped', () => {
+    const s = scenario([
+      { ledgerAcctId: 'car', refinances: [] },
+      { ledgerAcctId: 'gone', refinances: [] },
+    ])
+    expect(planDebtRows(s, f).map((r) => r.ledger?.acctId)).not.toContain('gone')
   })
 })
 

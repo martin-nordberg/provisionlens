@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan } from '@/engine/model/assemble.ts'
 import { balanceDate, defaultBaseDate, planAccountRows } from '@/engine/model/fromLedger.ts'
+import { leaveOutUnlisted } from '@/engine/model/leaveOutUnlisted.ts'
 import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { prepare } from '@/engine/model/prepare.ts'
 import { runDeterministic } from '@/engine/sim/deterministic.ts'
@@ -114,12 +115,22 @@ describe('plan accounts from the ledger', () => {
     expect(accounts.length).toBe(4)
   })
 
-  test('a plan imported from YAML uses only its linked accounts', async () => {
+  test('the upgrade to schema 13 leaves out what a linked-only scenario didn’t list; included again, it joins', async () => {
     const { facts } = await ledger()
-    const linked = structuredClone(plan)
-    linked.scenarios[0]!.ledgerAccounts = 'linked'
-    const accounts = assemblePlan(linked, await facts()).scenarios[0]!.accounts
-    expect(accounts.map((a) => a.type)).toEqual(['roth_ira', 'roth_401k'])
+    const f = await facts()
+    // Schema 12's `ledgerAccounts: 'linked'` gave this scenario only its listed accounts: the Roth IRA and a planned
+    // Roth 401(k). The upgrade keeps exactly those [P19.2].
+    const upgraded = structuredClone(plan)
+    expect(leaveOutUnlisted(upgraded.scenarios[0]!, f)).toEqual(['checking', 'k401'])
+    expect(assemblePlan(upgraded, f).scenarios[0]!.accounts.map((a) => a.type)).toEqual(['roth_ira', 'roth_401k'])
+    const rows = planAccountRows(upgraded.scenarios[0]!, f)
+    expect(rows.filter((r) => !r.included).map((r) => r.ledger?.name)).toEqual(['checking', 'k401'])
+    // Upgrading again changes nothing.
+    expect(leaveOutUnlisted(upgraded.scenarios[0]!, f)).toEqual([])
+    // Included again, an account is in the plan.
+    const k401 = upgraded.scenarios[0]!.accounts.find((a) => a.ledgerAcctId === id('acct', 'k401'))!
+    delete k401.included
+    expect(assemblePlan(upgraded, f).scenarios[0]!.accounts.map((a) => a.type)).toContain('traditional_401k')
   })
 
   test('a scenario can override a ledger balance', async () => {

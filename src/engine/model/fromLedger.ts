@@ -99,6 +99,8 @@ export type PlanAccountRow = {
   }
   /** The scenario's balance replaces the ledger's [P15.1, U8]. */
   overridden: boolean
+  /** False when the scenario leaves this ledger account out [FR-LED-5, P19.2]: shown, but not in the engine's accounts. */
+  included: boolean
   /** The scenario's basis replaces a deferred annuity's [FR-RET-10]. */
   basisOverridden?: boolean
   /**
@@ -155,7 +157,7 @@ function followRole(
 
 /** A stored entry as the engine sees it, with its balance. */
 function engineAccount(entry: PlanAccountT, balance: number): AccountT {
-  const { override: _, ...rest } = entry
+  const { override: _, included: _i, ...rest } = entry
   return { ...rest, balance } as AccountT
 }
 
@@ -164,10 +166,7 @@ function engineAccount(entry: PlanAccountT, balance: number): AccountT {
  * `override.balance` replaces it; ledger accounts in modeled roles that the scenario doesn't mention join with default
  * assumptions; unlinked entries stay as planned accounts. Accounts whose ledger account is gone are dropped.
  */
-export function planAccountRows(
-  s: Pick<PlanScenarioT, 'accounts' | 'ledgerAccounts'>,
-  ledger: LedgerSnapshot,
-): PlanAccountRow[] {
+export function planAccountRows(s: Pick<PlanScenarioT, 'accounts'>, ledger: LedgerSnapshot): PlanAccountRow[] {
   const byId = new Map(ledger.accounts.map((a) => [a.id as string, a]))
   const dollars = (id: string) => centsToDollars(Math.max(0, ledger.balances.get(id) ?? 0))
   const source = (id: string) => {
@@ -184,7 +183,8 @@ export function planAccountRows(
   const linked = new Set<string>()
   s.accounts.forEach((entry, i) => {
     if (!entry.ledgerAcctId) {
-      out.push({ account: engineAccount(entry, entry.balance ?? 0), storedIndex: i, overridden: false }) // planned
+      // planned
+      out.push({ account: engineAccount(entry, entry.balance ?? 0), storedIndex: i, overridden: false, included: true })
       return
     }
     const ledgerAccount = byId.get(entry.ledgerAcctId)
@@ -208,12 +208,13 @@ export function planAccountRows(
       storedIndex: i,
       ledger: ledgerSource,
       overridden: override !== undefined,
+      included: entry.included !== false,
       ...(basisOverride !== undefined ? { basisOverridden: true } : {}),
       ...(followed.from ? { roleChanged: { from: followed.from } } : {}),
     })
   })
   for (const a of ledger.accounts) {
-    if (linked.has(a.id) || s.ledgerAccounts === 'linked') continue
+    if (linked.has(a.id)) continue
     const derived = engineAccountFor(a, dollars(a.id))
     if (derived)
       out.push({
@@ -221,17 +222,15 @@ export function planAccountRows(
         storedIndex: null,
         ledger: source(a.id),
         overridden: false,
+        included: true,
       })
   }
   return out
 }
 
 /** The scenario's accounts as the engine sees them (see `planAccountRows`). */
-export function scenarioAccountsFromLedger(
-  s: Pick<PlanScenarioT, 'accounts' | 'ledgerAccounts'>,
-  ledger: LedgerSnapshot,
-): AccountT[] {
-  return planAccountRows(s, ledger).map((r) => r.account)
+export function scenarioAccountsFromLedger(s: Pick<PlanScenarioT, 'accounts'>, ledger: LedgerSnapshot): AccountT[] {
+  return planAccountRows(s, ledger).flatMap((r) => (r.included ? [r.account] : []))
 }
 
 /**

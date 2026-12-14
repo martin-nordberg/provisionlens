@@ -21,6 +21,16 @@ export async function loadFilePlan(): Promise<boolean> {
     return false
   }
   useDocument.getState().loadPlan(stored.doc as PlanDocument)
+  if (stored.upgraded) {
+    // Upgraded from an older schema [P19.2]: saved at once (unless another computer or tab is editing), so the
+    // accounts it left out are left out of this version of the ledger, not of a later one.
+    if (!file.readOnly) await getStoreClient().request('planPut', { doc: stored.doc })
+    if (stored.notes && stored.notes.length > 0)
+      toast.info('Your plan was upgraded. It now includes every ledger account in a role the plan models.', {
+        description: `To keep results unchanged, these accounts are left out of the scenarios that didn’t list them; include them in Accounts in the plan and the other Setup pages. ${stored.notes.join('. ')}.`,
+        duration: 60_000,
+      })
+  }
   return true
 }
 

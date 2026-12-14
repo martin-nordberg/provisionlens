@@ -21,8 +21,8 @@ const factsOf = (accounts: FactAccount[], received: Record<string, number> = {})
   accounts,
   lastYear: { from: '2026-01-01', to: '2026-12-31', totals: new Map(Object.entries(received)) },
 })
-const scenario = (income: { annuities?: unknown[]; streams?: unknown[] }, linked = false): PlanScenarioT =>
-  PlanScenario.parse({ id: 's', name: 'Base', income, ...(linked ? { ledgerAccounts: 'linked' } : {}) })
+const scenario = (income: { annuities?: unknown[]; streams?: unknown[] }): PlanScenarioT =>
+  PlanScenario.parse({ id: 's', name: 'Base', income })
 
 describe('S8’s pension, from its account', () => {
   const TODAY = '2026-11-15'
@@ -84,19 +84,20 @@ describe('annuities from income accounts', () => {
     })
   })
 
-  test('left out, linked-only and planned entries', () => {
+  test('left out and planned entries', () => {
     const facts = factsOf([acct('p', 'State pension', 'pension', full)])
     expect(assembleIncome(scenario({ annuities: [{ ledgerAcctId: 'p', included: false }] }), facts).annuities).toEqual(
       [],
     )
-    expect(assembleIncome(scenario({}, true), facts).annuities).toEqual([])
     const planned = { label: 'Future pension', owner: 'person1', monthly: 1_000, start: '2040-01' }
     expect(assembleIncome(scenario({ annuities: [planned] }), facts).annuities.map((a) => a.label)).toEqual([
       'Future pension',
       'State pension',
     ])
     // A link to an account that's gone drops out.
-    expect(planAnnuityRows(scenario({ annuities: [{ ledgerAcctId: 'gone' }] }, true), facts)).toEqual([])
+    expect(
+      planAnnuityRows(scenario({ annuities: [{ ledgerAcctId: 'gone' }] }), facts).map((r) => r.ledger?.acctId),
+    ).toEqual(['p'])
   })
 
   test('the plan expects payments from the first one, with the COLA each year after it', () => {

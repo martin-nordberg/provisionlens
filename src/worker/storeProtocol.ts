@@ -118,10 +118,10 @@ export interface StoreOps {
   query: { req: { entity: Entity; method: string; args: unknown[] }; res: unknown }
   command: { req: { entity: Entity; method: string; input: unknown }; res: unknown }
   /**
-   * The household's plan [FR-STO-8]: validated, or null when the file has none. A plan of another schema version is
-   * refused.
+   * The household's plan [FR-STO-8]: validated, or null when the file has none. A plan of schema 11 or 12 is upgraded
+   * (`upgraded`, with `notes` naming the accounts it left out, P19.2); another version is refused.
    */
-  planGet: { req: Record<string, never>; res: { doc: unknown } | null }
+  planGet: { req: Record<string, never>; res: { doc: unknown; upgraded?: boolean; notes?: string[] } | null }
   /** Validates and stores the plan, replacing the old one. A change notification for `plan` follows. */
   planPut: { req: { doc: unknown }; res: null }
   /** Several creates as a unit: all are written, or none (an import, FR-IMP-5, FR-MIG-3). */

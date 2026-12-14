@@ -153,7 +153,7 @@ describe('the choice in the ledger', () => {
         ],
         lastYear: { from: '2026-01-01', to: '2026-12-31', totals: new Map() },
       }) as unknown as Pick<LedgerFacts, 'accounts' | 'lastYear'>
-    const scenario = { income: { annuities: [], streams: [] }, ledgerAccounts: 'all' } as never
+    const scenario = { income: { annuities: [], streams: [] } } as never
     const [pending] = planAnnuityRows(scenario, facts(attrs))
     expect(pending!.choice).toMatchObject({ fundedBy: 'fid', exclusionRatio: 0.4, decided: false })
     expect(pending!.choice!.options.map((o) => o.kind)).toEqual(['keep', 'annuity'])

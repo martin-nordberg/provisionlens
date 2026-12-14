@@ -114,7 +114,7 @@ function linkedRow(
 
 /** The scenario's real estate with its sources: linked entries, accounts it doesn't mention, then planned ones. */
 export function planRealEstateRows(
-  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts'> & Partial<Pick<PlanScenarioT, 'goals'>>,
+  s: Pick<PlanScenarioT, 'realEstate'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): PlanRealEstateRow[] {
   const ledger = new Map(propertyFacts(facts).map((p) => [p.acctId, p]))
@@ -146,14 +146,13 @@ export function planRealEstateRows(
     linked.add(l.acctId)
     out.push(linkedRow(entry, i, l, s, facts))
   })
-  if (s.ledgerAccounts !== 'linked')
-    for (const l of ledger.values()) if (!linked.has(l.acctId)) out.push(linkedRow(undefined, null, l, s, facts))
+  for (const l of ledger.values()) if (!linked.has(l.acctId)) out.push(linkedRow(undefined, null, l, s, facts))
   return out
 }
 
 /** The scenario's real estate as the engine sees it. */
 export function assembleRealEstate(
-  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts'> & Partial<Pick<PlanScenarioT, 'goals'>>,
+  s: Pick<PlanScenarioT, 'realEstate'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): RealEstateT[] {
   return planRealEstateRows(s, facts)
@@ -163,7 +162,7 @@ export function assembleRealEstate(
 
 /** The other-real-estate accounts the scenario models, whose linked budget lines aren't spending. */
 export function modeledProperties(
-  s: Pick<PlanScenarioT, 'realEstate' | 'ledgerAccounts'> & Partial<Pick<PlanScenarioT, 'goals'>>,
+  s: Pick<PlanScenarioT, 'realEstate'> & Partial<Pick<PlanScenarioT, 'goals'>>,
   facts: Facts,
 ): Set<string> {
   return new Set(assembleRealEstate(s, facts).flatMap((p) => (p.ledgerAcctId ? [p.ledgerAcctId] : [])))

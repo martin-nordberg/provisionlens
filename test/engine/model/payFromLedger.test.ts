@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan } from '@/engine/model/assemble.ts'
+import { leaveOutUnlisted } from '@/engine/model/leaveOutUnlisted.ts'
 import { type FactAccount, type LedgerFacts, loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { assembleWork, matchYearly, payFacts, planWorkView } from '@/engine/model/payFromLedger.ts'
 import { prepare } from '@/engine/model/prepare.ts'
@@ -47,8 +48,7 @@ const factsWith = (wages: FactAccount[], budget: Facts['budget'] = null): Facts 
   budget,
 })
 const wages = (id: string, owner: string, paycheck: Paycheck) => acct(id, 'wages', 'INCOME', { owner, paycheck })
-const scenario = (work: unknown = {}, linked = false): PlanScenarioT =>
-  PlanScenario.parse({ id: 's', name: 'Base', work, ...(linked ? { ledgerAccounts: 'linked' } : {}) })
+const scenario = (work: unknown = {}): PlanScenarioT => PlanScenario.parse({ id: 's', name: 'Base', work })
 
 describe('pay from paycheck templates', () => {
   test('salary is gross times paychecks a year; saving is each line’s share of gross, Roth by role', () => {
@@ -172,14 +172,26 @@ describe('the scenario’s work', () => {
     expect(assembleWork(fixed, facts).person1.contributions[0]!.percent).toBeUndefined()
   })
 
-  test('left out, linked-only, planned saving, and an adult without paychecks', () => {
+  test('left out, planned saving, and an adult without paychecks', () => {
     const out = scenario({ person1: { contributions: [{ ledgerAcctId: 'k', included: false }] } })
     expect(assembleWork(out, facts).person1.contributions).toEqual([])
-    expect(assembleWork(scenario({}, true), facts).person1.contributions).toEqual([])
     const ira = scenario({ person1: { contributions: [{ account: 'roth', amount: 7_000 }] } })
     expect(assembleWork(ira, facts).person1.contributions.map((c) => c.account)).toEqual(['roth', 'k'])
     expect(assembleWork(scenario({ person2: { salary: 50_000 } }), facts).person2.salary).toBe(50_000)
     expect(assembleWork(scenario(), facts).person2.salary).toBe(0)
+  })
+
+  test('the upgrade to schema 13 leaves out a paycheck line the scenario didn’t list [P19.2]', () => {
+    const s = scenario()
+    const full = {
+      asOf: '2026-12-31',
+      balances: new Map(),
+      lastYear: { from: '', to: '', totals: new Map() },
+      ...facts,
+    }
+    leaveOutUnlisted(s, full as never)
+    expect(s.work.person1.contributions.map((c) => [c.ledgerAcctId, c.included])).toEqual([['k', false]])
+    expect(assembleWork(s, facts).person1.contributions).toEqual([])
   })
 })
 

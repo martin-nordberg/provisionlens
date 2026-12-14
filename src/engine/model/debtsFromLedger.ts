@@ -123,7 +123,7 @@ function row(entry: PlanDebtT | undefined, storedIndex: number | null, ledger: L
  * gone are dropped, as with accounts.
  */
 export function planDebtRows(
-  s: Pick<PlanScenarioT, 'debts' | 'ledgerAccounts'>,
+  s: Pick<PlanScenarioT, 'debts'>,
   facts: Pick<LedgerFacts, 'accounts' | 'balances' | 'asOf'>,
 ): PlanDebtRow[] {
   const loans = new Map<string, LoanFacts>()
@@ -162,8 +162,7 @@ export function planDebtRows(
     linked.add(l.acctId)
     out.push(row(entry, i, l))
   })
-  if (s.ledgerAccounts !== 'linked')
-    for (const l of loans.values()) if (!linked.has(l.acctId)) out.push(row(undefined, null, l))
+  for (const l of loans.values()) if (!linked.has(l.acctId)) out.push(row(undefined, null, l))
   return out
 }
 
@@ -186,7 +185,7 @@ function mortgageOf(r: PlanDebtRow): Mortgage {
  * (with no home, a mortgage isn't modeled, as before); every other modeled loan is a debt.
  */
 export function assembleDebts(
-  s: Pick<PlanScenarioT, 'debts' | 'ledgerAccounts' | 'home'>,
+  s: Pick<PlanScenarioT, 'debts' | 'home'>,
   facts: Pick<LedgerFacts, 'accounts' | 'balances' | 'asOf'>,
 ): Pick<ScenarioT, 'debts'> & { mortgage?: Mortgage } {
   const rows = planDebtRows(s, facts).filter((r) => r.debt !== null)

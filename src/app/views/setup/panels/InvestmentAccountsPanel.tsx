@@ -349,6 +349,15 @@ const linkedColumns: GridColumn<Linked>[] = [
     set: (r) => r,
   },
   {
+    id: 'included',
+    header: 'In this scenario',
+    tip: 'Whether this scenario plans with this account. Turn it off to leave the account out of this scenario only; the ledger keeps it.',
+    type: 'boolean',
+    width: 110,
+    get: (r) => r.included,
+    set: (r, v) => ({ ...r, included: v as boolean }),
+  },
+  {
     id: 'type',
     header: 'Type',
     tip: TIPS['accounts.type'],
@@ -377,12 +386,17 @@ const linkedColumns: GridColumn<Linked>[] = [
  * The scenario entry for a ledger account, stored when it changes: its assumptions, and the balance only as an
  * override [P15.2].
  */
-function linkedEntry(account: AccountT, acctId: string, override: AccountOverrideT): PlanAccountT {
+function linkedEntry(account: AccountT, acctId: string, override: AccountOverrideT, included: boolean): PlanAccountT {
   const { balance: _b, ...rest } = account
   // A deferred annuity's basis is the ledger's; a different one is the scenario's override [FR-RET-10].
   if (rest.type === 'deferred_annuity') delete (rest as { basis?: number }).basis
   const stored = Object.fromEntries(Object.entries(override).filter(([, v]) => v !== undefined))
-  return { ...rest, ledgerAcctId: acctId, ...(Object.keys(stored).length === 0 ? {} : { override: stored }) }
+  return {
+    ...rest,
+    ledgerAcctId: acctId,
+    ...(included ? {} : { included: false }),
+    ...(Object.keys(stored).length === 0 ? {} : { override: stored }),
+  }
 }
 
 /** The row's overrides: its balance as overridden, and a deferred annuity's basis where it isn't the ledger's. */
@@ -394,11 +408,13 @@ function overridesOf(row: Linked, account: AccountT, balance: number | undefined
   return { balance, basis }
 }
 
-function saveLinked(changes: { row: Linked; account: AccountT; override: AccountOverrideT }[], label?: string) {
+type LinkedChange = { row: Linked; account: AccountT; override: AccountOverrideT; included?: boolean }
+
+function saveLinked(changes: LinkedChange[], label?: string) {
   if (changes.length === 0) return
   updateScenario((d) => {
-    for (const { row, account, override } of changes) {
-      const entry = linkedEntry(account, row.ledger.acctId, override)
+    for (const { row, account, override, included } of changes) {
+      const entry = linkedEntry(account, row.ledger.acctId, override, included ?? row.included)
       if (row.storedIndex !== null) d.accounts[row.storedIndex] = entry
       else d.accounts.push(entry)
     }
@@ -449,8 +465,12 @@ export function InvestmentAccountsPanel() {
                     row: linked[i]!,
                     account: row.account,
                     override: overridesOf(linked[i]!, row.account, overrideOf(linked[i]!)),
+                    included: row.included,
                   }))
-                  .filter((c, i) => c.account !== linked[i]!.account),
+                  .filter((c, i) => c.account !== linked[i]!.account || c.included !== linked[i]!.included),
+                next.some((row, i) => row.included !== linked[i]!.included)
+                  ? 'leave an account out or include it'
+                  : undefined,
               )
             }
           />

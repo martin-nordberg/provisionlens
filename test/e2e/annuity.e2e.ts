@@ -268,3 +268,34 @@ test('an account whose role changes from IRA to deferred annuity follows it in A
   await expect(changes).toHaveCount(0)
   await expect(row).toContainText('Deferred annuity')
 })
+
+test('an account can be left out of a scenario and included again', async ({ page }) => {
+  test.setTimeout(120_000)
+  await trySample(page)
+  await addDeferredAnnuity(page, 'leftout', 'Spare annuity', 5_000_000, 1_000_000)
+  await openPage(page, 'Setup', 'Accounts in the plan')
+  const row = page
+    .getByRole('grid', { name: 'Accounts from the ledger' })
+    .getByRole('row')
+    .filter({ hasText: 'Spare annuity' })
+  const inPlan = row.getByRole('gridcell').nth(1)
+  await expect(inPlan).toHaveText('Yes')
+  // Clicking a yes-or-no cell turns it over.
+  await inPlan.click()
+  await expect(inPlan).toHaveText('No')
+  const entry = async () => {
+    const doc = await page.evaluate(async () => {
+      const w = window as unknown as {
+        provisionlensStore: { request(c: string, r: unknown): Promise<{ doc: unknown } | null> }
+      }
+      return (await w.provisionlensStore.request('planGet', {}))!.doc as {
+        scenarios: { accounts: { ledgerAcctId?: string; included?: boolean }[] }[]
+      }
+    })
+    return doc.scenarios[0]!.accounts.find((a) => a.ledgerAcctId === id('acct', 'leftout'))
+  }
+  await expect.poll(entry).toMatchObject({ included: false })
+  await inPlan.click()
+  await expect(inPlan).toHaveText('Yes')
+  await expect.poll(async () => (await entry())?.included).toBeUndefined()
+})

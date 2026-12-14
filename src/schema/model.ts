@@ -10,7 +10,7 @@ import { isSupportedState, unsupportedStateMessage } from '../engine/tax/state/i
 // part of the plan moves to the ledger, the two shapes share its schema.
 
 /** The stored plan's schema version. */
-export const CURRENT_SCHEMA_VERSION = 12
+export const CURRENT_SCHEMA_VERSION = 13
 /** The engine's input shape, frozen at the last version before the plan and the engine split. */
 export const ENGINE_SCHEMA_VERSION = 4
 
@@ -138,6 +138,8 @@ export const AccountOverride = z.object({ balance: NonNegMoney.optional(), basis
  */
 const planBalance = {
   ledgerAcctId: z.string().optional(),
+  /** False leaves a ledger account out of this scenario [FR-LED-5, P19.2]. */
+  included: z.boolean().optional(),
   balance: NonNegMoney.optional(),
   override: AccountOverride.optional(),
 }
@@ -1154,11 +1156,6 @@ export const Scenario = z.object({
   id: z.string(),
   name: z.string(),
   trustFund: TrustFund,
-  /**
-   * Which ledger accounts the plan uses [FR-LED-5]: every account in a modeled role ('all', the default), or only the
-   * accounts listed here and linked by ID ('linked': the plan keeps exactly its accounts).
-   */
-  ledgerAccounts: z.enum(['all', 'linked']).optional(),
   accounts: z.array(Account).default([]),
   /** Each adult's pay and saving from it, through their retirement date [FR-BLD-1, FR-BLD-2]. */
   work: z.object({ person1: Work, person2: Work }).prefault({}),

@@ -7,6 +7,16 @@ import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { PlanDocumentError, readPlan, writePlan } from '@/store/plan/planDocument.ts'
 import { asPlanDocument } from '../../planFixture.ts'
 
+const emptyFacts = {
+  asOf: '2026-12-31',
+  accounts: [],
+  balances: new Map(),
+  lastYear: { from: '2026-01-01', to: '2026-12-31', totals: new Map() },
+  yearToDate: { from: '2026-01-01', to: '2026-12-31', totals: new Map() },
+  budget: null,
+  nextBudget: null,
+}
+
 // FR-STO-8, D: OQ-STO-6: the planning document in the .plens file, round-tripped; P15.13: only the current schema
 // version is read.
 
@@ -60,14 +70,45 @@ describe('planning document', () => {
     await expect(readPlan(db, f.codec)).rejects.toThrow(/older version of the app \(schema 10\)/)
   })
 
-  // P17.1: schema 12 only added the deferred annuity account to schema 11, so an 11 reads as it is.
-  test('a schema 11 plan reads as schema 12', async () => {
-    const f = await newFile()
+  /** Stores `raw` as a plan of an older schema version. */
+  const storeOld = async (f: Awaited<ReturnType<typeof newFile>>, raw: object, version: number) => {
     const db = f.store.actionLog.driver
+    await writePlan(db, f.codec, await household())
+    const { iv, payload } = await f.codec.encode(JSON.stringify({ ...raw, schemaVersion: version }))
+    db.run('UPDATE plan_document SET schema_version = ?, iv = ?, payload = ?', [version, iv, payload])
+  }
+
+  // P17.1, P19.2: schemas 11 and 12 differ from 13 only by `ledgerAccounts`; without 'linked' they read as they are.
+  test('a schema 11 or 12 plan reads as schema 13, upgraded', async () => {
+    for (const version of [11, 12]) {
+      const f = await newFile()
+      const doc = await household()
+      await storeOld(f, { ...doc, scenarios: doc.scenarios.map((s) => ({ ...s, ledgerAccounts: 'all' })) }, version)
+      expect(await readPlan(f.store.actionLog.driver, f.codec)).toEqual({ doc, upgraded: true, notes: [] })
+    }
+  })
+
+  test('a linked-only scenario is upgraded with the ledger: the accounts it didn’t list are left out', async () => {
+    const f = await newFile()
     const doc = await household()
-    const { iv, payload } = await f.codec.encode(JSON.stringify({ ...doc, schemaVersion: 11 }))
-    await writePlan(db, f.codec, doc)
-    db.run('UPDATE plan_document SET schema_version = 11, iv = ?, payload = ?', [iv, payload])
-    expect((await readPlan(db, f.codec))!.doc).toEqual(doc)
+    await storeOld(f, { ...doc, scenarios: doc.scenarios.map((s) => ({ ...s, ledgerAccounts: 'linked' })) }, 12)
+    const db = f.store.actionLog.driver
+    await expect(readPlan(db, f.codec)).rejects.toThrow(/without its ledger/)
+    const facts = {
+      ...emptyFacts,
+      accounts: [
+        { id: 'acctroth', name: 'Old Roth', acctType: 'ASSET', role: 'roth-ira', roleAttrs: { owner: 'person1' } },
+      ],
+    } as never
+    let asked = ''
+    const read = await readPlan(db, f.codec, async (baseDate) => {
+      asked = baseDate
+      return facts
+    })
+    expect(asked).toBe(doc.household.baseDate)
+    expect(read!.upgraded).toBe(true)
+    expect(read!.notes).toEqual(doc.scenarios.map((s) => `${s.name}: Old Roth`))
+    const entry = read!.doc.scenarios[0]!.accounts.at(-1)!
+    expect(entry).toMatchObject({ type: 'roth_ira', ledgerAcctId: 'acctroth', included: false })
   })
 })

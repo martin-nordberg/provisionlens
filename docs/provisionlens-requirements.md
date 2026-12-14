@@ -334,7 +334,7 @@ in the tree.
   facts** (accounts, roles, balances, last year's totals and the budgets for years 1 and 2), so a change in the ledger
   reaches every result without the plan storing a copy *(D: OQ-ROLE-11)*.
   - **Which accounts:** every ledger account in a role the plan models is in every scenario, unless the scenario
-    leaves it out (**Leave out of the plan**, per account, debt, property, income and line of saving from pay). A
+    leaves it out (**In this scenario** turned off, per account, debt, property, income and line of saving from pay). A
     scenario never keeps a fixed list of accounts, so an account given a modeled role joins every scenario at once.
   - **Its kind follows its role:** an account's type (Traditional IRA, Deferred annuity, …) and owner are the
     role's, always. When the role changes, a scenario's settings for the account that still apply (its return and

@@ -2268,7 +2268,7 @@ never joined; nothing on the page showed or changed it.
       "Close anyway?" and a hand-over gave up. The extra wait made it show in the e2e tests. `flushAll` saves again
       until nothing is pending, and closing and handing over use it.
     - A close or hand-over right after waking waits for the hold too (up to a minute).
-- **P19 in progress**
+- **P19 done**
   - **P19.1 done** (2026-12-14). `planAccountRows` (`src/engine/model/fromLedger.ts`) runs each linked entry through
     `followRole`: the role's account (`engineAccountFor`) decides the kind. The same kind keeps the entry with the
     role's owner, beneficiary and inherited-IRA facts over it; another kind is the role's account with the entry's id,
@@ -2278,3 +2278,22 @@ never joined; nothing on the page showed or changed it.
     `test/engine/model/followRole.test.ts` (same kind, owner change, kind change, the role's fee, an unmodeled role);
     `annuity.e2e.ts` changes an IRA with a stored entry to a deferred annuity and saves it. The samples' goldens are
     unchanged.
+  - **P19.2 done** (2026-12-14). Plan accounts gained `included` (`planBalance` in `src/schema/model.ts`); a
+    left-out account is a row with `included: false` and isn't in `scenarioAccountsFromLedger`. Accounts in the plan
+    has an **In this scenario** column, as Debts has, rather than the Leave out and Include buttons planned.
+    `ledgerAccounts` is gone from the schema (13) and from every row builder (accounts, debts, real estate,
+    annuities, income streams, saving from pay). `leaveOutUnlisted` (`src/engine/model/leaveOutUnlisted.ts`) is the
+    upgrade: it runs each builder on the scenario and adds an `included: false` entry for each ledger account that
+    would join, and for every income-stream account (with a yearly amount or not yet). `readPlan` upgrades schemas 11
+    and 12 (`readPlan(db, codec, loadFacts)`; the store worker's `planGet` passes `loadLedgerFacts`, as P15.2's
+    migrations did) and returns `upgraded` and `notes`; `loadFilePlan` saves an upgraded plan at once unless the file
+    is read-only, and a notice names what was left out in each scenario. Tests: `leaveOutUnlisted.test.ts` (every
+    kind left out, nothing new in the assembled plan; what's listed stays), the upgrade in `fromLedger.test.ts` (the
+    accounts assembled are the same as under 'linked', upgrading twice changes nothing, including one brings it in)
+    and `payFromLedger.test.ts` (a paycheck line); `planDocument.test.ts` (11 and 12 read as 13, a 'linked' plan is
+    upgraded with the ledger and refused without it); `annuity.e2e.ts` leaves an account out and includes it again.
+    The samples' goldens are unchanged. Not done here:
+    - No e2e test opens a schema-12 file: the browser can only store schema 13, so the upgrade is tested in the
+      store's unit tests.
+    - The owner's file is the one with 'linked' scenarios; open it after the release and read the notice.
+
