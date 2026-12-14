@@ -2,6 +2,12 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.14.15.46
+
+- **Accounts in the plan follow the ledger**: change an account's role and every scenario follows at once. An IRA changed to a deferred annuity is a deferred annuity in the plan, keeping its return and fee; a note on Accounts in the plan says what changed, with **Save in its new kind**. An account changed to a role the plan doesn't model leaves the plan.
+- **Every account is in every scenario**: each ledger account in a role the plan models is in every scenario. A plan converted from the older retirement app used to take only the accounts it started with, so accounts whose roles were set later were missing. To keep an account out of one scenario, turn off its new **In this scenario** column (Debts, Other income and Work and pay already had one).
+- **Your plan is upgraded when you open the file**: for a plan that took only its own accounts, the upgrade leaves every other account out, so your results don't change, and a notice lists them by scenario. Turn on **In this scenario** for the ones you want in the plan, on Accounts in the plan and the other Setup pages. After the upgrade, earlier versions of the app can't open the file: update both computers.
+
 ## 26.12.14
 
 - **Share a file between two computers**: keep the file in a OneDrive folder (or Google Drive, Syncthing or a shared folder) that's on both computers, and one computer edits it while the other shows it read-only. The read-only one says who is editing and when they last used it, and shows their changes within about half a minute. The new how-to **Share a file between two computers** says how to set it up.
