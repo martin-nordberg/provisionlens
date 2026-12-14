@@ -101,6 +101,56 @@ export type PlanAccountRow = {
   overridden: boolean
   /** The scenario's basis replaces a deferred annuity's [FR-RET-10]. */
   basisOverridden?: boolean
+  /**
+   * The account's role changed in the ledger since the scenario stored its entry [FR-LED-5]: the row is the role's
+   * kind, with the entry's return and fee; `from` is the kind the entry was stored as.
+   */
+  roleChanged?: { from: AccountT['type'] }
+}
+
+/** Facts the role gives an account of the same kind, over whatever the scenario's entry stored [FR-LED-5]. */
+const ROLE_FACTS = [
+  'owner',
+  'beneficiary',
+  'flavor',
+  'decedentBirthDate',
+  'decedentDeathDate',
+  'beneficiaryClass',
+] as const
+
+/**
+ * A linked entry as its ledger account's role makes it now [FR-LED-5]: the role's kind and owner, always. The same
+ * kind keeps the entry's settings; another kind is the role's account with the entry's return and fee. Null when the
+ * role isn't one the plan models (any more).
+ */
+function followRole(
+  entry: PlanAccountT,
+  a: LedgerSnapshot['accounts'][number],
+  balance: number,
+): { account: AccountT; from?: AccountT['type'] } | null {
+  const derived = engineAccountFor(a, balance) as (Partial<AccountT> & { type: AccountT['type'] }) | null
+  if (!derived) return null
+  const sameKind =
+    derived.type === entry.type &&
+    (derived.type !== 'inherited_ira' ||
+      (derived as { flavor?: string }).flavor === (entry as { flavor?: string }).flavor)
+  if (sameKind) {
+    const account = engineAccount(entry, balance) as Record<string, unknown>
+    for (const k of ROLE_FACTS) if (k in derived) account[k] = (derived as Record<string, unknown>)[k]
+    return { account: account as AccountT }
+  }
+  // Not every kind has a return or a fee (a cash reserve has a rate): the role's defaults fill in.
+  const kept = entry as { return?: unknown; fee?: number }
+  const fee = (derived as { fee?: number }).fee ?? kept.fee ?? 0
+  return {
+    account: {
+      ...derived,
+      ...(entry.id ? { id: entry.id } : {}),
+      return: kept.return ?? { preset: 'moderate' },
+      fee,
+    } as AccountT,
+    from: entry.type,
+  }
 }
 
 /** A stored entry as the engine sees it, with its balance. */
@@ -137,11 +187,15 @@ export function planAccountRows(
       out.push({ account: engineAccount(entry, entry.balance ?? 0), storedIndex: i, overridden: false }) // planned
       return
     }
-    if (!byId.has(entry.ledgerAcctId)) return
-    linked.add(entry.ledgerAcctId)
+    const ledgerAccount = byId.get(entry.ledgerAcctId)
+    if (!ledgerAccount) return
     const override = entry.override?.balance
+    const followed = followRole(entry, ledgerAccount, override ?? dollars(entry.ledgerAcctId))
+    // A role the plan doesn't model (any more): the account isn't in the plan, as if it were gone.
+    if (!followed) return
+    linked.add(entry.ledgerAcctId)
     const ledgerSource = source(entry.ledgerAcctId)
-    let account = engineAccount(entry, override ?? dollars(entry.ledgerAcctId))
+    let account = followed.account
     // A deferred annuity's basis is the ledger's unless the scenario overrides it.
     const basisOverride = entry.override?.basis
     if (account.type === 'deferred_annuity') {
@@ -155,6 +209,7 @@ export function planAccountRows(
       ledger: ledgerSource,
       overridden: override !== undefined,
       ...(basisOverride !== undefined ? { basisOverridden: true } : {}),
+      ...(followed.from ? { roleChanged: { from: followed.from } } : {}),
     })
   })
   for (const a of ledger.accounts) {

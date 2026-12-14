@@ -333,6 +333,12 @@ in the tree.
   accounts, assumptions, planned entries and overrides; every engine run uses the plan **assembled with the ledger's
   facts** (accounts, roles, balances, last year's totals and the budgets for years 1 and 2), so a change in the ledger
   reaches every result without the plan storing a copy *(D: OQ-ROLE-11)*.
+  - **Which accounts:** every ledger account in a role the plan models is in every scenario, unless the scenario
+    leaves it out (**Leave out of the plan**, per account, debt, property, income and line of saving from pay). A
+    scenario never keeps a fixed list of accounts, so an account given a modeled role joins every scenario at once.
+  - **Its kind follows its role:** an account's type (Traditional IRA, Deferred annuity, …) and owner are the
+    role's, always. When the role changes, a scenario's settings for the account that still apply (its return and
+    fee) are kept, the rest are dropped, and the account says so.
 - **FR-LED-6** Plan starting balances come from ledger balances as of the base date: the latest balance assertion
   or computed balance. They are shown with their as-of date and the account they come from, and the user can override
   them per scenario: an override shows as "Overridden in this scenario" beside the ledger's figure, with **Use the

@@ -1343,6 +1343,50 @@ takes it automatically when its user is active, and a save never overwrites chan
 
 ---
 
+## P19 — Accounts in the plan follow the ledger
+
+Goal: a role change in the ledger reaches every scenario at once (FR-LED-5). Two things stopped it. A scenario's
+entry for a ledger account kept the type and owner it had when it was stored, so an IRA changed to a deferred
+annuity stayed an IRA in the plan. And a scenario could be limited to the accounts it listed
+(`ledgerAccounts: 'linked'`, set for plans converted from ssmodel), so an account given a retirement role later
+never joined; nothing on the page showed or changed it.
+
+- **Every task** updates its help pages, tooltips, the requirements it names, and the status section below.
+- **Results don't change at the upgrade.** P19.2 changes the stored plan (schema 13): each scenario that took only
+  its listed accounts gets an entry marking every other account in a modeled role as left out, so its results are
+  the same until the user includes them. The eight samples' results are unchanged (they never used 'linked').
+
+**P19.1 The account's kind follows its role**
+- Covers: FR-LED-5.
+- Steps:
+  - `planAccountRows` (`src/engine/model/fromLedger.ts`): a linked entry takes its type and owner (and an inherited
+    IRA's original owner's dates and class, a 529's beneficiary) from the account's role every time. When the type
+    differs from the stored entry's, the row is rebuilt from the role with the entry's return and fee, and says
+    `roleChanged: { from }`; a role the plan no longer models drops the row, as a removed account does;
+  - Accounts in the plan notes each changed account ("its role changed in the ledger: was Traditional IRA") with
+    **Save in its new kind**, which stores the entry as the row shows it; any edit to the row does the same.
+- Done when: unit tests cover a type change, an owner change and a role the plan no longer models; an e2e test
+  changes an account's role from Traditional IRA to Deferred annuity and sees it on Accounts in the plan.
+
+**P19.2 Leave out of the plan, and no fixed lists**
+- Covers: FR-LED-5.
+- Steps:
+  - plan accounts gain `included` (as debts, properties, income and saving from pay have); a left-out account is
+    shown on Accounts in the plan, marked, and isn't in the engine's accounts; **Leave out of the plan** and
+    **Include in the plan** per account;
+  - `ledgerAccounts` goes from the schema (schema 13) and from every row builder (accounts, debts, real estate,
+    annuities, income streams, saving from pay);
+  - the upgrade from schema 12 reads the ledger again (the store worker's `planGet` passes the ledger's facts, as
+    P15.2's migrations did): for each scenario with 'linked', every ledger account that would now join, of each
+    kind, gets an entry with `included: false`. The app saves the upgraded plan and lists what was left out, by
+    scenario, in a notice;
+  - help: Accounts in the plan, and the release notes when it ships.
+- Done when: unit tests of the upgrade for each kind with a ledger fixture (a 'linked' scenario's results are the
+  same before and after); an e2e test leaves an account out and includes it again; the samples' goldens are
+  unchanged.
+
+---
+
 ## After the first release
 
 - **States**, one task each with rule data, tests and a worked example: NC, GA, FL, NY, VA, PA, then others as users
@@ -2224,3 +2268,13 @@ takes it automatically when its user is active, and a save never overwrites chan
       "Close anyway?" and a hand-over gave up. The extra wait made it show in the e2e tests. `flushAll` saves again
       until nothing is pending, and closing and handing over use it.
     - A close or hand-over right after waking waits for the hold too (up to a minute).
+- **P19 in progress**
+  - **P19.1 done** (2026-12-14). `planAccountRows` (`src/engine/model/fromLedger.ts`) runs each linked entry through
+    `followRole`: the role's account (`engineAccountFor`) decides the kind. The same kind keeps the entry with the
+    role's owner, beneficiary and inherited-IRA facts over it; another kind is the role's account with the entry's id,
+    return and fee (the role's fee first, as a deferred annuity's), and the row has `roleChanged: { from }`. A role
+    the plan doesn't model drops the row. Accounts in the plan lists changed accounts above the table ("Accounts whose
+    role changed") with **Save in its new kind**; saving any edit to the row stores it in its new kind too. Tests:
+    `test/engine/model/followRole.test.ts` (same kind, owner change, kind change, the role's fee, an unmodeled role);
+    `annuity.e2e.ts` changes an IRA with a stored entry to a deferred annuity and saves it. The samples' goldens are
+    unchanged.

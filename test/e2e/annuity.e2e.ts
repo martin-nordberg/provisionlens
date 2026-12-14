@@ -210,3 +210,61 @@ test('the near-retirement sample has a variable annuity in the plan, its choice 
   await page.getByRole('button', { name: 'Help for this page' }).click()
   await expect(page.getByTestId('help-panel').getByRole('link', { name: 'Plan an annuity' })).toBeVisible()
 })
+
+test('an account whose role changes from IRA to deferred annuity follows it in Accounts in the plan', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await trySample(page)
+  // An IRA, and the scenario's entry for it, stored while it was one (as a plan converted from ssmodel has).
+  await addDeferredAnnuity(page, 'oldira', 'Old IRA', 5_000_000, 0)
+  const acctId = id('acct', 'oldira')
+  await store(page, 'command', 'accounts', 'patchAccount', {
+    id: acctId,
+    role: 'traditional-ira',
+    roleAttrs: { owner: 'person1' },
+  })
+  await page.evaluate(async (acctId) => {
+    const w = window as unknown as {
+      provisionlensStore: { request(command: string, req: unknown): Promise<{ doc: unknown } | null> }
+      provisionlensLoadPlan(): Promise<boolean>
+    }
+    const doc = (await w.provisionlensStore.request('planGet', {}))!.doc as {
+      scenarios: { accounts: object[] }[]
+    }
+    for (const s of doc.scenarios)
+      s.accounts.push({
+        type: 'traditional_ira',
+        owner: 'person1',
+        ledgerAcctId: acctId,
+        return: { preset: 'aggressive' },
+        fee: 0.004,
+      })
+    await w.provisionlensStore.request('planPut', { doc })
+    await w.provisionlensLoadPlan()
+  }, acctId)
+
+  await openPage(page, 'Setup', 'Accounts in the plan')
+  const row = page
+    .getByRole('grid', { name: 'Accounts from the ledger' })
+    .getByRole('row')
+    .filter({ hasText: 'Old IRA' })
+  await expect(row).toContainText('Traditional IRA')
+  const changes = page.getByRole('list', { name: 'Accounts whose role changed' })
+  await expect(changes).toHaveCount(0)
+
+  // The role changes in the ledger: the plan follows at once.
+  await store(page, 'command', 'accounts', 'patchAccount', {
+    id: acctId,
+    role: 'deferred-annuity',
+    roleAttrs: { owner: 'person1', basis: 3_000_000 },
+  })
+  await expect(row).toContainText('Deferred annuity')
+  await expect(row).toContainText('$30,000')
+  await expect(changes).toContainText(
+    'Old IRA: its role changed in the ledger, so the plan now treats it as Deferred annuity, not Traditional IRA.',
+  )
+  await changes.getByRole('button', { name: 'Save in its new kind' }).click()
+  await expect(changes).toHaveCount(0)
+  await expect(row).toContainText('Deferred annuity')
+})

@@ -3,6 +3,7 @@ import { FieldRow, Panel } from '@/app/components/fields.tsx'
 import { DataGrid, type GridColumn } from '@/app/components/grid/DataGrid.tsx'
 import { LedgerValue } from '@/app/components/LedgerValue.tsx'
 import { TIPS } from '@/app/tips.ts'
+import { Button } from '@/components/ui/button'
 import type { PlanAccountRow } from '@/engine/model/fromLedger.ts'
 import { Account, type AccountOverrideT, type AccountT, type PlanAccountT, type PlanScenarioT } from '@/schema/model.ts'
 import { updateScenario, useActiveScenario, usePlanAccountRows, usePlanIncomeRows } from '@/state/scenario.ts'
@@ -436,6 +437,7 @@ export function InvestmentAccountsPanel() {
         </p>
       ) : (
         <>
+          <RoleChanges linked={linked} overrideOf={overrideOf} />
           <DataGrid
             label="Accounts from the ledger"
             rows={linked}
@@ -518,6 +520,44 @@ export function InvestmentAccountsPanel() {
         onChange={(i) => savePlanned(regular, i)}
       />
     </Panel>
+  )
+}
+
+const kindLabel = (type: string) =>
+  [...typeOptions, { value: 'inherited_ira', label: 'Inherited IRA' }].find((o) => o.value === type)?.label ?? type
+
+/**
+ * Accounts whose role changed in the ledger since the scenario stored them [FR-LED-5, P19.1]: they're in the plan as
+ * their new kind already; saving stores the scenario's entry that way too.
+ */
+function RoleChanges({ linked, overrideOf }: { linked: Linked[]; overrideOf: (r: Linked) => number | undefined }) {
+  const changed = linked.filter((r) => r.roleChanged)
+  if (changed.length === 0) return null
+  return (
+    <ul aria-label="Accounts whose role changed" className="grid gap-1 text-xs">
+      {changed.map((r) => (
+        <li key={r.ledger.acctId} className="flex flex-wrap items-center gap-2 rounded border border-amber-300 p-2">
+          <span>
+            <strong>{r.ledger.name}</strong>: its role changed in the ledger, so the plan now treats it as{' '}
+            {kindLabel(r.account.type)}, not {kindLabel(r.roleChanged!.from)}. Its return and fee are kept; this
+            scenario’s other settings for it no longer apply.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-6"
+            onClick={() =>
+              saveLinked(
+                [{ row: r, account: r.account, override: overridesOf(r, r.account, overrideOf(r)) }],
+                'save an account in its new kind',
+              )
+            }
+          >
+            Save in its new kind
+          </Button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
