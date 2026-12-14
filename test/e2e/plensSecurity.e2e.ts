@@ -110,3 +110,43 @@ test('encryption can be turned off with a warning, and on again with a new recov
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Saved')
 })
+
+test('closing the app without File › Close backs the file up too, once per change', async ({ page }) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  await setPickers(page, {})
+  await plensMenu(page, 'File settings…')
+  await page.getByRole('button', { name: 'Choose backup folder…' }).click()
+  await expect(page.getByTestId('settings-backup-folder')).toContainText('“Backups”')
+  await page.keyboard.press('Escape')
+  // Closing the window or the browser hides the app first: that's when the backups are written.
+  const hide = () =>
+    page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    })
+  const browserBackups = async () => {
+    await plensMenu(page, 'File settings…')
+    const n = await page.getByTestId('settings-backups').locator('li').count()
+    await page.keyboard.press('Escape')
+    return n
+  }
+
+  // Hidden without a change since the file was opened: nothing to back up.
+  await hide()
+  await page.waitForTimeout(500)
+  expect(await readFolder(page, 'Backups')).toEqual([])
+
+  await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
+  await hide()
+  await expect
+    .poll(() => readFolder(page, 'Backups'))
+    .toEqual([expect.stringMatching(/^Household \d{4}-\d{2}-\d{2}\.plens$/)])
+  await expect.poll(browserBackups).toBe(1)
+  // Hidden again with no change since: no second backup.
+  await hide()
+  await page.waitForTimeout(500)
+  expect(await browserBackups()).toBe(1)
+})

@@ -5,7 +5,14 @@ import { toast } from 'sonner'
 import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
 import { PlensDialogs } from '@/app/files/PlensDialogs.tsx'
 import { usePlanSync } from '@/app/files/planSync.ts'
-import { flushPlens, hasUnsavedPlens, openPlensHandle, savePlensCopy, usePlensFile } from '@/app/files/plensFile.ts'
+import {
+  backUpOnHide,
+  flushPlens,
+  hasUnsavedPlens,
+  openPlensHandle,
+  savePlensCopy,
+  usePlensFile,
+} from '@/app/files/plensFile.ts'
 import { ConflictBanner, ShareBanner } from '@/app/files/ShareBanner.tsx'
 import { savePendingDrafts } from '@/app/ledger/draft.ts'
 import { useLaunchQueue } from '@/app/pwa/useLaunchQueue.ts'
@@ -50,9 +57,10 @@ export function AppShell() {
         e.preventDefault()
       }
     }
-    // Save the .plens file when the app is hidden (switching apps, closing the laptop) [FR-STO-3].
+    // Save the .plens file when the app is hidden (switching apps, closing the laptop) [FR-STO-3], then back it up if
+    // it changed since its last backup: closing the window or the browser hides the app first [FR-STO-6].
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') void flushPlens()
+      if (document.visibilityState === 'hidden') void flushPlens().then(() => backUpOnHide())
     }
     // Leaving the page saves any detail form's draft, as far as the browser allows.
     const onPageHide = () => void savePendingDrafts()

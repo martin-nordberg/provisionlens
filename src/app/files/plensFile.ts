@@ -339,6 +339,8 @@ async function attachWriter(
   // Record this device in the file and save, with any new, recovered or migrated content [FR-STO-4].
   await markOpen()
   await autosaver.flush()
+  // Hiding the app backs it up only after this (FR-STO-6).
+  backedUpVersion = await client.request('contentVersion', {})
 }
 
 /** Follows a file that another tab is editing: reload its snapshot after each announced change. */
@@ -893,6 +895,7 @@ export async function closePlens(): Promise<boolean> {
   for (const cleanup of cleanups) cleanup()
   channel.close()
   session = null
+  backedUpVersion = null
   await client.request('close', { keepWorkingCopy: !saved })
   lock?.release()
   usePlensFile.setState({
@@ -1159,10 +1162,16 @@ async function saveFileChange(): Promise<void> {
 }
 
 /** Copies the file to the rolling OPFS backups and, at most daily, to the backup folder [FR-STO-6]. */
+/** The open file's content version at its last backup: hiding the app backs it up again only after a change. */
+let backedUpVersion: number | null = null
+
 async function backUp(file: OpenPlens): Promise<void> {
   try {
-    const bytes = await getStoreClient().request('export', {})
+    const client = getStoreClient()
+    const version = await client.request('contentVersion', {})
+    const bytes = await client.request('export', {})
     await saveRollingBackup(file.fileId, bytes)
+    backedUpVersion = version
     const folder = await backupFolder()
     if (folder && (await ensurePermission(folder as unknown as FileSystemFileHandle))) {
       await writeFolderBackup(folder, file.name, bytes)
@@ -1170,6 +1179,18 @@ async function backUp(file: OpenPlens): Promise<void> {
   } catch (err) {
     toast.warning(`The backup of ${file.name} failed: ${errorText(err)}`)
   }
+}
+
+/**
+ * Backs the open file up when the app is hidden, as closing it does [FR-STO-6]: closing the window or the browser
+ * without File › Close hides the app first, so the backups are written then, after the save. Only when the file has
+ * changed since its last backup, and only on the computer editing it.
+ */
+export async function backUpOnHide(): Promise<void> {
+  const file = usePlensFile.getState().file
+  if (!file || file.readOnly || !session?.autosaver || file.sample) return
+  if ((await getStoreClient().request('contentVersion', {})) === backedUpVersion) return
+  await backUp(file)
 }
 
 // File settings [FR-STO-5, FR-STO-6].

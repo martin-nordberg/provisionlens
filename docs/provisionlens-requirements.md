@@ -1215,7 +1215,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - A forgotten password with no recovery key means the data is lost, and the app says so plainly.
 - **FR-STO-6** **Backups:** rolling copies in OPFS (default: the last 10 closes), plus an optional **backup
   folder** chosen once (directory handle in IndexedDB). The app writes a dated copy there on close, at most once a
-  day, keeping 30 days of copies plus one per month *(D: OQ-STO-4)*.
+  day, keeping 30 days of copies plus one per month *(D: OQ-STO-4)*. Closing the window or the browser without
+  File › Close counts as closing: when the app is hidden, it saves and then backs up (both kinds) if the file
+  changed since its last backup.
 - **FR-STO-7** **Versions:**
   - The file records its schema version.
   - Older versions migrate forward on open: the change log's migrations (Checquery's and ProvisionLens's own). The
