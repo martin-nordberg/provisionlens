@@ -2,6 +2,15 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.14
+
+- **Share a file between two computers**: keep the file in a OneDrive folder (or Google Drive, Syncthing or a shared folder) that's on both computers, and one computer edits it while the other shows it read-only. The read-only one says who is editing and when they last used it, and shows their changes within about half a minute. The new how-to **Share a file between two computers** says how to set it up.
+- **Handing the file over**: a computer that hasn't been used for 15 minutes saves and hands the file over, and the other takes it as soon as someone uses it there. **Ask to edit** asks the editing computer for it: it hands over at once if no one is using it, and otherwise asks there (**Keep editing** or **Hand over**), handing over if no one answers within two minutes. **Take over now** takes it from a computer that's asleep or off.
+- **Sharing settings**: File settings has a new section, **Sharing with another computer**: this computer's name (shown on the other), how long before it hands the file over (or never), whether to take the file when it's free, and **Allow the folder…**, which asking to edit and finding conflict copies need. Do it on both computers.
+- **No saving over the other computer's work**: a computer that lost the file while it was asleep doesn't save over it when it wakes. It waits up to a minute for the sync service to catch up before it saves; then, if the other computer has the file, it turns read-only with the other's version, keeps its own latest changes in the browser's backups, and offers **Save my changes as a copy…**.
+- **Conflict copies**: if both computers edited at once, offline, the sync service keeps both versions under two names. The app warns when it finds one in the folder, with **Open read-only**, **Move to the backup folder** and **Ignore**. It doesn't merge them.
+- **"Open anyway" is gone**: a file another computer or tab is editing opens read-only instead. Update both computers: an earlier version only warns that the file is open elsewhere.
+
 ## 26.12.12
 
 - **Deferred annuities**: give an account the **Deferred annuity** role, with its owner, its investment in the contract (the premiums paid, its basis) and its yearly fee, and it's in the plan like any savings account: in Accounts in the plan, the balance fan and Results. Withdrawals come after the brokerage account in the usual order. They're taxed gains first, with a 10% additional tax before 59½, and the gain counts toward the 3.8% net investment income tax. Heirs pay tax on what's left of the gain. South Carolina taxes the gain without the retirement deduction.
