@@ -23,6 +23,7 @@ import { genTxnId } from '@/ledger/transactions/TxnId.ts'
 import type { Vendor } from '@/ledger/vendors/Vendor.ts'
 import { formatCents } from '@/lib/format.ts'
 import { useSettings } from '@/state/settingsStore.ts'
+import { getStoreClient } from '@/state/storeClient.ts'
 import { AmountField, amountLabelsFor, DateField, fieldPlaceholders, ListField, TextField } from './registerFields.tsx'
 
 // The register's row editor [FR-LED-3, FR-UI-31], as Checquery's: keyboard-first, in tab order (date,
@@ -39,9 +40,10 @@ export interface EditorProps {
   accounts: Account[]
   categories: AccountCategory[]
   vendors: Vendor[]
-  /** The date a new transaction starts with (the last one entered, or today). */
+  /** The date a new transaction starts with (the last one added in this register this session, or today). */
   defaultDate: string
-  onSaved: (date: string) => void
+  /** Saved: `close` for Save and close (or an edit), otherwise the editor stays open for another. */
+  onSaved: (date: string, close: boolean) => void
   onCancel: () => void
 }
 
@@ -121,6 +123,10 @@ export function TransactionEditor(props: EditorProps) {
       : [blankLine()]
   })
   const [review, setReview] = useState<boolean>(txn?.needsReview ?? false)
+  // Repeat the prior transaction [FR-UI-31, from Checquery]: offered once a vendor is chosen, until something other
+  // than the date, number or vendor is changed by hand.
+  const [touched, setTouched] = useState(false)
+  const touch = () => setTouched(true)
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -151,7 +157,33 @@ export function TransactionEditor(props: EditorProps) {
   const setAmount = (key: number, side: Side, cents: number | null) =>
     setLine(key, cents === null ? { [side]: null } : { [side]: cents, [other(side)]: null })
 
-  const save = async () => {
+  const chosenVendor = vendors.find((x) => x.name.toLowerCase() === vendor.trim().toLowerCase())
+  const canRepeat = !txn && !!chosenVendor && !touched
+  /** Copies the vendor's latest transaction in this register: its description, accounts and amounts. */
+  const repeatPrior = async () => {
+    if (!chosenVendor) return
+    const prior = (await getStoreClient().request('query', {
+      entity: 'transactions',
+      method: 'findLatestTransactionForVendorAndAccount',
+      args: [chosenVendor.id, acctId],
+    })) as Transaction | null
+    if (!prior) return setProblem(`There’s no earlier transaction with ${chosenVendor.name} in this register.`)
+    setProblem(null)
+    setDescription(prior.description ?? '')
+    const priorLines = linesOf(prior, acctId)
+    setLines(
+      priorLines.length > 0
+        ? priorLines.map((l) => ({
+            key: nextKey++,
+            account: pathOf(l.acctId),
+            debit: l.debit || null,
+            credit: l.credit || null,
+          }))
+        : [blankLine()],
+    )
+  }
+
+  const save = async (close = false) => {
     if (saving) return
     const vendorText = vendor.trim()
     const v = vendorText ? vendors.find((x) => x.name.toLowerCase() === vendorText.toLowerCase()) : undefined
@@ -189,7 +221,7 @@ export function TransactionEditor(props: EditorProps) {
           entries,
         })
     setSaving(false)
-    if (ok) onSaved(date)
+    if (ok) onSaved(date, close || !!txn)
   }
 
   const saveRef = useRef(save)
@@ -219,7 +251,7 @@ export function TransactionEditor(props: EditorProps) {
       onKeyDown={onKeyDown}
     >
       <div className="grid grid-cols-[8rem_5rem_1fr_1fr] gap-2">
-        <DateField label="Date" tip={LEDGER_TIPS['txn.date']} value={date} onChange={setDate} autoFocus />
+        <DateField label="Date" tip={LEDGER_TIPS['txn.date']} value={date} onChange={setDate} autoFocus steppers />
         <TextField
           label="Number"
           tip={LEDGER_TIPS['txn.code']}
@@ -239,7 +271,10 @@ export function TransactionEditor(props: EditorProps) {
           label="Description"
           tip={LEDGER_TIPS['txn.description']}
           value={description}
-          onChange={setDescription}
+          onChange={(t) => {
+            setDescription(t)
+            touch()
+          }}
           placeholder={hint.description}
         />
       </div>
@@ -272,7 +307,10 @@ export function TransactionEditor(props: EditorProps) {
               hideLabel
               tip={LEDGER_TIPS['split.account']}
               value={l.account}
-              onChange={(t) => setLine(l.key, { account: t })}
+              onChange={(t) => {
+                setLine(l.key, { account: t })
+                touch()
+              }}
               options={accountOptions}
               invalid={!!l.account.trim() && !idOfPath(l.account)}
               placeholder={hint.account}
@@ -286,7 +324,10 @@ export function TransactionEditor(props: EditorProps) {
                   hideLabel
                   tip={LEDGER_TIPS['split.amount']}
                   cents={l[c.line]}
-                  onChange={(cents) => setAmount(l.key, c.line, cents)}
+                  onChange={(cents) => {
+                    setAmount(l.key, c.line, cents)
+                    touch()
+                  }}
                   disabled={otherSide !== null}
                   placeholder={otherSide !== null ? '' : linePlaceholder[c.line]}
                 />
@@ -299,7 +340,10 @@ export function TransactionEditor(props: EditorProps) {
                 variant="ghost"
                 className="size-7"
                 aria-label={`Remove line ${i + 1}`}
-                onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
+                onClick={() => {
+                  setLines((ls) => ls.filter((x) => x.key !== l.key))
+                  touch()
+                }}
               >
                 <X className="size-3.5" />
               </Button>
@@ -315,13 +359,21 @@ export function TransactionEditor(props: EditorProps) {
             variant="ghost"
             onClick={() => {
               setLines((ls) => [...ls, blankLine()])
+              touch()
               focusLine(lines.length)
             }}
           >
             <Plus className="size-3.5" /> Add line
           </Button>
           <span className="flex items-center gap-1">
-            <Checkbox id="txn-review" checked={review} onCheckedChange={(c) => setReview(c === true)} />
+            <Checkbox
+              id="txn-review"
+              checked={review}
+              onCheckedChange={(c) => {
+                setReview(c === true)
+                touch()
+              }}
+            />
             <Tip tip={LEDGER_TIPS['txn.review']}>
               <label htmlFor="txn-review" className={`${TIP_TRIGGER} text-xs`}>
                 Review
@@ -332,8 +384,13 @@ export function TransactionEditor(props: EditorProps) {
       </fieldset>
       <div className="flex items-center gap-2">
         <Button type="button" size="sm" disabled={saving} onClick={() => void save()}>
-          {txn ? 'Save' : 'Add'}
+          {txn ? 'Save' : 'Save and add another'}
         </Button>
+        {!txn && (
+          <Button type="button" size="sm" variant="secondary" disabled={saving} onClick={() => void save(true)}>
+            Save and close
+          </Button>
+        )}
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
@@ -359,11 +416,27 @@ export function TransactionEditor(props: EditorProps) {
               Delete…
             </Button>
           ))}
-        <span className="text-muted-foreground text-xs">Enter saves · Escape cancels</span>
+        <span className="text-muted-foreground text-xs">
+          {txn ? 'Enter saves' : 'Enter saves and adds another'} · Escape cancels
+        </span>
         {problem && (
           <p role="alert" className="text-destructive text-xs">
             {problem}
           </p>
+        )}
+        {!txn && (
+          <Tip tip={LEDGER_TIPS['txn.repeat']}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              disabled={!canRepeat}
+              onClick={() => void repeatPrior()}
+            >
+              Repeat the prior transaction
+            </Button>
+          </Tip>
         )}
       </div>
     </fieldset>

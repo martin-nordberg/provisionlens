@@ -37,7 +37,7 @@ test('placeholders, pencils, and the balance checkbox', async ({ page }) => {
   await editor.getByLabel('Line 1 Payment').blur()
   await expect(editor.getByTestId('register-line')).toHaveText('Assets : Bank : Checking$50.00')
   await expect(editor.getByLabel('Line 1 Deposit')).toBeDisabled()
-  await editor.getByRole('button', { name: 'Add', exact: true }).click()
+  await editor.getByRole('button', { name: 'Save and add another' }).click()
   await expect(rows(page)).toHaveCount(1)
   // Account comes before Vendor or description.
   await expect(page.getByRole('columnheader')).toHaveText([
@@ -176,7 +176,61 @@ test('a date can be picked from the calendar, or typed', async ({ page }) => {
   // It saves like a typed date.
   await editor.getByLabel('Vendor').fill('Corner Grocer')
   await editor.getByLabel('Line 1 Payment').fill('12')
-  await editor.getByRole('button', { name: 'Add', exact: true }).click()
+  await editor.getByRole('button', { name: 'Save and add another' }).click()
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toContainText('Mar 22, 2026')
+})
+
+test('the new transaction dialog: day arrows, Save and close, repeat the prior transaction, the date remembered', async ({
+  page,
+}) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  await seed(page)
+  await open(page, ids.checking)
+  await page.getByRole('button', { name: 'New transaction' }).click()
+  const editor = page.getByRole('group', { name: 'New transaction' })
+  const date = editor.getByLabel('Date', { exact: true })
+
+  // The arrows beside the calendar move the date a day.
+  await date.fill('2026-02-28')
+  await date.blur()
+  await editor.getByRole('button', { name: 'Next day' }).click()
+  await expect(date).toHaveValue('2026-03-01')
+  await editor.getByRole('button', { name: 'Previous day' }).click()
+  await editor.getByRole('button', { name: 'Previous day' }).click()
+  await expect(date).toHaveValue('2026-02-27')
+
+  // Repeat the prior transaction waits for a vendor.
+  const repeat = editor.getByRole('button', { name: 'Repeat the prior transaction' })
+  await expect(repeat).toBeDisabled()
+  await editor.getByLabel('Vendor').fill('Corner Grocer')
+  await editor.getByLabel('Description').fill('Weekly shop')
+  await editor.getByLabel('Line 1 Payment').fill('42.50')
+  // Save and close saves and closes the dialog.
+  await editor.getByRole('button', { name: 'Save and close' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(rows(page)).toHaveCount(1)
+
+  // Next time: the date is the last one added, and the vendor's last transaction can be repeated.
+  await page.getByRole('button', { name: 'New transaction' }).click()
+  await expect(date).toHaveValue('2026-02-27')
+  await editor.getByLabel('Number').fill('101')
+  await editor.getByLabel('Vendor').fill('Corner Grocer')
+  await expect(repeat).toBeEnabled()
+  await repeat.click()
+  await expect(editor.getByLabel('Description')).toHaveValue('Weekly shop')
+  await expect(editor.getByLabel('Line 1 Payment')).toHaveValue('42.50')
+  await expect(editor.getByLabel('Number')).toHaveValue('101')
+  // Changing anything but the date, number or vendor turns it off.
+  await editor.getByLabel('Description').fill('Big shop')
+  await expect(repeat).toBeDisabled()
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+
+  // Away and back: the register still starts at the last date added.
+  await open(page, ids.groceries)
+  await open(page, ids.checking)
+  await page.getByRole('button', { name: 'New transaction' }).click()
+  await expect(date).toHaveValue('2026-02-27')
 })

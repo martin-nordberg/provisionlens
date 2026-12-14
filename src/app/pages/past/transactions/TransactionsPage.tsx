@@ -1,5 +1,6 @@
 import { Link, useRouterState, useSearch } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
+import { DatePicker } from '@/app/components/DatePicker.tsx'
 import type { TransactionsSearch } from '@/app/components/report/DrillLink.tsx'
 import { ReportActions } from '@/app/components/report/ReportActions.tsx'
 import { REPORT_TIPS } from '@/app/components/report/reportTips.ts'
@@ -58,7 +59,7 @@ export function TransactionsPage() {
         description="Find transactions by date, account, vendor, amount or words. With an account chosen, amounts are its entries."
         trail={search.trail}
       />
-      {file ? <TransactionList key={JSON.stringify(filterOf(search))} search={search} /> : <NoPlensFile />}
+      {file ? <TransactionList search={search} /> : <NoPlensFile />}
     </div>
   )
 }
@@ -88,7 +89,14 @@ function TransactionList({ search }: { search: TransactionsSearch }) {
     [txns, drilled, typeOf],
   )
   const total = rows.reduce((s, r) => s + r.amount, 0)
+  // New filters show the first rows again. (Not by remounting: that would lose what's being typed in the form.)
   const [shown, setShown] = useState(SHOWN)
+  const filterKey = JSON.stringify(filter)
+  const [shownFor, setShownFor] = useState(filterKey)
+  if (filterKey !== shownFor) {
+    setShownFor(filterKey)
+    setShown(SHOWN)
+  }
   const title = search.label ?? 'Transaction search'
   const trail: Crumb[] = [...(search.trail ?? []), { label: title, href }]
   const names = (entries: { acctId: string }[]) =>
@@ -191,24 +199,26 @@ function SearchFilters({ search, pathOf }: { search: TransactionsSearch; pathOf:
         <TipLabel htmlFor="search-from" tip={REPORT_TIPS['search.from']}>
           From
         </TipLabel>
-        <Input
+        <DatePicker
           id="search-from"
-          type="date"
-          className="h-8 w-36"
+          className="w-36"
+          inputClassName="h-8"
+          optional
           value={search.start ?? ''}
-          onChange={(e) => change({ start: e.target.value || undefined })}
+          onChange={(v) => change({ start: v || undefined })}
         />
       </div>
       <div className="grid gap-1">
         <TipLabel htmlFor="search-to" tip={REPORT_TIPS['search.to']}>
           To
         </TipLabel>
-        <Input
+        <DatePicker
           id="search-to"
-          type="date"
-          className="h-8 w-36"
+          className="w-36"
+          inputClassName="h-8"
+          optional
           value={search.end ?? ''}
-          onChange={(e) => change({ end: e.target.value || undefined })}
+          onChange={(v) => change({ end: v || undefined })}
         />
       </div>
       <div className="grid gap-1">

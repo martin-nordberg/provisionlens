@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { DatePicker } from '@/app/components/DatePicker.tsx'
 import { TOGGLE_GROUP, toggleItem } from '@/app/components/toggleStyle.ts'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { type PeriodKind, periodKindOf, resolvePeriod, shiftCalendarPeriod } from '@/ledger/reports/periods.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { TipLabel } from '../TipLabel.tsx'
@@ -129,22 +129,20 @@ export function ReportPeriodPicker({
       )}
       {kind === 'custom' && (
         <>
-          <Input
-            type="date"
+          <DatePicker
             aria-label="From"
-            className="h-8 w-36"
+            className="w-36"
+            inputClassName="h-8"
             value={start}
-            max={end}
-            onChange={(e) => e.target.value && onChange(orderedRange(e.target.value, end))}
+            onChange={(v) => v && onChange(orderedRange(v, end))}
           />
           <span aria-hidden>–</span>
-          <Input
-            type="date"
+          <DatePicker
             aria-label="To"
-            className="h-8 w-36"
+            className="w-36"
+            inputClassName="h-8"
             value={end}
-            min={start}
-            onChange={(e) => e.target.value && onChange(orderedRange(start, e.target.value))}
+            onChange={(v) => v && onChange(orderedRange(start, v))}
           />
         </>
       )}

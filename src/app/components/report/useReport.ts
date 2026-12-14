@@ -32,10 +32,12 @@ export function useRangeTotalsOrEmpty(ranges: DateRange[], options: RangeTotalsO
 export function useSetSearch<S extends object>(): (patch: Partial<S>) => void {
   const navigate = useNavigate()
   const location = useRouterState({ select: (s) => s.location })
+  // Patches the search as it is when the navigation runs, so two changes in a row (a date field committing on blur,
+  // then Enter in the next field) both land.
   return (patch) =>
     void navigate({
       to: location.pathname as '/',
-      search: { ...(location.search as S), ...patch } as never,
+      search: ((prev: S) => ({ ...prev, ...patch })) as never,
       replace: false,
     })
 }

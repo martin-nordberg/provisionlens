@@ -1,11 +1,8 @@
-import { CalendarDays } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { DatePicker } from '@/app/components/DatePicker.tsx'
 import { TIP_TRIGGER, Tip } from '@/app/components/Tip.tsx'
-import { Calendar } from '@/components/ui/calendar'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { AcctTypeStr } from '@/ledger/accounts/AcctType.ts'
 import { amountToCents } from '@/lib/calculator.ts'
-import { dateShortcut, parseDateInput, todayIso } from '@/lib/dateShortcuts.ts'
 import { formatCents } from '@/lib/format.ts'
 import { cn } from '@/lib/utils'
 
@@ -127,8 +124,8 @@ function FieldLabel({
 }
 
 /**
- * A date: type it ("11/23", "23", "2026-11-23"), use the shortcut keys (t today, + and − a day, PageUp and PageDown a
- * month, m/h the month's first and last day, y/r the year's), or pick it from the calendar button's pop-up (Alt+↓).
+ * A date in the register's dialogs: the app's date picker (typing, shortcut keys, the calendar pop-up on Alt+↓) with
+ * up and down arrows that move it a day.
  */
 export function DateField({
   label,
@@ -139,113 +136,33 @@ export function DateField({
   className,
   autoFocus,
   placeholder,
-}: FieldProps & { value: string; onChange: (iso: string) => void; optional?: boolean; autoFocus?: boolean }) {
+  steppers,
+}: FieldProps & {
+  value: string
+  onChange: (iso: string) => void
+  optional?: boolean
+  autoFocus?: boolean
+  /** Day arrows beside the calendar button (the transaction dialog). */
+  steppers?: boolean
+}) {
   const id = useId()
-  const [text, setText] = useState(value)
-  const [shown, setShown] = useState(value)
-  if (value !== shown) {
-    setShown(value)
-    setText(value)
-  }
-  const ref = useRef<HTMLInputElement>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: focuses once, when the editor opens
-  useEffect(() => {
-    if (autoFocus) ref.current?.focus()
-  }, [])
-  const invalid = text.trim() !== '' && parseDateInput(text, todayIso()) === null
-  const [open, setOpen] = useState(false)
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.altKey && e.key === 'ArrowDown') {
-      // Alt+↓ opens the calendar, as in a date picker; arrows then move by day and Enter picks.
-      e.preventDefault()
-      setOpen(true)
-      return
-    }
-    if (e.ctrlKey || e.metaKey || e.altKey) return
-    const next = dateShortcut(e.key, parseDateInput(text, todayIso()) ?? value, todayIso())
-    if (next === null) return
-    e.preventDefault()
-    setText(next)
-    onChange(next)
-  }
-  const commit = () => {
-    if (optional && text.trim() === '') return onChange('')
-    const iso = parseDateInput(text, todayIso())
-    if (iso) {
-      setText(iso)
-      onChange(iso)
-    }
-  }
-  const picked = parseDateInput(text, todayIso()) ?? (value || null)
   return (
     <div className={className}>
       <FieldLabel htmlFor={id} label={label} tip={tip} />
-      <div className="relative">
-        <input
-          id={id}
-          className={cn(inputClass, 'pr-7')}
-          ref={ref}
-          value={text}
-          aria-invalid={invalid}
-          aria-description={tip}
-          placeholder={placeholder ?? (optional ? '' : 'YYYY-MM-DD')}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
-          onBlur={commit}
-        />
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              // Out of the tab order, so Tab goes straight to the next field; from the keyboard, Alt+↓ in the field
-              // opens the calendar.
-              tabIndex={-1}
-              aria-keyshortcuts="Alt+ArrowDown"
-              aria-label="Open the calendar"
-              title="Choose from a calendar"
-              className="absolute inset-y-0 right-0 flex w-7 items-center justify-center text-muted-foreground hover:text-foreground"
-            >
-              <CalendarDays className="size-3.5" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            className="w-auto p-0"
-            align="start"
-            onCloseAutoFocus={(e) => {
-              e.preventDefault()
-              ref.current?.focus()
-            }}
-          >
-            <Calendar
-              mode="single"
-              autoFocus
-              captionLayout="dropdown"
-              startMonth={new Date(1900, 0)}
-              endMonth={new Date(new Date().getFullYear() + 10, 11)}
-              selected={picked ? isoToDate(picked) : undefined}
-              defaultMonth={isoToDate(picked ?? todayIso())}
-              onSelect={(d) => {
-                if (!d) return
-                const iso = dateToIso(d)
-                setText(iso)
-                onChange(iso)
-                setOpen(false)
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-      </div>
+      <DatePicker
+        id={id}
+        value={value}
+        onChange={onChange}
+        optional={optional}
+        autoFocus={autoFocus}
+        placeholder={placeholder}
+        description={tip}
+        steppers={steppers}
+        inputClassName={cn(inputClass, 'font-sans')}
+      />
     </div>
   )
 }
-
-/** An ISO date as a local Date at midnight (the calendar's days are local). */
-const isoToDate = (iso: string) => {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y!, m! - 1, d!)
-}
-const dateToIso = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** An amount in dollars; arithmetic is evaluated when the field is left ("45.50 + 4.50" becomes $50.00). */
 export function AmountField({

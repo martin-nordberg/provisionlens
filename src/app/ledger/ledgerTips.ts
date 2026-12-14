@@ -32,6 +32,8 @@ export const LEDGER_TIPS = {
     'The date on the bank or card statement. The register, balance checks and reports all use it. Shortcuts: t today, + and − a day, PageUp and PageDown a month.',
   'txn.code': 'An optional check number or reference code.',
   'txn.vendor': 'Who you paid or who paid you. Picking a vendor fills in its default account.',
+  'txn.repeat':
+    'Copies the description, accounts and amounts of the vendor’s latest transaction in this register. Keeps the date and number. Offered once you choose a vendor, until you change anything else.',
   'txn.description': 'A note about the transaction. Needed when there is no vendor.',
   'txn.review': 'Marks the transaction to check later; it appears on the review list.',
   'split.account':

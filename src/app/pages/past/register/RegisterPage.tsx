@@ -131,6 +131,9 @@ type Editing =
   | { kind: 'revalue'; date: string }
   | null
 
+/** The date of the last transaction added in each register this session, the next new one's date [FR-UI-31]. */
+const lastAdded = new Map<string, string>()
+
 function RegisterGrid({
   acctId,
   acctType,
@@ -160,7 +163,7 @@ function RegisterGrid({
   const [active, setActive] = useState(0)
   const [editing, setEditing] = useState<Editing>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [lastDate, setLastDate] = useState(todayIso())
+  const [lastDate, setLastDate] = useState(() => lastAdded.get(acctId) ?? todayIso())
   const gridRef = useRef<HTMLDivElement>(null)
   const txnRows = rows.filter((r): r is Extract<RegisterRow, { kind: 'transaction' }> => r.kind === 'transaction')
 
@@ -318,9 +321,13 @@ function RegisterGrid({
       categories={categories}
       vendors={vendors}
       defaultDate={lastDate}
-      onSaved={(date) => {
-        setLastDate(date)
-        if (txn) {
+      onSaved={(date, close) => {
+        // A new transaction's date is the next one's, in this register, until the app is closed.
+        if (!txn) {
+          lastAdded.set(acctId, date)
+          setLastDate(date)
+        }
+        if (close) {
           setEditing(null)
           focusGrid()
         } else {

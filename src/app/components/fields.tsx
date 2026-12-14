@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 import { updateScenario } from '@/state/scenario.ts'
+import { DatePicker } from './DatePicker.tsx'
 import { type CellType, formatCell, parseCell } from './grid/DataGrid.tsx'
 import { TIP_TRIGGER, Tip } from './Tip.tsx'
 
@@ -87,7 +88,26 @@ export function Field({
   }
 
   const [menu, setMenu] = useState(false)
-  const field = (
+  // A date or a month: the date picker, with its calendar or month pop-up.
+  const picker = (type === 'date' || type === 'yearMonth') && (
+    <DatePicker
+      id={id}
+      month={type === 'yearMonth'}
+      value={typeof value === 'string' ? value : ''}
+      optional={optional}
+      placeholder={placeholder}
+      description={tip}
+      aria-describedby={hint ? `${id}-help` : undefined}
+      onChange={(v) => {
+        if (v === '') {
+          if (optional) onCommit(undefined)
+          return
+        }
+        if (v !== value) onCommit(v)
+      }}
+    />
+  )
+  const field = picker || (
     <input
       id={id}
       value={text}

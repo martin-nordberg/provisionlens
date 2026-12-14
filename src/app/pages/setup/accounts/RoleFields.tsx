@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
+import { DatePicker } from '@/app/components/DatePicker.tsx'
 import { TipLabel } from '@/app/components/TipLabel.tsx'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -274,13 +275,13 @@ function AttrField(props: {
       break
     case 'date':
       control = (
-        <Input
+        <DatePicker
           id={id}
-          type="date"
-          className="h-8"
+          inputClassName="h-8"
+          optional
           disabled={disabled}
           value={(value as string) ?? ''}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(v) => onChange(v)}
         />
       )
       break
