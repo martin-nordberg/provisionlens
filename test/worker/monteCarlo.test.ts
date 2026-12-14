@@ -77,6 +77,7 @@ test('cancellation rejects', async () => {
 
 import { runRecommendation } from '@/worker/monteCarloClient.ts'
 
+// Two full recommendation runs: about 3 s here, more on a CI runner, so past bun's default limit of 5 s.
 test('recommendation run: refined grid finds the same best date as the full grid', async () => {
   const pool = new WorkerPool(() => new Worker(workerUrl), 3)
   pools.push(pool)
@@ -105,7 +106,7 @@ test('recommendation run: refined grid finds the same best date as the full grid
   const fraFull = full.metrics.find((m) => m.claim === fra)!
   const fraFine = fine.metrics.find((m) => m.claim === fra)!
   expect(fraFine.terminal.p50).toBe(fraFull.terminal.p50)
-})
+}, 30_000)
 
 test('with and without inheritances share paths: identical when the inheritance is zero', async () => {
   const off = structuredClone(file)

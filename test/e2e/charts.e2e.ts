@@ -59,7 +59,7 @@ test('hovering a chart highlights the year in the detail strip', async ({ page }
   await expect(fig).toBeVisible({ timeout: 30_000 })
   // The chart re-renders as results arrive; wait until its surface has a box to hover.
   const surface = fig.locator('svg.recharts-surface')
-  await expect.poll(async () => (await surface.boundingBox())?.width ?? 0).toBeGreaterThan(0)
+  await expect.poll(async () => (await surface.boundingBox())?.width ?? 0, { timeout: 30_000 }).toBeGreaterThan(0)
   const box = (await surface.boundingBox())!
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5)
   await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText(/— 20\d\d/)
