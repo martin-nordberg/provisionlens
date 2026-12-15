@@ -9,11 +9,16 @@ const full = readFileSync(new URL('../fixtures/full.yaml', import.meta.url), 'ut
   'paths: 600',
 )
 
+// The Console's results (600 paths on three workers) take seconds alone and much longer while the full suite runs
+// alongside: waits on results use SLOW, and each test has room for several of them.
+const SLOW = 120_000
+test.describe.configure({ timeout: 300_000 })
+
 async function openConsole(page: Page) {
   await installFsaMock(page)
   await openPlan(page, full, { params: 'poolSize=3', at: '/setup/family' })
   await openPage(page, 'Retiring Years', 'Console')
-  await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: 30_000 })
+  await expect(page.getByTestId('recommendation')).toContainText('Claim at', { timeout: SLOW })
 }
 
 test('claim curve, fan, income and tax charts render with table views', async ({ page }) => {
@@ -28,12 +33,12 @@ test('claim curve, fan, income and tax charts render with table views', async ({
     'Claim-age curve',
   ])
   await expect(charts.getByRole('tab', { name: 'Balance fan' })).toHaveAttribute('aria-selected', 'true')
-  await expect(charts.getByRole('figure', { name: /Total liquid savings/ })).toBeVisible({ timeout: 30_000 })
+  await expect(charts.getByRole('figure', { name: /Total liquid savings/ })).toBeVisible({ timeout: SLOW })
   await charts.getByRole('tab', { name: 'Claim-age curve' }).click()
   await expect(charts.getByTestId('claim-curve').locator('svg.recharts-surface').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/chart-claim.png' })
   await charts.getByRole('radio', { name: 'Table' }).click()
-  await expect(charts.getByRole('table')).toContainText('Median')
+  await expect(charts.getByRole('table')).toContainText('Median', { timeout: SLOW })
   await charts.getByRole('radio', { name: 'Chart' }).click()
 
   for (const [tab, title] of [
@@ -42,12 +47,12 @@ test('claim curve, fan, income and tax charts render with table views', async ({
     ['Taxes', 'Taxes and IRMAA'],
   ] as const) {
     await charts.getByRole('tab', { name: tab }).click()
-    await expect(charts.getByRole('figure', { name: new RegExp(title) })).toBeVisible({ timeout: 30_000 })
+    await expect(charts.getByRole('figure', { name: new RegExp(title) })).toBeVisible({ timeout: SLOW })
     await page.screenshot({ path: `test-results/chart-${tab.replace(/\W+/g, '-')}.png` })
   }
   await charts.getByRole('tab', { name: 'Balance fan' }).click()
   await charts.getByRole('radio', { name: 'By account' }).click()
-  await expect(charts.getByRole('figure', { name: /Median balance by account/ })).toBeVisible()
+  await expect(charts.getByRole('figure', { name: /Median balance by account/ })).toBeVisible({ timeout: SLOW })
   await page.screenshot({ path: 'test-results/chart-by-account.png' })
 })
 
@@ -56,13 +61,17 @@ test('hovering a chart highlights the year in the detail strip', async ({ page }
   const charts = page.getByRole('region', { name: 'Charts' })
   await charts.getByRole('tab', { name: 'Balance fan' }).click()
   const fig = charts.getByRole('figure', { name: /Total liquid savings/ })
-  await expect(fig).toBeVisible({ timeout: 30_000 })
-  // The chart re-renders as results arrive; wait until its surface has a box to hover.
+  await expect(fig).toBeVisible({ timeout: SLOW })
+  // The chart re-renders as results arrive, and its surface can be replaced between finding it and hovering: hover
+  // again until the strip follows.
   const surface = fig.locator('svg.recharts-surface')
-  await expect.poll(async () => (await surface.boundingBox())?.width ?? 0, { timeout: 30_000 }).toBeGreaterThan(0)
-  const box = (await surface.boundingBox())!
-  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.5)
-  await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText(/— 20\d\d/)
+  const heading = page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')
+  await expect(async () => {
+    const box = await surface.boundingBox()
+    expect(box?.width ?? 0).toBeGreaterThan(0)
+    await page.mouse.move(box!.x + box!.width * 0.3, box!.y + box!.height * 0.5)
+    await expect(heading).toContainText(/— 20\d\d/, { timeout: 2_000 })
+  }).toPass({ timeout: SLOW })
 })
 
 test('layout menu hides a chart tab (saved in the browser)', async ({ page }) => {
@@ -81,15 +90,20 @@ test('layout menu hides a chart tab (saved in the browser)', async ({ page }) =>
 test('strip path selector: percentile paths, story line and fan overlay [FR-OUT-9]', async ({ page }) => {
   await openConsole(page)
   const story = page.getByTestId('path-story')
-  await expect(story).toContainText('After-tax estate', { timeout: 60_000 })
-  await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText('Median path')
+  await expect(story).toContainText('After-tax estate', { timeout: SLOW })
+  // The strip shows the deterministic path until the simulated paths arrive.
+  await expect(page.getByRole('region', { name: 'Year-by-year' }).getByRole('heading')).toContainText('Median path', {
+    timeout: SLOW,
+  })
   const median = await story.textContent()
   const picker = page.getByRole('radiogroup', { name: 'Path by after-tax estate percentile' })
   await picker.getByRole('radio', { name: '10th' }).click()
-  await expect(page.getByText('10th-percentile path').first()).toBeVisible()
-  await expect(story).not.toHaveText(median!)
+  await expect(page.getByText('10th-percentile path').first()).toBeVisible({ timeout: SLOW })
+  await expect(story).not.toHaveText(median!, { timeout: SLOW })
   const charts = page.getByRole('region', { name: 'Charts' })
   await charts.getByRole('tab', { name: 'Balance fan' }).click()
-  await expect(charts.getByRole('figure', { name: /Total liquid savings/ })).toContainText('10th-percentile path')
+  await expect(charts.getByRole('figure', { name: /Total liquid savings/ })).toContainText('10th-percentile path', {
+    timeout: SLOW,
+  })
   await page.screenshot({ path: 'test-results/path-selector.png' })
 })
