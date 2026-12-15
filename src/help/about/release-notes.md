@@ -2,6 +2,10 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.15
+
+- **Calculator**: the calculator button at the top right, left of the settings gear, opens a calculator line below the section tabs, on any page. Type a calculation such as 2*300.45 + 567.12 (with "$" and commas if you like) and the answer shows at the right, or what's wrong with the calculation. **Copy to clipboard** copies the answer, without commas, and closes the line; the X, Escape or the button again closes it. See the how-to **Work out an amount**.
+
 ## 26.12.14.18.12
 
 - **Date pickers in forms**: date fields in forms and dialogs (report periods, transaction search, an account's dates, Setup) take a typed date or shortcut keys, with a calendar button at the end (Alt+↓ opens it). Month fields open a month picker.
