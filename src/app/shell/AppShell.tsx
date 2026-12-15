@@ -1,5 +1,5 @@
 import { Outlet } from '@tanstack/react-router'
-import { CircleHelp } from 'lucide-react'
+import { Calculator, CircleHelp } from 'lucide-react'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { HelpPanel, togglePageHelp } from '@/app/components/help/HelpPanel.tsx'
@@ -22,6 +22,7 @@ import { useDocument } from '@/state/documentStore.ts'
 import { useLedgerFactsSync } from '@/state/ledgerFacts.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { useUi } from '@/state/uiStore.ts'
+import { CalculatorLine } from './CalculatorLine.tsx'
 import { CommandPalette } from './CommandPalette.tsx'
 import { FileMenu } from './FileMenu.tsx'
 import { FirstRun } from './FirstRun.tsx'
@@ -98,6 +99,7 @@ export function AppShell() {
         >
           Commands <kbd className="font-mono text-[10px]">Ctrl+K</kbd>
         </Button>
+        <CalculatorButton />
         <SettingsMenu />
         <Button
           variant="ghost"
@@ -111,6 +113,7 @@ export function AppShell() {
       </header>
       <ShareBanner />
       <ConflictBanner />
+      <CalculatorLine />
       <div className="flex min-h-0 flex-1">
         <div className="min-h-0 min-w-0 flex-1 overflow-auto">
           <Outlet />
@@ -158,5 +161,23 @@ function SampleBanner() {
         Save a copy…
       </Button>
     </div>
+  )
+}
+
+/** Opens the calculator line, and closes it when it's open [FR-UI-38]. */
+function CalculatorButton() {
+  const open = useUi((s) => s.calculatorOpen)
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Calculator"
+      aria-pressed={open}
+      title={open ? 'Close the calculator' : 'Open the calculator'}
+      className={open ? 'bg-accent' : undefined}
+      onClick={() => useUi.getState().setCalculatorOpen(!open)}
+    >
+      <Calculator className="size-4" />
+    </Button>
   )
 }

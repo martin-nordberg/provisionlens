@@ -104,3 +104,23 @@ export function searchAmount(text: string): number | null {
   const result = amountToCents(text)
   return 'cents' in result && result.cents > 0 ? result.cents : null
 }
+
+/**
+ * The calculator line's answer [FR-UI-38]: `shown` with thousands separators, `copied` without (it pastes into any
+ * field). Two decimal places unless the result has more (up to ten, so float noise like 0.1 + 0.2 goes).
+ */
+export function calculatorAnswer(expr: string): { shown: string; copied: string } | { error: string } | null {
+  if (!expr.trim()) return null
+  let value: number
+  try {
+    value = evaluate(expr)
+  } catch (err) {
+    return { error: (err as Error).message }
+  }
+  if (!Number.isFinite(value)) return { error: 'That is not a number.' }
+  const rounded = Number(value.toFixed(10))
+  const places = Math.max(2, (String(rounded).split('.')[1] ?? '').replace(/e.*$/, '').length)
+  const digits = Math.min(places, 10)
+  const shown = rounded.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  return { shown, copied: shown.replace(/,/g, '') }
+}

@@ -1179,6 +1179,10 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   projections (contributions, growth, withdrawals).
 - **FR-UI-37** **Tooltips:** the ssmodel rule that every input label, editable column heading and lever has a 5–40
   word tooltip carries over to all new pages.
+- **FR-UI-38** **Calculator** (from Checquery): a header button opens a line below the section tabs, on any page,
+  with an expression field (+ − × ÷, parentheses, "$" and thousands separators, as amount fields take), the answer
+  or the error after a short pause, **Copy to clipboard** (copies the answer and closes the line) and a close
+  button. The button closes it again.
 
 ---
 

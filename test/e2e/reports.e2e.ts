@@ -37,7 +37,7 @@ test('drill from a report total to its transactions, and export CSV', async ({ p
   // this year compared with last is only to today's date.)
   await page.getByLabel('Group by').selectOption('tree')
   await page.getByRole('button', { name: 'Custom' }).click()
-  await page.getByLabel('To').fill('2026-12-31')
+  await page.getByLabel('To', { exact: true }).fill('2026-12-31')
   await page.getByLabel('Compare with').selectOption('last-year')
   const food = page.getByRole('row', { name: /^Collapse Food/ })
   await expect(food).toContainText('$245.00')

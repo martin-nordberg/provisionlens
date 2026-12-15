@@ -1385,6 +1385,28 @@ never joined; nothing on the page showed or changed it.
   same before and after); an e2e test leaves an account out and includes it again; the samples' goldens are
   unchanged.
 
+## P20 — Calculator
+
+Goal: a calculator on every page, as Checquery had (`docs/calculator.md`): a line that drops down below the section
+tabs for working out an amount, and copies the answer to paste into a field. Amount fields already evaluate
+expressions (`src/lib/calculator.ts`, FR-UI-31); this uses the same evaluator.
+
+- **Every task** updates its help pages, tooltips, the requirements it names, and the status section below.
+
+**P20.1 The calculator line**
+- Covers: FR-UI-38.
+- Steps:
+  - a calculator button in the header, left of the settings gear, opens the calculator line and closes it again
+    (pressed while open); the line sits below the header and banners, above the page, and stays as pages change;
+  - one long expression field (focused when the line opens; placeholder "2*300.45 + 567.12"), an answer box at the
+    right showing the result or the evaluator's message after a short pause (Enter at once), **Copy to clipboard**,
+    which copies the answer and closes the line, and a close button (Escape does the same);
+  - the answer to the cent where that is exact enough (more places only when the result has them), with thousands
+    separators shown; the copy has no separators, so it pastes into any field;
+  - help: a how-to, **Work out an amount**, and the release notes when it ships.
+- Done when: unit tests format answers and errors; an e2e test opens the line, types an expression, sees the
+  answer, copies it and finds the line closed, and opens and closes it with the button, the X and Escape.
+
 ---
 
 ## After the first release
@@ -2296,4 +2318,10 @@ never joined; nothing on the page showed or changed it.
     - No e2e test opens a schema-12 file: the browser can only store schema 13, so the upgrade is tested in the
       store's unit tests.
     - The owner's file is the one with 'linked' scenarios; open it after the release and read the notice.
-
+- **P20 done**
+  - **P20.1 done** (2026-12-15). `CalculatorLine` (`src/app/shell/CalculatorLine.tsx`) below the header and banners,
+    opened by `CalculatorButton` in the header (`calculatorOpen` in the UI store), so it stays as pages change.
+    `calculatorAnswer` (`src/lib/calculator.ts`) evaluates with the amount fields' `evaluate` and formats: two places,
+    more only when the result has them (up to ten). The answer follows after 400 ms, or at once on Enter. Help: the
+    how-to **Work out an amount**. Tests: `test/lib/calculatorAnswer.test.ts`; `calculator.e2e.ts` (open and close
+    by the button, the X and Escape; the answer and an error; it stays across pages; copy closes it).
