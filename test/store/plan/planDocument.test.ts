@@ -4,7 +4,16 @@ import { readContentVersion } from '@/store/actionLog/meta.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { turnEncryptionOn } from '@/store/ledger/encryptionSettings.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
-import { PlanDocumentError, readPlan, writePlan } from '@/store/plan/planDocument.ts'
+import {
+  deletePlan,
+  HISTORY_EVERY_MS,
+  HISTORY_KEPT,
+  listPlanHistory,
+  PlanDocumentError,
+  readPlan,
+  restorePlanVersion,
+  writePlan,
+} from '@/store/plan/planDocument.ts'
 import { asPlanDocument } from '../../planFixture.ts'
 
 const emptyFacts = {
@@ -110,5 +119,71 @@ describe('planning document', () => {
     expect(read!.notes).toEqual(doc.scenarios.map((s) => `${s.name}: Old Roth`))
     const entry = read!.doc.scenarios[0]!.accounts.at(-1)!
     expect(entry).toMatchObject({ type: 'roth_ira', ledgerAcctId: 'acctroth', included: false })
+  })
+})
+
+// D3 (code review 2026-12-15): the plan is one row, so a mistaken edit found the next day was recoverable only from a
+// whole-file backup. Earlier versions are kept in the file and can be restored.
+describe('plan history', () => {
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 16, 9, 0) + minutes * 60_000)
+  const named = async (name: string) => {
+    const doc = await household()
+    return {
+      ...doc,
+      household: { ...doc.household, people: { ...doc.household.people } },
+      scenarios: doc.scenarios.map((s) => ({ ...s, name })),
+    }
+  }
+
+  test('keeps the version a write replaces, at most once per 15 minutes of editing', async () => {
+    const f = await newFile()
+    const db = f.store.actionLog.driver
+    await writePlan(db, f.codec, await named('First'), { now: at(0) })
+    expect(listPlanHistory(db)).toEqual([])
+    await writePlan(db, f.codec, await named('Second'), { now: at(1) })
+    await writePlan(db, f.codec, await named('Third'), { now: at(2) })
+    expect(listPlanHistory(db).map((v) => v.savedAt)).toEqual([at(0).toISOString()])
+    await writePlan(db, f.codec, await named('Fourth'), { now: at(2 + HISTORY_EVERY_MS / 60_000) })
+    expect(listPlanHistory(db).map((v) => v.savedAt)).toEqual([at(2).toISOString(), at(0).toISOString()])
+  })
+
+  test('restoring a version keeps the current one, so it can be undone', async () => {
+    const f = await newFile()
+    const db = f.store.actionLog.driver
+    await writePlan(db, f.codec, await named('Before the mistake'), { now: at(0) })
+    await writePlan(db, f.codec, await named('The mistake'), { now: at(1) })
+    const [kept] = listPlanHistory(db)
+    const before = readContentVersion(db)
+    await restorePlanVersion(db, f.codec, kept!.id)
+    expect(readContentVersion(db)).toBe(before + 1)
+    expect((await readPlan(db, f.codec))!.doc.scenarios[0]!.name).toBe('Before the mistake')
+    const undo = listPlanHistory(db)[0]!
+    await restorePlanVersion(db, f.codec, undo.id)
+    expect((await readPlan(db, f.codec))!.doc.scenarios[0]!.name).toBe('The mistake')
+    await expect(restorePlanVersion(db, f.codec, 999)).rejects.toThrow(/no longer kept/)
+  })
+
+  test('keeps the newest 30, and a deleted plan', async () => {
+    const f = await newFile()
+    const db = f.store.actionLog.driver
+    const doc = await household()
+    for (let i = 0; i <= HISTORY_KEPT + 3; i++) await writePlan(db, f.codec, doc, { keep: 'always', now: at(i) })
+    expect(listPlanHistory(db)).toHaveLength(HISTORY_KEPT)
+    expect(listPlanHistory(db)[0]!.savedAt).toBe(at(HISTORY_KEPT + 2).toISOString())
+    deletePlan(db)
+    expect(listPlanHistory(db)[0]!.savedAt).toBe(at(HISTORY_KEPT + 3).toISOString())
+  })
+
+  test('is encrypted with the file, and re-encoded when encryption is turned on', async () => {
+    const plain = await newFile()
+    const db = plain.store.actionLog.driver
+    await writePlan(db, plain.codec, await named('Plain'), { now: at(0) })
+    await writePlan(db, plain.codec, await named('Plainer'), { now: at(1) })
+    const { codec } = await turnEncryptionOn(db, plain.store, plain.codec, 'pw')
+    const rows = db.all<{ payload: string }>('SELECT payload FROM plan_history')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.payload).not.toContain('Plain')
+    await restorePlanVersion(db, codec, listPlanHistory(db)[0]!.id)
+    expect((await readPlan(db, codec))!.doc.scenarios[0]!.name).toBe('Plain')
   })
 })

@@ -27,8 +27,83 @@ export function createPlanTable(db: DbDriver): void {
   `)
 }
 
+function tableExists(db: DbDriver, name: string): boolean {
+  return db.get(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`, [name]) !== null
+}
+
 function planTableExists(db: DbDriver): boolean {
-  return db.get(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'plan_document'`) !== null
+  return tableExists(db, 'plan_document')
+}
+
+// Plan history [code review 2026-12-15, D3]: the ledger keeps every change, but the plan is one row. Before a write
+// replaces it, the version being replaced is kept, at most once per HISTORY_EVERY_MS of editing (and always before a
+// restore), the newest HISTORY_KEPT of them, encoded like the plan.
+
+/** At most one kept version per this much editing. */
+export const HISTORY_EVERY_MS = 15 * 60 * 1000
+/** Versions kept. */
+export const HISTORY_KEPT = 30
+
+function createPlanHistoryTable(db: DbDriver): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS plan_history (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      schema_version INTEGER NOT NULL,
+      iv             TEXT NOT NULL,
+      payload        TEXT NOT NULL,
+      saved_at       TEXT NOT NULL,
+      kept_at        TEXT NOT NULL
+    )
+  `)
+}
+
+/** Keeps the stored plan in the history before it's replaced: if `always`, or the last was kept long enough ago. */
+function keepPrevious(db: DbDriver, now: Date, always: boolean): void {
+  if (!planTableExists(db)) return
+  const row = db.get<Row & { updated_at: string }>(
+    `SELECT schema_version, iv, payload, updated_at FROM plan_document WHERE id = 1`,
+  )
+  if (!row) return
+  createPlanHistoryTable(db)
+  if (!always) {
+    const last = db.get<{ kept_at: string }>(`SELECT kept_at FROM plan_history ORDER BY id DESC LIMIT 1`)
+    if (last && now.getTime() - Date.parse(last.kept_at) < HISTORY_EVERY_MS) return
+  }
+  db.run(`INSERT INTO plan_history (schema_version, iv, payload, saved_at, kept_at) VALUES (?, ?, ?, ?, ?)`, [
+    row.schema_version,
+    row.iv,
+    row.payload,
+    row.updated_at,
+    now.toISOString(),
+  ])
+  db.run(`DELETE FROM plan_history WHERE id NOT IN (SELECT id FROM plan_history ORDER BY id DESC LIMIT ?)`, [
+    HISTORY_KEPT,
+  ])
+}
+
+export type PlanVersion = { id: number; savedAt: string }
+
+/** The kept versions of the plan, newest first. */
+export function listPlanHistory(db: DbDriver): PlanVersion[] {
+  if (!tableExists(db, 'plan_history')) return []
+  return db
+    .all<{ id: number; saved_at: string }>(`SELECT id, saved_at FROM plan_history ORDER BY id DESC`)
+    .map((r) => ({ id: r.id, savedAt: r.saved_at }))
+}
+
+/** Restores a kept version as the plan, keeping the current one first so the restore can be undone the same way. */
+export async function restorePlanVersion(db: DbDriver, codec: PayloadCodec, id: number): Promise<PlanDocument> {
+  const row = tableExists(db, 'plan_history')
+    ? db.get<Row>(`SELECT schema_version, iv, payload FROM plan_history WHERE id = ?`, [id])
+    : null
+  if (!row) throw new PlanDocumentError('That version of the plan is no longer kept.')
+  if (row.schema_version !== CURRENT_SCHEMA_VERSION) {
+    throw new PlanDocumentError(
+      'That version of the plan was saved by another version of the app and can’t be restored.',
+    )
+  }
+  const doc = validate(JSON.parse(await codec.decode(row.iv, row.payload)))
+  return writePlan(db, codec, doc, { keep: 'always' })
 }
 
 type Row = { schema_version: number; iv: string; payload: string }
@@ -107,37 +182,55 @@ export async function readPlan(db: DbDriver, codec: PayloadCodec, loadFacts?: Fa
   return { doc: validate(doc), upgraded: true, notes }
 }
 
-/** Validates and stores the plan, replacing any earlier one; a change to the file (FR-STO-3). */
-export async function writePlan(db: DbDriver, codec: PayloadCodec, doc: unknown): Promise<PlanDocument> {
+/**
+ * Validates and stores the plan, replacing any earlier one; a change to the file (FR-STO-3). The version it replaces
+ * goes into the plan history, at most once per HISTORY_EVERY_MS unless `keep` is 'always'.
+ */
+export async function writePlan(
+  db: DbDriver,
+  codec: PayloadCodec,
+  doc: unknown,
+  opts: { keep?: 'throttled' | 'always'; now?: Date } = {},
+): Promise<PlanDocument> {
   const parsed = PlanDocument.safeParse(doc)
   if (!parsed.success) {
     const first = parsed.error.issues[0]!
     throw new PlanDocumentError(`The plan is not valid at ${first.path.join('.') || 'its top'}: ${first.message}`)
   }
   const { iv, payload } = await codec.encode(JSON.stringify(parsed.data))
+  const now = opts.now ?? new Date()
+  keepPrevious(db, now, opts.keep === 'always')
   createPlanTable(db)
   db.run(
     `INSERT INTO plan_document (id, schema_version, iv, payload, updated_at) VALUES (1, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET schema_version = excluded.schema_version, iv = excluded.iv,
        payload = excluded.payload, updated_at = excluded.updated_at`,
-    [parsed.data.schemaVersion, iv, payload, new Date().toISOString()],
+    [parsed.data.schemaVersion, iv, payload, now.toISOString()],
   )
   bumpContentVersion(db)
   return parsed.data
 }
 
-/** Removes the plan (the file keeps its ledger). */
+/** Removes the plan (the file keeps its ledger), keeping it in the plan history. */
 export function deletePlan(db: DbDriver): void {
   if (!planTableExists(db)) return
+  keepPrevious(db, new Date(), true)
   db.run(`DELETE FROM plan_document WHERE id = 1`)
   bumpContentVersion(db)
 }
 
-/** Re-encodes the stored plan when the file's encryption changes (encryptionSettings.ts). */
+/** Re-encodes the stored plan and its history when the file's encryption changes (encryptionSettings.ts). */
 export async function rewritePlanPayload(db: DbDriver, from: PayloadCodec, to: PayloadCodec): Promise<void> {
-  if (!planTableExists(db)) return
-  const row = db.get<Row>(`SELECT schema_version, iv, payload FROM plan_document WHERE id = 1`)
-  if (!row) return
-  const { iv, payload } = await to.encode(await from.decode(row.iv, row.payload))
-  db.run(`UPDATE plan_document SET iv = ?, payload = ? WHERE id = 1`, [iv, payload])
+  if (planTableExists(db)) {
+    const row = db.get<Row>(`SELECT schema_version, iv, payload FROM plan_document WHERE id = 1`)
+    if (row) {
+      const { iv, payload } = await to.encode(await from.decode(row.iv, row.payload))
+      db.run(`UPDATE plan_document SET iv = ?, payload = ? WHERE id = 1`, [iv, payload])
+    }
+  }
+  if (!tableExists(db, 'plan_history')) return
+  for (const h of db.all<Row & { id: number }>(`SELECT id, iv, payload FROM plan_history`)) {
+    const { iv, payload } = await to.encode(await from.decode(h.iv, h.payload))
+    db.run(`UPDATE plan_history SET iv = ?, payload = ? WHERE id = ?`, [iv, payload, h.id])
+  }
 }

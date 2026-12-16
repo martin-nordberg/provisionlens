@@ -25,7 +25,13 @@ import {
   writeLease,
 } from '@/store/ledger/ledgerFile.ts'
 import { InvalidRequestError, LedgerSession, ReadOnlyError } from '@/store/ledger/session.ts'
-import { PlanDocumentError, readPlan, writePlan } from '@/store/plan/planDocument.ts'
+import {
+  listPlanHistory,
+  PlanDocumentError,
+  readPlan,
+  restorePlanVersion,
+  writePlan,
+} from '@/store/plan/planDocument.ts'
 import type {
   Change,
   Op,
@@ -339,6 +345,17 @@ const handlers: Handlers = {
   async planPut({ doc }) {
     const open = requireWriter()
     await open.session.exclusive(() => writePlan(open.file, open.codec, doc))
+    onChange({ entity: 'plan', op: 'patch', id: 'plan' })
+    return null
+  },
+
+  async planHistory() {
+    return listPlanHistory(requireOpen().file)
+  },
+
+  async planRestore({ versionId }) {
+    const open = requireWriter()
+    await open.session.exclusive(() => restorePlanVersion(open.file, open.codec, versionId))
     onChange({ entity: 'plan', op: 'patch', id: 'plan' })
     return null
   },

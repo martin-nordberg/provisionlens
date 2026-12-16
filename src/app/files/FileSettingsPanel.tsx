@@ -10,12 +10,15 @@ import {
   backupFolderName,
   changePlensPassword,
   chooseBackupFolder,
+  refreshPlanHistory,
   refreshRollingBackups,
   replacePlensRecoveryKey,
+  restorePlanVersion,
   saveRollingBackupAs,
   setPlensEncryption,
   shareFolderAllowed,
   stopBackupFolder,
+  usePlanHistory,
   usePlensFile,
   useRollingBackups,
 } from './plensFile.ts'
@@ -103,12 +106,14 @@ export function FileSettingsPanel() {
   const [info, setInfo] = useState<EncryptionInfo | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const backups = useRollingBackups((s) => s.list)
+  const versions = usePlanHistory((s) => s.list)
 
   useEffect(() => {
     if (!file || busy) return
     void getStoreClient().request('encryptionInfo', {}).then(setInfo)
     void backupFolderName().then(setFolder)
     void refreshRollingBackups(file.fileId)
+    void refreshPlanHistory()
   }, [file, busy])
 
   if (!file) return null
@@ -187,6 +192,29 @@ export function FileSettingsPanel() {
               <Button size="sm" variant="ghost" onClick={() => void saveRollingBackupAs(b.name)}>
                 Save a copy…
               </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="grid gap-2" aria-labelledby="plens-settings-plan-history">
+        <h3 id="plens-settings-plan-history" className="font-medium">
+          Plan history
+        </h3>
+        <p className="text-muted-foreground text-sm">
+          Earlier versions of the plan, kept in the file: about one for each 15 minutes of editing, the last 30.
+          Restoring one changes only the plan, not the ledger.
+        </p>
+        <ul data-testid="settings-plan-history" className="grid max-h-40 gap-1 overflow-auto text-sm">
+          {versions.length === 0 && <li className="text-muted-foreground">None yet.</li>}
+          {versions.map((v) => (
+            <li key={v.id} className="flex items-center justify-between gap-2">
+              <span>{new Date(v.savedAt).toLocaleString()}</span>
+              {editable && (
+                <Button size="sm" variant="ghost" onClick={() => void restorePlanVersion(v.id, v.savedAt)}>
+                  Restore…
+                </Button>
+              )}
             </li>
           ))}
         </ul>

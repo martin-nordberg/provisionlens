@@ -1246,7 +1246,9 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   is read: a plan from an older or a newer version of the app is refused with a message. The migrations that upgraded
   older plans (through P15.10, some reading the file's ledger) were retired in P15.13, once every file was current;
   a later change to the plan's shape brings its own migration. Nothing about the plan ever changes the ledger
-  *(D: OQ-ROLE-11)*.
+  *(D: OQ-ROLE-11)*. **Plan history** *(code review 2026-12-15, D3)*: before a write replaces the plan, the version
+  it replaces is kept in the file (at most one per 15 minutes of editing, and always before a restore or a deletion;
+  the newest 30, encrypted with the file). File settings lists them, and restoring one changes only the plan.
 - **FR-STO-9** ~~**YAML** as an import/export format for the planning document~~. *Removed 2026-12-02*: the
   household's plan moved into its `.plens` file, so the app neither opens, imports nor exports YAML. Test fixtures,
   goldens and dev scripts still write plans as YAML (`src/schema/yamlio.ts`), in the engine's input shape with every

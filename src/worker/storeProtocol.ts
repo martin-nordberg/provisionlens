@@ -124,6 +124,10 @@ export interface StoreOps {
   planGet: { req: Record<string, never>; res: { doc: unknown; upgraded?: boolean; notes?: string[] } | null }
   /** Validates and stores the plan, replacing the old one. A change notification for `plan` follows. */
   planPut: { req: { doc: unknown }; res: null }
+  /** Earlier versions of the plan, newest first: about one per 15 minutes of editing (code review 2026-12-15, D3). */
+  planHistory: { req: Record<string, never>; res: { id: number; savedAt: string }[] }
+  /** Restores an earlier version as the plan (keeping the current one in the history). A `plan` change follows. */
+  planRestore: { req: { versionId: number }; res: null }
   /** Several creates as a unit: all are written, or none (an import, FR-IMP-5, FR-MIG-3). */
   commandBatch: { req: { commands: { entity: Entity; method: string; input: unknown }[] }; res: unknown[] }
 }

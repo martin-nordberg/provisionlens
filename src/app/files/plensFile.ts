@@ -1329,6 +1329,34 @@ async function offerToDeletePlainBackups(fileId: string): Promise<void> {
   }
 }
 
+/** The open file's kept plan versions as File settings lists them [code review 2026-12-15, D3]. */
+export const usePlanHistory = create<{ list: { id: number; savedAt: string }[] }>()(() => ({ list: [] }))
+
+export async function refreshPlanHistory(): Promise<void> {
+  usePlanHistory.setState({ list: await getStoreClient().request('planHistory', {}) })
+}
+
+/** Restores a kept version of the plan, after asking; the current plan is kept, so this can be undone the same way. */
+export async function restorePlanVersion(id: number, savedAt: string): Promise<void> {
+  const when = new Date(savedAt).toLocaleString()
+  const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
+    kind: 'confirm',
+    title: 'Restore this version of the plan?',
+    description: `The plan goes back to how it was on ${when}. The ledger isn’t changed, and the plan as it is now is kept in the history, so you can come back to it.`,
+    action: 'Restore',
+  })
+  if (!ok) return
+  try {
+    await getStoreClient().request('planRestore', { versionId: id })
+    await loadFilePlan()
+    await saveFileChange()
+    await refreshPlanHistory()
+    toast.success(`Restored the plan from ${when}`)
+  } catch (err) {
+    toast.error(`Could not restore the plan: ${errorText(err)}`)
+  }
+}
+
 /** The backup folder: kept in memory for this session and in IndexedDB across sessions. */
 let backupFolderHandle: FileSystemDirectoryHandle | null | undefined
 
