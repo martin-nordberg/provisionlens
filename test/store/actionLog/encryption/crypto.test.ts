@@ -41,10 +41,14 @@ describe('deriveKey', () => {
   })
 
   // FR-STO-5: compatible with Checquery's node:crypto scryptSync (the same parameters give the same key).
-  it("matches Checquery's node:crypto scrypt", async () => {
+  it("matches Checquery's node:crypto scrypt, at Checquery's cost and at new files' higher one", async () => {
     const s = salt('a fixed salt....')
-    const node = scryptSync('correct horse', Buffer.from(s, 'base64'), 32, { N: 32768, r: 8, p: 1, maxmem: 64 << 20 })
-    expect(await rawOf(await deriveKey('correct horse', s, defaultKdfParams))).toEqual(new Uint8Array(node))
+    const checquery = { N: 32768, r: 8, p: 1, keylen: 32 }
+    for (const params of [checquery, defaultKdfParams]) {
+      const node = scryptSync('correct horse', Buffer.from(s, 'base64'), 32, { ...params, maxmem: 256 << 20 })
+      expect(await rawOf(await deriveKey('correct horse', s, params))).toEqual(new Uint8Array(node))
+    }
+    expect(defaultKdfParams.N).toBe(2 ** 17)
   })
 })
 

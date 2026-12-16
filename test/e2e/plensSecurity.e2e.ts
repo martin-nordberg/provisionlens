@@ -27,6 +27,8 @@ test('the recovery key opens the file, and then a new password is set', async ({
   await page.getByLabel('New password', { exact: true }).fill('battery staple')
   await page.getByLabel('Confirm new password').fill('battery staple')
   await page.getByRole('button', { name: 'Set password' }).click()
+  // Deriving the new password's key takes a moment (scrypt at N = 2^17).
+  await expect(page.getByText('Password changed')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Saved')
   await plensMenu(page, 'Close file')
 
@@ -100,6 +102,16 @@ test('encryption can be turned off with a warning, and on again with a new recov
   // The settings dialog comes back after each of its own dialogs.
   await expect(page.getByTestId('settings-encryption')).toHaveText('Not encrypted: anyone with the file can read it.')
   await page.getByRole('button', { name: 'Turn on encryption…' }).click()
+  // A short password isn't accepted; a suggested passphrase fills both fields.
+  await page.getByLabel('New password', { exact: true }).fill('short')
+  await page.getByLabel('Confirm new password').fill('short')
+  await expect(page.getByTestId('password-strength')).toContainText('Too short: use at least 10 characters.')
+  await expect(page.getByRole('button', { name: 'Set password' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Suggest a passphrase' }).click()
+  const phrase = (await page.getByTestId('suggested-passphrase').textContent()) ?? ''
+  expect(phrase.split('-')).toHaveLength(5)
+  await expect(page.getByLabel('Confirm new password')).toHaveValue(phrase)
+  await expect(page.getByTestId('password-strength')).toContainText('Strong')
   await page.getByLabel('New password', { exact: true }).fill('battery staple')
   await page.getByLabel('Confirm new password').fill('battery staple')
   await page.getByRole('button', { name: 'Set password' }).click()

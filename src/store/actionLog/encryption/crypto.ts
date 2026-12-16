@@ -13,7 +13,11 @@ export interface KdfParams {
   keylen: number
 }
 
-export const defaultKdfParams: KdfParams = { N: 32768, r: 8, p: 1, keylen: 32 }
+/**
+ * New files' (and new passwords') scrypt cost: N = 2^17 (128 MiB, about half a second on a 2017 desktop; Checquery
+ * used 2^15). A copied file is guessed at offline, so each guess should be costly [code review 2026-12-15, S3].
+ */
+export const defaultKdfParams: KdfParams = { N: 131072, r: 8, p: 1, keylen: 32 }
 
 const ivLength = 12
 

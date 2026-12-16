@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { NewPasswordFields, newPasswordReady } from './NewPasswordFields.tsx'
 import { type Prompt, usePlensFile } from './plensFile.ts'
 
 // The questions the .plens file controller asks: a new file's password, an existing file's password, whether to
@@ -21,8 +22,7 @@ function NewPasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'new-pa
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [unencrypted, setUnencrypted] = useState(false)
-  const mismatch = confirm.length > 0 && password !== confirm
-  const ready = unencrypted || (password.length > 0 && password === confirm)
+  const ready = unencrypted || newPasswordReady(password, confirm)
   return (
     <Dialog open onOpenChange={(open) => !open && prompt.resolve(null)}>
       <DialogContent>
@@ -38,31 +38,18 @@ function NewPasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'new-pa
             files.
           </p>
         ) : (
-          <div className="grid gap-3">
-            <div className="grid gap-1">
-              <Label htmlFor="plens-new-password">Password</Label>
-              <Input
-                id="plens-new-password"
-                type="password"
-                autoComplete="new-password"
-                aria-description="The password that encrypts this file. You need it every time you open the file."
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-            <div className="grid gap-1">
-              <Label htmlFor="plens-confirm-password">Confirm password</Label>
-              <Input
-                id="plens-confirm-password"
-                type="password"
-                autoComplete="new-password"
-                aria-description="Type the password again, to catch typing mistakes."
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-              />
-              {mismatch && <p className="text-destructive text-xs">The passwords don't match.</p>}
-            </div>
-          </div>
+          <NewPasswordFields
+            idPrefix="plens-new"
+            passwordLabel="Password"
+            confirmLabel="Confirm password"
+            description="The password that encrypts this file. You need it every time you open the file."
+            password={password}
+            confirm={confirm}
+            onChange={(p, c) => {
+              setPassword(p)
+              setConfirm(c)
+            }}
+          />
         )}
         <DialogFooter className="sm:justify-between">
           <Button variant="link" className="px-0" onClick={() => setUnencrypted(!unencrypted)}>
@@ -150,7 +137,6 @@ function PasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'password'
 function SetPasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'set-password' }> }) {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const mismatch = confirm.length > 0 && password !== confirm
   return (
     <Dialog open onOpenChange={(open) => !open && prompt.resolve(null)}>
       <DialogContent>
@@ -158,36 +144,23 @@ function SetPasswordDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'set-pa
           <DialogTitle>{prompt.title}</DialogTitle>
           <DialogDescription>{prompt.description}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
-          <div className="grid gap-1">
-            <Label htmlFor="plens-set-password">New password</Label>
-            <Input
-              id="plens-set-password"
-              type="password"
-              autoComplete="new-password"
-              aria-description="The password that will be needed to open this file."
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="plens-set-confirm">Confirm new password</Label>
-            <Input
-              id="plens-set-confirm"
-              type="password"
-              autoComplete="new-password"
-              aria-description="Type the new password again, to catch typing mistakes."
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-            {mismatch && <p className="text-destructive text-xs">The passwords don't match.</p>}
-          </div>
-        </div>
+        <NewPasswordFields
+          idPrefix="plens-set"
+          passwordLabel="New password"
+          confirmLabel="Confirm new password"
+          description="The password that will be needed to open this file."
+          password={password}
+          confirm={confirm}
+          onChange={(p, c) => {
+            setPassword(p)
+            setConfirm(c)
+          }}
+        />
         <DialogFooter>
           <Button variant="outline" onClick={() => prompt.resolve(null)}>
             Cancel
           </Button>
-          <Button disabled={password.length === 0 || password !== confirm} onClick={() => prompt.resolve(password)}>
+          <Button disabled={!newPasswordReady(password, confirm)} onClick={() => prompt.resolve(password)}>
             Set password
           </Button>
         </DialogFooter>
