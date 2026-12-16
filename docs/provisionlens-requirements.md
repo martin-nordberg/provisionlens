@@ -1228,6 +1228,10 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - A **recovery key** is created with the file: a random key, shown once as words to print or store, which also
     wraps the file key. Changing the password doesn't invalidate it *(D: OQ-STO-3)*.
   - A forgotten password with no recovery key means the data is lost, and the app says so plainly.
+  - Outside the encryption, by design *(code review 2026-12-15, S5)*: each action's type, time (its HLC) and entity
+    id, the lookup tables that group actions by entity, and the meta table's lease and `open_by` (computer names and
+    times). These reveal how many records there are, when they changed and which computers edited the file, but no
+    names, amounts or notes. The privacy help says so.
 - **FR-STO-6** **Backups:** rolling copies in OPFS (the newest 5, and the newest of each of the last 14 days, so a
   busy day can't push out the earlier ones), plus an optional **backup
   folder** chosen once (directory handle in IndexedDB). The app writes a dated copy there on close, at most once a
