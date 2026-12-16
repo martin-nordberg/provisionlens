@@ -174,7 +174,9 @@ export function FileSettingsPanel() {
         <h3 id="plens-settings-backups" className="font-medium">
           Backups in this browser
         </h3>
-        <p className="text-muted-foreground text-sm">A copy is kept each time you close the file (the last 10).</p>
+        <p className="text-muted-foreground text-sm">
+          A copy is kept each time you close the file: the newest 5, and the last of each of the past 14 days.
+        </p>
         <ul data-testid="settings-backups" className="grid max-h-40 gap-1 overflow-auto text-sm">
           {backups.length === 0 && <li className="text-muted-foreground">None yet.</li>}
           {backups.map((b) => (

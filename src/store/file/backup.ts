@@ -1,11 +1,15 @@
 // Backups [FR-STO-6, D: OQ-STO-4]:
-// - rolling copies in OPFS: one per close, keeping the last 10;
+// - rolling copies in OPFS: one per close (or hide after a change), keeping the newest 5 and the newest of each of
+//   the last 14 days, so a busy day can't push out every earlier restore point;
 // - an optional backup folder chosen once: a dated copy on close, at most once a day, keeping 30 days of copies
 //   plus the newest copy of each earlier month.
 // Main thread; no React. The pruning rule is a pure function, tested on its own.
 
 const rollingRoot = 'provisionlens-backups'
-export const rollingKept = 10
+/** The newest rolling backups always kept. */
+export const rollingNewest = 5
+/** Days back, counting today, that keep their newest rolling backup. */
+export const rollingDays = 14
 
 export interface RollingBackup {
   /** The OPFS file name: an ISO timestamp, sortable. */
@@ -46,7 +50,29 @@ export async function listRollingBackups(fileId: string): Promise<RollingBackup[
   return out.sort((a, b) => b.name.localeCompare(a.name))
 }
 
-/** Adds a rolling backup and deletes all but the newest `rollingKept`. */
+/**
+ * Which rolling backups to delete (names as listRollingBackups gives them, newest first): keep the newest
+ * `rollingNewest`, and the newest of each local day in the last `rollingDays` days [FR-STO-6; code review 2026-12-15,
+ * D2]. Names that aren't backups are never touched.
+ */
+export function rollingBackupsToPrune(names: readonly string[], now: Date): string[] {
+  const dated = names
+    .map((name) => ({ name, at: parseTimestampName(name) }))
+    .filter((d): d is { name: string; at: Date } => d.at !== null)
+    .sort((a, b) => b.name.localeCompare(a.name))
+  const cutoff = localDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (rollingDays - 1)))
+  const days = new Set<string>()
+  const prune: string[] = []
+  dated.forEach((d, i) => {
+    const day = localDate(d.at)
+    const newestOfDay = day >= cutoff && !days.has(day)
+    days.add(day)
+    if (i >= rollingNewest && !newestOfDay) prune.push(d.name)
+  })
+  return prune
+}
+
+/** Adds a rolling backup and deletes the ones rollingBackupsToPrune names. */
 export async function saveRollingBackup(fileId: string, bytes: Uint8Array, at = new Date()): Promise<void> {
   const dir = await rollingDir(fileId, true)
   if (!dir) throw new Error('This browser’s storage for backups is not available.')
@@ -54,7 +80,8 @@ export async function saveRollingBackup(fileId: string, bytes: Uint8Array, at = 
   const writable = await handle.createWritable()
   await writable.write(bytes as Uint8Array<ArrayBuffer>)
   await writable.close()
-  for (const old of (await listRollingBackups(fileId)).slice(rollingKept)) await dir.removeEntry(old.name)
+  const names = (await listRollingBackups(fileId)).map((b) => b.name)
+  for (const old of rollingBackupsToPrune(names, at)) await dir.removeEntry(old)
 }
 
 /** Deletes all of a file's rolling backups (those made before encryption was turned on are readable). */

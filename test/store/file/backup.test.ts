@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { folderBackupName, folderBackupsToPrune } from '@/store/file/backup.ts'
+import { folderBackupName, folderBackupsToPrune, rollingBackupsToPrune } from '@/store/file/backup.ts'
 
 // FR-STO-6, D: OQ-STO-4: a dated copy a day in the backup folder, keeping 30 days plus one per earlier month.
 
@@ -34,5 +34,35 @@ describe('backup folder retention', () => {
     expect(
       folderBackupsToPrune(['House (1) 2020-01-01.plens', 'House (1) 2020-01-02.plens'], 'House (1).plens', today),
     ).toEqual(['House (1) 2020-01-01.plens'])
+  })
+})
+
+// D2 (code review 2026-12-15): hiding the app backs it up after each change, so a busy day writes many rolling
+// backups; they mustn't push out every earlier day's.
+describe('rolling backup retention', () => {
+  const name = (d: Date) => `${d.toISOString().replace(/[:.]/g, '-')}.plens`
+  const now = new Date(2026, 11, 16, 18, 0) // 16 Dec 2026, 6 pm local
+
+  test('a busy day keeps the newest 5 of it, and each earlier day keeps its newest', () => {
+    const today = Array.from({ length: 12 }, (_, i) => new Date(2026, 11, 16, 9, i * 5))
+    const earlier = [new Date(2026, 11, 15, 20), new Date(2026, 11, 15, 8), new Date(2026, 11, 10, 12)]
+    const names = [...today, ...earlier].map(name).sort().reverse()
+    const pruned = new Set(rollingBackupsToPrune(names, now))
+    const kept = names.filter((n) => !pruned.has(n))
+    expect(kept).toEqual([...today.slice(-5).reverse(), earlier[0]!, earlier[2]!].map(name))
+  })
+
+  test('days older than 14 go once they aren’t among the newest 5', () => {
+    const old = [new Date(2026, 11, 3, 12), new Date(2026, 11, 2, 12), new Date(2026, 10, 1, 12)]
+    const recent = Array.from({ length: 5 }, (_, i) => new Date(2026, 11, 16, 10 + i))
+    const names = [...recent, ...old].map(name).sort().reverse()
+    // 3 Dec is day 14 counting today: kept; 2 Dec and 1 Nov are older.
+    expect(rollingBackupsToPrune(names, now).sort()).toEqual([old[1]!, old[2]!].map(name).sort())
+    // With few backups, nothing goes.
+    expect(rollingBackupsToPrune(old.map(name), now)).toEqual([])
+  })
+
+  test('names that aren’t backups are never touched', () => {
+    expect(rollingBackupsToPrune(['notes.txt', 'x.plens'], now)).toEqual([])
   })
 })

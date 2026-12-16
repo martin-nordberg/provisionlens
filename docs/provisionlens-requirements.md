@@ -1228,7 +1228,8 @@ navigation. Its breadcrumb menus worked for about a dozen pages; this app has se
   - A **recovery key** is created with the file: a random key, shown once as words to print or store, which also
     wraps the file key. Changing the password doesn't invalidate it *(D: OQ-STO-3)*.
   - A forgotten password with no recovery key means the data is lost, and the app says so plainly.
-- **FR-STO-6** **Backups:** rolling copies in OPFS (default: the last 10 closes), plus an optional **backup
+- **FR-STO-6** **Backups:** rolling copies in OPFS (the newest 5, and the newest of each of the last 14 days, so a
+  busy day can't push out the earlier ones), plus an optional **backup
   folder** chosen once (directory handle in IndexedDB). The app writes a dated copy there on close, at most once a
   day, keeping 30 days of copies plus one per month *(D: OQ-STO-4)*. Closing the window or the browser without
   File › Close counts as closing: when the app is hidden, it saves and then backs up (both kinds) if the file
