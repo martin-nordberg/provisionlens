@@ -19,6 +19,29 @@ export interface KdfParams {
  */
 export const defaultKdfParams: KdfParams = { N: 131072, r: 8, p: 1, keylen: 32 }
 
+/**
+ * Whether scrypt parameters read from a file are safe to run: a crafted file could otherwise ask for gigabytes of
+ * memory or hours of work and hang the store worker [code review 2026-12-15, S6]. N a power of two from 2^10, memory
+ * (128 N r bytes) at most 256 MiB, p at most 4, a 32-byte key.
+ */
+export function safeKdfParams(params: unknown): params is KdfParams {
+  if (typeof params !== 'object' || params === null) return false
+  const { N, r, p, keylen } = params as Record<string, unknown>
+  if (![N, r, p, keylen].every((v) => typeof v === 'number' && Number.isInteger(v))) return false
+  const n = N as number
+  const rr = r as number
+  return (
+    n >= 1024 &&
+    (n & (n - 1)) === 0 &&
+    rr >= 1 &&
+    rr <= 16 &&
+    128 * n * rr <= 256 * 1024 * 1024 &&
+    (p as number) >= 1 &&
+    (p as number) <= 4 &&
+    keylen === 32
+  )
+}
+
 const ivLength = 12
 
 export function toBase64(bytes: Uint8Array): string {

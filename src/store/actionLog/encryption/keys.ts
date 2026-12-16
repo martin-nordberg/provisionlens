@@ -9,6 +9,7 @@ import {
   importKey,
   type KdfParams,
   randomBytes,
+  safeKdfParams,
   toBase64,
   verifyPassword,
 } from '@/store/actionLog/encryption/crypto.ts'
@@ -113,6 +114,8 @@ export async function unlockWithPassword(db: DbDriver, password: string): Promis
   const salt = getMetaValue(db, 'kdf_salt')
   const params = getMetaValue(db, 'kdf_params')
   if (!salt || !params) return null
+  // Never run scrypt with a file's parameters unchecked [S6]; openLedgerFile says why before this.
+  if (!safeKdfParams(JSON.parse(params))) return null
   const wrappedIv = getMetaValue(db, 'dek_pw_iv')
   const wrapped = getMetaValue(db, 'dek_pw')
   if (!wrappedIv || !wrapped) {

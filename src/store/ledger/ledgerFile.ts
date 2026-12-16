@@ -7,7 +7,7 @@ import { genOrigId, type OrigId } from '@/ledger/origins/OrigId.ts'
 import { originCreationEventSchema } from '@/ledger/origins/Origin.ts'
 import { ActionLog } from '@/store/actionLog/ActionLog.ts'
 import { AesGcmCodec } from '@/store/actionLog/encryption/AesGcmCodec.ts'
-import { generateNodeId } from '@/store/actionLog/encryption/crypto.ts'
+import { generateNodeId, safeKdfParams } from '@/store/actionLog/encryption/crypto.ts'
 import { setUpEncryption, unlockWithPassword, unlockWithRecoveryKey } from '@/store/actionLog/encryption/keys.ts'
 import type { PayloadCodec } from '@/store/actionLog/encryption/PayloadCodec.ts'
 import { PlaintextCodec } from '@/store/actionLog/encryption/PlaintextCodec.ts'
@@ -184,6 +184,15 @@ export function writeLease(db: DbDriver, lease: Lease | null): void {
 }
 
 export function inspectLedgerFile(db: DbDriver): LedgerFileInfo {
+  // A .plens file is a SQLite database from anywhere: its schema's functions aren't trusted, and it must hold no
+  // triggers or views (the app makes none), which could run SQL of the file's choosing [code review 2026-12-15, S6].
+  db.exec('PRAGMA trusted_schema = OFF')
+  if (db.get(`SELECT name FROM sqlite_master WHERE type IN ('trigger', 'view') LIMIT 1`) !== null) {
+    throw new LedgerFileError(
+      'not-a-ledger-file',
+      'This file holds database triggers or views that ProvisionLens doesn’t make, so it won’t be opened.',
+    )
+  }
   const fileId = metaTableExists(db) ? getMetaValue(db, 'file_id') : null
   if (!fileId || !getMetaValue(db, 'node_id')) {
     throw new LedgerFileError('not-a-ledger-file', 'This is not a ProvisionLens file (missing metadata).')
@@ -210,6 +219,13 @@ function checkCryptoMaterial(db: DbDriver): void {
     if (!getMetaValue(db, key)) {
       throw new LedgerFileError('not-a-ledger-file', 'This file is missing its encryption metadata.')
     }
+  }
+  let params: unknown = null
+  try {
+    params = JSON.parse(getMetaValue(db, 'kdf_params')!)
+  } catch {}
+  if (!safeKdfParams(params)) {
+    throw new LedgerFileError('not-a-ledger-file', 'This file’s encryption settings are outside the safe range.')
   }
 }
 

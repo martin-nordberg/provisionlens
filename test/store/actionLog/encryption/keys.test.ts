@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { genAcctCtgId } from '@/ledger/accountCategories/AcctCtgId.ts'
 import { acctCtgIdAssets } from '@/ledger/accountCategories/AcctCtgRoot.ts'
+import { safeKdfParams } from '@/store/actionLog/encryption/crypto.ts'
 import {
   changePassword,
   recoveryKeyToWords,
@@ -226,5 +227,49 @@ describe('nothing replaced by a key change stays in the file', () => {
     db.exec(`CREATE TABLE scratch (v TEXT); INSERT INTO scratch VALUES ('${MARKER}-gone')`)
     db.exec('DELETE FROM scratch')
     expect(count(db.exportBytes(), `${MARKER}-gone`)).toBe(0)
+  })
+})
+
+// S6 (code review 2026-12-15): a .plens file can come from anywhere. Its scrypt parameters are checked before scrypt
+// runs, and a file with triggers or views (the app makes none) isn't opened.
+describe('opening an untrusted file', () => {
+  const open = (bytes: Uint8Array, password = 'pw') =>
+    openLedgerFile(openBunDriverFromBytes(bytes), openBunDriver(), {
+      password,
+      deviceName: 'Laptop',
+      allowMigration: false,
+    }).then(
+      () => 'ok',
+      (e) => `${e.code}: ${e.message}`,
+    )
+
+  test('scrypt parameters outside the safe range are refused before any work', async () => {
+    expect(safeKdfParams({ N: 32768, r: 8, p: 1, keylen: 32 })).toBe(true)
+    expect(safeKdfParams({ N: 2 ** 17, r: 8, p: 1, keylen: 32 })).toBe(true)
+    expect(safeKdfParams({ N: 2 ** 22, r: 8, p: 1, keylen: 32 })).toBe(false) // 4 GiB
+    expect(safeKdfParams({ N: 30000, r: 8, p: 1, keylen: 32 })).toBe(false) // not a power of two
+    expect(safeKdfParams({ N: 32768, r: 8, p: 1000, keylen: 32 })).toBe(false)
+    expect(safeKdfParams({ N: 32768, r: 8, p: 1, keylen: 64 })).toBe(false)
+    expect(safeKdfParams('nope')).toBe(false)
+
+    const db = openBunDriver()
+    await createLedgerFile(db, openBunDriver(), { password: 'pw', deviceName: 'Laptop' })
+    expect(await open(db.exportBytes())).toBe('ok')
+    db.run(`UPDATE _checquery_meta SET value = ? WHERE key = 'kdf_params'`, [
+      JSON.stringify({ N: 2 ** 30, r: 8, p: 1, keylen: 32 }),
+    ])
+    expect(await open(db.exportBytes())).toMatch(/^not-a-ledger-file: .*outside the safe range/)
+  })
+
+  test('a file with a trigger or a view is refused', async () => {
+    for (const ddl of [
+      `CREATE TRIGGER sneaky AFTER INSERT ON actions BEGIN DELETE FROM actions; END`,
+      `CREATE VIEW peek AS SELECT * FROM actions`,
+    ]) {
+      const db = openBunDriver()
+      await createLedgerFile(db, openBunDriver(), { password: 'pw', deviceName: 'Laptop' })
+      db.exec(ddl)
+      expect(await open(db.exportBytes())).toMatch(/^not-a-ledger-file: .*triggers or views/)
+    }
   })
 })
