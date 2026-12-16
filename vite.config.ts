@@ -1,9 +1,25 @@
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { buildVersion } from './src/lib/buildVersion.ts'
+
+/** The headers public/_headers gives every path (its `/*` block), so `vite preview` serves what Cloudflare does. */
+function siteHeaders(): Record<string, string> {
+  const lines = readFileSync(new URL('./public/_headers', import.meta.url), 'utf8').split('\n')
+  const out: Record<string, string> = {}
+  let inAll = false
+  for (const line of lines) {
+    if (/^\S/.test(line)) inAll = line.trim() === '/*'
+    else if (inAll && line.trim()) {
+      const at = line.indexOf(':')
+      out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
 
 export default defineConfig({
   // The app's version is the build's date and time, YY.MM.DD.HH.MM, shown in About, diagnostics and the "updated"
@@ -62,4 +78,6 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   worker: { format: 'es' },
   build: { chunkSizeWarningLimit: 2000 },
+  // The production headers, the Content-Security-Policy among them, so the e2e tests run under them.
+  preview: { headers: siteHeaders() },
 })

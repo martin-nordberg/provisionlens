@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import '@/lib/zodJitless.ts'
 import { createId } from '@paralleldrive/cuid2'
 import { loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { AesGcmCodec } from '@/store/actionLog/encryption/AesGcmCodec.ts'

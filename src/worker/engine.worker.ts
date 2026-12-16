@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import '@/lib/zodJitless.ts'
 import { handlers } from './handlers.ts'
 import type { FromWorker, ToWorker } from './protocol.ts'
 

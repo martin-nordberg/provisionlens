@@ -1,7 +1,12 @@
 # Cloudflare response headers (Workers static assets) (docs/cloudflare-setup.md). Cloudflare Access, not these, keeps the app private.
 # Vite copies this file into dist/ unchanged; the service worker doesn't precache it.
 
+# The Content-Security-Policy: the app needs no network once loaded, so a compromised dependency or an injection can't
+# send a decrypted ledger anywhere (code review 2026-12-15, S4). 'wasm-unsafe-eval' compiles SQLite's WASM; inline
+# styles are React's and the UI kit's. Workers and the service worker get it with their scripts. `vite preview` (the
+# e2e tests' server) applies these same headers.
 /*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
