@@ -8,7 +8,14 @@ import { useDocument } from '@/state/documentStore.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient, StoreError } from '@/state/storeClient.ts'
 import { Autosaver, type AutosaveStatus } from '@/store/file/autosave.ts'
-import { readRollingBackup, saveRollingBackup, writeFolderBackup } from '@/store/file/backup.ts'
+import {
+  deleteRollingBackups,
+  listRollingBackups,
+  type RollingBackup,
+  readRollingBackup,
+  saveRollingBackup,
+  writeFolderBackup,
+} from '@/store/file/backup.ts'
 import { FileChannel } from '@/store/file/broadcast.ts'
 import { FileFollower } from '@/store/file/follow.ts'
 import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
@@ -1258,8 +1265,36 @@ export async function setPlensEncryption(on: boolean): Promise<void> {
     await saveFileChange()
     if (recoveryWords) await showRecoveryKey(recoveryWords)
     toast.success(on ? 'Encryption turned on' : 'Encryption turned off')
+    if (on) await offerToDeletePlainBackups(file.fileId)
   } catch (err) {
     toast.error(`Could not change encryption: ${errorText(err)}`)
+  }
+}
+
+/** The open file's rolling backups as File settings lists them; refreshRollingBackups reads them again. */
+export const useRollingBackups = create<{ list: RollingBackup[] }>()(() => ({ list: [] }))
+
+export async function refreshRollingBackups(fileId: string): Promise<void> {
+  useRollingBackups.setState({ list: await listRollingBackups(fileId) })
+}
+
+/** Backups made before encryption was turned on are still readable: offers to delete the ones in this browser. */
+async function offerToDeletePlainBackups(fileId: string): Promise<void> {
+  const backups = await listRollingBackups(fileId)
+  if (backups.length === 0) return
+  const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
+    kind: 'confirm',
+    title: 'Delete the unencrypted backups?',
+    description: `This browser keeps ${backups.length === 1 ? '1 backup' : `${backups.length} backups`} of this file from before encryption was turned on, and anyone using this computer could read them. Copies in a backup folder, or saved elsewhere, are not changed: delete those yourself.`,
+    action: 'Delete them',
+  })
+  if (!ok) return
+  try {
+    await deleteRollingBackups(fileId)
+    await refreshRollingBackups(fileId)
+    toast.success('Unencrypted backups deleted')
+  } catch (err) {
+    toast.error(`Could not delete the backups: ${errorText(err)}`)
   }
 }
 

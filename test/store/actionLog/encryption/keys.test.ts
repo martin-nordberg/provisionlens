@@ -176,3 +176,43 @@ describe('encryption settings on an open file', () => {
     expect(await open({ recoveryWords: words.join(' ') })).toBe('ok')
   })
 })
+
+// S1, S2 (code review 2026-12-15): the saved file is the whole database image, free pages included, so a key change
+// must not leave what it replaced in pages SQLite has freed.
+describe('nothing replaced by a key change stays in the file', () => {
+  const MARKER = 'PLAINTEXT-MARKER-7Q'
+  const count = (bytes: Uint8Array, text: string) => {
+    const s = new TextDecoder('latin1').decode(bytes)
+    return s.split(text).length - 1
+  }
+
+  async function plainFileWithMarkers() {
+    const db = openBunDriver()
+    const opened = await createLedgerFile(db, openBunDriver(), { password: undefined, deviceName: 'Laptop' })
+    const session = new LedgerSession(opened.store, opened.origId, () => {})
+    for (let i = 0; i < 200; i++) {
+      const id = genAcctCtgId()
+      await session.command('accountCategories', 'createAccountCategory', {
+        id,
+        parentCtgId: acctCtgIdAssets,
+        acctType: 'ASSET',
+        name: `${MARKER} ${i}`,
+      })
+    }
+    return { db, opened, session }
+  }
+
+  test('turning encryption on leaves no plaintext in the exported file', async () => {
+    const { db, opened, session } = await plainFileWithMarkers()
+    expect(count(db.exportBytes(), MARKER)).toBeGreaterThanOrEqual(200)
+    await session.exclusive(() => turnEncryptionOn(db, opened.store, opened.codec, 'pw'))
+    expect(count(db.exportBytes(), MARKER)).toBe(0)
+  })
+
+  test('a deleted row is zeroed, not left in a free page', async () => {
+    const { db } = await plainFileWithMarkers()
+    db.exec(`CREATE TABLE scratch (v TEXT); INSERT INTO scratch VALUES ('${MARKER}-gone')`)
+    db.exec('DELETE FROM scratch')
+    expect(count(db.exportBytes(), `${MARKER}-gone`)).toBe(0)
+  })
+})

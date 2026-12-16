@@ -57,6 +57,13 @@ export async function saveRollingBackup(fileId: string, bytes: Uint8Array, at = 
   for (const old of (await listRollingBackups(fileId)).slice(rollingKept)) await dir.removeEntry(old.name)
 }
 
+/** Deletes all of a file's rolling backups (those made before encryption was turned on are readable). */
+export async function deleteRollingBackups(fileId: string): Promise<void> {
+  const dir = await rollingDir(fileId, false)
+  if (!dir) return
+  for (const old of await listRollingBackups(fileId)) await dir.removeEntry(old.name)
+}
+
 export async function readRollingBackup(fileId: string, name: string): Promise<Uint8Array> {
   const dir = await rollingDir(fileId, false)
   if (!dir) throw new Error('No backups for this file.')

@@ -84,6 +84,15 @@ async function bootstrapNetWorthAccount(store: LedgerStore, origId: OrigId): Pro
 }
 
 /**
+ * Settings for a connection that writes a ledger file. `secure_delete` zeroes freed content, so deleted or rewritten
+ * data (plaintext replaced by ciphertext, an old key wrapping) doesn't survive in free pages of the saved file; the
+ * temporary database VACUUM needs stays in memory rather than in the OPFS pool.
+ */
+export function prepareFileConnection(db: DbDriver): void {
+  db.exec('PRAGMA secure_delete = ON; PRAGMA temp_store = MEMORY')
+}
+
+/**
  * Initializes an empty database as a new ledger file: tables, metadata, encryption [FR-STO-5] (on unless `password`
  * is undefined), the session's origin and the Net Worth account.
  */
@@ -95,6 +104,7 @@ export async function createLedgerFile(
   if (opts.password !== undefined && opts.password.length === 0) {
     throw new LedgerFileError('password-required', 'A password is required.')
   }
+  prepareFileConnection(db)
   runMigrations(db)
   const fileId = opts.fileId ?? createId()
   const nodeId = generateNodeId()
@@ -221,6 +231,7 @@ export interface OpenLedgerOptions {
  * the materialized store and records the session's origin.
  */
 export async function openLedgerFile(db: DbDriver, memory: DbDriver, opts: OpenLedgerOptions): Promise<OpenedLedger> {
+  if (!opts.readOnly) prepareFileConnection(db)
   const info = inspectLedgerFile(db)
   if (info.needsMigration && (!opts.allowMigration || opts.readOnly)) {
     throw new LedgerFileError('migration-required', 'This file needs to be upgraded before it can be opened.')

@@ -18,6 +18,16 @@ import { rewritePlanPayload } from '@/store/plan/planDocument.ts'
 
 export class EncryptionSettingsError extends Error {}
 
+/**
+ * Rewrites the database so no page keeps what a key change replaced: old plaintext payloads, old ciphertext, the old
+ * password's key wrapping and salt. `secure_delete` (set when the file is opened) zeroes what is freed from now on;
+ * VACUUM also clears free pages left by earlier changes or by older builds. Runs after the change commits, since
+ * VACUUM can't run inside a transaction.
+ */
+function scrub(db: DbDriver): void {
+  db.exec('VACUUM')
+}
+
 function dataKey(codec: PayloadCodec): CryptoKey {
   if (!(codec instanceof AesGcmCodec)) throw new EncryptionSettingsError('This file is not encrypted.')
   return codec.key
@@ -51,7 +61,7 @@ export async function turnEncryptionOn(
 ): Promise<{ codec: PayloadCodec; words: string[] }> {
   if (codec instanceof AesGcmCodec) throw new EncryptionSettingsError('This file is already encrypted.')
   if (password.length === 0) throw new EncryptionSettingsError('A password is required.')
-  return exclusiveAsyncTransaction(db, async () => {
+  const result = await exclusiveAsyncTransaction(db, async () => {
     const { key, words } = await setUpEncryption(db, password)
     bumpContentVersion(db)
     const next = new AesGcmCodec(key)
@@ -59,12 +69,14 @@ export async function turnEncryptionOn(
     await store.actionLog.rewritePayloads(next) // last: it switches the log's codec only when it succeeds
     return { codec: next, words }
   })
+  scrub(db)
+  return result
 }
 
 /** Decrypts an encrypted file: every payload rewritten as plain JSON, every key removed. */
 export async function turnEncryptionOff(db: DbDriver, store: LedgerStore, codec: PayloadCodec): Promise<PayloadCodec> {
   dataKey(codec)
-  return exclusiveAsyncTransaction(db, async () => {
+  const next = await exclusiveAsyncTransaction(db, async () => {
     clearEncryption(db)
     bumpContentVersion(db)
     const next = new PlaintextCodec()
@@ -72,4 +84,6 @@ export async function turnEncryptionOff(db: DbDriver, store: LedgerStore, codec:
     await store.actionLog.rewritePayloads(next)
     return next
   })
+  scrub(db)
+  return next
 }

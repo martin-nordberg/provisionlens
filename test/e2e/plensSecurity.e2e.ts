@@ -150,3 +150,33 @@ test('closing the app without File › Close backs the file up too, once per cha
   await page.waitForTimeout(500)
   expect(await browserBackups()).toBe(1)
 })
+
+test('turning encryption on offers to delete the unencrypted backups, and the saved file holds no plaintext', async ({
+  page,
+}) => {
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  const marker = 'PLAINTEXT-MARKER-E2E'
+  await store(page, 'command', 'accountCategories', 'createAccountCategory', { ...category, name: marker })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+  })
+  await plensMenu(page, 'File settings…')
+  await expect(page.getByTestId('settings-backups').locator('li')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Turn on encryption…' }).click()
+  await page.getByLabel('New password', { exact: true }).fill('battery staple')
+  await page.getByLabel('Confirm new password').fill('battery staple')
+  await page.getByRole('button', { name: 'Set password' }).click()
+  await page.getByLabel('I have saved the recovery key').check()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByText('This browser keeps 1 backup of this file from before encryption')).toBeVisible()
+  await page.getByRole('button', { name: 'Delete them' }).click()
+  await expect(page.getByTestId('settings-backups')).toHaveText('None yet.')
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Saved')
+  const bytes = new Uint8Array((await readDiskBytes(page, 'Household.plens')) ?? [])
+  expect(new TextDecoder('latin1').decode(bytes)).not.toContain(marker)
+})

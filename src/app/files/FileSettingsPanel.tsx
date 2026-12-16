@@ -4,19 +4,20 @@ import { TIPS } from '@/app/tips.ts'
 import { Button } from '@/components/ui/button'
 import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient } from '@/state/storeClient.ts'
-import { listRollingBackups, type RollingBackup } from '@/store/file/backup.ts'
 import type { EncryptionInfo } from '@/worker/storeProtocol.ts'
 import {
   allowShareFolder,
   backupFolderName,
   changePlensPassword,
   chooseBackupFolder,
+  refreshRollingBackups,
   replacePlensRecoveryKey,
   saveRollingBackupAs,
   setPlensEncryption,
   shareFolderAllowed,
   stopBackupFolder,
   usePlensFile,
+  useRollingBackups,
 } from './plensFile.ts'
 
 // File settings for the open .plens file: encryption, password, recovery key [FR-STO-5], backups [FR-STO-6] and
@@ -101,13 +102,13 @@ export function FileSettingsPanel() {
   const busy = usePlensFile((s) => s.prompt !== null)
   const [info, setInfo] = useState<EncryptionInfo | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
-  const [backups, setBackups] = useState<RollingBackup[]>([])
+  const backups = useRollingBackups((s) => s.list)
 
   useEffect(() => {
     if (!file || busy) return
     void getStoreClient().request('encryptionInfo', {}).then(setInfo)
     void backupFolderName().then(setFolder)
-    void listRollingBackups(file.fileId).then(setBackups)
+    void refreshRollingBackups(file.fileId)
   }, [file, busy])
 
   if (!file) return null
