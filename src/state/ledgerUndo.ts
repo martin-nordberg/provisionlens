@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import { commandKind, findById, inverse, type LedgerCommand, type LedgerEntity } from '@/ledger/compensation.ts'
 import { getStoreClient, StoreError } from '@/state/storeClient.ts'
-import type { CommandInput, CommandMethod } from '@/worker/storeProtocol.ts'
+import { type CommandInput, type CommandMethod, runtimeBatch } from '@/worker/storeProtocol.ts'
 
 // Undo and redo of ledger changes within a session [FR-LED-11]: each change made through runLedgerCommand records
 // its compensating commands (src/ledger/compensation.ts). Undo appends them to the change log; redo appends the
@@ -92,7 +92,7 @@ export async function runLedgerBatch(commands: LedgerCommand[], label: string): 
             }) as Promise<Record<string, unknown> | null>),
       ),
     )
-    await client.request('commandBatch', { commands })
+    await client.request('commandBatch', { commands: runtimeBatch(commands) })
     const backward = commands.flatMap((cmd, i) => inverse(cmd, priors[i] ?? null)).reverse()
     useLedgerUndo.setState((s) => ({ undo: [...s.undo, { label, forward: commands, backward }].slice(-100), redo: [] }))
     return true

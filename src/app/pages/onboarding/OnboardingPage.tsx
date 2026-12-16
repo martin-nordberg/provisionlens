@@ -18,6 +18,7 @@ import type { PlanDocument } from '@/schema/model.ts'
 import { useDocument } from '@/state/documentStore.ts'
 import { updateScenario } from '@/state/scenario.ts'
 import { getStoreClient, useStoreQuery } from '@/state/storeClient.ts'
+import { batchCommand, runtimeBatch } from '@/worker/storeProtocol.ts'
 import { PageHeader } from '../PageHeader.tsx'
 import {
   type AdultAnswer,
@@ -356,7 +357,7 @@ function AccountsStep({ onDone }: { onDone: () => void }) {
       method: c.method,
       input: c.input,
     }))
-    await getStoreClient().request('commandBatch', { commands: commands as never })
+    await getStoreClient().request('commandBatch', { commands: runtimeBatch(commands) })
     toast.success(`Created ${chartById(chart).label.toLowerCase()} accounts`)
     onDone()
   }
@@ -410,26 +411,22 @@ function BalancesStep({ onDone }: { onDone: () => void }) {
       .map(([acctId, v]) => {
         const cents = Math.round(v * 100)
         const liability = accounts.find((a) => a.id === acctId)?.acctType === 'LIABILITY'
-        return {
-          entity: 'transactions' as const,
-          method: 'createTransaction',
-          input: {
-            id: `trxn${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`,
-            date: today,
-            description: 'Opening balance',
-            entries: liability
-              ? [
-                  { acctId: NET_WORTH, debit: cents, credit: 0 },
-                  { acctId, debit: 0, credit: cents },
-                ]
-              : [
-                  { acctId, debit: cents, credit: 0 },
-                  { acctId: NET_WORTH, debit: 0, credit: cents },
-                ],
-          },
-        }
+        return batchCommand('transactions', 'createTransaction', {
+          id: `trxn${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`,
+          date: today,
+          description: 'Opening balance',
+          entries: liability
+            ? [
+                { acctId: NET_WORTH, debit: cents, credit: 0 },
+                { acctId, debit: 0, credit: cents },
+              ]
+            : [
+                { acctId, debit: cents, credit: 0 },
+                { acctId: NET_WORTH, debit: 0, credit: cents },
+              ],
+        })
       })
-    if (commands.length) await getStoreClient().request('commandBatch', { commands: commands as never })
+    if (commands.length) await getStoreClient().request('commandBatch', { commands })
     onDone()
   }
   return (
@@ -480,7 +477,7 @@ function BudgetStep({ onDone }: { onDone: () => void }) {
   const has = budgets.some((b) => b.year === year)
   const start = async () => {
     const { commands, missing } = await startCommands(year, { kind: 'template', templateId }, accounts, todayIso())
-    await getStoreClient().request('commandBatch', { commands: commands as never })
+    await getStoreClient().request('commandBatch', { commands: runtimeBatch(commands) })
     if (missing.length) toast.info(`Some template lines had no account: ${missing.join(', ')}.`)
     onDone()
   }

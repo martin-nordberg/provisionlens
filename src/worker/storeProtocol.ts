@@ -129,10 +129,42 @@ export interface StoreOps {
   /** Restores an earlier version as the plan (keeping the current one in the history). A `plan` change follows. */
   planRestore: { req: { versionId: number }; res: null }
   /** Several creates as a unit: all are written, or none (an import, FR-IMP-5, FR-MIG-3). */
-  commandBatch: { req: { commands: { entity: Entity; method: string; input: unknown }[] }; res: unknown[] }
+  commandBatch: { req: { commands: readonly BatchCommand[] }; res: unknown[] }
 }
 
 export type Op = keyof StoreOps
+
+/**
+ * One command of a batch: its entity, method and input must match, as for StoreClient.command [code review
+ * 2026-12-15, Q3].
+ */
+export type BatchCommand = {
+  [K in keyof CommandInputs]: K extends `${infer E}.${infer M}`
+    ? { entity: E; method: M; input: CommandInputs[K] }
+    : never
+}[keyof CommandInputs]
+
+/** A batch command, typed from its parts (an object literal's method would otherwise widen to string). */
+export const batchCommand = <E extends Entity, M extends CommandMethod<E>>(
+  entity: E,
+  method: M,
+  input: CommandInput<E, M>,
+): BatchCommand => ({ entity, method, input }) as BatchCommand
+
+/**
+ * Commands built at run time from records (undo's inverses, chart and budget templates, samples), whose types are
+ * generic: the worker validates each input against its entity's schema, so this is the one unchecked step.
+ */
+export const runtimeBatch = (commands: readonly { entity: string; method: string; input: unknown }[]) =>
+  commands as readonly BatchCommand[]
+
+/**
+ * Requests are sent as `{ ...req, id, op }`, so a request field named `id` or `op` would be overwritten (as
+ * planRestore's version id once was). This fails to compile if one is added.
+ */
+type ReservedFields = { [K in Op]: Extract<keyof StoreOps[K]['req'], 'id' | 'op'> extends never ? never : K }[Op]
+const noReservedFields: [ReservedFields] extends [never] ? true : ReservedFields = true
+void noReservedFields
 
 export type StoreRequest<K extends Op = Op> = { id: number; op: K } & StoreOps[K]['req']
 

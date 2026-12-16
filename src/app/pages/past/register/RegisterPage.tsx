@@ -12,6 +12,7 @@ import type { Crumb } from '@/app/shell/Breadcrumbs.tsx'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { accountCategoryPath } from '@/ledger/accountCategories/accountTree.ts'
+import { acctIdKey } from '@/ledger/accounts/AcctId.ts'
 import { genAsrtId } from '@/ledger/balanceAssertions/AsrtId.ts'
 import type { BalanceAssertion } from '@/ledger/balanceAssertions/BalanceAssertion.ts'
 import { roleCatalog } from '@/ledger/roles/catalog.ts'
@@ -58,9 +59,10 @@ function Register() {
   const categories = useCategories()
   const vendors = useVendors()
   const editable = useEditable()
-  const transactions = useStoreQuery(client, 'transactions', 'findTransactionsByAccount', acctId as never).data ?? NONE
+  const transactions =
+    useStoreQuery(client, 'transactions', 'findTransactionsByAccount', acctIdKey(acctId)).data ?? NONE
   const assertions =
-    useStoreQuery(client, 'balanceAssertions', 'findBalanceAssertionsByAccount', acctId as never).data ?? NONE
+    useStoreQuery(client, 'balanceAssertions', 'findBalanceAssertionsByAccount', acctIdKey(acctId)).data ?? NONE
   const account = accounts.find((a) => a.id === acctId)
 
   // Income and expense accounts get a log: no running balance and no balance checks (no statements to match).

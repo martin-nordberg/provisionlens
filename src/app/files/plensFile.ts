@@ -38,6 +38,7 @@ import {
 } from '@/store/file/lease.ts'
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
 import type { Lease } from '@/store/ledger/ledgerFile.ts'
+import { runtimeBatch } from '@/worker/storeProtocol.ts'
 import { lastInput, onInput, trackActivity } from './activity.ts'
 import { backupFolder, chooseBackupFolder } from './backupFolder.ts'
 import { errorText, logged } from './errors.ts'
@@ -1172,7 +1173,7 @@ export async function openSample(id: SampleId): Promise<void> {
     const built = buildSample(def, todayIso())
     const CHUNK = 2_000
     for (let i = 0; i < built.commands.length; i += CHUNK)
-      await client.request('commandBatch', { commands: built.commands.slice(i, i + CHUNK) as never })
+      await client.request('commandBatch', { commands: runtimeBatch(built.commands.slice(i, i + CHUNK)) })
     await client.request('planPut', { doc: built.plan })
     const channel = new FileChannel(opened.fileId)
     session = { autosaver: null, lock, channel, cleanups: [] }

@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import type { Account } from '@/ledger/accounts/Account.ts'
+import { acctIdKey } from '@/ledger/accounts/AcctId.ts'
+import { isoDateSchema } from '@/ledger/core/IsoDate.ts'
 import { type Categorized, categorize, vendorHistory } from '@/ledger/import/categorize.ts'
 import { applyMapping, type CsvMapping, csvMappingSchema, previewCsv } from '@/ledger/import/csv/mapping.ts'
 import {
@@ -97,7 +99,7 @@ function Importer() {
   )
   const preview = useMemo(() => (text ? previewCsv(text, mapping.delimiter) : []), [text, mapping.delimiter])
 
-  const txns = useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsByAccount', (acctId || 'none') as never)
+  const txns = useStoreQuery(getStoreClient(), 'transactions', 'findTransactionsByAccount', acctIdKey(acctId || 'none'))
     .data as Transaction[] | undefined
   const existing = useMemo(() => (txns ?? []).map((t) => existingLine(t, acctId)), [txns, acctId])
   const vendors = useVendors()
@@ -105,8 +107,8 @@ function Importer() {
     getStoreClient(),
     'transactions',
     'findTransactionsForPeriod',
-    '2000-01-01' as never,
-    '2099-12-31' as never,
+    isoDateSchema.parse('2000-01-01'),
+    isoDateSchema.parse('2099-12-31'),
   ).data as Transaction[] | undefined
   const history = useMemo(() => vendorHistory(allTxns ?? [], acctId), [allTxns, acctId])
   const rows = result?.ok ? result.rows : []
