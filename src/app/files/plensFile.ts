@@ -1217,10 +1217,10 @@ export async function saveFileChange(): Promise<void> {
   await flushPlens()
 }
 
-/** Copies the file to the rolling OPFS backups and, at most daily, to the backup folder [FR-STO-6]. */
 /** The open file's content version at its last backup: hiding the app backs it up again only after a change. */
 let backedUpVersion: number | null = null
 
+/** Copies the file to the rolling OPFS backups and, at most daily, to the backup folder [FR-STO-6]. */
 async function backUp(file: OpenPlens): Promise<void> {
   try {
     const client = getStoreClient()
