@@ -72,7 +72,15 @@ export type Prompt = { id: number } & (
   | { kind: 'recovery-key'; words: string[]; resolve: (done: true) => void }
   | { kind: 'confirm'; title: string; description: string; action: string; resolve: (ok: boolean) => void }
   /** A save was refused because another computer has the file [FR-STO-15]: save this one's changes as a copy? */
-  | { kind: 'set-aside'; name: string; who: string; reason: 'taken' | 'changed'; resolve: (save: boolean) => void }
+  | {
+      kind: 'set-aside'
+      name: string
+      who: string
+      reason: 'taken' | 'changed'
+      /** Why the changes couldn't be kept in this browser's backups; null when they were. */
+      backupError: string | null
+      resolve: (save: boolean) => void
+    }
   /** Another computer asks to edit [FR-STO-14]: hand the file over (true) or keep editing. */
   | { kind: 'edit-request'; name: string; who: string; seconds: number; resolve: (handOver: boolean) => void }
   | { kind: 'recover'; name: string; resolve: (source: 'working-copy' | 'file' | null) => void }
@@ -539,7 +547,12 @@ async function onSaveRefused(file: Omit<OpenPlens, 'readOnly'>, guard: SaveGuard
   try {
     const unsaved = (await client.request('contentVersion', {})) > guard.known
     const mine = unsaved ? await client.request('export', {}) : null
-    if (mine) await saveRollingBackup(file.fileId, mine).catch(() => undefined)
+    const backupError = mine
+      ? await saveRollingBackup(file.fileId, mine).then(
+          () => null,
+          (err: unknown) => errorText(err),
+        )
+      : null
     s.channel.announceClosed()
     const disk = await readBytes(file.handle!)
     const info = await client.request('inspect', { bytes: disk.slice() })
@@ -552,23 +565,41 @@ async function onSaveRefused(file: Omit<OpenPlens, 'readOnly'>, guard: SaveGuard
       toast.info(`${who} has ${file.name} now, so it’s read-only here. Nothing here was unsaved.`)
       return
     }
-    const save = await ask<Extract<Prompt, { kind: 'set-aside' }>>({ kind: 'set-aside', name: file.name, who, reason })
-    if (save) await saveSetAside(file, mine)
+    // Until they're kept somewhere, asks again rather than letting the changes go unnoticed.
+    for (;;) {
+      const save = await ask<Extract<Prompt, { kind: 'set-aside' }>>({
+        kind: 'set-aside',
+        name: file.name,
+        who,
+        reason,
+        backupError,
+      })
+      if (!save) {
+        if (backupError) toast.warning(`Your unsaved changes to ${file.name} were discarded.`)
+        return
+      }
+      if ((await saveSetAside(file, mine)) || !backupError) return
+    }
   } catch (err) {
     toast.error(`${file.name}: ${errorText(err)}`)
   }
 }
 
-/** Saves changes set aside by a refused save as their own file: "Household (Chris’s laptop 2026-12-13).plens". */
-async function saveSetAside(file: Omit<OpenPlens, 'readOnly'>, bytes: Uint8Array): Promise<void> {
+/**
+ * Saves changes set aside by a refused save as their own file: "Household (Chris’s laptop 2026-12-13).plens".
+ * Returns whether it saved them.
+ */
+async function saveSetAside(file: Omit<OpenPlens, 'readOnly'>, bytes: Uint8Array): Promise<boolean> {
   const name = `${file.name.replace(/\.plens$/i, '')} (${deviceName()} ${todayIso()}).plens`
   const handle = await pickPlensToSave(name)
-  if (!handle) return
+  if (!handle) return false
   try {
     await writeBytes(handle, bytes)
     toast.success(`Saved your changes as ${handle.name}`)
+    return true
   } catch (err) {
     toast.error(`Could not save your changes: ${errorText(err)}`)
+    return false
   }
 }
 

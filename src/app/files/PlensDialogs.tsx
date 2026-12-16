@@ -276,13 +276,15 @@ function SetAsideDialog({ prompt }: { prompt: Extract<Prompt, { kind: 'set-aside
             {prompt.reason === 'taken'
               ? `${prompt.who} took the file over while this computer was away, so this computer’s latest changes weren’t saved to it.`
               : `${prompt.who} changed the file since this computer last saved it, so this computer’s latest changes weren’t saved to it.`}{' '}
-            They aren’t lost: they’re in this browser’s backups (File settings). You can also save them as a separate
-            file now. The file is read-only here, with {prompt.who}’s changes.
+            {prompt.backupError === null
+              ? 'They aren’t lost: they’re in this browser’s backups (File settings). You can also save them as a separate file now.'
+              : `They could not be kept in this browser’s backups (${prompt.backupError}). Save them as a separate file now, or they will be lost.`}{' '}
+            The file is read-only here, with {prompt.who}’s changes.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => prompt.resolve(false)}>
-            Not now
+            {prompt.backupError === null ? 'Not now' : 'Discard my changes'}
           </Button>
           <Button onClick={() => prompt.resolve(true)}>Save my changes as a copy…</Button>
         </DialogFooter>

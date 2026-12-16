@@ -134,6 +134,50 @@ test('a computer that lost the file can’t save over it: its changes are set as
   await b.context().close()
 })
 
+test('when the browser can’t keep the set-aside changes, it says so and asks until they’re saved or discarded', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const disk = new SharedDisk()
+  const a = await device(browser, disk, 'A', 'Chris’s laptop', FAST.replace('heartbeatMs=1000', 'heartbeatMs=600000'))
+  await createFile(a, undefined)
+  const b = await device(browser, disk, 'B', 'Pat’s laptop')
+  await openFile(b)
+  await expect(banner(b)).toContainText('Chris’s laptop is editing')
+  await banner(b).getByRole('button', { name: 'Take over now' }).click()
+  await b.getByRole('button', { name: 'Take over', exact: true }).click()
+  await expect(b.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted', {
+    timeout: 15_000,
+  })
+
+  // A's browser storage is full: writing a rolling backup (named by its timestamp) fails.
+  await a.evaluate(() => {
+    const original = FileSystemFileHandle.prototype.createWritable
+    FileSystemFileHandle.prototype.createWritable = function (this: FileSystemFileHandle, ...args) {
+      if (/^\d{4}-\d{2}-\d{2}T.*\.plens$/.test(this.name)) return Promise.reject(new Error('Quota exceeded'))
+      return original.apply(this, args)
+    }
+  })
+  await store(a, 'command', 'accountCategories', 'createAccountCategory', category)
+  const dialog = a.getByRole('dialog', { name: 'Pat’s laptop has Household.plens' })
+  await expect(dialog).toBeVisible({ timeout: 10_000 })
+  await expect(dialog).toContainText('could not be kept in this browser’s backups (Quota exceeded)')
+  // Cancelling the save asks again.
+  await a.evaluate(() => {
+    ;(window as unknown as { __fsa: { nextSave: string | null } }).__fsa.nextSave = null
+  })
+  await dialog.getByRole('button', { name: 'Save my changes as a copy…' }).click()
+  await expect(dialog).toContainText('could not be kept in this browser’s backups')
+  await a.evaluate(() => {
+    ;(window as unknown as { __fsa: { nextSave: string } }).__fsa.nextSave = 'Household (Chris).plens'
+  })
+  await dialog.getByRole('button', { name: 'Save my changes as a copy…' }).click()
+  await expect.poll(() => disk.names('A')).toContain('Household (Chris).plens')
+  await expect(dialog).toHaveCount(0)
+  await a.context().close()
+  await b.context().close()
+})
+
 test('a computer waking after a takeover waits for the sync service before saving, so it doesn’t save over it', async ({
   browser,
 }) => {

@@ -49,7 +49,7 @@ export async function listRollingBackups(fileId: string): Promise<RollingBackup[
 /** Adds a rolling backup and deletes all but the newest `rollingKept`. */
 export async function saveRollingBackup(fileId: string, bytes: Uint8Array, at = new Date()): Promise<void> {
   const dir = await rollingDir(fileId, true)
-  if (!dir) return
+  if (!dir) throw new Error('This browser’s storage for backups is not available.')
   const handle = await dir.getFileHandle(timestampName(at), { create: true })
   const writable = await handle.createWritable()
   await writable.write(bytes as Uint8Array<ArrayBuffer>)

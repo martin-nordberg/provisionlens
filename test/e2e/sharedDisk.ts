@@ -63,7 +63,8 @@ export class SharedDisk {
 
   /**
    * Fakes the File System Access API in `page` over this folder, as device `device`, with this computer's name in its
-   * settings. `window.__fsa.nextOpen`/`nextSave` (as `setPickers` sets them) name the files the pickers return; the
+   * settings. `window.__fsa.nextOpen`/`nextSave` (as `setPickers` sets them) name the files the pickers return (a null
+   * `nextSave` cancels the save picker); the
    * directory picker returns the folder itself ("OneDrive").
    */
   async install(page: Page, device: string, deviceName: string): Promise<void> {
@@ -141,11 +142,18 @@ export class SharedDisk {
         queryPermission: async () => 'granted' as PermissionState,
         requestPermission: async () => 'granted' as PermissionState,
       }
-      const state = { nextOpen: 'Household.plens', nextSave: 'Household.plens' }
+      const state: { nextOpen: string; nextSave: string | null } = {
+        nextOpen: 'Household.plens',
+        nextSave: 'Household.plens',
+      }
       Object.assign(window, {
         __fsa: state,
         showOpenFilePicker: async () => [fileHandle(state.nextOpen)],
-        showSaveFilePicker: async () => fileHandle(state.nextSave),
+        // A null name is the person cancelling the picker.
+        showSaveFilePicker: async () => {
+          if (state.nextSave === null) throw new DOMException('The user aborted a request.', 'AbortError')
+          return fileHandle(state.nextSave)
+        },
         showDirectoryPicker: async () => folder,
       })
     }, deviceName)
