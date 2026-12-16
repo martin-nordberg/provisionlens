@@ -74,6 +74,8 @@ export async function installFsaMock(page: Page, files: Record<string, string | 
                 parts.push(data as BlobPart)
               },
               close: async () => {
+                // `__fsa.failFolder` makes writes to folders fail, as a full or disconnected drive does.
+                if (state.failFolder) throw new DOMException('The drive is full.', 'QuotaExceededError')
                 files[name] = new Uint8Array(await new Blob(parts).arrayBuffer())
               },
               abort: async () => {},
@@ -111,6 +113,7 @@ export async function installFsaMock(page: Page, files: Record<string, string | 
       nextOpen: Object.keys(initial)[0] ?? '',
       nextSave: 'saved.yaml',
       nextFolder: 'Backups',
+      failFolder: false,
     }
     Object.assign(window, {
       __fsa: state,

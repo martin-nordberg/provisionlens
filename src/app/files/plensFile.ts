@@ -800,6 +800,13 @@ export async function moveConflictToBackups(name: string): Promise<void> {
   if (!file || !folder) return
   const backups = (await backupFolder()) ?? ((await chooseBackupFolder()) ? await backupFolder() : null)
   if (!backups) return
+  // Moving a copy into the folder it's in would write it onto itself and then delete it.
+  if (await backups.isSameEntry(folder)) {
+    toast.error(
+      `The backup folder is the file’s own folder, so ${name} stays where it is. Choose another backup folder in File settings.`,
+    )
+    return
+  }
   try {
     const bytes = new Uint8Array(await (await (await folder.getFileHandle(name)).getFile()).arrayBuffer())
     const target = await backups.getFileHandle(name, { create: true })
@@ -1233,6 +1240,7 @@ async function backUp(file: OpenPlens): Promise<void> {
       await writeFolderBackup(folder, file.name, bytes)
     }
   } catch (err) {
+    logged('Backing up')(err)
     toast.warning(`The backup of ${file.name} failed: ${errorText(err)}`)
   }
 }

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { folderBackupName, folderBackupsToPrune, rollingBackupsToPrune } from '@/store/file/backup.ts'
+import {
+  folderBackupName,
+  folderBackupsToPrune,
+  rollingBackupsToPrune,
+  writeFolderBackup,
+} from '@/store/file/backup.ts'
 
 // FR-STO-6, D: OQ-STO-4: a dated copy a day in the backup folder, keeping 30 days plus one per earlier month.
 
@@ -64,5 +69,58 @@ describe('rolling backup retention', () => {
 
   test('names that aren’t backups are never touched', () => {
     expect(rollingBackupsToPrune(['notes.txt', 'x.plens'], now)).toEqual([])
+  })
+})
+
+describe('writing to the backup folder', () => {
+  /** A folder in memory whose writes fail while `full` is set, as on a full drive. */
+  function memoryFolder() {
+    const files = new Map<string, Uint8Array>()
+    const state = { full: false }
+    const folder = {
+      async *keys() {
+        yield* files.keys()
+      },
+      async getFileHandle(name: string, opts?: { create?: boolean }) {
+        if (!files.has(name)) {
+          if (!opts?.create) throw new DOMException(name, 'NotFoundError')
+          files.set(name, new Uint8Array())
+        }
+        return {
+          async createWritable() {
+            const parts: Uint8Array[] = []
+            return {
+              write: async (b: Uint8Array) => void parts.push(b),
+              close: async () => {
+                if (state.full) throw new DOMException('The drive is full.', 'QuotaExceededError')
+                files.set(name, parts[0]!)
+              },
+            }
+          },
+        }
+      },
+      async removeEntry(name: string) {
+        files.delete(name)
+      },
+    }
+    return { folder: folder as unknown as FileSystemDirectoryHandle, files, state }
+  }
+  const now = new Date(2027, 2, 5)
+
+  test('one copy a day', async () => {
+    const { folder, files } = memoryFolder()
+    expect(await writeFolderBackup(folder, 'Household.plens', new Uint8Array([1]), now)).toBe(true)
+    expect(await writeFolderBackup(folder, 'Household.plens', new Uint8Array([2]), now)).toBe(false)
+    expect([...files.values()]).toEqual([new Uint8Array([1])])
+  })
+
+  test('a failed write leaves no empty copy behind, so the next one tries again', async () => {
+    const { folder, files, state } = memoryFolder()
+    state.full = true
+    await expect(writeFolderBackup(folder, 'Household.plens', new Uint8Array([1]), now)).rejects.toThrow('full')
+    expect(files.size).toBe(0)
+    state.full = false
+    expect(await writeFolderBackup(folder, 'Household.plens', new Uint8Array([1]), now)).toBe(true)
+    expect([...files.values()]).toEqual([new Uint8Array([1])])
   })
 })

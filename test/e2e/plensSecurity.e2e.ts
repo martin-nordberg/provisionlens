@@ -192,3 +192,71 @@ test('turning encryption on offers to delete the unencrypted backups, and the sa
   const bytes = new Uint8Array((await readDiskBytes(page, 'Household.plens')) ?? [])
   expect(new TextDecoder('latin1').decode(bytes)).not.toContain(marker)
 })
+
+test('File settings: a new password and a new recovery key replace the old ones', async ({ page }) => {
+  test.setTimeout(90_000)
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  const oldWords = await createFile(page, 'correct horse')
+  await plensMenu(page, 'File settings…')
+  await page.getByRole('button', { name: 'Change password…' }).click()
+  await expect(page.getByText('The recovery key keeps working with the new password.')).toBeVisible()
+  await page.getByLabel('New password', { exact: true }).fill('battery staple')
+  await page.getByLabel('Confirm new password').fill('battery staple')
+  await page.getByRole('button', { name: 'Set password' }).click()
+  await expect(page.getByText('Password changed')).toBeVisible({ timeout: 20_000 })
+
+  await page.getByRole('button', { name: 'New recovery key…' }).click()
+  await page.getByRole('button', { name: 'Create new key' }).click()
+  const list = page.getByTestId('recovery-words')
+  await expect(list.locator('li')).toHaveCount(24, { timeout: 20_000 })
+  const newWords = (await list.locator('li').allTextContents()).map((t) => t.replace(/^\d+\.\s*/, '').trim())
+  expect(newWords).not.toEqual(oldWords)
+  await page.getByLabel('I have saved the recovery key').check()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('status-plens')).toHaveText('Household.plens • Saved')
+  await plensMenu(page, 'Close file')
+
+  // The old password and the old key no longer open it; the new password does.
+  await openFile(page, 'correct horse')
+  await expect(page.getByText('That password is not right. Try again.')).toBeVisible()
+  await page.getByRole('button', { name: 'Forgot the password? Use the recovery key' }).click()
+  await page.getByLabel('Recovery key').fill(oldWords.join(' '))
+  await page.getByRole('button', { name: 'Open' }).click()
+  await expect(page.getByText("Those words aren't this file's recovery key.")).toBeVisible()
+  await page.getByRole('button', { name: 'Forgot the password? Use the recovery key' }).click()
+  await page.getByLabel('Recovery key').fill(newWords.join(' '))
+  await page.getByRole('button', { name: 'Open' }).click()
+  await expect(page.getByRole('heading', { name: 'Set a new password' })).toBeVisible({ timeout: 20_000 })
+})
+
+test('a failed write to the backup folder is reported, and kept for Copy diagnostics', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await installFsaMock(page)
+  await page.goto('/?e2e&autosaveMs=300')
+  await createFile(page, undefined)
+  await setPickers(page, {})
+  await plensMenu(page, 'File settings…')
+  await page.getByRole('button', { name: 'Choose backup folder…' }).click()
+  await expect(page.getByTestId('settings-backup-folder')).toContainText('“Backups”')
+  await page.keyboard.press('Escape')
+
+  // The drive the folder is on is full.
+  await page.evaluate(() => {
+    ;(window as unknown as { __fsa: { failFolder: boolean } }).__fsa.failFolder = true
+  })
+  await store(page, 'command', 'accountCategories', 'createAccountCategory', category)
+  await plensMenu(page, 'Close file')
+  await expect(page.getByText('The backup of Household.plens failed: The drive is full.')).toBeVisible()
+  // No empty copy is left to stand for today's.
+  expect(await readFolder(page, 'Backups')).toEqual([])
+
+  // In-app navigation keeps the error log (a reload would clear it).
+  await page.evaluate(() => {
+    location.hash = '#/help/about'
+  })
+  await page.getByRole('button', { name: 'Copy diagnostics' }).click()
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  expect(text).toContain('Backing up: The drive is full.')
+})

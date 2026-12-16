@@ -142,9 +142,61 @@ export class SharedDisk {
         queryPermission: async () => 'granted' as PermissionState,
         requestPermission: async () => 'granted' as PermissionState,
       }
-      const state: { nextOpen: string; nextSave: string | null } = {
+      // A local "Backups" folder, on this computer only (not synced), for the backup folder.
+      const local: Record<string, Uint8Array> = {}
+      const localFile = (n: string) => ({
+        kind: 'file' as const,
+        name: n,
+        getFile: async () => new File([local[n] as BlobPart], n),
+        createWritable: async () => {
+          const parts: BlobPart[] = []
+          return {
+            write: async (d: string | BufferSource | Blob) => {
+              parts.push(d as BlobPart)
+            },
+            close: async () => {
+              local[n] = new Uint8Array(await new Blob(parts).arrayBuffer())
+            },
+            abort: async () => {},
+          }
+        },
+        isSameEntry: async (o: unknown) => (o as { name?: string })?.name === n,
+        queryPermission: async () => 'granted' as PermissionState,
+        requestPermission: async () => 'granted' as PermissionState,
+      })
+      const backups = {
+        kind: 'directory' as const,
+        name: 'Backups',
+        async getFileHandle(n: string, opts?: { create?: boolean }) {
+          if (!(n in local)) {
+            if (!opts?.create) throw new DOMException(`${n} not found`, 'NotFoundError')
+            local[n] = new Uint8Array()
+          }
+          return localFile(n)
+        },
+        async removeEntry(n: string) {
+          delete local[n]
+        },
+        async *keys() {
+          yield* Object.keys(local)
+        },
+        async *entries() {
+          for (const n of Object.keys(local)) yield [n, localFile(n)] as const
+        },
+        isSameEntry: async (o: unknown) => (o as { name?: string })?.name === 'Backups',
+        queryPermission: async () => 'granted' as PermissionState,
+        requestPermission: async () => 'granted' as PermissionState,
+      }
+      const state: {
+        nextOpen: string
+        nextSave: string | null
+        nextFolder: 'OneDrive' | 'Backups'
+        backups: Record<string, Uint8Array>
+      } = {
         nextOpen: 'Household.plens',
         nextSave: 'Household.plens',
+        nextFolder: 'OneDrive',
+        backups: local,
       }
       Object.assign(window, {
         __fsa: state,
@@ -154,7 +206,7 @@ export class SharedDisk {
           if (state.nextSave === null) throw new DOMException('The user aborted a request.', 'AbortError')
           return fileHandle(state.nextSave)
         },
-        showDirectoryPicker: async () => folder,
+        showDirectoryPicker: async () => (state.nextFolder === 'Backups' ? backups : folder),
       })
     }, deviceName)
   }

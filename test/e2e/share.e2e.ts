@@ -238,3 +238,85 @@ test('a conflict copy in the folder is reported, can be ignored until it changes
   )
   await a.context().close()
 })
+
+test('a conflict copy can be moved to the backup folder, but not into its own folder', async ({ browser }) => {
+  const disk = new SharedDisk()
+  const a = await device(browser, disk, 'A', 'Chris’s laptop')
+  await createFile(a, undefined)
+  await plensMenu(a, 'File settings…')
+  await a.getByRole('button', { name: 'Allow the folder…' }).click()
+  await expect(a.getByTestId('settings-share-folder')).toContainText('The file’s folder is allowed')
+  await a.keyboard.press('Escape')
+
+  disk.put('B', 'Household-PATS-LAPTOP.plens', disk.bytes('A', 'Household.plens')!)
+  const warning = a.getByTestId('conflict-banner')
+  await expect(warning).toContainText('Household-PATS-LAPTOP.plens', { timeout: 10_000 })
+  // With no backup folder yet, it asks for one; the file's own folder is refused, and the copy stays.
+  await warning.getByRole('button', { name: 'Move to the backup folder' }).click()
+  await expect(a.getByText('The backup folder is the file’s own folder')).toBeVisible()
+  expect(disk.names('A')).toContain('Household-PATS-LAPTOP.plens')
+
+  await a.evaluate(() => {
+    ;(window as unknown as { __fsa: { nextFolder: string } }).__fsa.nextFolder = 'Backups'
+  })
+  await plensMenu(a, 'File settings…')
+  await a.getByRole('button', { name: 'Choose backup folder…' }).click()
+  await expect(a.getByTestId('settings-backup-folder')).toContainText('“Backups”')
+  await a.keyboard.press('Escape')
+  await warning.getByRole('button', { name: 'Move to the backup folder' }).click()
+  await expect(a.getByText('Moved Household-PATS-LAPTOP.plens to Backups.')).toBeVisible()
+  await expect(warning).toHaveCount(0)
+  expect(disk.names('A')).not.toContain('Household-PATS-LAPTOP.plens')
+  const moved = await a.evaluate(
+    () => (window as unknown as { __fsa: { backups: Record<string, Uint8Array> } }).__fsa.backups,
+  )
+  expect(Object.keys(moved)).toContain('Household-PATS-LAPTOP.plens')
+  await a.context().close()
+})
+
+test('closing a file another computer took, when its changes can’t be backed up, asks before discarding them', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const disk = new SharedDisk()
+  // A saves only when it closes.
+  const slow = FAST.replace('heartbeatMs=1000', 'heartbeatMs=600000').replace('autosaveMs=300', 'autosaveMs=600000')
+  const a = await device(browser, disk, 'A', 'Chris’s laptop', slow)
+  await a.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await createFile(a, undefined)
+  const b = await device(browser, disk, 'B', 'Pat’s laptop')
+  await openFile(b)
+  await expect(banner(b)).toContainText('Chris’s laptop is editing')
+  await banner(b).getByRole('button', { name: 'Take over now' }).click()
+  await b.getByRole('button', { name: 'Take over', exact: true }).click()
+  await expect(b.getByTestId('status-plens')).toHaveText('Household.plens • Saved • not encrypted', {
+    timeout: 15_000,
+  })
+
+  // A's browser storage is full, so its rolling backups fail.
+  await a.evaluate(() => {
+    const original = FileSystemFileHandle.prototype.createWritable
+    FileSystemFileHandle.prototype.createWritable = function (this: FileSystemFileHandle, ...args) {
+      if (/^\d{4}-\d{2}-\d{2}T.*\.plens$/.test(this.name)) return Promise.reject(new Error('Quota exceeded'))
+      return original.apply(this, args)
+    }
+  })
+  await store(a, 'command', 'accountCategories', 'createAccountCategory', category)
+  await plensMenu(a, 'Close file')
+  const dialog = a.getByRole('dialog', { name: 'Pat’s laptop has Household.plens' })
+  await expect(dialog).toBeVisible({ timeout: 10_000 })
+  await expect(dialog).toContainText('could not be kept in this browser’s backups (Quota exceeded)')
+  await dialog.getByRole('button', { name: 'Discard my changes' }).click()
+  await expect(a.getByText('Your unsaved changes to Household.plens were discarded.')).toBeVisible()
+  await expect(a.getByTestId('status-plens')).toHaveCount(0)
+  expect(disk.names('A')).toEqual(['Household.plens'])
+
+  // The failed backup is in the diagnostics.
+  await a.evaluate(() => {
+    location.hash = '#/help/about'
+  })
+  await a.getByRole('button', { name: 'Copy diagnostics' }).click()
+  expect(await a.evaluate(() => navigator.clipboard.readText())).toContain('Backing up on close: Quota exceeded')
+  await a.context().close()
+  await b.context().close()
+})

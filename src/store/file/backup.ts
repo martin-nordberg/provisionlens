@@ -148,9 +148,16 @@ export async function writeFolderBackup(
   let wrote = false
   if (!names.includes(name)) {
     const handle = await folder.getFileHandle(name, { create: true })
-    const writable = await handle.createWritable()
-    await writable.write(bytes as Uint8Array<ArrayBuffer>)
-    await writable.close()
+    try {
+      const writable = await handle.createWritable()
+      await writable.write(bytes as Uint8Array<ArrayBuffer>)
+      await writable.close()
+    } catch (err) {
+      // Creating the handle made an empty file: left there, it would stand for today's copy and stop the next close
+      // from trying again [test coverage review 2026-12-16, T7].
+      await folder.removeEntry(name).catch(() => {})
+      throw err
+    }
     names.push(name)
     wrote = true
   }
