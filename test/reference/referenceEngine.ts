@@ -66,6 +66,8 @@ function ssaInfo(birth: string) {
     m70: attain0 + 840,
     med: attain0 + 780,
     by: parts(birth)[0],
+    // Tax ages: a January 1 birthday counts as the day before (IRS Pub. 501).
+    tby: parts(birth)[0] - (birth.slice(5, 10) === '01-01' ? 1 : 0),
   }
 }
 
@@ -609,7 +611,7 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
     }
     const spending = exp + health - hsaUsed
 
-    const n65 = (deathP >= m0 && y - ip.by >= 65 ? 1 : 0) + (deathS >= m0 && y - is.by >= 65 ? 1 : 0)
+    const n65 = (deathP >= m0 && y - ip.tby >= 65 ? 1 : 0) + (deathS >= m0 && y - is.tby >= 65 ? 1 : 0)
     const tmax = maxOf(y, growth)
     const taxFor = (ordBy: [number, number], ltcg: number, pen: number) => {
       const r = taxRef({
@@ -619,7 +621,7 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
         shift,
         scF,
         n65,
-        is65: [y - ip.by >= 65, y - is.by >= 65],
+        is65: [y - ip.tby >= 65, y - is.tby >= 65],
         tmax,
         wages: [wP, wS],
         se: [seP, seS],

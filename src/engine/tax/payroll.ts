@@ -36,8 +36,11 @@ export function payrollTax(i: PayrollInput): PayrollResult {
   let medicareWages = 0
   const people = Math.max(i.wagesByPerson.length, i.seByPerson.length)
   for (let k = 0; k < people; k++) {
-    const w = (i.wagesByPerson[k] ?? 0) - (i.section125ByPerson?.[k] ?? 0)
-    const se = (i.seByPerson[k] ?? 0) * p.seNetFactor
+    // Section 125 deductions beyond the wages can't make FICA wages negative.
+    const w = Math.max(0, (i.wagesByPerson[k] ?? 0) - (i.section125ByPerson?.[k] ?? 0))
+    // Net earnings under $400 owe no SE tax (IRC 1402(b)(2)).
+    const net = (i.seByPerson[k] ?? 0) * p.seNetFactor
+    const se = net < p.seMinimum ? 0 : net
     tax += Math.min(w, i.taxableMax) * p.oasdiRate + w * p.medicareRate
     // The wage base is shared: SE earnings use what the person's wages leave of it.
     const seOasdiBase = Math.max(0, Math.min(se, i.taxableMax - w))

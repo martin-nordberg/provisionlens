@@ -959,8 +959,9 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       }
     }
     // ---- tax function ----
-    const count65 = (deathP >= m0 && y - P.birthYear >= 65 ? 1 : 0) + (deathS >= m0 && y - S.birthYear >= 65 ? 1 : 0)
-    const is65: [boolean, boolean] = [y - P.birthYear >= 65, y - S.birthYear >= 65]
+    const count65 =
+      (deathP >= m0 && y - P.taxBirthYear >= 65 ? 1 : 0) + (deathS >= m0 && y - S.taxBirthYear >= 65 ? 1 : 0)
+    const is65: [boolean, boolean] = [y - P.taxBirthYear >= 65, y - S.taxBirthYear >= 65]
     const tmax = prep.taxableMaxByYear[yi]!
     const stateM = prep.stateByYear[yi]!
     const stateFactor = price * (1 + meanInfl) ** (prep.baseYear - (stateM.latestYear ?? prep.baseYear))

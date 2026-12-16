@@ -15,7 +15,7 @@ import {
 import { hasWork, projectProfit, projectWages } from '../building/wages.ts'
 import { type EngineAnnuity, toEngineAnnuity } from '../cashflow/annuities.ts'
 import type { ExpenseItem, IncomeStream } from '../cashflow/expenses.ts'
-import { claimCandidates, parseYM, SsaAge, type YM, ym, ymYear } from '../core/dates.ts'
+import { claimCandidates, parseYM, SsaAge, taxBirthYear, type YM, ym, ymYear } from '../core/dates.ts'
 import { goalDependents, vehicleLoans, vehiclePropertyTaxes, wagePauses } from '../goals/kinds/family.ts'
 import { projectLoans, projectValueAdds } from '../goals/kinds/home.ts'
 import { goalProperties } from '../goals/kinds/house.ts'
@@ -108,6 +108,8 @@ export type EnginePerson = {
   sex: 'male' | 'female'
   age: SsaAge
   birthYear: number
+  /** The birth year for tax ages (a January 1 birthday counts the year before, taxBirthYear). */
+  taxBirthYear: number
   earnings: { year: number; wages: number; selfEmployment: number }[]
   /** The scenario's work model for this adult, and the month wages stop (null: no planned retirement) [FR-BLD-3]. */
   work: WorkT
@@ -360,6 +362,7 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
       sex: adult.sex,
       age,
       birthYear: age.birth.year,
+      taxBirthYear: taxBirthYear(adult.birthDate),
       earnings,
       work,
       retireYM: work.retireAt ? parseYM(work.retireAt) : null,

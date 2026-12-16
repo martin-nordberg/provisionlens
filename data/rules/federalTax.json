@@ -10,7 +10,8 @@
     "childTaxCredit": "IRC 24 as amended by P.L. 119-21 (OBBBA) sec. 70104: $2,200 per qualifying child under 17 from 2025, indexed after 2025 (rounded down to $100); refundable portion (additional child tax credit) $1,700 for 2026 (Rev. Proc. 2025-32 sec. 4.05), 15% of earned income over $2,500; $500 credit for other dependents; reduced by $50 per $1,000 (or part) of modified AGI over $400,000 (joint) or $200,000 (others), not indexed. https://www.irs.gov/credits-deductions/individuals/child-tax-credit",
     "ssInclusion": "https://www.irs.gov/publications/p915 (Worksheet 1: 50% of benefits between the base amounts, 85% above; IRC 86(a))",
     "ltcgRates": "IRC 1(h)(1): 0%, 15% and 20% on net capital gain and qualified dividends (the breakpoints are in each year's ltcg)",
-    "hsaNonMedical": "IRC 223(f)(4)(A) and (C): a distribution not used for qualified medical expenses is income with a 20% additional tax, none after the account holder reaches 65 (the Medicare age, 1811). IRS Pub. 969, https://www.irs.gov/publications/p969"
+    "hsaNonMedical": "IRC 223(f)(4)(A) and (C): a distribution not used for qualified medical expenses is income with a 20% additional tax, none after the account holder reaches 65 (the Medicare age, 1811). IRS Pub. 969, https://www.irs.gov/publications/p969",
+    "seMinimum": "IRC 1402(b)(2): no self-employment tax when net earnings from self-employment (92.35% of net profit) are under $400. IRS Schedule SE instructions, https://www.irs.gov/forms-pubs/about-schedule-se-form-1040"
   },
   "years": {
     "2026": {
@@ -92,7 +93,8 @@
           "single": 200000,
           "hoh": 200000
         }
-      }
+      },
+      "seMinimum": 400
     },
     "itemized": {
       "saltCap": {

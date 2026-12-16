@@ -108,3 +108,13 @@ export function claimCandidates(age: SsaAge, notBefore: YM): YM[] {
   if (out.length === 0 && age.age70Month >= notBefore) out.push(Math.max(notBefore, age.firstEligible))
   return out
 }
+
+/**
+ * The birth year for tax ages: someone born on January 1 is treated as reaching an age on December 31, the day
+ * before the birthday, so they count as 65 for the year before (IRS Pub. 501, "Age"; Pub. 554) [code review
+ * 2026-12-15, C5].
+ */
+export function taxBirthYear(birthDate: string): number {
+  const year = Number(birthDate.slice(0, 4))
+  return birthDate.slice(5, 10) === '01-01' ? year - 1 : year
+}

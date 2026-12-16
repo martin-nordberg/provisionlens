@@ -5,6 +5,7 @@ import { useAccounts } from '@/app/ledger/ledgerData.ts'
 import { varianceClass } from '@/app/theme/tokens.ts'
 import { estimateBudgetTax, type TaxHousehold } from '@/engine/budget/estimatedTax.ts'
 import { safeHarbor } from '@/engine/building/selfEmployment.ts'
+import { taxBirthYear } from '@/engine/core/dates.ts'
 import { centsToDollars, dollarsToCents } from '@/engine/money/index.ts'
 import { isSupportedState } from '@/engine/tax/state/index.ts'
 import type { Budget } from '@/ledger/budget/Budget.ts'
@@ -30,7 +31,7 @@ export function EstimatedTax({ budget, view }: { budget: Budget; view: BudgetVie
     const hh: TaxHousehold = {
       status: h?.people.person2 ? 'mfj' : (h?.dependents.length ?? 0) > 0 ? 'hoh' : 'single',
       birthYears: [h?.people.person1.birthDate, h?.people.person2?.birthDate].flatMap((d) =>
-        d ? [Number(d.slice(0, 4))] : [],
+        d ? [taxBirthYear(d)] : [],
       ),
       ...(h && isSupportedState(h.state) ? { state: h.state } : {}),
       ...(children + others > 0 ? { dependents: { children, others } } : {}),

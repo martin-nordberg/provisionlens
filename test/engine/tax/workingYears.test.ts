@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { taxBirthYear } from '@/engine/core/dates.ts'
 import { workingYearsRules } from '@/engine/rules/tables.ts'
 import { qbiDeduction, seHealthInsuranceDeduction, studentLoanInterestDeduction } from '@/engine/tax/deductions.ts'
 import { emptyFederalInput, federalTax } from '@/engine/tax/federal.ts'
@@ -116,5 +117,31 @@ describe('SC 529 deduction', () => {
     const with529 = scEvaluator('mfj', [false, false], p, { contributions529: 15000 })(150000, 0, 0, [0, 0])
     expect(with529.subtractions - without.subtractions).toBe(15000)
     expect(without.tax - with529.tax).toBeCloseTo(15000 * 0.0521, 6)
+  })
+})
+
+// C5 (code review 2026-12-15): IRC 1402(b)(2), no SE tax on net earnings under $400; Section 125 deductions beyond
+// the wages don't make FICA wages negative; a January 1 birthday counts as 65 the year before (IRS Pub. 501, "Age").
+describe('payroll and age edge cases', () => {
+  const base = {
+    status: 'single' as const,
+    taxableMax: 184_500,
+    wagesByPerson: [] as number[],
+    seByPerson: [] as number[],
+  }
+
+  test('no SE tax on net earnings under $400', () => {
+    expect(payrollTax({ ...base, seByPerson: [430] }).seTax).toBe(0) // 430 × 0.9235 = 397.11
+    expect(payrollTax({ ...base, seByPerson: [440] }).seTax).toBeCloseTo(440 * 0.9235 * 0.153, 6)
+  })
+
+  test('Section 125 deductions larger than the wages leave no negative tax', () => {
+    expect(payrollTax({ ...base, wagesByPerson: [3_000], section125ByPerson: [5_000] }).tax).toBe(0)
+  })
+
+  test('a January 1 birthday is a year earlier for tax ages', () => {
+    expect(taxBirthYear('1962-01-01')).toBe(1961)
+    expect(taxBirthYear('1962-01-02')).toBe(1962)
+    expect(taxBirthYear('1962-12-31')).toBe(1962)
   })
 })
