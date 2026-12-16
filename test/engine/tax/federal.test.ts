@@ -113,3 +113,41 @@ describe('federalTax', () => {
     expect(r.deduction).toBeCloseTo(32200 * 1.1, 6)
   })
 })
+
+// C2 (code review 2026-12-15): tax-exempt interest is in IRMAA's MAGI (42 USC 1395r(i)(4)(A), 20 CFR 418.1010) but not
+// in the MAGI of NIIT (IRC 1411(d): AGI plus the IRC 911 exclusion), the senior deduction (P.L. 119-21 sec. 70103:
+// AGI plus 911, 931, 933), the SALT cap's phase-down (IRC 164(b)(7)(B), the same) or the child tax credit (IRC
+// 24(b)(1), the same).
+describe('tax-exempt interest and MAGI', () => {
+  const muni = 30_000
+
+  test('NIIT: municipal interest doesn’t push AGI 240,000 over the 250,000 threshold', () => {
+    const without = federalTax(base({ count65: 0, ordinary: 220_000, ltcg: 20_000 }))
+    const withMuni = federalTax(base({ count65: 0, ordinary: 220_000, ltcg: 20_000, taxExemptInterest: muni }))
+    expect(without.niit).toBe(0)
+    expect(withMuni.niit).toBe(0)
+    // IRMAA's MAGI does include it.
+    expect(withMuni.magi).toBe(without.magi + muni)
+  })
+
+  test('the senior deduction phases out on AGI alone', () => {
+    // MFJ, both 65+: AGI 140,000 (under the 150,000 phase-out) gets the full 12,000 with or without the interest.
+    const r = federalTax(base({ count65: 2, ordinary: 140_000, taxExemptInterest: muni }))
+    expect(r.seniorDeduction).toBe(12_000)
+  })
+
+  test('the child tax credit phases out on AGI alone', () => {
+    const kids = { dependents: { children: 2, others: 0 }, wagesByPerson: [390_000] }
+    const without = federalTax(base({ count65: 0, ...kids }))
+    const withMuni = federalTax(base({ count65: 0, ...kids, taxExemptInterest: muni }))
+    expect(withMuni.childCredit).toBe(without.childCredit)
+    expect(without.childCredit).toBeGreaterThan(0)
+  })
+
+  test('the SALT cap phases down on AGI alone', () => {
+    const itemized = { propertyTax: 45_000, mortgageInterest: 30_000, medical: 0, charity: 0 }
+    const without = federalTax(base({ count65: 0, ordinary: 480_000, itemized }))
+    const withMuni = federalTax(base({ count65: 0, ordinary: 480_000, itemized, taxExemptInterest: muni }))
+    expect(withMuni.itemized).toBe(without.itemized)
+  })
+})

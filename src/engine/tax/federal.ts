@@ -195,15 +195,19 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     // taken before it, a simplification).
     const sli = sliRules ? studentLoanInterestDeduction(i.studentLoanInterest!, agiExSs + taxableSs, st, sliRules) : 0
     const agi = agiExSs + taxableSs - sli
+    // IRMAA's MAGI adds tax-exempt interest (42 USC 1395r(i)(4)(A)). NIIT (IRC 1411(d)), the senior deduction
+    // (P.L. 119-21 sec. 70103), the SALT cap's phase-down (IRC 164(b)(7)(B)) and the child tax credit (IRC 24(b)(1))
+    // add only the foreign exclusions of IRC 911, 931 and 933, which aren't modeled: their MAGI is AGI.
     const magi = agi + i.taxExemptInterest
-    const senior = seniorDeduction(i.year, i.count65, magi, st)
+    const taxMagi = agi
+    const senior = seniorDeduction(i.year, i.count65, taxMagi, st)
     const stateTax = i.stateIncomeTax ? i.stateIncomeTax(agi, taxableSs) : 0
     const itemized =
       i.itemized || stateTax > 0
         ? itemizedDeduction(
             i.year,
             agi,
-            magi,
+            taxMagi,
             stateTax,
             i.itemized ?? NO_ITEMIZED,
             topBracketStart,
@@ -232,14 +236,14 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     const capitalGainsTax = 0.15 * at15 + 0.2 * at20
     // Annuities are net investment income (IRC 1411(c)(1)(A)(i)), other than qualified plans' (1411(c)(5)).
     const nii = i.investmentOrdinary + extraNii + pref
-    const niit = niitRate * Math.max(0, Math.min(nii, magi - niitThreshold))
+    const niit = niitRate * Math.max(0, Math.min(nii, taxMagi - niitThreshold))
     let childCredit = 0
     let refundableCredit = 0
     if (dependents && (dependents.children > 0 || dependents.others > 0)) {
       const c = childTaxCredit(
         {
           status: st,
-          magi,
+          magi: taxMagi,
           taxLiability: ordinaryTax + capitalGainsTax,
           earnedIncome: earned,
           children: dependents.children,
