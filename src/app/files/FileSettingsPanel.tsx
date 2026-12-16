@@ -5,23 +5,18 @@ import { Button } from '@/components/ui/button'
 import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient } from '@/state/storeClient.ts'
 import type { EncryptionInfo } from '@/worker/storeProtocol.ts'
+import { backupFolderName, chooseBackupFolder, stopBackupFolder } from './backupFolder.ts'
 import {
-  allowShareFolder,
-  backupFolderName,
-  changePlensPassword,
-  chooseBackupFolder,
   refreshPlanHistory,
   refreshRollingBackups,
   replacePlensRecoveryKey,
   restorePlanVersion,
   saveRollingBackupAs,
   setPlensEncryption,
-  shareFolderAllowed,
-  stopBackupFolder,
   usePlanHistory,
-  usePlensFile,
   useRollingBackups,
-} from './plensFile.ts'
+} from './fileSettings.ts'
+import { allowShareFolder, changePlensPassword, shareFolderAllowed, usePlensFile } from './plensFile.ts'
 
 // File settings for the open .plens file: encryption, password, recovery key [FR-STO-5], backups [FR-STO-6] and
 // sharing it with another computer [FR-STO-16]. Shown on Setup › File settings.

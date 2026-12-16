@@ -1,6 +1,5 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
-import { noteError } from '@/app/diagnostics.ts'
 import { savePendingDrafts } from '@/app/ledger/draft.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { type SampleId, sampleById } from '@/samples/definitions.ts'
@@ -9,14 +8,7 @@ import { useDocument } from '@/state/documentStore.ts'
 import { useSettings } from '@/state/settingsStore.ts'
 import { getStoreClient, StoreError } from '@/state/storeClient.ts'
 import { Autosaver, type AutosaveStatus } from '@/store/file/autosave.ts'
-import {
-  deleteRollingBackups,
-  listRollingBackups,
-  type RollingBackup,
-  readRollingBackup,
-  saveRollingBackup,
-  writeFolderBackup,
-} from '@/store/file/backup.ts'
+import { saveRollingBackup, writeFolderBackup } from '@/store/file/backup.ts'
 import { FileChannel } from '@/store/file/broadcast.ts'
 import { FileFollower } from '@/store/file/follow.ts'
 import { ensurePermission, pickPlensToOpen, pickPlensToSave, readBytes, writeBytes } from '@/store/file/handles.ts'
@@ -47,6 +39,8 @@ import {
 import { deviceId, type FileLock, lockFileWithin, tryLockFile } from '@/store/file/lock.ts'
 import type { Lease } from '@/store/ledger/ledgerFile.ts'
 import { lastInput, onInput, trackActivity } from './activity.ts'
+import { backupFolder, chooseBackupFolder } from './backupFolder.ts'
+import { errorText, logged } from './errors.ts'
 import { loadFilePlan } from './planSync.ts'
 import { forgetRecent, getStored, putStored, type RecentFile, rememberRecent } from './recentFiles.ts'
 
@@ -218,7 +212,7 @@ function autosaveDelay(): number {
 
 let nextPromptId = 1
 
-function ask<P extends Prompt>(prompt: Omit<P, 'resolve' | 'id'>): Promise<Parameters<P['resolve']>[0]> {
+export function ask<P extends Prompt>(prompt: Omit<P, 'resolve' | 'id'>): Promise<Parameters<P['resolve']>[0]> {
   return new Promise((resolve) => {
     usePlensFile.setState({
       prompt: {
@@ -237,19 +231,6 @@ function deviceName(): string {
   return useSettings.getState().deviceName.trim() || 'This device'
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err)
-}
-
-/**
- * For a failure that needn't stop what's under way but touches the household's data: kept for Copy diagnostics
- * rather than swallowed [code review 2026-12-15, Q1].
- */
-function logged(what: string): (err: unknown) => void {
-  return (err) => noteError(`${what}: ${errorText(err)}`)
-}
-
-/** Starts editing the newly open file: autosave, the lease's heartbeat, and serving read-only tabs. */
 async function attachWriter(
   file: Omit<OpenPlens, 'readOnly'>,
   lock: FileLock,
@@ -1225,12 +1206,12 @@ export function hasUnsavedPlens(): boolean {
 }
 
 /** Shows a recovery key once, until the user confirms they've kept it [FR-STO-5]. */
-async function showRecoveryKey(words: string[]): Promise<void> {
+export async function showRecoveryKey(words: string[]): Promise<void> {
   await ask<Extract<Prompt, { kind: 'recovery-key' }>>({ kind: 'recovery-key', words })
 }
 
 /** A change made outside the change log (password, encryption): save it now. */
-async function saveFileChange(): Promise<void> {
+export async function saveFileChange(): Promise<void> {
   session?.autosaver?.noteChange()
   await flushPlens()
 }
@@ -1284,168 +1265,5 @@ export async function changePlensPassword(password?: string): Promise<void> {
     toast.success('Password changed')
   } catch (err) {
     toast.error(`Could not change the password: ${errorText(err)}`)
-  }
-}
-
-export async function replacePlensRecoveryKey(): Promise<void> {
-  const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
-    kind: 'confirm',
-    title: 'Create a new recovery key?',
-    description: 'The current recovery key will stop working. Keep the new one somewhere safe.',
-    action: 'Create new key',
-  })
-  if (!ok) return
-  try {
-    const { words } = await getStoreClient().request('newRecoveryKey', {})
-    await saveFileChange()
-    await showRecoveryKey(words)
-  } catch (err) {
-    toast.error(`Could not create a recovery key: ${errorText(err)}`)
-  }
-}
-
-export async function setPlensEncryption(on: boolean): Promise<void> {
-  const { file } = usePlensFile.getState()
-  if (!file) return
-  let password: string | undefined
-  if (on) {
-    const answer = await ask<Extract<Prompt, { kind: 'set-password' }>>({
-      kind: 'set-password',
-      title: 'Turn on encryption',
-      description: 'Choose the password that will be needed to open this file.',
-    })
-    if (!answer) return
-    password = answer
-  } else {
-    const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
-      kind: 'confirm',
-      title: 'Turn off encryption?',
-      description:
-        "Anyone who gets the file, or a backup of it, will be able to read your household's finances. Use this only for test files.",
-      action: 'Turn off encryption',
-    })
-    if (!ok) return
-  }
-  try {
-    const { recoveryWords } = await getStoreClient().request('setEncryption', { password })
-    usePlensFile.setState({ file: { ...file, encrypted: on } })
-    await saveFileChange()
-    if (recoveryWords) await showRecoveryKey(recoveryWords)
-    toast.success(on ? 'Encryption turned on' : 'Encryption turned off')
-    if (on) await offerToDeletePlainBackups(file.fileId)
-  } catch (err) {
-    toast.error(`Could not change encryption: ${errorText(err)}`)
-  }
-}
-
-/** The open file's rolling backups as File settings lists them; refreshRollingBackups reads them again. */
-export const useRollingBackups = create<{ list: RollingBackup[] }>()(() => ({ list: [] }))
-
-export async function refreshRollingBackups(fileId: string): Promise<void> {
-  useRollingBackups.setState({ list: await listRollingBackups(fileId) })
-}
-
-/** Backups made before encryption was turned on are still readable: offers to delete the ones in this browser. */
-async function offerToDeletePlainBackups(fileId: string): Promise<void> {
-  const backups = await listRollingBackups(fileId)
-  if (backups.length === 0) return
-  const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
-    kind: 'confirm',
-    title: 'Delete the unencrypted backups?',
-    description: `This browser keeps ${backups.length === 1 ? '1 backup' : `${backups.length} backups`} of this file from before encryption was turned on, and anyone using this computer could read them. Copies in a backup folder, or saved elsewhere, are not changed: delete those yourself.`,
-    action: 'Delete them',
-  })
-  if (!ok) return
-  try {
-    await deleteRollingBackups(fileId)
-    await refreshRollingBackups(fileId)
-    toast.success('Unencrypted backups deleted')
-  } catch (err) {
-    toast.error(`Could not delete the backups: ${errorText(err)}`)
-  }
-}
-
-/** The open file's kept plan versions as File settings lists them [code review 2026-12-15, D3]. */
-export const usePlanHistory = create<{ list: { id: number; savedAt: string }[] }>()(() => ({ list: [] }))
-
-export async function refreshPlanHistory(): Promise<void> {
-  usePlanHistory.setState({ list: await getStoreClient().request('planHistory', {}) })
-}
-
-/** Restores a kept version of the plan, after asking; the current plan is kept, so this can be undone the same way. */
-export async function restorePlanVersion(id: number, savedAt: string): Promise<void> {
-  const when = new Date(savedAt).toLocaleString()
-  const ok = await ask<Extract<Prompt, { kind: 'confirm' }>>({
-    kind: 'confirm',
-    title: 'Restore this version of the plan?',
-    description: `The plan goes back to how it was on ${when}. The ledger isn’t changed, and the plan as it is now is kept in the history, so you can come back to it.`,
-    action: 'Restore',
-  })
-  if (!ok) return
-  try {
-    await getStoreClient().request('planRestore', { versionId: id })
-    await loadFilePlan()
-    await saveFileChange()
-    await refreshPlanHistory()
-    toast.success(`Restored the plan from ${when}`)
-  } catch (err) {
-    toast.error(`Could not restore the plan: ${errorText(err)}`)
-  }
-}
-
-/** The backup folder: kept in memory for this session and in IndexedDB across sessions. */
-let backupFolderHandle: FileSystemDirectoryHandle | null | undefined
-
-async function backupFolder(): Promise<FileSystemDirectoryHandle | null> {
-  if (backupFolderHandle === undefined) {
-    backupFolderHandle = (await getStored<FileSystemDirectoryHandle>('backupFolder')) ?? null
-    useBackupFolder.setState({ name: backupFolderHandle?.name ?? null })
-  }
-  return backupFolderHandle
-}
-
-/** The backup folder's name for pages (Setup marks File settings until one is chosen); undefined until read. */
-export const useBackupFolder = create<{ name: string | null | undefined }>()(() => ({ name: undefined }))
-
-/** Reads the backup folder once, so useBackupFolder has its name. */
-export function loadBackupFolder(): void {
-  void backupFolder()
-}
-
-export async function chooseBackupFolder(): Promise<string | null> {
-  try {
-    const folder = await window.showDirectoryPicker!({ id: 'plens-backups', mode: 'readwrite' })
-    backupFolderHandle = folder
-    useBackupFolder.setState({ name: folder.name })
-    await putStored('backupFolder', folder)
-    return folder.name
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return null
-    toast.error(`Could not use that folder: ${errorText(e)}`)
-    return null
-  }
-}
-
-export async function stopBackupFolder(): Promise<void> {
-  backupFolderHandle = null
-  useBackupFolder.setState({ name: null })
-  await putStored('backupFolder', undefined)
-}
-
-export async function backupFolderName(): Promise<string | null> {
-  return (await backupFolder())?.name ?? null
-}
-
-/** Saves one of the open file's rolling backups as a new file. */
-export async function saveRollingBackupAs(name: string): Promise<void> {
-  const { file } = usePlensFile.getState()
-  if (!file) return
-  const handle = await pickPlensToSave(`${file.name.replace(/\.plens$/, '')} backup ${name.slice(0, 10)}.plens`)
-  if (!handle) return
-  try {
-    await writeBytes(handle, await readRollingBackup(file.fileId, name))
-    toast.success(`Saved the backup as ${handle.name}`)
-  } catch (err) {
-    toast.error(`Could not save the backup: ${errorText(err)}`)
   }
 }
