@@ -151,3 +151,15 @@ describe('tax-exempt interest and MAGI', () => {
     expect(withMuni.itemized).toBe(without.itemized)
   })
 })
+
+// C4 (code review 2026-12-15): the capital gains rates are rule data (IRC 1(h)(1)), and a higher-tax future raises the
+// 15% and 20% rates with the ordinary ones.
+describe('capital gains rates', () => {
+  test('come from the rule table, shifted with the ordinary rates', () => {
+    expect(federalRules.params(2026).value.ltcgRates).toEqual([0, 0.15, 0.2])
+    const shifted = federalRules.params(2030, 1, { rateIncrease: 0.03, fromYear: 2030, indexingGap: 0 }).value
+    expect(shifted.ltcgRates[0]).toBe(0)
+    expect(shifted.ltcgRates[1]).toBeCloseTo(0.18, 12)
+    expect(shifted.ltcgRates[2]).toBeCloseTo(0.23, 12)
+  })
+})

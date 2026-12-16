@@ -220,7 +220,8 @@ function taxRef(t: TaxIn) {
   for (let x = 0; x < 1; x++) {
     const a0 = Math.max(0, Math.min(ti, z) - ordT)
     const a15 = Math.max(0, Math.min(ti, f15) - Math.max(ordT, z))
-    cg = 0.15 * a15 + 0.2 * Math.max(0, prefT - a0 - a15)
+    // A future-tax rate increase raises the 15% and 20% rates too.
+    cg = (0.15 + t.shift) * a15 + (0.2 + t.shift) * Math.max(0, prefT - a0 - a15)
   }
   const niit = 0.038 * Math.max(0, Math.min(t.interest + pref, agi - (t.st === 'mfj' ? 250000 : 200000)))
   const fed = brackets(ordT, fp.brackets[t.st]) + cg + niit

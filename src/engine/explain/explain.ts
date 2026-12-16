@@ -303,8 +303,13 @@ function explainFederal(t: TraceData, columnId: string): Explanation {
   const at15 = Math.max(0, Math.min(f.taxableIncome, fifteenTop) - Math.max(ordinaryTaxable, zeroTop))
   const at20 = Math.max(0, prefTaxable - at0 - at15)
   if (at0 > 0) taxLines.push({ label: 'Gains and qualified dividends at 0%', value: 0, note: `on ${money(at0)}` })
-  taxLines.push({ label: 'Gains and qualified dividends at 15%', value: 0.15 * at15, note: `on ${money(at15)}` })
-  taxLines.push({ label: 'Gains and qualified dividends at 20%', value: 0.2 * at20, note: `on ${money(at20)}` })
+  const [, mid, high] = p.ltcgRates
+  taxLines.push({ label: `Gains and qualified dividends at ${pct(mid)}`, value: mid * at15, note: `on ${money(at15)}` })
+  taxLines.push({
+    label: `Gains and qualified dividends at ${pct(high)}`,
+    value: high * at20,
+    note: `on ${money(at20)}`,
+  })
   taxLines.push({ label: 'Net investment income tax (3.8%)', value: f.niit })
   const tax = section('Federal income tax', taxLines, 'Federal income tax')
 

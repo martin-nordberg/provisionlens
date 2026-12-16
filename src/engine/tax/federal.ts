@@ -109,8 +109,9 @@ export function taxableSocialSecurity(ss: number, otherIncome: number, status: F
   const [base1, base2] = federalRules.ssTaxation[status]
   const pi = otherIncome + ss / 2
   if (pi <= base1) return 0
-  if (pi <= base2) return Math.min(0.5 * ss, 0.5 * (pi - base1))
-  return Math.min(0.85 * ss, 0.85 * (pi - base2) + Math.min(0.5 * ss, 0.5 * (base2 - base1)))
+  const { first, second } = federalRules.ssInclusion
+  if (pi <= base2) return Math.min(first * ss, first * (pi - base1))
+  return Math.min(second * ss, second * (pi - base2) + Math.min(first * ss, first * (base2 - base1)))
 }
 
 export function bracketTax(taxable: number, brackets: [number, number][]): number {
@@ -233,7 +234,7 @@ export function federalEvaluator(i: FederalTaxInput, params?: FederalParams): Fe
     const at0 = Math.max(0, Math.min(taxableIncome, zeroTop) - ordinaryTaxable)
     const at15 = Math.max(0, Math.min(taxableIncome, fifteenTop) - Math.max(ordinaryTaxable, zeroTop))
     const at20 = Math.max(0, prefTaxable - at0 - at15)
-    const capitalGainsTax = 0.15 * at15 + 0.2 * at20
+    const capitalGainsTax = fp.ltcgRates[1] * at15 + fp.ltcgRates[2] * at20
     // Annuities are net investment income (IRC 1411(c)(1)(A)(i)), other than qualified plans' (1411(c)(5)).
     const nii = i.investmentOrdinary + extraNii + pref
     const niit = niitRate * Math.max(0, Math.min(nii, taxMagi - niitThreshold))

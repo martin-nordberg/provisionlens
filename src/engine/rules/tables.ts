@@ -98,6 +98,8 @@ export type FederalParams = {
   standardDeduction: Record<FilingStatus, number>
   additional65: Record<FilingStatus, number>
   ltcg: Record<FilingStatus, [number, number]>
+  /** The capital gains rates for the bands that ltcg's breakpoints divide; the nonzero ones carry `rateShift`. */
+  ltcgRates: [number, number, number]
   /** Child tax credit per qualifying child and its refundable maximum, indexed and rounded down to $100. */
   childTaxCredit: { perChild: number; refundableMax: number }
 }
@@ -135,6 +137,12 @@ export const federalRules = {
         standardDeduction: byStatus((st) => v.standardDeduction[st] * f),
         additional65: byStatus((st) => v.additional65[st] * f),
         ltcg: byStatus((st) => [v.ltcg[st][0]! * f, v.ltcg[st][1]! * f] as [number, number]),
+        // A higher-tax future raises the 15% and 20% rates with the ordinary ones; the 0% band stays 0.
+        ltcgRates: federalJson.unindexed.ltcgRates.map((r) => (r > 0 ? Math.min(1, Math.max(0, r + shift)) : 0)) as [
+          number,
+          number,
+          number,
+        ],
         childTaxCredit: {
           perChild: roundDown100(v.childTaxCredit.perChild * f),
           refundableMax: roundDown100(v.childTaxCredit.refundableMax * f),
@@ -145,6 +153,10 @@ export const federalRules = {
     }
   },
   ssTaxation: federalJson.unindexed.ssTaxation as Record<FilingStatus, [number, number]>,
+  /** The shares of benefits taxed between the base amounts and above the second (Pub 915). */
+  ssInclusion: federalJson.unindexed.ssInclusion,
+  /** An HSA's non-medical withdrawal: its additional tax, none from the age (IRC 223(f)(4)). */
+  hsaNonMedical: federalJson.unindexed.hsaNonMedical,
   niit: federalJson.unindexed.niit,
   seniorDeduction: federalJson.unindexed.seniorDeduction,
   payroll: federalJson.unindexed.payroll,

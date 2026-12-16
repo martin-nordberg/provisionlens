@@ -1066,8 +1066,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         // A deferred annuity's additional tax is by its owner's age: the survivor's own once a spouse takes it over;
         // a traditional account's or a Roth's by its owner's, with the exceptions of FR-TAX-15.
         penaltyRate:
-          a.kind === 'hsa' && age < 65
-            ? 0.2
+          a.kind === 'hsa' && age < federalRules.hsaNonMedical.freeAge
+            ? federalRules.hsaNonMedical.additionalTaxRate
             : a.kind === 'deferred_annuity'
               ? additionalTaxRate(age)
               : earlyDistributionRate(a, early, y),
