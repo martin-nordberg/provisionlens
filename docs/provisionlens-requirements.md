@@ -1035,6 +1035,17 @@ ssmodel's FR-TAX-1 to FR-TAX-7 carry forward. Added:
   that applies to any income. Payments from an annuitized contract use the exclusion ratio until the basis is
   recovered (FR-RET-7, IRS Pub. 939). The 59½ age, the additional tax rate and the exclusion rules are rule data with
   their sources.
+- **FR-TAX-15** **Early distributions from retirement accounts** *(code review 2026-12-15, C1)*: a withdrawal from a
+  traditional IRA or employer plan before its owner is 59½ adds the 10% additional tax on the amount (IRC §72(t)),
+  except from an employer plan once its owner has left work in or after the year they turn 55 (§72(t)(2)(A)(v)), from
+  an inherited account, and from an account the survivor took over at a spouse's death (the survivor can keep it as a
+  beneficiary until 59½). A Roth account pays out its contributions first, tax- and penalty-free; before 59½ the part
+  beyond them (its earnings) is ordinary income and adds the 10% tax. The plan takes a Roth's contributions from the
+  account's basis (blank: the whole balance, so no earnings), and every later deposit and conversion counts as
+  contribution. Simplified: the five-year rules for conversions and qualified distributions, substantially equal
+  periodic payments, disability, the age-50 public-safety exception and a Roth 401(k)'s pro-rata rule (it's treated
+  as rolled into a Roth IRA) aren't modeled. Before 59½ the withdrawal strategies draw penalty-free accounts first.
+  The ages and the rate are rule data with their sources (`irs/earlyDistributions.json`).
 - **FR-TAX-13** **Property taxes** *(D: OQ-TAX-5)*:
   - real property tax on each home, as in ssmodel's home model, and on other real estate: itemized when the property
     isn't rented, a rental expense against the rent when it is (IRS Pub. 527);

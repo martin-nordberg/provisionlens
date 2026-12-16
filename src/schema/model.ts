@@ -158,7 +158,8 @@ function accountUnion<B extends z.ZodRawShape>(balance: B) {
   }
   return z.discriminatedUnion('type', [
     z.object({ type: z.literal('traditional_ira'), owner: Person, ...accountBase }),
-    z.object({ type: z.literal('roth_ira'), owner: Person, ...accountBase }),
+    /** `basis`: contributions and conversions, which come out tax- and penalty-free [FR-TAX-15]; blank: the balance. */
+    z.object({ type: z.literal('roth_ira'), owner: Person, ...accountBase, basis: NonNegMoney.optional() }),
     z.object({
       type: z.literal('traditional_401k'),
       owner: Person,
@@ -166,7 +167,7 @@ function accountUnion<B extends z.ZodRawShape>(balance: B) {
       /** Current employer's plan: RMDs deferred while the owner has wages [§3.4]. */
       currentEmployer: z.boolean().default(false),
     }),
-    z.object({ type: z.literal('roth_401k'), owner: Person, ...accountBase }),
+    z.object({ type: z.literal('roth_401k'), owner: Person, ...accountBase, basis: NonNegMoney.optional() }),
     z.object({
       type: z.literal('inherited_ira'),
       flavor: z.enum(['traditional', 'roth']).default('traditional'),

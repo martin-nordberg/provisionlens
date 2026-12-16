@@ -29,6 +29,7 @@ and the status bar shows each table's year.
 | As needed | IRS Pub 590-B | Life expectancy tables (changed in 2022 only) and RMD ages | `rmd.json` |
 | Law changes | Congress / SC General Assembly | Senior deduction (2025–2028), NIIT, SS taxation thresholds (unindexed) | `federalTax.json` `unindexed` |
 | Law changes | Congress / SC General Assembly | Non-qualified annuities: the 59½ age and 10% additional tax (IRC 72(q)), gains first (72(e)); whether SC's retirement deduction (12-6-1170) starts covering them | `irs/annuities.json` |
+| Law changes | Congress | Early distributions: the 59½ age, the 10% additional tax and the separation-at-55 exception (IRC 72(t)) | `irs/earlyDistributions.json` |
 | Law changes | Congress (P.L. 119-21 and later) | Itemized deductions: SALT cap and MAGI threshold by year (2025–2029; $10,000 from 2030), phase-down rate and floor, $750,000 mortgage-debt limit, 7.5% medical floor, 0.5% charitable floor, 2/37 top-bracket limit | `federalTax.json` `unindexed.itemized` |
 
 ## Status (2026-11-04)

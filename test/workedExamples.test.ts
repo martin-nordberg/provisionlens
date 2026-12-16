@@ -1,6 +1,8 @@
 // Asserts every figure in docs/worked-examples.md [NFR-TEST-6].
+
 import { describe, expect, test } from 'bun:test'
 import { additionalTaxRate, withdrawDeferredAnnuity } from '@/engine/accounts/deferredAnnuity.ts'
+import { drawRoth, earlyDistributionRate } from '@/engine/accounts/earlyDistributions.ts'
 import { inheritedRequired, inheritedRules, inheritedScheduled } from '@/engine/accounts/inheritedIra.ts'
 import { lifetimeRmd } from '@/engine/accounts/rmd.ts'
 import { parseYM, SsaAge } from '@/engine/core/dates.ts'
@@ -220,5 +222,28 @@ describe('11. Withdrawals from a deferred annuity', () => {
     const i = { ...emptyFederalInput(2026, 'mfj'), ordinary: 240_000 }
     expect(federalEvaluator(i)(20_000, 0, undefined, 20_000).niit).toBeCloseTo(380, 6)
     expect(federalEvaluator(i)(20_000, 0).niit).toBe(0)
+  })
+})
+
+describe('12. Early withdrawals from retirement accounts', () => {
+  // Born 1975, left work in 2027 at 52, drawing in 2028 at 53.
+  const owner = { age: 53, birthYear: 1975, leftWorkYear: 2027 }
+
+  test('the 10% on a traditional IRA, and on a 401(k) left before the year of 55', () => {
+    expect(earlyDistributionRate({ kind: 'traditional' }, owner, 2028) * 60_000).toBeCloseTo(6_000, 6)
+    expect(earlyDistributionRate({ kind: 'traditional', employerPlan: true }, owner, 2028) * 60_000).toBeCloseTo(
+      6_000,
+      6,
+    )
+    const at55 = { age: 56, birthYear: 1975, leftWorkYear: 2030 }
+    expect(earlyDistributionRate({ kind: 'traditional', employerPlan: true }, at55, 2031)).toBe(0)
+  })
+
+  test('a Roth’s contributions first, then earnings with the 10%', () => {
+    const roth = { balance: 100_000, earnings: 30_000 }
+    expect(drawRoth({ ...roth }, 70_000)).toBe(0)
+    const earned = drawRoth({ ...roth }, 80_000)
+    expect(earned).toBe(10_000)
+    expect(earned * earlyDistributionRate({ kind: 'roth' }, owner, 2028)).toBeCloseTo(1_000, 6)
   })
 })

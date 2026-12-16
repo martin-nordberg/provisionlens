@@ -191,3 +191,20 @@ over the year (a convention for this example; the engine uses its mid-year one).
 - The owner is past 59½, so there's no additional tax. At 58, the first withdrawal would add 10% × 20,000 = **2,000**.
 - NIIT: married filing jointly with MAGI 260,000 including the 20,000 of gain, the 3.8% tax applies to the smaller of
   the net investment income (20,000) and MAGI above the 250,000 threshold (10,000): 3.8% × 10,000 = **380**.
+
+## 12. Early withdrawals from retirement accounts
+
+**Rule** (FR-TAX-15): a distribution from a traditional IRA or employer plan before 59½ adds a 10% additional tax on
+the amount included in income (IRC §72(t)(1)), except from an employer plan once its owner has left work in or after
+the year they turn 55 (§72(t)(2)(A)(v); not IRAs, §72(t)(3)(A)). A Roth IRA pays out contributions first
+(§408A(d)(4)(B)); before 59½ its earnings are ordinary income with the same 10%. IRS Pub. 590-B.
+
+A single person born in 1975 retires in June 2027 at 52 and needs $60,000 from savings in 2028 (age 53):
+
+- From a **traditional IRA**: $60,000 of ordinary income, plus 10% × 60,000 = **6,000** of additional tax.
+- From a **401(k)** of the job left in 2027: still **6,000**. The person left work at 52, before the year they turned
+  55. Had they left in 2030 (at 55) and drawn in 2031, there'd be none.
+- From a **Roth IRA** worth $100,000 with $70,000 of contributions: the first $70,000 comes out with no tax at all.
+  Drawing $80,000 would make the last $10,000 earnings: ordinary income plus 10% × 10,000 = **1,000**.
+- Before 59½ the withdrawal strategies draw money without the additional tax first, so this household would spend the
+  Roth's $70,000 of contributions before drawing the IRA.

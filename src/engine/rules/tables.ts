@@ -3,6 +3,7 @@
 import collegeJson from '../../../data/rules/college/costs.json'
 import federalJson from '../../../data/rules/federalTax.json'
 import annuityJson from '../../../data/rules/irs/annuities.json'
+import earlyJson from '../../../data/rules/irs/earlyDistributions.json'
 import edu529Json from '../../../data/rules/irs/education529.json'
 import giftJson from '../../../data/rules/irs/giftTax.json'
 import limitsJson from '../../../data/rules/irs/limits.json'
@@ -426,4 +427,15 @@ export const annuityRules = {
   earlyAge: annuityJson.earlyAge,
   /** The additional tax on a withdrawal's taxable part before that age (IRC 72(q)(1)). */
   additionalTaxRate: annuityJson.additionalTaxRate,
+}
+
+// ---------- early distributions from retirement accounts [FR-TAX-15] ----------
+
+export const earlyDistributionRules = {
+  /** The age from which a distribution carries no additional tax (IRC 72(t)(2)(A)(i)). */
+  earlyAge: earlyJson.earlyAge,
+  /** The additional tax on the part of an early distribution included in income (IRC 72(t)(1)). */
+  additionalTaxRate: earlyJson.additionalTaxRate,
+  /** Leaving work in or after the year of this age frees that employer's plan of the tax (IRC 72(t)(2)(A)(v)). */
+  separationAge: earlyJson.separationAge,
 }

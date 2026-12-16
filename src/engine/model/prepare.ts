@@ -56,6 +56,15 @@ export type EngineAccount = {
   proxyMix: { stocks: number; bonds: number; cash: number } | null
   /** A 529: only the goals it funds draw it; the withdrawal strategy never does [FR-GOAL-3]. */
   goalOnly?: boolean
+  /** A 401(k) (traditional or Roth): leaving work at 55 or later frees it of the early-distribution tax [FR-TAX-15]. */
+  employerPlan?: boolean
+  /**
+   * A Roth account's earnings: the part of its balance beyond contributions and conversions, taxed and with the
+   * additional tax if drawn before 59½ [FR-TAX-15]. Returns add to it; deposits don't.
+   */
+  earnings?: number
+  /** Taken over by the survivor at a spouse's death: no early-distribution tax (a beneficiary's) [FR-TAX-15]. */
+  tookOver?: boolean
 }
 
 export type EngineInheritance = {
@@ -103,6 +112,11 @@ export type EnginePerson = {
   /** The scenario's work model for this adult, and the month wages stop (null: no planned retirement) [FR-BLD-3]. */
   work: WorkT
   retireYM: YM | null
+  /**
+   * The year this adult leaves work (the planned retirement, or the last year with earnings when there's no pay now),
+   * for the separation-from-service exception [FR-TAX-15]; null while working with no planned retirement.
+   */
+  leftWorkYear: number | null
   pre65: {
     coverage: 'cobra' | 'employer' | 'aca'
     cobraMonthly: number
@@ -349,6 +363,7 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
       earnings,
       work,
       retireYM: work.retireAt ? parseYM(work.retireAt) : null,
+      leftWorkYear: leftWorkYear(work, adult.earningsRecord, adult.earnings),
       pre65: {
         coverage: pre65.coverage,
         acaBenchmarkMonthly: pre65.acaBenchmarkMonthly ?? pre65.cobraMonthly,
@@ -440,6 +455,11 @@ export function prepare(file: EngineHousehold, scenarioId?: string): Prepared {
       cashTargetMonths: acc.type === 'cash' ? acc.targetMonths : 0,
       currentEmployer: acc.type === 'traditional_401k' ? acc.currentEmployer : false,
       ...(acc.type === 'education_529' ? { goalOnly: true } : {}),
+      ...(acc.type === 'traditional_401k' || acc.type === 'roth_401k' ? { employerPlan: true } : {}),
+      // A Roth's contributions are its basis; blank: the whole balance, so no earnings [FR-TAX-15].
+      ...(acc.type === 'roth_ira' || acc.type === 'roth_401k'
+        ? { earnings: Math.max(0, acc.balance - (acc.basis ?? acc.balance)) }
+        : {}),
       inherited,
       hsaContribution: acc.type === 'hsa' ? acc.annualContribution : 0,
       hsaPayMedicalFirst: acc.type === 'hsa' ? acc.payMedicalFirst : false,
@@ -843,4 +863,21 @@ function bonusesByYear(s: ScenarioT, baseYM: YM, baseYear: number, endYear: numb
     for (const y of only) if (y.year >= baseYear && y.year <= endYear) out[y.year - baseYear]! += y.wages
   }
   return out
+}
+
+/**
+ * The year an adult leaves work [FR-TAX-15]: the planned retirement's; with no pay now, the last year with earnings
+ * (in the Social Security record or the projected rows); null while working with no planned retirement.
+ */
+export function leftWorkYear(
+  work: Pick<WorkT, 'salary' | 'retireAt'>,
+  record: readonly { year: number; amount: number }[],
+  projected: readonly { year: number; wages: number; selfEmployment: number }[],
+): number | null {
+  if (work.retireAt) return ymYear(parseYM(work.retireAt))
+  if (work.salary > 0) return null
+  let last: number | null = null
+  for (const r of record) if (r.amount > 0 && (last === null || r.year > last)) last = r.year
+  for (const r of projected) if (r.wages + r.selfEmployment > 0 && (last === null || r.year > last)) last = r.year
+  return last
 }

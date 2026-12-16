@@ -2,6 +2,7 @@
 // earnings test, deaths and dated items. Order within a year follows FR-SIM-3.
 
 import { additionalTaxRate, annuityGain, withdrawDeferredAnnuity } from '../accounts/deferredAnnuity.ts'
+import { beforeEarlyAge, drawRoth, earlyDistributionRate } from '../accounts/earlyDistributions.ts'
 import { inheritedRules, inheritedScheduled } from '../accounts/inheritedIra.ts'
 import { makeMortgage, mortgageBalance, mortgageInterestInYear, mortgagePaidInYear } from '../accounts/mortgage.ts'
 import { sellProperty } from '../accounts/property.ts'
@@ -1051,22 +1052,30 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       strategy = { kind: st.withdrawal }
     }
 
-    const solverAccounts: SolverAccount[] = accounts.map((a, i) => ({
-      kind: a.kind,
-      owner: a.owner,
-      // Money reserved for goals is kept out of reach [FR-GOAL-37]; a 529 pays only its goals.
-      available: a.goalOnly ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
-      gainFrac: a.kind === 'taxable' && a.balance > 0 ? Math.max(0, 1 - a.basis / a.balance) : 0,
-      reserve: a.kind === 'cash' ? (a.cashTargetMonths * spending) / 12 : 0,
-      // A deferred annuity's additional tax is by its owner's age: the survivor's own once a spouse takes it over.
-      penaltyRate:
-        a.kind === 'hsa' && (a.owner === 0 ? y - P.birthYear : y - S.birthYear) < 65
-          ? 0.2
-          : a.kind === 'deferred_annuity'
-            ? additionalTaxRate(a.owner === 0 ? y - P.birthYear : y - S.birthYear)
-            : 0,
-      ...(a.kind === 'deferred_annuity' ? { gain: annuityGain(a.balance, a.basis) } : {}),
-    }))
+    const solverAccounts: SolverAccount[] = accounts.map((a, i) => {
+      const person = a.owner === 0 ? P : S
+      const age = y - person.birthYear
+      const early = { age, birthYear: person.birthYear, leftWorkYear: person.leftWorkYear }
+      return {
+        kind: a.kind,
+        owner: a.owner,
+        // Money reserved for goals is kept out of reach [FR-GOAL-37]; a 529 pays only its goals.
+        available: a.goalOnly ? 0 : Math.max(0, a.balance - (goals ? goals.earmarked(i) : 0)),
+        gainFrac: a.kind === 'taxable' && a.balance > 0 ? Math.max(0, 1 - a.basis / a.balance) : 0,
+        reserve: a.kind === 'cash' ? (a.cashTargetMonths * spending) / 12 : 0,
+        // A deferred annuity's additional tax is by its owner's age: the survivor's own once a spouse takes it over;
+        // a traditional account's or a Roth's by its owner's, with the exceptions of FR-TAX-15.
+        penaltyRate:
+          a.kind === 'hsa' && age < 65
+            ? 0.2
+            : a.kind === 'deferred_annuity'
+              ? additionalTaxRate(age)
+              : earlyDistributionRate(a, early, y),
+        ...(a.kind === 'deferred_annuity' ? { gain: annuityGain(a.balance, a.basis) } : {}),
+        // A Roth's earnings are taxed only before 59½ (the five-year rule isn't modeled) [FR-TAX-15].
+        ...(a.kind === 'roth' && !a.tookOver && beforeEarlyAge(early) ? { gain: Math.max(0, a.earnings ?? 0) } : {}),
+      }
+    })
     const inflows =
       ssP +
       ssS +
@@ -1155,7 +1164,8 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
         const rate = solverAccounts[i]!.penaltyRate
         const r = withdrawDeferredAnnuity(a, w)
         td?.annuityWithdrawals?.push({ account: i, ...r, additionalTax: r.gain * rate })
-      } else a.balance -= w
+      } else if (a.kind === 'roth') drawRoth(a, w)
+      else a.balance -= w
     }
     if (solved.surplus > 0 && !working) {
       let left = solved.surplus
@@ -1500,7 +1510,10 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       const r = draws.returns[i]![yi]! - a.fee
       const flow = a.balance - startBal[i]!
       if (a.kind === 'taxable') a.basis += startBal[i]! * a.dividendYield
+      const before = a.balance
       a.balance = Math.max(0, startBal[i]! * (1 + r) + flow * Math.sqrt(Math.max(0, 1 + r)))
+      // A Roth's returns are earnings; its deposits and conversions are contributions [FR-TAX-15].
+      if (a.kind === 'roth') a.earnings = (a.earnings ?? 0) + a.balance - before
     }
 
     goals?.afterReturns(accounts)
@@ -1525,7 +1538,12 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
       const other = idx === 0 ? 1 : 0
       const otherDeath = idx === 0 ? deathS : deathP
       if (otherDeath <= death) continue
-      for (const a of accounts) if (a.owner === idx && !a.joint) a.owner = other
+      for (const a of accounts) {
+        if (a.owner !== idx || a.joint) continue
+        a.owner = other
+        // The survivor can keep it as a beneficiary: no early-distribution tax [FR-TAX-15].
+        if (a.kind === 'traditional' || a.kind === 'roth') a.tookOver = true
+      }
     }
 
     // ---- bookkeeping ----

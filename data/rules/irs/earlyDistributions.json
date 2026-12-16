@@ -1,0 +1,14 @@
+{
+  "description": "The 10% additional tax on early distributions from qualified retirement plans and IRAs [FR-TAX-15]: on the part included in income of a distribution before age 59½, with the exceptions a plan models: separation from service in or after the year of reaching 55 (employer plans only, not IRAs), distributions to a beneficiary after the owner's death, and a Roth IRA's contributions (returned first, never income). Non-qualified Roth earnings are ordinary income.",
+  "sources": {
+    "additionalTax": "IRC 72(t)(1): 10% of the portion of the amount includible in gross income. IRS Pub. 590-B, \"Additional Tax on Early Distributions\", https://www.irs.gov/publications/p590b; Topic No. 558, https://www.irs.gov/taxtopics/tc558",
+    "age": "IRC 72(t)(2)(A)(i): made on or after the date the employee reaches age 59½.",
+    "death": "IRC 72(t)(2)(A)(ii): made to a beneficiary (or the estate) on or after the death of the employee.",
+    "separation": "IRC 72(t)(2)(A)(v) and 72(t)(3)(A): made to an employee after separation from service after attaining age 55 (in or after the calendar year of reaching 55); not for IRAs. Age 50 for qualified public safety employees (72(t)(10)), not modeled. https://www.irs.gov/retirement-plans/plan-participant-employee/retirement-topics-exceptions-to-tax-on-early-distributions",
+    "rothOrdering": "IRC 408A(d)(4)(B) and Treas. Reg. 1.408A-6 Q&A 8: a Roth IRA distribution comes from contributions first, then conversions, then earnings; IRC 408A(d)(2): a qualified distribution (after 59½ and five years) is not income. IRS Pub. 590-B, \"Distributions From Roth IRAs\", https://www.irs.gov/publications/p590b"
+  },
+  "verification": "Checked 2026-12-16 against IRC 72(t), 408A(d) and Pub. 590-B (2025). These rules are unindexed.",
+  "earlyAge": 59.5,
+  "additionalTaxRate": 0.1,
+  "separationAge": 55
+}

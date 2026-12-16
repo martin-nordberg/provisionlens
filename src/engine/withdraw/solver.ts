@@ -28,11 +28,15 @@ export type SolverAccount = {
   /** Cash: balance kept in reserve before the reserve itself is used. */
   reserve: number
   /**
-   * HSA non-medical withdrawals before 65 carry a 20% penalty; a deferred annuity's taxable part before 59½, 10%
-   * (IRC 72(q)).
+   * The additional tax on a withdrawal's taxable part: HSA non-medical withdrawals before 65, 20%; a deferred
+   * annuity's taxable part before 59½, 10% (IRC 72(q)); a traditional account's withdrawal or a Roth's earnings
+   * before 59½, 10% (IRC 72(t)) [FR-TAX-15].
    */
   penaltyRate: number
-  /** A deferred annuity's gain (value less basis), taxed first [FR-TAX-14]; 0 for other kinds. */
+  /**
+   * A deferred annuity's gain (value less basis), taxed first [FR-TAX-14]. A Roth's earnings when they'd be taxed
+   * (before 59½), drawn last: its contributions come out first [FR-TAX-15]. Absent for other kinds.
+   */
   gain?: number
 }
 
@@ -143,7 +147,15 @@ function fillDelta(accounts: SolverAccount[], w: ArrayLike<number>, d: TaxDelta)
       case 'traditional':
       case 'inherited_traditional':
         d.ordinaryByPerson[a.owner] += x
+        d.penalty += x * a.penaltyRate
         break
+      case 'roth': {
+        // Contributions first (IRC 408A(d)(4)(B)); earnings beyond them are income, with the additional tax.
+        const earned = Math.max(0, x - rothBasis(a))
+        d.ordinaryByPerson[a.owner] += earned
+        d.penalty += earned * a.penaltyRate
+        break
+      }
       case 'taxable':
         d.ltcg += x * a.gainFrac
         break
@@ -165,9 +177,25 @@ function fillDelta(accounts: SolverAccount[], w: ArrayLike<number>, d: TaxDelta)
   return d
 }
 
+/** A Roth's contributions still in it: what comes out before its earnings [FR-TAX-15]. */
+function rothBasis(a: SolverAccount): number {
+  return Math.max(0, a.available - (a.gain ?? 0))
+}
+
+/**
+ * What can be drawn from `a` without the additional tax: all of it when it has none, a Roth's contributions, and
+ * nothing from other accounts with the tax [FR-TAX-15].
+ */
+function penaltyFree(a: SolverAccount): number {
+  if (a.penaltyRate <= 0) return Number.POSITIVE_INFINITY
+  return a.kind === 'roth' ? rothBasis(a) : 0
+}
+
 /**
  * Withdraw `amount` from accounts of the given kinds in order; mutates `w`, returns the amount not covered. With
  * `annuity` 'gain', a deferred annuity gives only its gain; with 'basis', only what's left once its gain is drawn.
+ * Money without the additional tax goes first: the order once without it, then once more for the rest (unless
+ * `freeOnly`) [FR-TAX-15].
  */
 function drawInOrder(
   accounts: SolverAccount[],
@@ -176,24 +204,29 @@ function drawInOrder(
   amount: number,
   useReserve: boolean,
   annuity: 'all' | 'gain' | 'basis' = 'all',
+  freeOnly = false,
 ): number {
   let left = amount
-  for (const kind of order) {
-    for (let i = 0; i < accounts.length && left > 0; i++) {
-      const a = accounts[i]!
-      if (a.kind !== kind) continue
-      let cap = a.available - (kind === 'cash' && !useReserve ? a.reserve : 0) - w[i]!
-      if (kind === 'deferred_annuity' && annuity !== 'all') {
-        const gain = Math.min(a.gain ?? 0, a.available)
-        if (annuity === 'gain') cap = Math.min(cap, gain - w[i]!)
-        else if (w[i]! < gain) cap = 0
+  for (let pass = 0; pass < (freeOnly ? 1 : 2) && left > 0; pass++) {
+    for (const kind of order) {
+      for (let i = 0; i < accounts.length && left > 0; i++) {
+        const a = accounts[i]!
+        if (a.kind !== kind) continue
+        if (pass === 1 && a.penaltyRate <= 0) continue
+        let cap = a.available - (kind === 'cash' && !useReserve ? a.reserve : 0) - w[i]!
+        if (kind === 'deferred_annuity' && annuity !== 'all') {
+          const gain = Math.min(a.gain ?? 0, a.available)
+          if (annuity === 'gain') cap = Math.min(cap, gain - w[i]!)
+          else if (w[i]! < gain) cap = 0
+        }
+        if (pass === 0) cap = Math.min(cap, penaltyFree(a) - w[i]!)
+        if (cap <= 0) continue
+        const take = Math.min(cap, left)
+        w[i]! += take
+        left -= take
       }
-      if (cap <= 0) continue
-      const take = Math.min(cap, left)
-      w[i]! += take
-      left -= take
+      if (left <= 0) break
     }
-    if (left <= 0) break
   }
   return left
 }
@@ -222,7 +255,7 @@ function allocate(
     case 'bracket_fill': {
       let left = g
       const firstTrad = Math.min(traditionalRoom, g)
-      left -= firstTrad - drawInOrder(accounts, w, TRADITIONAL, firstTrad, false, 'gain')
+      left -= firstTrad - drawInOrder(accounts, w, TRADITIONAL, firstTrad, false, 'gain', true)
       left = drawInOrder(accounts, w, CASH, left, false)
       left = drawInOrder(accounts, w, ['deferred_annuity'], left, false, 'basis')
       left = drawInOrder(accounts, w, ORDER_AFTER_BRACKET, left, false)
@@ -251,7 +284,9 @@ function allocate(
  */
 export function traditionalRoom(accounts: SolverAccount[], tax: TaxFn, bracketTop: number, magiCap: number): number {
   let maxTrad = 0
+  // Filling the bracket uses only withdrawals without the additional tax [FR-TAX-15].
   for (const a of accounts) {
+    if (a.penaltyRate > 0) continue
     if (a.kind === 'traditional' || a.kind === 'inherited_traditional') maxTrad += a.available
     else if (a.kind === 'deferred_annuity') maxTrad += Math.min(a.available, a.gain ?? 0)
   }
@@ -260,7 +295,7 @@ export function traditionalRoom(accounts: SolverAccount[], tax: TaxFn, bracketTo
   const d = noDelta()
   const excess = (t: number) => {
     w.fill(0)
-    drawInOrder(accounts, w, TRADITIONAL, t, false, 'gain')
+    drawInOrder(accounts, w, TRADITIONAL, t, false, 'gain', true)
     const r = tax(fillDelta(accounts, w, d))
     return Math.max(r.ordinaryTaxable - bracketTop, r.magi - magiCap)
   }

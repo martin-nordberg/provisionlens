@@ -241,6 +241,12 @@ type Acc = {
   inh: null | { deadline: number | null; annual: boolean; first: number; div: number; sched: string }
   employer: boolean
   hsaMed: boolean
+  /** A 401(k), for the separation-at-55 exception (IRC 72(t)(2)(A)(v)). */
+  plan401k: boolean
+  /** A Roth's earnings (balance beyond contributions). */
+  earn: number
+  /** Taken over at a spouse's death. */
+  took: boolean
 }
 
 export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] {
@@ -324,8 +330,25 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
       inh,
       employer: a.type === 'traditional_401k' && a.currentEmployer,
       hsaMed: a.type === 'hsa' && a.payMedicalFirst,
+      plan401k: a.type === 'traditional_401k' || a.type === 'roth_401k',
+      earn: a.type === 'roth_ira' || a.type === 'roth_401k' ? a.balance - Math.min(a.balance, a.basis ?? a.balance) : 0,
+      took: false,
     }
   })
+  // The year each adult leaves work: the planned retirement, else (with no pay) the last year with earnings.
+  const leftWork = (key: 'person1' | 'person2'): number | null => {
+    const w = sc.work[key]
+    if (w.retireAt) return parts(w.retireAt)[0]
+    if (w.salary > 0) return null
+    const person = hh.people[key]!
+    const years = [
+      ...person.earningsRecord.filter((r) => r.amount > 0).map((r) => r.year),
+      ...person.earnings.filter((r) => r.wages + r.selfEmployment > 0).map((r) => r.year),
+    ]
+    return years.length > 0 ? Math.max(...years) : null
+  }
+  const leftP = leftWork('person1')
+  const leftS = leftWork('person2')
 
   const magi = new Map<number, number>(Object.entries(hh.priorMagi).map(([k, v]) => [Number(k), v]))
   const tf = sc.trustFund
@@ -622,17 +645,41 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
     })()
     const near = (deathP >= m0 && y - ip.by >= 63) || (deathS >= m0 && y - is.by >= 63)
     const cap = near && strat.irmaaCapTier < 5 ? mp.thresholds[st][strat.irmaaCapTier]! : Number.POSITIVE_INFINITY
-    const draw = (w: number[], kinds: string[], amt: number, useRes: boolean) => {
+    // IRC 72(t): 10% on a traditional withdrawal, or a Roth's earnings, before 59½ (age at year end), unless
+    // inherited, taken over at a death, or from a 401(k) after leaving work in or after the year of 55.
+    const earlyRate = (a: Acc) => {
+      if ((a.kind !== 'traditional' && a.kind !== 'roth') || a.took) return 0
+      const by = a.owner === 0 ? ip.by : is.by
+      if (y - by >= 59.5) return 0
+      const left = a.owner === 0 ? leftP : leftS
+      if (a.plan401k && left !== null && left <= y && left - by >= 55) return 0
+      return 0.1
+    }
+    const rothTaxed = (a: Acc) => a.kind === 'roth' && !a.took && y - (a.owner === 0 ? ip.by : is.by) < 59.5
+    const pens = accs.map((a) =>
+      a.kind === 'hsa' ? (y - (a.owner === 0 ? ip.by : is.by) < 65 ? 0.2 : 0) : earlyRate(a),
+    )
+    // What comes out without the additional tax: everything when there's none, else a Roth's contributions.
+    const freeOf = (a: Acc, i: number) =>
+      pens[i]! <= 0
+        ? Number.POSITIVE_INFINITY
+        : a.kind === 'roth'
+          ? Math.max(0, a.bal - (rothTaxed(a) ? a.earn : 0))
+          : 0
+    const draw = (w: number[], kinds: string[], amt: number, useRes: boolean, freeOnly = false) => {
       let left = amt
-      for (const k of kinds)
-        accs.forEach((a, i) => {
-          if (a.kind !== k || left <= 0) return
-          const c = a.bal - (k === 'cash' && !useRes ? reserveOf(a) : 0) - w[i]!
-          if (c <= 0) return
-          const t = Math.min(c, left)
-          w[i]! += t
-          left -= t
-        })
+      for (let pass = 0; pass < (freeOnly ? 1 : 2); pass++)
+        for (const k of kinds)
+          accs.forEach((a, i) => {
+            if (a.kind !== k || left <= 0) return
+            if (pass === 1 && pens[i]! <= 0) return
+            let c = a.bal - (k === 'cash' && !useRes ? reserveOf(a) : 0) - w[i]!
+            if (pass === 0) c = Math.min(c, freeOf(a, i) - w[i]!)
+            if (c <= 0) return
+            const t = Math.min(c, left)
+            w[i]! += t
+            left -= t
+          })
       return left
     }
     const evalW = (w: number[]) => {
@@ -641,11 +688,17 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
       let pen = 0
       accs.forEach((a, i) => {
         const x = w[i]!
-        if (a.kind === 'traditional' || a.kind === 'inherited_traditional') ord[a.owner] += x
-        else if (a.kind === 'taxable' && a.bal > 0) lt += x * Math.max(0, 1 - a.basis / a.bal)
+        if (a.kind === 'traditional' || a.kind === 'inherited_traditional') {
+          ord[a.owner] += x
+          pen += pens[i]! * x
+        } else if (a.kind === 'roth' && rothTaxed(a)) {
+          const earned = Math.max(0, x - Math.max(0, a.bal - a.earn))
+          ord[a.owner] += earned
+          pen += pens[i]! * earned
+        } else if (a.kind === 'taxable' && a.bal > 0) lt += x * Math.max(0, 1 - a.basis / a.bal)
         else if (a.kind === 'hsa') {
           ord[a.owner] += x
-          if (y - (a.owner === 0 ? ip.by : is.by) < 65) pen += 0.2 * x
+          pen += pens[i]! * x
         }
       })
       return taxFor(ord, lt, pen)
@@ -655,11 +708,11 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
     if (strat.withdrawal === 'bracket_fill') {
       const okT = (t: number) => {
         const w = accs.map(() => 0)
-        draw(w, TR, t, false)
+        draw(w, TR, t, false, true)
         const r = evalW(w)
         return r.ordT <= bTop + 0.5 && r.magi <= cap + 0.5
       }
-      const maxT = accs.filter((a) => TR.includes(a.kind)).reduce((s, a) => s + a.bal, 0)
+      const maxT = accs.filter((a, i) => TR.includes(a.kind) && pens[i]! <= 0).reduce((s, a) => s + a.bal, 0)
       if (okT(maxT)) room = maxT
       else if (okT(0)) {
         let lo = 0
@@ -678,7 +731,7 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
       const conv = ['cash', 'taxable', 'inherited_traditional', 'traditional', 'inherited_roth', 'roth', 'hsa']
       if (strat.withdrawal === 'bracket_fill') {
         const t = Math.min(room, g)
-        let left = g - (t - draw(w, TR, t, false))
+        let left = g - (t - draw(w, TR, t, false, true))
         left = draw(
           w,
           ['cash', 'taxable', 'inherited_roth', 'roth', 'inherited_traditional', 'traditional', 'hsa'],
@@ -736,6 +789,7 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
       const x = res.w[i]!
       if (x <= 0) return
       if (a.kind === 'taxable' && a.bal > 0) a.basis -= a.basis * (Math.min(x, a.bal) / a.bal)
+      if (a.kind === 'roth') a.earn -= Math.max(0, Math.min(x, a.bal) - Math.max(0, a.bal - Math.max(0, a.earn)))
       a.bal -= x
     })
     if (surplus > 0) {
@@ -756,12 +810,18 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
     accs.forEach((a, i) => {
       const flow = a.bal - startBal[i]!
       if (a.kind === 'taxable') a.basis += startBal[i]! * a.yieldD
+      const before = a.bal
       a.bal = Math.max(0, startBal[i]! * (1 + a.r) + flow * Math.sqrt(Math.max(0, 1 + a.r)))
+      if (a.kind === 'roth') a.earn += a.bal - before
     })
     for (const [idx, d] of [deathP, deathS].entries()) {
       const other = idx === 0 ? deathS : deathP
       if (d < m0 || d > m0 + 11 || other <= d) continue
-      for (const a of accs) if (a.owner === idx && !a.joint) a.owner = idx === 0 ? 1 : 0
+      for (const a of accs)
+        if (a.owner === idx && !a.joint) {
+          a.owner = idx === 0 ? 1 : 0
+          if (a.kind === 'traditional' || a.kind === 'roth') a.took = true
+        }
     }
     rows.push({
       year: y,

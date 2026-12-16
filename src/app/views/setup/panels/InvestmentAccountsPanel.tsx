@@ -147,9 +147,15 @@ const regularColumns: GridColumn<Regular>[] = [
     type: 'currency',
     optional: true,
     width: 100,
-    get: (r) => (r.type === 'taxable' ? r.costBasis : r.type === 'deferred_annuity' ? r.basis : undefined),
+    // A Roth's basis is its contributions and conversions [FR-TAX-15].
+    get: (r) =>
+      r.type === 'taxable'
+        ? r.costBasis
+        : r.type === 'deferred_annuity' || r.type === 'roth_ira' || r.type === 'roth_401k'
+          ? r.basis
+          : undefined,
     set: (r, v) =>
-      r.type === 'deferred_annuity'
+      r.type === 'deferred_annuity' || r.type === 'roth_ira' || r.type === 'roth_401k'
         ? { ...r, basis: v as number | undefined }
         : setField(r, 'costBasis', v, r.type === 'taxable'),
   },
