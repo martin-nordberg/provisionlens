@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { parse } from 'yaml'
+import { asPlanDocument } from '../e2e/plensHelpers.ts'
 
 // NFR-ARCH-8: the app's store worker, driven through StoreClient and the typed protocol.
 
@@ -186,5 +189,142 @@ test('working copies are per file and exclusive; a read-only snapshot follows by
     refused: 'read-only',
     before: 0,
     after: 1,
+  })
+})
+
+// Ops the app uses only through its own screens, at the protocol level [test coverage review 2026-12-16, T8].
+
+const minimalPlan = asPlanDocument(
+  parse(readFileSync(new URL('../fixtures/minimal.yaml', import.meta.url), 'utf8')) as Record<string, unknown>,
+)
+
+// FR-STO-8, D3 (code review 2026-12-15): the plan is stored, refused when invalid, kept in a history and restored.
+test('the plan: put, get, refuse an invalid one, keep versions and restore one', async ({ page }) => {
+  const result = await page.evaluate(async (doc) => {
+    const { client, notifications } = window.harness.newStore()
+    await client.request('create', { password: 'pw', deviceName: 'Laptop' })
+    const empty = await client.request('planGet', {})
+    const named = (baseDate: string) => ({ ...doc, household: { ...(doc.household as object), baseDate } })
+    await client.request('planPut', { doc: named('2027-01') })
+    await client.request('planPut', { doc: named('2027-02') })
+    // Within 15 minutes of the last kept version: replaced, not kept.
+    await client.request('planPut', { doc: named('2027-03') })
+    const invalid = await client.request('planPut', { doc: { schemaVersion: 13 } }).catch((e) => e.code)
+    const history = await client.request('planHistory', {})
+    const current = (await client.request('planGet', {}))?.doc as { household: { baseDate: string } }
+    await client.request('planRestore', { versionId: history[0]!.id })
+    const restored = (await client.request('planGet', {}))?.doc as { household: { baseDate: string } }
+    const after = await client.request('planHistory', {})
+    const gone = await client.request('planRestore', { versionId: 999 }).catch((e) => e.code)
+    // It survives an export and a reopen.
+    const bytes = await client.request('export', {})
+    await client.request('close', { keepWorkingCopy: false })
+    await client.request('open', { bytes, password: 'pw', deviceName: 'Laptop', allowMigration: false, source: 'file' })
+    const reopened = (await client.request('planGet', {}))?.doc as { household: { baseDate: string } }
+    return {
+      empty,
+      invalid,
+      historyLength: history.length,
+      current: current.household.baseDate,
+      restored: restored.household.baseDate,
+      afterLength: after.length,
+      gone,
+      reopened: reopened.household.baseDate,
+      planChanges: notifications.filter((n) => n.kind === 'change' && n.changes[0]?.entity === 'plan').length,
+    }
+  }, minimalPlan)
+  expect(result).toEqual({
+    empty: null,
+    invalid: 'invalid-request',
+    historyLength: 1,
+    current: '2027-03',
+    restored: '2027-01',
+    afterLength: 2,
+    gone: 'invalid-request',
+    reopened: '2027-01',
+    // Three puts and a restore; the refused put and the failed restore change nothing.
+    planChanges: 4,
+  })
+})
+
+// FR-STO-5: a new password and a new recovery key replace the old ones; encryption turns off and on.
+test('password, recovery key and encryption', async ({ page }) => {
+  test.setTimeout(90_000)
+  const result = await page.evaluate(async () => {
+    const { client } = window.harness.newStore()
+    const created = await client.request('create', { password: 'old password', deviceName: 'Laptop' })
+    const oldWords = created.recoveryWords!.join(' ')
+    await client.request('changePassword', { newPassword: 'new password' })
+    const { words } = await client.request('newRecoveryKey', {})
+    const bytes = await client.request('export', {})
+    const tries = async (password: string | undefined, recoveryWords?: string) => {
+      const other = window.harness.newStore().client
+      return other.request('openReadOnly', { bytes: bytes.slice(), password, recoveryWords }).then(
+        () => 'opens',
+        (e) => e.code,
+      )
+    }
+    const opens = {
+      oldPassword: await tries('old password'),
+      newPassword: await tries('new password'),
+      oldKey: await tries(undefined, oldWords),
+      newKey: await tries(undefined, words.join(' ')),
+    }
+    const off = await client.request('setEncryption', { password: undefined })
+    const offInfo = await client.request('encryptionInfo', {})
+    const plain = await client.request('inspect', { bytes: await client.request('export', {}) })
+    const on = await client.request('setEncryption', { password: 'third password' })
+    const onInfo = await client.request('encryptionInfo', {})
+    return {
+      distinct: words.join(' ') !== oldWords,
+      opens,
+      off,
+      offInfo,
+      plain: plain.encrypted,
+      on: on.recoveryWords?.length,
+      onInfo,
+    }
+  })
+  expect(result).toEqual({
+    distinct: true,
+    opens: { oldPassword: 'wrong-password', newPassword: 'opens', oldKey: 'wrong-recovery-key', newKey: 'opens' },
+    off: { recoveryWords: null },
+    offInfo: { encrypted: false, hasRecoveryKey: false },
+    plain: false,
+    on: 24,
+    onInfo: { encrypted: true, hasRecoveryKey: true },
+  })
+})
+
+// FR-STO-11: the writer's lease is in the file, readable before the password; a read-only session can't write it.
+test('the lease: written by the writer, read by inspect, refused read-only', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { client, notifications } = window.harness.newStore()
+    await client.request('create', { password: 'pw', deviceName: 'Laptop' })
+    const lease = { deviceId: 'dev1', deviceName: 'Laptop', beat: 3, at: 1000, activeAt: 900, released: false }
+    const before = await client.request('contentVersion', {})
+    await client.request('setLease', { lease })
+    const after = await client.request('contentVersion', {})
+    const seen = (await client.request('inspect', { bytes: await client.request('export', {}) })).lease
+    await client.request('setLease', { lease: null })
+    const cleared = (await client.request('inspect', { bytes: await client.request('export', {}) })).lease
+    const reader = window.harness.newStore().client
+    await reader.request('openReadOnly', { bytes: await client.request('export', {}), password: 'pw' })
+    const refused = await reader.request('setLease', { lease }).catch((e) => e.code)
+    return {
+      seen,
+      cleared,
+      refused,
+      unchanged: after === before,
+      changes: notifications.filter((n) => n.kind === 'change').length,
+    }
+  })
+  expect(result).toEqual({
+    seen: { deviceId: 'dev1', deviceName: 'Laptop', beat: 3, at: 1000, activeAt: 900, released: false },
+    cleared: null,
+    refused: 'read-only',
+    // Not a change: no notification, and the content version stays.
+    unchanged: true,
+    changes: 0,
   })
 })

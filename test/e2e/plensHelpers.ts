@@ -80,7 +80,7 @@ export function store<T>(page: Page, fn: string, ...args: unknown[]): Promise<T>
  * planned entries with their facts, the home's mortgage is a planned debt of kind `mortgage`, one-time costs are goals
  * and entered spending is each group's own amount, as the stored plan holds them.
  */
-function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
+export function asPlanDocument(doc: Record<string, unknown>): Record<string, unknown> {
   if (doc.schemaVersion !== 4) return withSpending(withGoalsForOneTimeCosts(doc))
   const scenarios = (doc.scenarios as Record<string, unknown>[] | undefined) ?? []
   return withSpending(
