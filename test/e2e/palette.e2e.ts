@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './coverage.ts'
 import { installFsaMock, readDiskBytes, setPickers } from './fsaMock.ts'
 import { openPlan } from './plensHelpers.ts'
 

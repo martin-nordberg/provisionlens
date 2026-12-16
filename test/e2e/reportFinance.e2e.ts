@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { go, openReportLedger } from './reportSeed.ts'
 
 // RPT-LED-13 to RPT-LED-16: tax summary, cash flow, savings rate and debt on the fixture ledger

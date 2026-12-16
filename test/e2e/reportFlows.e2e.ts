@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { go, openReportLedger } from './reportSeed.ts'
 
 // RPT-LED-17, RPT-LED-19: investment change, and the money-flow Sankey whose flows in and out add up to the income

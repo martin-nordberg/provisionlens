@@ -12,6 +12,9 @@ Social Security claiming model (ssmodel): its specs (`docs/requirements.md`, IDs
 - `bun test` — unit tests (`*.test.ts`)
 - `bun run e2e` — Playwright, Chromium only: `test/e2e/*.e2e.ts` against the built app, and `test/browser/*.browser.ts`
   (browser-only store code in a worker, on its own Vite dev server)
+- `bun run coverage` — unit tests with line and function coverage (`coverage/lcov.info`; Bun measures no branches)
+- `bun run e2e:coverage` — the e2e tests with V8 coverage of the UI code, branches included, mapped to `src/`
+  (`coverage/e2e/index.html`, see `test/e2e/coverage.ts`). E2e tests import `test` from `./coverage.ts`.
 - `bun run typecheck` — `tsc -b` (TypeScript 7)
 - `bun run lint` / `bun run format` — Biome
 - Bun version is pinned in `mise.toml`. Never use npm/node directly.

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { installFsaMock, readDiskBytes, readFolder, setPickers } from './fsaMock.ts'
 import { category, createFile, openFile, plensMenu, store } from './plensHelpers.ts'
 

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './coverage.ts'
 
 const json = async (page: Page) => JSON.parse((await page.getByTestId('harness-json').textContent()) ?? '[]')
 

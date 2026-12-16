@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
 import { sections } from '../../src/app/sections.ts'
+import { expect, test } from './coverage.ts'
 import { installFsaMock } from './fsaMock.ts'
 
 // P10.5 [FR-HLP-8, FR-HLP-10, FR-HLP-11, NFR-TEST-18]: every page has a help link (the help button, and F1) that opens

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 
 // P10.6 [FR-HLP-12, FR-PRD-2]: About shows the version and copies diagnostics; after an update the app says what's new.
 

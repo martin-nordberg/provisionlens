@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 
 // NFR-SIM-1 measurement in Chromium. Not a pass/fail gate on speed (CI machines vary); it records the timing.
 test('Monte Carlo timing in the browser pool', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { go, openReportLedger } from './reportSeed.ts'
 
 // FR-RPT-1, FR-RPT-3, FR-RPT-5, FR-RPT-6, FR-RPT-7, FR-UI-22: the report template on the Income Statement — grouping,

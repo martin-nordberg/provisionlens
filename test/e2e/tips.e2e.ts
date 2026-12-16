@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { expect, type Page, test } from '@playwright/test'
 import { SETUP_ITEMS } from '../../src/app/pages/setup/setupItems.ts'
+import { expect, type Page, test } from './coverage.ts'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
 import { openPlan } from './plensHelpers.ts'

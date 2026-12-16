@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from './coverage.ts'
 import { category, createFile, openFile, plensMenu, store } from './plensHelpers.ts'
 import { SharedDisk } from './sharedDisk.ts'
 

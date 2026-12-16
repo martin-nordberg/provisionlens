@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// `bun run e2e:coverage` (E2E_COVERAGE=1): coverage of the UI code, see test/e2e/coverage.ts.
+const coverage = !!process.env.E2E_COVERAGE
+
 export default defineConfig({
   fullyParallel: true,
   // Each page runs its own engine worker pool; more parallel pages starve the CPU.
@@ -9,6 +12,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: { trace: 'retain-on-failure' },
+  ...(coverage ? { globalSetup: './test/e2e/coverageSetup.ts', globalTeardown: './test/e2e/coverageReport.ts' } : {}),
   projects: [
     {
       // The built app, as users get it.
@@ -50,7 +54,8 @@ export default defineConfig({
     {
       command: 'bun run build && bun run preview --port 4173 --strictPort',
       url: 'http://localhost:4173',
-      reuseExistingServer: !process.env.CI,
+      // A coverage run needs its own build, with source maps.
+      reuseExistingServer: !process.env.CI && !coverage,
       timeout: 120_000,
     },
     {

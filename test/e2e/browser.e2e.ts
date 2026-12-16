@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 
 test('unsupported browser message', async ({ page }) => {
   await page.addInitScript(() => {

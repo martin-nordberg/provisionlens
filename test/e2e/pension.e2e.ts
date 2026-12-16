@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { installFsaMock } from './fsaMock.ts'
 import { openPage } from './nav.ts'
 

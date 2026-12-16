@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 
 // FR-UI-27, FR-UI-28, FR-UI-29: the six page templates and the semantic colors render in both themes.
 

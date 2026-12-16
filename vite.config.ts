@@ -77,7 +77,8 @@ export default defineConfig({
   // SQLite WASM loads its .wasm file relative to its own module, which Vite's dependency pre-bundling would break.
   optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
   worker: { format: 'es' },
-  build: { chunkSizeWarningLimit: 2000 },
+  // Source maps only for the e2e coverage run (bun run e2e:coverage), which maps the bundles back to src/.
+  build: { chunkSizeWarningLimit: 2000, sourcemap: !!process.env.E2E_COVERAGE },
   // The production headers, the Content-Security-Policy among them, so the e2e tests run under them.
   preview: { headers: siteHeaders() },
 })

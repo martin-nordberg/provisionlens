@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
 import { sections } from '../../src/app/sections.ts'
+import { expect, type Page, test } from './coverage.ts'
 import { installFsaMock } from './fsaMock.ts'
 
 // P11.2 [NFR-UI-3, NFR-TEST-18, D: OQ-UI-10]: automated accessibility checks (axe, WCAG 2.1 A and AA) pass on every

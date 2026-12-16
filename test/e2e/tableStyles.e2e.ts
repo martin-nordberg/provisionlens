@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
 import { sections } from '../../src/app/sections.ts'
+import { expect, type Page, test } from './coverage.ts'
 import { installFsaMock } from './fsaMock.ts'
 
 // P14.5 [FR-UI-28, D: OQ-UI-17]: on every page, with a sample household open, no table heading is blank (an icon

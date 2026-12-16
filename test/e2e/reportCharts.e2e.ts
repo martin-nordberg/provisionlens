@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { go, openReportLedger } from './reportSeed.ts'
 
 // RPT-LED-3 to RPT-LED-7, FR-RPT-6: each chart with its table equivalent and the fixture's totals

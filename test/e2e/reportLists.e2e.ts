@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { go, openReportLedger } from './reportSeed.ts'
 
 // RPT-LED-10, RPT-LED-11, RPT-LED-12, RPT-LED-18, FR-RPT-7, FR-UI-34: transaction search saved as a view and

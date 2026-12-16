@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 
 // P20.1 [FR-UI-38]: the calculator line, on any page, from the header's calculator button.
 

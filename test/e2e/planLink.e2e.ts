@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 import { installFsaMock } from './fsaMock.ts'
 import { id, ids, seed } from './ledgerSeed.ts'
 import { openPage } from './nav.ts'

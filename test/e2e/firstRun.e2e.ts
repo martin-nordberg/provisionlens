@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './coverage.ts'
 
 // P11.3 [FR-PRD-7]: the educational disclaimer on first run, then always in the status bar.
 
