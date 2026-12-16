@@ -33,17 +33,29 @@ function compare(file: EngineHousehold, claimIndexes: number[]) {
   }
 }
 
+/**
+ * What the reference engine doesn't model, so this comparison can't check it; each is covered by targeted unit tests
+ * instead. The list should only shrink [test coverage review 2026-12-16, T3].
+ */
+export const OUTSIDE_THE_COMPARISON = [
+  'inheritances (test/engine/accounts/property.test.ts, test/engine/sim/percentilePath.test.ts)',
+  'the home and its sale (test/engine/goals/home.test.ts, test/engine/sim/realEstate.test.ts)',
+  'annuities (test/engine/accounts/deferredAnnuity.test.ts, test/engine/recommend/annuityChoice.test.ts)',
+  'ACA marketplace coverage and the premium tax credit (test/engine/tax/premiumTaxCredit.test.ts)',
+  'goals and their funds (test/engine/goals)',
+  'working years: solo 401(k), SEP, HSA and self-employment (test/engine/building, differentialBuilding.test.ts)',
+] as const
+
 describe('production vs reference engine', () => {
   test('full fixture at several claiming dates', async () => {
     const r = parseHouseholdYaml(await Bun.file(new URL('./fixtures/full.yaml', import.meta.url)).text())
     if (!r.ok) throw new Error('fixture')
-    // The reference does not model M3 features; strip them.
+    // The reference doesn't model these; strip them (see OUTSIDE_THE_COMPARISON).
     const f = structuredClone(r.value)
     const s = f.scenarios[0]!
     s.inheritances = []
     s.home = undefined
     s.income.annuities = []
-    s.strategy.rothConversions.enabled = false
     compare(f, [0, 5, 10, 17])
   })
 
@@ -55,7 +67,9 @@ describe('production vs reference engine', () => {
 
   const household = fc
     .record({
-      pBirth: birth(1958, 1968),
+      // Person 1 born as late as 1974 retires in their early fifties, so withdrawals before 59½ happen [FR-TAX-15].
+      // (Not later: a claim is searched only from age 52, and the reference always uses the claim it's given.)
+      pBirth: birth(1958, 1974),
       sBirth: birth(1958, 1966),
       sMonthly: fc.integer({ min: 600, max: 2600 }),
       earnLevel: fc.integer({ min: 20, max: 200 }),
@@ -63,6 +77,12 @@ describe('production vs reference engine', () => {
       wages: money(120),
       trad: money(1500),
       roth: money(500),
+      ownRoth: money(200),
+      // Roth conversions [FR-WD-4]: off in half the households.
+      convert: fc.boolean(),
+      convertTo: fc.constantFrom(0.12, 0.22, 0.24),
+      convertCap: fc.integer({ min: 0, max: 5 }),
+      convertUntil: fc.constantFrom('claim', 'rmd', 2032),
       taxable: money(800),
       basisFrac: fc.double({ min: 0.2, max: 1, noNaN: true }),
       cash: money(100),
@@ -120,6 +140,7 @@ describe('production vs reference engine', () => {
             accounts: [
               { type: 'traditional_ira', owner: 'person1', balance: h.trad },
               { type: 'roth_ira', owner: 'person2', balance: h.roth, return: { preset: 'aggressive' } },
+              { type: 'roth_ira', owner: 'person1', balance: h.ownRoth },
               { type: 'taxable', balance: h.taxable, costBasis: h.taxable * h.basisFrac },
               { type: 'cash', balance: h.cash, targetMonths: 6 },
               {
@@ -158,7 +179,17 @@ describe('production vs reference engine', () => {
               pre65: { person2: { cobraMonthly: 900 } },
               medicare: { medigapAnnual: 2000, outOfPocket: 1000 },
             },
-            strategy: { withdrawal: h.strategy, targetBracket: h.bracket, irmaaCapTier: h.irmaaCap },
+            strategy: {
+              withdrawal: h.strategy,
+              targetBracket: h.bracket,
+              irmaaCapTier: h.irmaaCap,
+              rothConversions: {
+                enabled: h.convert,
+                upToBracket: h.convertTo,
+                irmaaCapTier: h.convertCap,
+                until: h.convertUntil,
+              },
+            },
             assumptions: {
               mortality: { mode: 'fixed', deathAge: { person1: h.deathP, person2: h.deathS } },
               expenseScale: h.needScale,

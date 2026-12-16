@@ -279,7 +279,14 @@ function allocate(
 }
 
 /**
- * Largest traditional withdrawal keeping ordinary taxable income <= bracketTop and MAGI <= magiCap. Both are
+ * The room searches stop within $0.50 of a limit, on either side. Going over a bracket top by that much costs cents,
+ * but IRMAA is a cliff: MAGI $0.10 over a threshold raises two years of Medicare premiums by a tier. So the MAGI cap is
+ * aimed this far under, and the search always ends below it [test coverage review 2026-12-16, T3].
+ */
+const MAGI_MARGIN = 1
+
+/**
+ * Largest traditional withdrawal keeping ordinary taxable income <= bracketTop and MAGI < magiCap. Both are
  * increasing, piecewise-linear functions of the withdrawal, so a bracketed secant search (Illinois variant)
  * converges in a few tax evaluations.
  */
@@ -298,7 +305,7 @@ export function traditionalRoom(accounts: SolverAccount[], tax: TaxFn, bracketTo
     w.fill(0)
     drawInOrder(accounts, w, TRADITIONAL, t, false, 'gain', true)
     const r = tax(fillDelta(accounts, w, d))
-    return Math.max(r.ordinaryTaxable - bracketTop, r.magi - magiCap)
+    return Math.max(r.ordinaryTaxable - bracketTop, r.magi - (magiCap - MAGI_MARGIN))
   }
   let lo = 0
   let flo = excess(0)
@@ -455,7 +462,7 @@ function beforeCliff(f: (g: number) => number, a: number, fa: number, b: number,
 
 /**
  * Largest extra ordinary income X (up to `max`) such that ordinary taxable income stays <= bracketTop and MAGI
- * <= magiCap, given the year's withdrawals `base` [FR-WD-2 bracket-aware, FR-WD-4]. `owner` receives the income.
+ * < magiCap, given the year's withdrawals `base` [FR-WD-2 bracket-aware, FR-WD-4]. `owner` receives the income.
  */
 export function ordinaryRoom(
   tax: TaxFn,
@@ -476,7 +483,7 @@ export function ordinaryRoom(
     d.ordinaryByPerson[0] = base.ordinaryByPerson[0] + (owner === 0 ? x : 0)
     d.ordinaryByPerson[1] = base.ordinaryByPerson[1] + (owner === 1 ? x : 0)
     const r = tax(d)
-    return Math.max(r.ordinaryTaxable - bracketTop, r.magi - magiCap)
+    return Math.max(r.ordinaryTaxable - bracketTop, r.magi - (magiCap - MAGI_MARGIN))
   }
   if (excess(0) > 0.5) return 0
   if (excess(max) <= 0.5) return max

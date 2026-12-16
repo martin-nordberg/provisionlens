@@ -685,7 +685,8 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
           })
       return left
     }
-    const evalW = (w: number[]) => {
+    /** The ordinary income by person, long-term gain and additional tax of withdrawals `w`. */
+    const partsOf = (w: number[]) => {
       const ord: [number, number] = [0, 0]
       let lt = 0
       let pen = 0
@@ -704,6 +705,10 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
           pen += pens[i]! * x
         }
       })
+      return { ord, lt, pen }
+    }
+    const evalW = (w: number[]) => {
+      const { ord, lt, pen } = partsOf(w)
       return taxFor(ord, lt, pen)
     }
     const TR = ['inherited_traditional', 'traditional']
@@ -713,7 +718,8 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
         const w = accs.map(() => 0)
         draw(w, TR, t, false, true)
         const r = evalW(w)
-        return r.ordT <= bTop + 0.5 && r.magi <= cap + 0.5
+        // MAGI stays under the IRMAA cap (a cliff), not within $0.50 of it.
+        return r.ordT <= bTop + 0.5 && r.magi <= cap - 0.5
       }
       const maxT = accs.filter((a, i) => TR.includes(a.kind) && pens[i]! <= 0).reduce((s, a) => s + a.bal, 0)
       if (okT(maxT)) room = maxT
@@ -788,6 +794,8 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
         surplus = res.net - spending
       }
     }
+    // The withdrawals' income, taken before they leave the balances (a taxable sale's gain depends on them).
+    const afterW = partsOf(res.w)
     accs.forEach((a, i) => {
       const x = res.w[i]!
       if (x <= 0) return
@@ -809,7 +817,109 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
         tx.basis += left
       } else if (cash) cash.bal += left
     }
-    magi.set(y, res.t.magi)
+    // Roth conversions [FR-WD-4]: after the year's withdrawals and its surplus are
+    // in the accounts (so the surplus can pay the tax), each living owner's traditional money goes to their
+    // Roth up to the top of the chosen bracket and under the IRMAA cap. The tax is paid from cash above its reserve,
+    // then taxable shares (whose gain is taxed too), then the reserve; the conversion shrinks if they can't pay it.
+    let convTax = 0
+    const rc = sc.strategy.rothConversions
+    const convEnd =
+      rc.until === 'claim'
+        ? Math.floor(claim / 12) - 1
+        : rc.until === 'rmd'
+          ? ip.by + rmdRules.rmdAge(ip.by) - 1
+          : rc.until
+    if (rc.enabled && y >= (rc.startYear ?? baseY) && y <= convEnd) {
+      const b = fp.brackets[st]
+      const top = b[b.findIndex(([, r]) => r === rc.upToBracket) + 1]?.[0] ?? Number.POSITIVE_INFINITY
+      const capC = near && rc.irmaaCapTier < 5 ? mp.thresholds[st][rc.irmaaCapTier]! : Number.POSITIVE_INFINITY
+      for (const owner of [0, 1] as const) {
+        if ((owner === 0 ? deathP : deathS) < m0) continue
+        const trads = accs.filter((a) => a.kind === 'traditional' && a.owner === owner && a.bal > 0)
+        const roth = accs.find((a) => a.kind === 'roth' && a.owner === owner)
+        const available = trads.reduce((t, a) => t + a.bal, 0)
+        if (!roth || available <= 0) continue
+        const at = (x: number, gain: number) => {
+          const ord: [number, number] = [afterW.ord[0], afterW.ord[1]]
+          ord[owner] += x
+          return taxFor(ord, afterW.lt + gain, afterW.pen)
+        }
+        const before = at(0, 0).total
+        const over = (x: number) => {
+          const r = at(x, 0)
+          return Math.max(r.ordT - top, r.magi - (capC - 1))
+        }
+        let x = 0
+        if (over(0) <= 0.5) {
+          if (over(available) <= 0.5) x = available
+          else {
+            let lo = 0
+            let hi = available
+            while (hi - lo > 1) {
+              const mid = (lo + hi) / 2
+              if (over(mid) <= 0.5) lo = mid
+              else hi = mid
+            }
+            x = lo
+          }
+        }
+        if (x <= 1) continue
+        const cash = accs.find((a) => a.kind === 'cash')
+        const tx = accs.find((a) => a.kind === 'taxable')
+        const free = cash ? Math.max(0, cash.bal - (cash.target * spending) / 12) : 0
+        const reserve = (cash?.bal ?? 0) - free
+        const txBal = tx?.bal ?? 0
+        const gainFrac = tx && txBal > 0 ? Math.max(0, 1 - tx.basis / txBal) : 0
+        // The tax T solves T = tax(gain of the shares sold to pay T), by iteration.
+        const fund = (amt: number) => {
+          const sold = (t: number) => Math.min(txBal, Math.max(0, t - free))
+          let t = at(amt, 0).total - before
+          for (let k = 0; k < 50; k++) {
+            const next = at(amt, gainFrac * sold(t)).total - before
+            const done = Math.abs(next - t) < 0.01
+            t = next
+            if (done) break
+          }
+          return { t, sold: sold(t) }
+        }
+        const can = free + txBal + reserve
+        // The most whose tax can be paid, to $1.
+        let f = fund(x)
+        if (f.t > can + 0.01) {
+          let lo = 0
+          let hi = x
+          while (hi - lo > 1) {
+            const mid = (lo + hi) / 2
+            if (fund(mid).t <= can + 0.01) lo = mid
+            else hi = mid
+          }
+          x = lo
+          f = fund(x)
+        }
+        if (x <= 1 || f.t > can + 0.01) continue
+        afterW.ord[owner] += x
+        let left = x
+        for (const a of trads) {
+          const take = Math.min(a.bal, left)
+          a.bal -= take
+          left -= take
+        }
+        // A conversion is a contribution to the Roth, not earnings.
+        roth.bal += x
+        convTax += f.t
+        const fromCash = Math.min(f.t, free) + Math.min(reserve, Math.max(0, f.t - Math.min(f.t, free) - f.sold))
+        if (cash && fromCash > 0) cash.bal -= Math.min(cash.bal, fromCash)
+        if (tx && f.sold > 0) {
+          const sold = Math.min(f.sold, tx.bal)
+          afterW.lt += gainFrac * sold
+          tx.basis -= tx.basis * (sold / tx.bal)
+          tx.bal -= sold
+        }
+      }
+    }
+    const yearTax =
+      convTax > 0 ? { total: res.t.total + convTax, magi: taxFor(afterW.ord, afterW.lt, afterW.pen).magi } : res.t
+    magi.set(y, yearTax.magi)
     accs.forEach((a, i) => {
       const flow = a.bal - startBal[i]!
       if (a.kind === 'taxable') a.basis += startBal[i]! * a.yieldD
@@ -829,7 +939,7 @@ export function referenceRun(file: EngineHousehold, claimStr: string): RefRow[] 
     rows.push({
       year: y,
       ss: [ssP, ssS],
-      totalTax: res.t.total,
+      totalTax: yearTax.total,
       drawn: res.w.reduce((s, v) => s + v, 0),
       required: req + hsaUsed,
       liquid: accs.reduce((s, a) => s + a.bal, 0),

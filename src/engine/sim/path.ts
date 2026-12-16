@@ -1387,11 +1387,21 @@ export function runPath(prep: Prepared, claim: YM, draws: PathDraws, opts: RunOp
           gainFrac: taxableAcc && taxBal > 0 ? Math.max(0, 1 - taxableAcc.basis / taxBal) : 0,
           reserveCash: cashBal - freeCash,
         }
+        // If the tax can't all be paid, convert the most whose tax can be: the tax rises with the amount, so search
+        // for it (to $1) [test coverage review 2026-12-16, T3].
         const payable = fundingCapacity(src)
-        let f = fundConversionTax((g) => taxAt(x, g), src)
-        for (let k = 0; k < 5 && f.tax > payable + 0.01 && x > 1; k++) {
-          x *= payable / f.tax
-          f = fundConversionTax((g) => taxAt(x, g), src)
+        const fund = (amt: number) => fundConversionTax((g) => taxAt(amt, g), src)
+        let f = fund(x)
+        if (f.tax > payable + 0.01) {
+          let lo = 0
+          let hi = x
+          while (hi - lo > 1) {
+            const mid = (lo + hi) / 2
+            if (fund(mid).tax <= payable + 0.01) lo = mid
+            else hi = mid
+          }
+          x = lo
+          f = fund(x)
         }
         if (x <= 1 || f.tax > payable + 0.01) continue
         finalDelta.ordinaryByPerson[owner] += x

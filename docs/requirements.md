@@ -496,7 +496,9 @@ not the decedent's spouse:
   for each candidate date, which accounts pay for the gap.
 - **FR-WD-4** **Roth conversions** (optional toggle): convert traditional to Roth up to a target bracket and/or IRMAA
   tier during low-income years. The tax is paid from cash above its reserve target, then taxable, then the rest of
-  cash. Gains realized by selling taxable shares to pay the tax are taxed in the same year *(D: Q-TAX-6)*. Settings:
+  cash. Gains realized by selling taxable shares to pay the tax are taxed in the same year *(D: Q-TAX-6)*. When they
+  can't pay all of it, the conversion is the largest whose tax they can pay. An IRMAA cap keeps MAGI under the tier's
+  threshold, not merely near it (IRMAA is a cliff); the same holds for bracket-fill withdrawals. Settings:
   target bracket, IRMAA cap, start year, end year (or "until SS claim" or "until RMD age").
 - **FR-WD-5** Output a **recommended withdrawal schedule**: for the recommended claiming date, the median-path and
   deterministic-path withdrawal amounts per account per year, plus conversions.

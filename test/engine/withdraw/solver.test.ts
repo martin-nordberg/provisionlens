@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { emptyFederalInput, federalTax } from '@/engine/tax/federal.ts'
-import { type SolverAccount, solveWithdrawals, type TaxFn } from '@/engine/withdraw/solver.ts'
+import {
+  ordinaryRoom,
+  type SolverAccount,
+  solveWithdrawals,
+  type TaxFn,
+  traditionalRoom,
+} from '@/engine/withdraw/solver.ts'
 
 const acct = (kind: SolverAccount['kind'], available: number, over: Partial<SolverAccount> = {}): SolverAccount => ({
   kind,
@@ -110,6 +116,21 @@ describe('solveWithdrawals', () => {
       tax: flat,
     })
     expect(r.withdrawals[0]).toBeCloseTo(25000, -1)
+  })
+
+  // IRMAA is a cliff: MAGI over a threshold by any amount moves Medicare premiums up a tier (42 USC 1395r(i); SSA
+  // POMS HI 01101.020). The room searches stop within $0.50 of a limit, so they must aim under the cap, not at it
+  // [test coverage review 2026-12-16, T3].
+  test('the MAGI cap is never crossed, for any cap', () => {
+    for (const cap of [25_000, 25_000.3, 240_631.21, 99_999.9]) {
+      const room = traditionalRoom([acct('traditional', 1e6)], flat, 1e6, cap)
+      expect(room).toBeLessThan(cap)
+      expect(room).toBeGreaterThan(cap - 2)
+      const base = { ordinaryByPerson: [5_000, 0] as [number, number], ltcg: 0, penalty: 0, annuityGain: 0 }
+      const x = ordinaryRoom(flat, base, 0, 1e6, cap, 1e6)
+      expect(5_000 + x).toBeLessThan(cap)
+      expect(5_000 + x).toBeGreaterThan(cap - 2)
+    }
   })
 
   test('proportional draws pro-rata', () => {
