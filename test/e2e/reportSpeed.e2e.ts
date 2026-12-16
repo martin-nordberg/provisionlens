@@ -10,9 +10,13 @@ import { go } from './reportSeed.ts'
 // NFR-RPT-1, NFR-TEST-17: every ledger report renders in under 500 ms on a generated 10-year household of about
 // 30,000 transactions (scripts/samples/bigLedger.ts). A report has rendered when its key figure shows a non-zero
 // amount; the time runs from changing the address to that frame. Periods are last year's, so the check doesn't
-// depend on how far into this year today is.
+// depend on how far into this year today is. Each report is timed three times and judged by the median, so one
+// render slowed by the rest of the suite's load doesn't fail it [code review 2026-12-15, Q4].
 
 const LIMIT_MS = 500
+const RUNS = 3
+
+const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!
 
 function localToday(): string {
   const d = new Date()
@@ -87,13 +91,18 @@ test('every ledger report renders in under 500 ms on a 10-year, 30,000-transacti
     ['Transaction search', '#/past/transactions', 'transactions-total'],
   ]
   const times: Record<string, number> = {}
+  const runs: Record<string, number[]> = {}
   for (const [name, hash, testId] of reports) {
-    // From a page with no ledger data, so nothing is left over from the report before.
-    await go(page, '#/help/about')
-    await expect(page.getByRole('heading', { name: 'About ProvisionLens' })).toBeVisible()
-    times[name] = Math.round(await renderTime(page, hash, testId))
+    runs[name] = []
+    for (let r = 0; r < RUNS; r++) {
+      // From a page with no ledger data, so nothing is left over from the report before.
+      await go(page, '#/help/about')
+      await expect(page.getByRole('heading', { name: 'About ProvisionLens' })).toBeVisible()
+      runs[name].push(Math.round(await renderTime(page, hash, testId)))
+    }
+    times[name] = median(runs[name])
   }
-  console.log('Report render times (ms)', times)
+  console.log('Report render times (ms), each the median of', RUNS, runs)
   const slow = Object.entries(times).filter(([, ms]) => ms >= LIMIT_MS)
   expect(slow, `reports at or over ${LIMIT_MS} ms`).toEqual([])
 })
