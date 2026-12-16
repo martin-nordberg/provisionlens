@@ -97,6 +97,68 @@ describe('break-even and explanation', () => {
   })
 })
 
+// The explanation's other wordings [FR-REC-3, FR-RET-2; test coverage review 2026-12-16, T9].
+describe('explanation when no date qualifies, and for a couple', () => {
+  const age = new SsaAge('1966-05-02')
+  const money = (x: number) => `$${Math.round(x / 1000)}k`
+  const single = { describe: (c: number) => formatAge(age.ageAt(c)), fra: age.fraMonth, age }
+
+  test('no date meets the floor: one line naming the safest date', () => {
+    const metrics = [m(age.fraMonth, 0.7, 900_000), m(age.attainMonth(70 * 12), 0.8, 800_000)]
+    const r = recommend(metrics, o)!
+    expect(explain(r, metrics, single, money)).toEqual([
+      'No claiming date meets the success floor. Claiming at 70y0m gives the highest probability of never running out of savings: 80%.',
+    ])
+  })
+
+  test('without a qualifying date, a tie in success goes to the higher median', () => {
+    const r = recommend([m(1, 0.8, 100), m(2, 0.8, 300), m(3, 0.8, 200)], o)!
+    expect(r).toMatchObject({ floorsMet: false, qualifying: [], runnerUp: [] })
+    expect(r.best.claim).toBe(2)
+  })
+
+  test('a date worse than full retirement age is shown with a minus, and an earlier claim’s lower benefit', () => {
+    // FRA itself fails the floor, so the best qualifying date (62) has the lower median.
+    const early = age.attainMonth(62 * 12)
+    const metrics = [m(age.fraMonth, 0.85, 1_000_000), m(early, 0.92, 950_000)]
+    const lines = explain(recommend(metrics, o)!, metrics, single, money)
+    expect(lines[0]).toContain('−$50k vs. claiming at full retirement age')
+    // 70% of the benefit at 62 for an FRA of 67 (SSA, https://www.ssa.gov/benefits/retirement/planner/agereduction.html).
+    expect(lines[1]).toContain('30% lower than at full retirement age')
+    expect(lines[2]).toBe(
+      'Success probability 92% (vs. 85% at full retirement age); 10th-percentile terminal wealth $475k.',
+    )
+  })
+
+  test('for a couple: no survivor line, and the flat optimum counted in pairs', () => {
+    const pair = { describe: (c: number) => `pair ${c}`, fra: 1, age: null }
+    const metrics = [m(1, 0.95, 1_000_000), m(2, 0.95, 1_010_000), m(3, 0.95, 1_005_000), m(4, 0.95, 500_000)]
+    const lines = explain(recommend(metrics, o)!, metrics, pair, money)
+    expect(lines).toEqual([
+      "Claiming at pair 2 maximizes median after-tax terminal wealth ($1010k, in today's dollars): +$10k vs. claiming at full retirement age.",
+      'Success probability 95% (vs. 95% at full retirement age); 10th-percentile terminal wealth $505k.',
+      '3 pairs of claiming dates are within the runner-up tolerance — the optimum is flat.',
+    ])
+  })
+
+  test('for one person, the flat optimum is a range of dates', () => {
+    const a = age.attainMonth(68 * 12)
+    const b = age.attainMonth(69 * 12)
+    const metrics = [m(b, 0.95, 1_000_000), m(a, 0.95, 995_000)]
+    const lines = explain(recommend(metrics, o)!, metrics, single, money)
+    expect(lines.at(-1)).toBe('Every date from 68y0m to 69y0m is within the runner-up tolerance — the optimum is flat.')
+  })
+
+  test('the inheritance note says when the other recommendation meets no floor', () => {
+    const a = recommend([m(age.fraMonth, 0.95, 100)], o)!
+    const b = recommend([m(age.fraMonth + 12, 0.5, 100)], o)!
+    expect(inheritanceNote(a, b, single.describe)).toBe(
+      'Without the expected inheritances the recommendation would be 68y0m (no date meets the success floor).',
+    )
+    expect(inheritanceNote(a, null, single.describe)).toBeNull()
+  })
+})
+
 import { coarseCandidates, refineCandidates } from '@/engine/recommend/grid.ts'
 
 describe('coarse→fine grid', () => {
