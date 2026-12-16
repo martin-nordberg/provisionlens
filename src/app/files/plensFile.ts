@@ -1,5 +1,6 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
+import { noteError } from '@/app/diagnostics.ts'
 import { savePendingDrafts } from '@/app/ledger/draft.ts'
 import { todayIso } from '@/lib/dateShortcuts.ts'
 import { type SampleId, sampleById } from '@/samples/definitions.ts'
@@ -240,6 +241,14 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+/**
+ * For a failure that needn't stop what's under way but touches the household's data: kept for Copy diagnostics
+ * rather than swallowed [code review 2026-12-15, Q1].
+ */
+function logged(what: string): (err: unknown) => void {
+  return (err) => noteError(`${what}: ${errorText(err)}`)
+}
+
 /** Starts editing the newly open file: autosave, the lease's heartbeat, and serving read-only tabs. */
 async function attachWriter(
   file: Omit<OpenPlens, 'readOnly'>,
@@ -366,8 +375,8 @@ function attachReader(file: Omit<OpenPlens, 'readOnly'>, channel: FileChannel): 
   const refresh = () => {
     reloading = reloading.then(async () => {
       const bytes = await channel.requestSnapshot()
-      if (bytes) await client.request('reload', { bytes }).catch(() => undefined)
-      if (bytes) await loadFilePlan().catch(() => undefined)
+      if (bytes) await client.request('reload', { bytes }).catch(logged('Reloading the other tab’s changes'))
+      if (bytes) await loadFilePlan().catch(logged('Reloading the plan'))
     })
   }
   const cleanups = [
@@ -422,7 +431,7 @@ function attachFollower(
     version,
     onContent: async ({ bytes }) => {
       await client.request('reload', { bytes })
-      await loadFilePlan().catch(() => undefined)
+      await loadFilePlan().catch(logged('Reloading the plan'))
     },
     onLease: (l) => {
       follow.lease = l
@@ -565,23 +574,36 @@ async function onSaveRefused(file: Omit<OpenPlens, 'readOnly'>, guard: SaveGuard
       toast.info(`${who} has ${file.name} now, so it’s read-only here. Nothing here was unsaved.`)
       return
     }
-    // Until they're kept somewhere, asks again rather than letting the changes go unnoticed.
-    for (;;) {
-      const save = await ask<Extract<Prompt, { kind: 'set-aside' }>>({
-        kind: 'set-aside',
-        name: file.name,
-        who,
-        reason,
-        backupError,
-      })
-      if (!save) {
-        if (backupError) toast.warning(`Your unsaved changes to ${file.name} were discarded.`)
-        return
-      }
-      if ((await saveSetAside(file, mine)) || !backupError) return
-    }
+    await keepSetAside(file, who, reason, mine, backupError)
   } catch (err) {
     toast.error(`${file.name}: ${errorText(err)}`)
+  }
+}
+
+/**
+ * Offers to save set-aside changes as a copy. When they couldn't be kept in the backups, asks again until they're
+ * saved or the person discards them, rather than letting them go unnoticed.
+ */
+async function keepSetAside(
+  file: Omit<OpenPlens, 'readOnly'>,
+  who: string,
+  reason: 'taken' | 'changed',
+  mine: Uint8Array,
+  backupError: string | null,
+): Promise<void> {
+  for (;;) {
+    const save = await ask<Extract<Prompt, { kind: 'set-aside' }>>({
+      kind: 'set-aside',
+      name: file.name,
+      who,
+      reason,
+      backupError,
+    })
+    if (!save) {
+      if (backupError) toast.warning(`Your unsaved changes to ${file.name} were discarded.`)
+      return
+    }
+    if ((await saveSetAside(file, mine)) || !backupError) return
   }
 }
 
@@ -904,20 +926,34 @@ export async function closePlens(): Promise<boolean> {
   if (autosaver) {
     // Closing gives the file up [FR-STO-13]: the lease is marked released, so another computer may take it.
     if (session.lease)
-      await client.request('setLease', { lease: release(session.lease, Date.now()) }).catch(() => undefined)
+      await client
+        .request('setLease', { lease: release(session.lease, Date.now()) })
+        .catch(logged('Releasing the file on close'))
     autosaver.noteChange()
     closing = true
     saved = await autosaver.flushAll().finally(() => {
       closing = false
     })
     if (!saved && session.guard?.refused) {
-      // Another computer has the file [FR-STO-15]: keep this one's changes in the backups, and close.
-      const version = await client.request('contentVersion', {})
-      if (version > session.guard.known)
-        await saveRollingBackup(file.fileId, await client.request('export', {})).catch(() => undefined)
-      toast.info(
-        `${file.name} was closed without saving here: ${session.guard.refused.lease?.deviceName ?? 'another computer'} has it. This computer’s changes are in its backups (File settings).`,
-      )
+      // Another computer has the file [FR-STO-15]: keep this one's changes in the backups, and close. If they can't
+      // be kept there, ask to save them as a copy, as a refused save does (D1, code review 2026-12-15).
+      const { refused, known } = session.guard
+      const who = refused.lease?.deviceName ?? 'another computer'
+      const mine = (await client.request('contentVersion', {})) > known ? await client.request('export', {}) : null
+      const backupError = mine
+        ? await saveRollingBackup(file.fileId, mine).then(
+            () => null,
+            (err: unknown) => {
+              logged('Backing up on close')(err)
+              return errorText(err)
+            },
+          )
+        : null
+      if (mine && backupError) await keepSetAside(file, who, refused.reason, mine, backupError)
+      else
+        toast.info(
+          `${file.name} was closed without saving here: ${who} has it.${mine ? ' This computer’s changes are in its backups (File settings).' : ''}`,
+        )
       saved = true
     } else if (!saved) {
       const close = window.confirm(
