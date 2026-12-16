@@ -1,8 +1,9 @@
 // Withdrawal solver [FR-WD-1, FR-SIM-3 step 5, FR-SIM-4]. Given cash inflows that are already fixed for the year
 // (benefits, earnings, required distributions, dividends), after-tax spending, and the accounts available, find
 // gross withdrawals per account, following the strategy, such that inflows + withdrawals - tax = spending.
-// Net cash is increasing in the total withdrawal G (marginal tax < 100%), so a 1-D root find on G suffices:
-// bracketed regula falsi (Illinois) to a $1 tolerance. The inner loop works in scratch buffers so Monte Carlo runs
+// Net cash is increasing in the total withdrawal G (marginal tax < 100%) except at cliffs, where a dollar more income
+// loses a benefit (the premium tax credit at 400% of the poverty line): a 1-D root find on G, bracketed regula falsi
+// (Illinois) to a $1 tolerance, that checks a step for a cliff and stays before it when that covers the spending. The inner loop works in scratch buffers so Monte Carlo runs
 // do not churn the garbage collector.
 
 export type SolverKind =
@@ -355,7 +356,8 @@ export function solveWithdrawals(input: SolveInput): SolveResult {
     }
   }
 
-  const f0 = netAt(0) - spending
+  const f = (g: number) => netAt(g) - spending
+  const f0 = f(0)
   if (f0 >= 0) return finish(0, 0)
   // The bracket room only matters once withdrawals are needed.
   if (strategy.kind === 'bracket_fill') room = traditionalRoom(accounts, tax, strategy.bracketTop, strategy.magiCap)
@@ -365,22 +367,49 @@ export function solveWithdrawals(input: SolveInput): SolveResult {
   let lo = 0
   let flo = f0
   let g = Math.min(maxG, -f0)
-  let f = netAt(g) - spending
-  while (f < 0) {
-    if (g >= maxG) return finish(maxG, -f)
+  let fg = f(g)
+  // Net cash rises by 1 less the marginal tax per dollar drawn. The first step's rate is the baseline; a later step
+  // that gains much less may hide a cliff, where one more dollar costs a benefit (the premium tax credit at 400% of
+  // the poverty line) [code review 2026-12-15, C3].
+  let baseline = (fg - f0) / Math.max(g, 1)
+  for (;;) {
+    if (fg >= 0) {
+      const before =
+        (fg - flo) / Math.max(g - lo, 1) < Math.min(baseline, 1) - CLIFF_SLOPE_DROP || baseline < CLIFF_SLOPE_MIN
+      const early = before ? beforeCliff(f, lo, flo, g, baseline) : null
+      if (early !== null) return finish(early, 0)
+      break
+    }
+    if (g >= maxG) return finish(maxG, -fg)
+    const step = (fg - flo) / Math.max(g - lo, 1)
+    if (lo > 0 && step < baseline - CLIFF_SLOPE_DROP) {
+      const early = beforeCliff(f, lo, flo, g, baseline)
+      if (early !== null) return finish(early, 0)
+    }
+    if (lo === 0) baseline = step
     lo = g
-    flo = f
-    g = Math.min(maxG, g + 1.6 * -f + 1)
-    f = netAt(g) - spending
+    flo = fg
+    g = Math.min(maxG, g + 1.6 * -fg + 1)
+    fg = f(g)
   }
-  let hi = g
-  let fhi = f
-  // Illinois regula falsi on [lo, hi] with f(lo) < 0 <= f(hi); the answer is the funded side.
+  return finish(illinois(f, lo, flo, g, fg), 0)
+}
+
+/** A step's gain in net cash per dollar this far below the first step's suggests a cliff in it. */
+const CLIFF_SLOPE_DROP = 0.3
+/** Or a first step that gains this little (an average tax above 65%). */
+const CLIFF_SLOPE_MIN = 0.35
+
+/**
+ * Illinois regula falsi on [lo, hi] with f(lo) < 0 <= f(hi), to a $1 tolerance; returns the funded side. Net cash is
+ * increasing in G (marginal tax < 100%) apart from cliffs, which beforeCliff handles.
+ */
+function illinois(f: (g: number) => number, lo: number, flo: number, hi: number, fhi: number): number {
   let side = 0
   for (let it = 0; it < 60 && fhi >= 1 && hi - lo > 0.01; it++) {
     let t = hi - (fhi * (hi - lo)) / (fhi - flo)
     if (!(t > lo && t < hi)) t = (lo + hi) / 2
-    const ft = netAt(t) - spending
+    const ft = f(t)
     if (ft < 0) {
       lo = t
       flo = ft
@@ -393,7 +422,35 @@ export function solveWithdrawals(input: SolveInput): SolveResult {
       side = 1
     }
   }
-  return finish(hi, 0)
+  return hi
+}
+
+/**
+ * A cliff in (a, b): where net cash, rising at the step's local rate from a, falls short of it by a jump. If net cash
+ * just before the cliff already covers the spending, the smaller withdrawal before it is the answer: drawing past
+ * the cliff only pays for what it loses. Returns that withdrawal, or null when there's no cliff or nothing funded
+ * before it [code review 2026-12-15, C3].
+ */
+function beforeCliff(f: (g: number) => number, a: number, fa: number, b: number, baseline: number): number | null {
+  const slope = Math.max(0, Math.min(1, f(a + 1) - fa, baseline > 0 ? baseline : 1))
+  const shortfall = (x: number, fx: number) => fa + slope * (x - a) - fx
+  const total = shortfall(b, f(b))
+  if (total < 100) return null
+  // The first point whose shortfall passes a quarter of the whole: the cliff, to within a dollar.
+  const threshold = Math.max(100, total / 4)
+  let lo = a
+  let hi = b
+  while (hi - lo > 1) {
+    const mid = (lo + hi) / 2
+    if (shortfall(mid, f(mid)) > threshold) hi = mid
+    else lo = mid
+  }
+  // A cliff falls; smoothly rising tax rates don't.
+  const fLo = f(lo)
+  if (!(fLo > f(hi) + 1)) return null
+  if (fLo < 0) return null
+  if (fa >= 0) return a
+  return illinois(f, a, fa, lo, fLo)
 }
 
 /**

@@ -155,3 +155,43 @@ describe('solveWithdrawals', () => {
     }
   })
 })
+
+// C3 (code review 2026-12-15): net cash isn't always increasing in the withdrawal. With the enhanced credits expired
+// after 2025, the premium tax credit ends at 400% of the poverty line (IRC 36B(c)(1)(A)), so one more dollar of income
+// can cost thousands. The solver takes the smaller withdrawal before such a cliff when it covers the spending.
+describe('a cliff in net cash', () => {
+  // 20% on ordinary income, and an 8,000 credit lost above 50,000 of it.
+  const cliff: TaxFn = (d) => {
+    const ord = d.ordinaryByPerson[0] + d.ordinaryByPerson[1]
+    return { total: 0.2 * ord + (ord > 50_000 ? 8_000 : 0) + d.penalty, ordinaryTaxable: ord, magi: ord }
+  }
+  const solve = (spending: number) =>
+    solveWithdrawals({
+      accounts: [acct('traditional', 1e6)],
+      strategy: { kind: 'conventional' },
+      inflows: 0,
+      spending,
+      tax: cliff,
+    })
+
+  test('stays before the cliff when that covers the spending', () => {
+    // 0.8 G = 39,000 at G = 48,750, under the cliff; past it, 0.8 G - 8,000 = 39,000 would need 58,750.
+    const r = solve(39_000)
+    expect(r.withdrawals[0]).toBeCloseTo(48_750, -1)
+    expect(r.net).toBeGreaterThanOrEqual(39_000 - 0.01)
+    expect(r.tax.total).toBeCloseTo(9_750, -1)
+  })
+
+  test('goes past it when the spending needs more than the most before it', () => {
+    // At most 40,000 net before the cliff; 41,000 needs 0.8 G - 8,000 = 41,000, G = 61,250.
+    const r = solve(41_000)
+    expect(r.withdrawals[0]).toBeCloseTo(61_250, -1)
+    expect(Math.abs(r.net - 41_000)).toBeLessThan(1)
+  })
+
+  test('just under the cliff’s edge', () => {
+    const r = solve(39_990)
+    expect(r.withdrawals[0]).toBeLessThanOrEqual(50_000)
+    expect(r.net).toBeGreaterThanOrEqual(39_990 - 0.01)
+  })
+})

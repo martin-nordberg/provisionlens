@@ -74,3 +74,48 @@ describe('in the plan', () => {
     expect(row('cobra').totalTax - row('aca').totalTax).toBeCloseTo(502 * 12, 6)
   })
 })
+
+// C3 (code review 2026-12-15): the credit ends at 400% of the poverty line (62,600 for one person in 2027), so the
+// withdrawal solver must not jump past it when a smaller withdrawal before it covers the spending.
+describe('at the 400% cliff', () => {
+  const file = (living: number) =>
+    EngineHousehold.parse({
+      schemaVersion: 4,
+      household: { people: { person1: { birthDate: '1966-03-01', sex: 'female', ss: { status: 'not_claiming' } } } },
+      scenarios: [
+        {
+          id: 'b',
+          name: 'B',
+          accounts: [
+            { type: 'cash', balance: 0, rate: 0, targetMonths: 0 },
+            { type: 'traditional_ira', owner: 'person1', balance: 500_000, return: { mean: 0, sd: 0 } },
+          ],
+          income: {
+            streams: [{ label: 'Pension', owner: 'person1', annual: 50_000, start: '2027-01', indexing: 'none' }],
+          },
+          expenses: { items: [{ label: 'Living', annual: living, start: '2027-01' }] },
+          healthcare: {
+            medicalInflationSpread: 0,
+            pre65: { person1: { coverage: 'aca', cobraMonthly: 900, acaBenchmarkMonthly: 1000 } },
+          },
+          assumptions: { inflation: { mean: 0, sd: 0 }, mortality: { mode: 'fixed' } },
+        },
+      ],
+    })
+  const row = (living: number) => {
+    const prep = prepare(file(living))
+    return runDeterministic(prep, prep.candidates[0]!).rows![0]!
+  }
+
+  test('a household that can stay under it does, keeping the credit', () => {
+    const r = row(50_400)
+    expect(r.magi).toBeLessThanOrEqual(62_600)
+    // About 12,400 drawn and 1,200 of tax, not 19,900 and 8,700 past the cliff.
+    expect(r.withdrawals[1]!).toBeLessThan(12_600)
+    expect(r.totalTax).toBeLessThan(1_500)
+  })
+
+  test('one that can’t goes past it', () => {
+    expect(row(51_000).magi).toBeGreaterThan(62_600)
+  })
+})
