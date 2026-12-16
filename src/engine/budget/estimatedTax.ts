@@ -40,8 +40,8 @@ export interface BudgetTaxEstimate {
 }
 
 /**
- * The year's estimate from a budget's occurrences, by each account's role tax meaning. Wages and self-employment
- * income go to their account's owner (Person 1 when joint or unset).
+ * The year's estimate from a budget's occurrences, by each account's role tax meaning. Wages, self-employment income
+ * and business expenses go to their account's owner (Person 1 when joint or unset).
  */
 export function estimateBudgetTax(
   year: number,
@@ -83,6 +83,11 @@ export function estimateBudgetTax(
         break
       case 'self-employment-income':
         input.seByPerson[ownerOf(o.acctId)]! += d
+        break
+      case 'business-expense':
+        // Business costs come off the owner's self-employment income: the tax is on net profit (Schedule C). A loss
+        // offsets other income and owes no SE tax [test coverage review 2026-12-16, T2].
+        input.seByPerson[ownerOf(o.acctId)]! -= d
         break
       case 'interest':
         input.investmentOrdinary += d
