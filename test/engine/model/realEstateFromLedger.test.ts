@@ -72,3 +72,34 @@ describe('S5’s rental condo', () => {
     expect(withIt.agi - without.agi).toBeGreaterThanOrEqual(net - 0.01)
   }, 30_000)
 })
+
+// A planned property (no account yet) is modeled from its own facts, with zero for those not given, beside the
+// linked ones [test coverage review 2026-12-16, T5].
+test('a planned property: its own facts and the defaults, beside the linked rental', () => {
+  const planned = PlanRealEstate.parse({
+    id: 'cabin',
+    label: 'Lake cabin',
+    value: 250_000,
+    rent: 6_000,
+    proceedsTo: 'taxable',
+  })
+  const rows = planRealEstateRows({ realEstate: [planned] }, facts)
+  expect(rows[0]).toMatchObject({
+    property: {
+      id: 'cabin',
+      label: 'Lake cabin',
+      value: 250_000,
+      basis: 0,
+      propertyTax: 0,
+      otherCosts: 0,
+      rent: 6_000,
+      appreciation: { mean: 0.03, sd: 0.06 },
+      sale: { mode: 'none', liquidFloor: 0, sellingCostPct: 0.07, replacementCost: 0 },
+      proceedsTo: 'taxable',
+    },
+    storedIndex: 0,
+    overridden: [],
+  })
+  // The sample's rental, not in the scenario's list, still joins from its account.
+  expect(rows.slice(1).map((r) => r.property?.ledgerAcctId)).toContain(rentalId)
+})

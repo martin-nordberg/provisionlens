@@ -1,12 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 import { assemblePlan } from '@/engine/model/assemble.ts'
-import { annuityExpected, assembleIncome, planAnnuityRows, planStreamRows } from '@/engine/model/incomeFromLedger.ts'
+import {
+  annuityAttrs,
+  annuityExpected,
+  annuityFacts,
+  assembleIncome,
+  planAnnuityRows,
+  planStreamRows,
+  streamAttrs,
+  streamFacts,
+} from '@/engine/model/incomeFromLedger.ts'
 import { type FactAccount, type LedgerFacts, loadLedgerFacts } from '@/engine/model/ledgerFacts.ts'
 import { roleAttrsSchema } from '@/ledger/roles/attributes.ts'
 import type { RoleId } from '@/ledger/roles/catalog.ts'
 import { SAMPLES } from '@/samples/definitions.ts'
 import { buildSample } from '@/samples/generate.ts'
-import { PlanScenario, type PlanScenarioT } from '@/schema/model.ts'
+import { AnnuityOverride, PlanScenario, type PlanScenarioT, StreamOverride } from '@/schema/model.ts'
 import { openBunDriver } from '@/store/driver/bunSqlite.ts'
 import { createLedgerFile } from '@/store/ledger/ledgerFile.ts'
 import { LedgerSession } from '@/store/ledger/session.ts'
@@ -206,5 +215,131 @@ describe('a pension with a pending choice [P15.12]', () => {
   test('the role refuses a choice with one option or a chosen index out of range', () => {
     expect(() => roleAttrsSchema('pension').parse({ choice: { options: [choice.options[0]] } })).toThrow()
     expect(() => roleAttrsSchema('pension').parse({ choice: { ...choice, chosen: 3 } })).toThrow()
+  })
+})
+
+// Save to the account [P15.6]: a linked row's overrides written back as account attributes. Reading an account's
+// facts and writing them back as overrides must give the account's attributes unchanged: cents and dollars, months
+// and dates, qualified and nonQualified each convert back [test coverage review 2026-12-16, T5].
+describe('overrides saved to the account', () => {
+  test('an annuity: every fact round-trips', () => {
+    const attrs = {
+      owner: 'person2',
+      monthly: 123_456,
+      startDate: '2031-07-01',
+      cola: 0.025,
+      survivorPercent: 0.75,
+      nonQualified: true,
+      exclusionRatio: 0.4,
+      basis: 9_876_543,
+      fundedBy: 'ira',
+      amountUsed: 20_000_000,
+      quotePremium: 19_950_000,
+    }
+    const account = acct('a', 'SPIA', 'annuity', attrs)
+    const funder = { id: 'ira', name: 'IRA', acctType: 'ASSET', role: 'traditional-ira', roleAttrs: {} } as FactAccount
+    const f = annuityFacts(account, factsOf([account, funder]))!
+    expect(f).toMatchObject({
+      monthly: 1_234.56,
+      start: '2031-07',
+      qualified: false,
+      basis: 98_765.43,
+      amountUsed: 200_000,
+    })
+    const override = AnnuityOverride.parse({
+      owner: f.owner,
+      monthly: f.monthly,
+      start: f.start,
+      colaPercent: f.colaPercent,
+      survivorPercent: f.survivorPercent,
+      qualified: f.qualified,
+      exclusionRatio: f.exclusionRatio,
+      basis: f.basis,
+      fundedBy: f.fundedBy,
+      amountUsed: f.amountUsed,
+      quotePremium: f.quotePremium,
+    })
+    expect(annuityAttrs(override)).toEqual(attrs)
+    expect(roleAttrsSchema('annuity').parse(annuityAttrs(override))).toEqual(roleAttrsSchema('annuity').parse(attrs))
+  })
+
+  test('only the overridden facts are written; a qualified annuity is nonQualified false', () => {
+    expect(annuityAttrs({ monthly: 1_000.1 })).toEqual({ monthly: 100_010 })
+    expect(annuityAttrs({ qualified: true })).toEqual({ nonQualified: false })
+    expect(annuityAttrs({})).toEqual({})
+  })
+
+  test('an income stream: every fact round-trips', () => {
+    const attrs = {
+      owner: 'joint',
+      annual: 1_250_050,
+      startDate: '2028-03-01',
+      endDate: '2035-12-01',
+      indexing: 'none',
+    }
+    const account = acct('s', 'Royalties', 'other-taxable-income', attrs)
+    const f = streamFacts(account, factsOf([account]))!
+    expect(f).toMatchObject({ annual: 12_500.5, start: '2028-03', end: '2035-12', tax: 'ordinary' })
+    const override = StreamOverride.parse({
+      owner: f.owner,
+      annual: f.annual,
+      start: f.start,
+      end: f.end,
+      indexing: f.indexing,
+    })
+    expect(streamAttrs(override)).toEqual(attrs)
+    expect(streamAttrs({ annual: 99.99 })).toEqual({ annual: 9_999 })
+  })
+})
+
+describe('planned income streams (no account)', () => {
+  test('its own facts, with defaults for owner, indexing and tax; left out, it’s no stream', () => {
+    const rows = planStreamRows(
+      scenario({
+        streams: [
+          { label: 'Consulting', annual: 30_000, start: '2030-01', end: '2034-12' },
+          {
+            label: 'Gift from parents',
+            annual: 5_000,
+            start: '2027-01',
+            owner: 'person2',
+            tax: 'tax_free',
+            indexing: 'none',
+          },
+          { label: 'Left out', annual: 1_000, start: '2027-01', included: false },
+        ],
+      }),
+      factsOf([]),
+    )
+    expect(rows.map((r) => r.stream)).toEqual([
+      {
+        label: 'Consulting',
+        owner: 'joint',
+        annual: 30_000,
+        start: '2030-01',
+        end: '2034-12',
+        indexing: 'inflation',
+        tax: 'ordinary',
+        included: true,
+      },
+      {
+        label: 'Gift from parents',
+        owner: 'person2',
+        annual: 5_000,
+        start: '2027-01',
+        indexing: 'none',
+        tax: 'tax_free',
+        included: true,
+      },
+      null,
+    ])
+    expect(rows.map((r) => [r.storedIndex, r.included, r.overridden, r.missing])).toEqual([
+      [0, true, [], []],
+      [1, true, [], []],
+      [2, false, [], []],
+    ])
+    expect(
+      assembleIncome(scenario({ streams: [{ label: 'C', annual: 1, start: '2030-01' }] }), factsOf([])).streams,
+    ).toHaveLength(1)
   })
 })
