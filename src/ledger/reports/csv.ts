@@ -5,10 +5,19 @@ import type { ReportSection } from '@/ledger/reports/grouping.ts'
 // CSV export of a report's table [FR-RPT-6] (RFC 4180, CRLF line ends). Amounts are plain decimals ("-1234.56"),
 // so spreadsheets read them as numbers; nesting is shown by indenting the row label.
 
-const quote = (field: string) => (/[",\r\n]/.test(field) ? `"${field.replace(/"/g, '""')}"` : field)
+/**
+ * One CSV field: quoted when it holds a quote, comma or line break, and kept from running as a spreadsheet formula
+ * [code review 2026-12-15, S7]. Vendor names and descriptions come from bank files, so text starting with =, +, -,
+ * @, a tab or a carriage return gets a leading apostrophe (OWASP's CSV injection advice); plain numbers ("-1234.56",
+ * "-12.5%") are left alone so spreadsheets read them as numbers.
+ */
+export function csvField(field: string): string {
+  const safe = /^[=+\-@\t\r]/.test(field) && !/^[-+]?\d+(\.\d+)?%?$/.test(field) ? `'${field}` : field
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+}
 
 export function toCsv(rows: readonly (readonly string[])[]): string {
-  return `${rows.map((r) => r.map(quote).join(',')).join('\r\n')}\r\n`
+  return `${rows.map((r) => r.map(csvField).join(',')).join('\r\n')}\r\n`
 }
 
 /** Cents as a plain decimal: -123456 → "-1234.56". */

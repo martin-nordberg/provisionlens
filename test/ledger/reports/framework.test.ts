@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { deriveCells, median, rangeColumns } from '@/ledger/reports/columns.ts'
-import { csvCents, reportCsvRows, toCsv } from '@/ledger/reports/csv.ts'
+import { csvCents, csvField, reportCsvRows, toCsv } from '@/ledger/reports/csv.ts'
 import { drilledAmount } from '@/ledger/reports/drill.ts'
 import { buildSection, columnAmounts, type Grouping, type ReportSection } from '@/ledger/reports/grouping.ts'
 import { comparisonPeriod, isPeriodSpec, resolvePeriod } from '@/ledger/reports/periods.ts'
@@ -228,5 +228,25 @@ describe('columns and CSV', () => {
     expect(rows.some((r) => r[0]?.trim() === 'Interest')).toBe(false) // a zero row, hidden
     expect(rows.at(-2)).toEqual(['Total income', '4200.00', '8415.00'])
     expect(rows.at(-1)).toEqual(['Net', '0.01', '0.02'])
+  })
+})
+
+// S7 (code review 2026-12-15): a vendor name or description from a bank file can be a spreadsheet formula. OWASP, "CSV
+// Injection", https://owasp.org/www-community/attacks/CSV_Injection: prefix text starting with =, +, -, @, tab or CR.
+describe('CSV fields are kept from running as formulas', () => {
+  test('text starting with a formula character gets an apostrophe; numbers and plain text don’t', () => {
+    expect(csvField('=HYPERLINK("http://x","y")')).toBe(`"'=HYPERLINK(""http://x"",""y"")"`)
+    expect(csvField('+1 555 0100')).toBe("'+1 555 0100")
+    expect(csvField('-cmd')).toBe("'-cmd")
+    expect(csvField('@SUM(A1)')).toBe("'@SUM(A1)")
+    expect(csvField('\tTab')).toBe("'\tTab")
+    expect(csvField('-1234.56')).toBe('-1234.56')
+    expect(csvField('-12.5%')).toBe('-12.5%')
+    expect(csvField('Groceries')).toBe('Groceries')
+    expect(csvField('a\rb')).toBe('"a\rb"')
+  })
+
+  test('in a whole table', () => {
+    expect(toCsv([['=1+2', '-100.00']])).toBe(`'=1+2,-100.00\r\n`)
   })
 })

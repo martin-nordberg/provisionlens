@@ -1,9 +1,11 @@
 // Year-by-year table model [FR-OUT-4, D: OQ-UI-16]: column definitions shared by the grid and CSV export, for the
 // working years (Building Years › Results) or retirement (Retiring Years › Results).
+
 import { householdOutputs, netWorthOf } from '@/engine/building/outputs.ts'
 import type { ExplainLine, Explanation } from '@/engine/explain/explain.ts'
 import type { EngineAccount } from '@/engine/model/prepare.ts'
 import type { PathSummary, YearRow } from '@/engine/sim/path.ts'
+import { csvField } from '@/ledger/reports/csv.ts'
 
 /** The part of the timeline a Results page shows. */
 export type ResultsPhase = 'working' | 'retirement'
@@ -479,7 +481,7 @@ export function retirementSummary(s: PathSummary, rows: readonly YearRow[]): Pat
 }
 
 export function toCsv(rows: YearRow[], cols: YearColumn[], real: boolean): string {
-  const esc = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
+  const esc = csvField
   const lines = [cols.map((c) => esc(c.header)).join(',')]
   for (const r of rows) {
     lines.push(
