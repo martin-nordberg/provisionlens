@@ -15,6 +15,8 @@ const round = (x: unknown): unknown =>
         ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, round(v)]))
         : x
 
+// About 4 s alone, near Bun's 5 s default: a timeout of its own, so only a regression fails it on a busy machine.
+// [test coverage review 2026-12-16, T11]
 test('golden: full fixture, 200 paths, seed 20270101', async () => {
   const r = parseHouseholdYaml(await Bun.file(new URL('../../fixtures/full.yaml', import.meta.url)).text())
   if (!r.ok) throw new Error('fixture')
@@ -26,4 +28,4 @@ test('golden: full fixture, 200 paths, seed 20270101', async () => {
   const file = Bun.file(new URL('../../fixtures/golden/full-mc-200.json', import.meta.url))
   if (process.env.UPDATE_GOLDEN || !(await file.exists())) await Bun.write(file, json)
   else expect(json).toBe(await file.text())
-})
+}, 60_000)

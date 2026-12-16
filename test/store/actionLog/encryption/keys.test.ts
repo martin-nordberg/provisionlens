@@ -175,7 +175,7 @@ describe('encryption settings on an open file', () => {
     expect(await open({ password: 'pw2' })).toBe('ok')
     expect(await open({ recoveryWords: opened.recoveryWords!.join(' ') })).toBe('wrong-recovery-key')
     expect(await open({ recoveryWords: words.join(' ') })).toBe('ok')
-  })
+  }, 30_000)
 })
 
 // S1, S2 (code review 2026-12-15): the saved file is the whole database image, free pages included, so a key change

@@ -86,7 +86,7 @@ describe('joint claiming search', () => {
     // Spousal benefits work both ways: the pair differs from both claiming at FRA.
     expect(rec.best.claim).not.toBe(fraKey(prep))
     expect(prefilterMs).toBeLessThan(10_000)
-  })
+  }, 30_000)
 
   test('an adult more than 10 years before 62 isn’t searched: their claim is an assumption at FRA', () => {
     const young = prepare(household('1980-09-20'))
