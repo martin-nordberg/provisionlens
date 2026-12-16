@@ -209,6 +209,18 @@ describe('nothing replaced by a key change stays in the file', () => {
     expect(count(db.exportBytes(), MARKER)).toBe(0)
   })
 
+  test('a password change or a new recovery key leaves no copy of the old wrapping', async () => {
+    const db = openBunDriver()
+    const opened = await createLedgerFile(db, openBunDriver(), { password: 'old', deviceName: 'Laptop' })
+    const session = new LedgerSession(opened.store, opened.origId, () => {})
+    const meta = (k: string) => db.get<{ value: string }>('SELECT value FROM _checquery_meta WHERE key = ?', [k])!.value
+    const old = [meta('dek_pw'), meta('kdf_salt'), meta('dek_rk')]
+    await session.exclusive(() => changeFilePassword(db, opened.codec, 'new'))
+    await session.exclusive(() => newRecoveryKey(db, opened.codec))
+    const bytes = db.exportBytes()
+    for (const value of old) expect(count(bytes, value)).toBe(0)
+  })
+
   test('a deleted row is zeroed, not left in a free page', async () => {
     const { db } = await plainFileWithMarkers()
     db.exec(`CREATE TABLE scratch (v TEXT); INSERT INTO scratch VALUES ('${MARKER}-gone')`)

@@ -40,16 +40,19 @@ export async function changeFilePassword(db: DbDriver, codec: PayloadCodec, newP
     await changePassword(db, key, newPassword)
     bumpContentVersion(db)
   })
+  scrub(db)
 }
 
 /** Replaces the recovery key; the old one stops working. Returns the new key's words, to show once. */
 export async function newRecoveryKey(db: DbDriver, codec: PayloadCodec): Promise<string[]> {
   const key = dataKey(codec)
-  return exclusiveAsyncTransaction(db, async () => {
+  const words = await exclusiveAsyncTransaction(db, async () => {
     const words = await replaceRecoveryKey(db, key)
     bumpContentVersion(db)
     return words
   })
+  scrub(db)
+  return words
 }
 
 /** Encrypts an unencrypted file: a new data key, every payload rewritten. Returns the new codec and recovery words. */
