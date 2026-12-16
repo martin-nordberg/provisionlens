@@ -105,8 +105,16 @@ export function getStoreClient(): StoreClient {
   return appClient
 }
 
+/**
+ * Replaces the app-wide client: tests give one over an in-process session, since a bundled worker can't run under
+ * `bun test` [test coverage review 2026-12-16, T6].
+ */
+export function setStoreClient(client: StoreClient | null): void {
+  appClient = client
+}
+
 /** True when a notification should refresh a query that reads `entity`. */
-function affects(notification: StoreNotification, entity: Entity): boolean {
+export function affects(notification: StoreNotification, entity: Entity): boolean {
   if (notification.kind === 'session') return true
   // Balances and registers read transactions and accounts together, so a change to either refreshes both.
   const related: Record<Entity, Entity[]> = {

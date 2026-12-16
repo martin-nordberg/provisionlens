@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import { create } from 'zustand'
 import { commandKind, findById, inverse, type LedgerCommand, type LedgerEntity } from '@/ledger/compensation.ts'
-import { getStoreClient, StoreError } from '@/state/storeClient.ts'
+import { getStoreClient, type StoreClient, StoreError } from '@/state/storeClient.ts'
 import { type CommandInput, type CommandMethod, runtimeBatch } from '@/worker/storeProtocol.ts'
 
 // Undo and redo of ledger changes within a session [FR-LED-11]: each change made through runLedgerCommand records
@@ -21,12 +21,14 @@ interface LedgerUndoState {
 
 export const useLedgerUndo = create<LedgerUndoState>()(() => ({ undo: [], redo: [] }))
 
-let subscribed = false
+/** The client whose session notifications clear the stacks (followed if the client is replaced). */
+let subscribedTo: StoreClient | null = null
 function ensureSubscribed() {
-  if (subscribed) return
-  subscribed = true
-  getStoreClient().subscribe((n) => {
-    if (n.kind === 'session') useLedgerUndo.setState({ undo: [], redo: [] })
+  const client = getStoreClient()
+  if (subscribedTo === client) return
+  subscribedTo = client
+  client.subscribe((n) => {
+    if (n.kind === 'session' && subscribedTo === client) useLedgerUndo.setState({ undo: [], redo: [] })
   })
 }
 
