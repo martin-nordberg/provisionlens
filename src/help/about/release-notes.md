@@ -2,6 +2,25 @@
 
 Each version is when it was built: year, month, day, hour and minute (US Eastern time), such as 26.12.08.08.09.
 
+## 26.12.22
+
+- **Plan history**: the file keeps earlier versions of your plan, about one for every 15 minutes of editing, the newest 30. File settings lists them, and **Restore** puts one back without touching the ledger. The plan it replaces is kept too, so a restore can be undone the same way.
+- **Stronger passwords**: a new password needs at least 10 characters, with a meter showing how strong it is, and **Suggest a passphrase** offers five random words. New files and new passwords take longer to guess, so opening an encrypted file takes about half a second longer. A file keeps its old protection until you change its password.
+- **Nothing left unencrypted**: turning encryption on now clears the old, unencrypted data out of the file. The app also offers to delete the browser's backups from before encryption was on. A new password or recovery key likewise clears the old one out of the file. The privacy help now says what the file leaves visible without the password: how many records it has, when they changed, and the computers' names, but no names or amounts.
+- **The 10% early withdrawal tax**: before 59½, the plan adds the 10% additional tax on withdrawals from a traditional IRA or 401(k) and on a Roth's earnings. Exceptions: a 401(k) after leaving work in or after the year you turn 55, inherited accounts, and accounts a survivor took over. A Roth pays out contributions before earnings; its **Cost basis** column holds what you put in (blank means the whole balance). Every withdrawal strategy uses money without the tax first.
+- **Tax corrections**:
+  - Tax-free municipal interest no longer adds to the 3.8% net investment income tax, or to the senior deduction, the state and local tax cap and the child tax credit. It still counts for Medicare premiums (IRMAA).
+  - Self-employment tax starts at $400 of net earnings.
+  - A January 1 birthday counts as 65 a year early for the standard deduction, as the IRS says.
+  - In the budget's estimated tax, business expenses now reduce self-employment income, so only the net profit is taxed.
+  - A higher-tax future now raises the 15% and 20% capital gains rates too.
+- **Withdrawals near limits**: the plan now avoids drawing just past the marketplace health premium credit's cutoff when a smaller withdrawal covers the spending. Roth conversions now stay below the Medicare premium (IRMAA) threshold they aim for, where before they could go a dollar over.
+- **Backups**: the browser keeps its newest 5 backups and one for each of the last 14 days, so a busy day no longer pushes out earlier days. If a backup to the backup folder fails (a full or unplugged drive), the next close tries again the same day.
+- **Changes another computer refused**: if this computer's changes couldn't be saved to the file and can't be kept in the browser's backups either, the app says so and keeps asking until you save them as a copy or choose **Discard my changes**. The same happens when you close the file. **Move to the backup folder** won't move a conflict copy when the backup folder is the file's own folder.
+- **Safer files and exports**: a file from someone else that contains anything this app never writes isn't opened. Text in CSV exports that starts like a spreadsheet formula gets a leading apostrophe, so it can't run as a formula when you open the export.
+- **Copy diagnostics** now lists more failures that happened in the background, such as reloading the other computer's changes or a failed backup.
+- **Goals**: the goal list is in date order, soonest first. In it and in other tables, a text column after a number column no longer touches it.
+
 ## 26.12.15
 
 - **Calculator**: the calculator button at the top right, left of the settings gear, opens a calculator line below the section tabs, on any page. Type a calculation such as 2*300.45 + 567.12 (with "$" and commas if you like) and the answer shows at the right, or what's wrong with the calculation. **Copy to clipboard** copies the answer, without commas, and closes the line; the X, Escape or the button again closes it. See the how-to **Work out an amount**.
