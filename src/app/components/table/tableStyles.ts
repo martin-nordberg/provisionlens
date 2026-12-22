@@ -10,6 +10,13 @@ export type TableStyle = 'report' | 'compact' | 'entry'
 /** Numbers: right-aligned, with digits that line up. */
 export const NUM = 'text-right tabular-nums'
 
+/**
+ * Report cells space columns apart on one side: a number's on its left, text's on its right. A text column right after
+ * a number column would touch it, so it takes the same space on its left (ui issues 2026-12-16).
+ */
+const NUM_CELL = 'cell-num'
+const AFTER_NUM = { report: '[.cell-num+&]:pl-4', compact: '[.cell-num+&]:pl-3' } as const
+
 /** The `<table>` element. */
 export const TABLE: Record<TableStyle, string> = {
   report: 'w-full text-sm',
@@ -32,9 +39,9 @@ export function thClass(style: TableStyle, num = false): string {
   const align = num ? 'text-right' : 'text-left'
   switch (style) {
     case 'report':
-      return `py-1 ${num ? 'pl-4' : 'pr-4'} ${align} font-medium text-muted-foreground text-xs`
+      return `py-1 ${num ? `pl-4 ${NUM_CELL}` : `pr-4 ${AFTER_NUM.report}`} ${align} font-medium text-muted-foreground text-xs`
     case 'compact':
-      return `py-0.5 ${num ? 'pl-3' : 'pr-3'} ${align} font-medium text-muted-foreground`
+      return `py-0.5 ${num ? `pl-3 ${NUM_CELL}` : `pr-3 ${AFTER_NUM.compact}`} ${align} font-medium text-muted-foreground`
     case 'entry':
       return `px-2 py-1 ${align} font-medium text-brand text-xs`
   }
@@ -51,9 +58,9 @@ export const ROW: Record<TableStyle, string> = {
 export function tdClass(style: TableStyle, num = false): string {
   switch (style) {
     case 'report':
-      return `py-0.5 ${num ? `pl-4 ${NUM}` : 'pr-4 text-left'}`
+      return `py-0.5 ${num ? `pl-4 ${NUM_CELL} ${NUM}` : `pr-4 ${AFTER_NUM.report} text-left`}`
     case 'compact':
-      return `py-0.5 ${num ? `pl-3 ${NUM}` : 'pr-3 text-left'}`
+      return `py-0.5 ${num ? `pl-3 ${NUM_CELL} ${NUM}` : `pr-3 ${AFTER_NUM.compact} text-left`}`
     case 'entry':
       return `px-2 py-1 ${num ? NUM : ''}`.trim()
   }

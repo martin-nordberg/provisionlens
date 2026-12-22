@@ -158,7 +158,7 @@ export function GoalsPage() {
           actions={<span className="text-sm">Add one below, or let the setup suggest some:</span>}
         />
       )}
-      {goals.length > 0 && <GoalTable goals={goals} stats={stats} />}
+      {goals.length > 0 && <GoalTable goals={goals} stats={stats} starts={goalStarts(prep)} />}
       <AddGoal />
     </div>
   )
@@ -196,7 +196,22 @@ function planSaving(g: GoalT, budgetYearly: number | null | undefined): string {
   return ''
 }
 
-function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)[] }) {
+/** Each goal's first month (its date, or the first year it needs money; ages resolved), by id, for sorting by When. */
+function goalStarts(prep: Prepared): Map<string, number> {
+  return new Map(
+    prep.goals.map((g) => [g.id, g.dateYM ?? (g.firstNeedYear === null ? Infinity : g.firstNeedYear * 12)]),
+  )
+}
+
+function GoalTable({
+  goals,
+  stats,
+  starts,
+}: {
+  goals: GoalT[]
+  stats: (GoalStats | null)[]
+  starts: Map<string, number>
+}) {
   const ledger = useGoalLedgerViews()
   const rows = usePlanAccountRows()
   const fundName = (ref: string) =>
@@ -221,49 +236,56 @@ function GoalTable({ goals, stats }: { goals: GoalT[]; stats: (GoalStats | null)
           </tr>
         </thead>
         <tbody>
-          {goals.map((g, i) => {
-            const st = stats[i]
-            return (
-              <tr key={g.id} className={ROW.compact}>
-                <td className={tdClass('compact')}>
-                  <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand hover:underline">
-                    {g.name}
-                  </Link>
-                </td>
-                <td className={tdClass('compact')}>{GOAL_KINDS[g.kind].label}</td>
-                <td className={tdClass('compact')}>{whenText(g)}</td>
-                <td className={tdClass('compact', true)}>
-                  {money(g.amount)}
-                  {g.end && !g.every ? '/yr' : ''}
-                </td>
-                <td className={tdClass('compact')}>{g.importance === 'must' ? 'Must-have' : 'Nice-to-have'}</td>
-                <td className={tdClass('compact')}>{g.funding.map(fundName).join(', ') || 'As it falls due'}</td>
-                <td className={tdClass('compact', true)} data-testid="goal-saved">
-                  {(() => {
-                    const v = ledger?.views.get(g.id)
-                    if (!v || v.savedThisYear === null || (v.fundingAccts.length === 0 && !v.earmark)) return '—'
-                    return (
-                      <span className="grid">
-                        <span>{formatCents(v.savedThisYear)}</span>
-                        <span className="text-[11px] text-muted-foreground">{planSaving(g, v.budgetYearly)}</span>
+          {/* Soonest first; goals with no date last, each in the order entered. */}
+          {goals
+            .map((g, i) => ({ g, st: stats[i] }))
+            .sort((a, b) => {
+              const x = starts.get(a.g.id) ?? Infinity
+              const y = starts.get(b.g.id) ?? Infinity
+              return x === y ? 0 : x - y
+            })
+            .map(({ g, st }) => {
+              return (
+                <tr key={g.id} className={ROW.compact}>
+                  <td className={tdClass('compact')}>
+                    <Link to="/goals/$goalId" params={{ goalId: g.id }} className="text-brand hover:underline">
+                      {g.name}
+                    </Link>
+                  </td>
+                  <td className={tdClass('compact')}>{GOAL_KINDS[g.kind].label}</td>
+                  <td className={tdClass('compact')}>{whenText(g)}</td>
+                  <td className={tdClass('compact', true)}>
+                    {money(g.amount)}
+                    {g.end && !g.every ? '/yr' : ''}
+                  </td>
+                  <td className={tdClass('compact')}>{g.importance === 'must' ? 'Must-have' : 'Nice-to-have'}</td>
+                  <td className={tdClass('compact')}>{g.funding.map(fundName).join(', ') || 'As it falls due'}</td>
+                  <td className={tdClass('compact', true)} data-testid="goal-saved">
+                    {(() => {
+                      const v = ledger?.views.get(g.id)
+                      if (!v || v.savedThisYear === null || (v.fundingAccts.length === 0 && !v.earmark)) return '—'
+                      return (
+                        <span className="grid">
+                          <span>{formatCents(v.savedThisYear)}</span>
+                          <span className="text-[11px] text-muted-foreground">{planSaving(g, v.budgetYearly)}</span>
+                        </span>
+                      )
+                    })()}
+                  </td>
+                  <td className={tdClass('compact', true)}>{st ? pct(st.probability) : '…'}</td>
+                  <td className={tdClass('compact')}>
+                    {st ? (
+                      <span className="flex items-center gap-1">
+                        <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[st.status])} />
+                        {STATUS_LABEL[st.status]}
                       </span>
-                    )
-                  })()}
-                </td>
-                <td className={tdClass('compact', true)}>{st ? pct(st.probability) : '…'}</td>
-                <td className={tdClass('compact')}>
-                  {st ? (
-                    <span className="flex items-center gap-1">
-                      <span aria-hidden className={cn('inline-block size-2.5 rounded-sm', STATUS_CLASS[st.status])} />
-                      {STATUS_LABEL[st.status]}
-                    </span>
-                  ) : (
-                    '…'
-                  )}
-                </td>
-              </tr>
-            )
-          })}
+                    ) : (
+                      '…'
+                    )}
+                  </td>
+                </tr>
+              )
+            })}
         </tbody>
       </table>
     </section>

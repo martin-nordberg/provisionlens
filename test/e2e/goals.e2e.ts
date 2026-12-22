@@ -338,3 +338,21 @@ test('whole-life reports, saving and limits, and Compare with goals', async ({ p
   await expect(table).toContainText('Must-haves funded', { timeout: 90_000 })
   await expect(table).toContainText('Savings rate (working years)')
 })
+
+// UI issues 2026-12-16: the goal list is soonest first, and a text column after a number column doesn't touch it.
+test('the goal list is in date order, its columns spaced apart', async ({ page }) => {
+  await installFsaMock(page)
+  await openPlan(page, yaml, { params: 'poolSize=2', at: '/setup/family' })
+  await openPage(page, 'Goals')
+  const list = page.getByRole('region', { name: 'Goal list' })
+  // The boat (flexible, from 2028-06) was entered after the car (2029-06).
+  await expect(list.locator('tbody tr td:first-child')).toHaveText(['Boat', 'Car'])
+  // Importance follows Amount, and Status follows Chance funded: each starts 12 px (pl-3) after the number.
+  for (const heading of ['Importance', 'Status']) {
+    const th = list.getByRole('columnheader', { name: heading, exact: true })
+    await expect(th).toHaveCSS('padding-left', '12px')
+  }
+  await expect(list.locator('tbody tr').first().locator('td').nth(4)).toHaveCSS('padding-left', '12px')
+  // A text column after another text column is unchanged.
+  await expect(list.getByRole('columnheader', { name: 'Kind', exact: true })).toHaveCSS('padding-left', '0px')
+})
